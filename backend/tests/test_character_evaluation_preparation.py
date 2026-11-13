@@ -189,3 +189,16 @@ def test_development_inventory_does_not_infer_unknown_target_types_or_grant_owne
     assert all(item["target_type_compatible"] is False for item in inventory)
     assert all(item["revision_pins"]["skill_registry"].startswith("skills:") for item in inventory)
     assert all(item["skill_bindings"] for item in inventory)
+
+
+def test_source_pins_ignore_crlf_but_reject_content_changes(tmp_path):
+    import hashlib
+
+    module = preparer()
+    source = tmp_path / "source.yaml"
+    pin = {"source_pins": [{"path": "source.yaml", "sha256": hashlib.sha256(b"one\ntwo\n").hexdigest()}]}
+    source.write_bytes(b"one\r\ntwo\r\n")
+    module._check_pins(tmp_path, pin)
+    source.write_bytes(b"one\r\nchanged\r\n")
+    with pytest.raises(ValueError, match="source_changed"):
+        module._check_pins(tmp_path, pin)

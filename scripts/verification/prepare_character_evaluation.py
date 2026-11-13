@@ -20,7 +20,7 @@ def load_yaml(path:Path)->dict[str,Any]:
  v=yaml.safe_load(path.read_text(encoding='utf-8'))
  if not isinstance(v,dict): raise ValueError(f'invalid_yaml:{path}')
  return v
-def _sha(p:Path)->str:return hashlib.sha256(p.read_bytes()).hexdigest()
+def _sha(p:Path)->str:return hashlib.sha256(p.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 def _check_pins(repo:Path, policy:dict[str,Any])->None:
  for pin in policy.get('source_pins',[]):
   p=repo/str(pin.get('path',''))

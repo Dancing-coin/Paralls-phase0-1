@@ -171,3 +171,14 @@ def test_cli_exports_raw_diagnosis_and_cleans_owned_scope(tmp_path):
     marker = json.loads((exported / ".harness-owner.json").read_text(encoding="utf-8"))
     import tempfile
     assert not (Path(tempfile.gettempdir()) / ("paralls-harness-" + marker["run_id"])).exists()
+
+
+def test_source_pins_ignore_crlf_but_detect_content_changes(tmp_path):
+    import hashlib
+
+    source = tmp_path / "source.yaml"
+    pin = [{"path": "source.yaml", "sha256": hashlib.sha256(b"one\ntwo\n").hexdigest()}]
+    source.write_bytes(b"one\r\ntwo\r\n")
+    assert evaluator().check_source_pins(tmp_path, pin) == []
+    source.write_bytes(b"one\r\nchanged\r\n")
+    assert evaluator().check_source_pins(tmp_path, pin) == ["source_changed:source.yaml"]

@@ -42,7 +42,7 @@ SOURCE_PINS = (
 
 
 def _sha(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
 def check_source_pins(root: Path, pins: list[dict[str, str]] | tuple[tuple[str, str], ...]) -> list[str]:
