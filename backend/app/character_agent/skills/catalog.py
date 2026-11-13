@@ -49,6 +49,27 @@ def create_core_skill_registry() -> CharacterSkillRegistry:
                 domains=["access_control", "procedure"],
                 role_tags=["security", "routine"],
             ),
+            SkillDefinition(
+                skill_id="social probing",
+                display_name="Social Probing",
+                settlement_categories=["social", "cognitive"],
+                domains=["social"],
+                role_tags=["probing", "social-inference"],
+            ),
+            SkillDefinition(
+                skill_id="improvisation",
+                display_name="Improvisation",
+                settlement_categories=["social"],
+                domains=["social"],
+                role_tags=["improvisation"],
+            ),
+            SkillDefinition(
+                skill_id="attention shifting",
+                display_name="Attention Shifting",
+                settlement_categories=["social", "cognitive"],
+                domains=["social"],
+                role_tags=["de-escalation", "redirection"],
+            ),
         ],
         actions=[
             ActionDefinition(
@@ -131,6 +152,48 @@ def create_core_skill_registry() -> CharacterSkillRegistry:
                 },
                 realization_keys=["guarded_stance", "perimeter_watch"],
             ),
+            ActionDefinition(
+                action_id="probe_social_dynamics",
+                kind="composite",
+                target_types=["actor", "group"],
+                settlement_categories=["social", "cognitive"],
+                primitive_sequence_templates={
+                    "social_probing_to_probe_social_dynamics": [
+                        "observe_interpersonal_cues",
+                        "ask_open_ended_question",
+                        "compare_response_with_observed_context",
+                    ],
+                },
+                realization_keys=["attentive_gaze", "open_question"],
+            ),
+            ActionDefinition(
+                action_id="improvise_response",
+                kind="composite",
+                target_types=["actor", "group", "room"],
+                settlement_categories=["social"],
+                primitive_sequence_templates={
+                    "improvisation_to_improvise_response": [
+                        "identify_immediate_social_constraint",
+                        "offer_context_sensitive_option",
+                        "adjust_delivery_to_response",
+                    ],
+                },
+                realization_keys=["adaptive_gesture", "conversational_pivot"],
+            ),
+            ActionDefinition(
+                action_id="redirect_attention",
+                kind="composite",
+                target_types=["actor", "group"],
+                settlement_categories=["social", "cognitive"],
+                primitive_sequence_templates={
+                    "attention_shifting_to_redirect_attention": [
+                        "acknowledge_current_focus",
+                        "introduce_shared_neutral_reference",
+                        "invite_attention_to_alternative_target",
+                    ],
+                },
+                realization_keys=["redirecting_gesture", "inclusive_prompt"],
+            ),
         ],
         bindings=[
             SkillActionBinding(
@@ -179,6 +242,30 @@ def create_core_skill_registry() -> CharacterSkillRegistry:
                 action_id="secure_perimeter",
                 skill_path_tags=["security", "perimeter", "routine"],
                 action_families=["observation", "procedure", "protection"],
+                eligibility={"required_rank": "basic"},
+            ),
+            SkillActionBinding(
+                binding_id="social_probing_to_probe_social_dynamics",
+                skill_id="social probing",
+                action_id="probe_social_dynamics",
+                skill_path_tags=["social", "probing", "social-inference"],
+                action_families=["communication", "observation"],
+                eligibility={"required_rank": "basic"},
+            ),
+            SkillActionBinding(
+                binding_id="improvisation_to_improvise_response",
+                skill_id="improvisation",
+                action_id="improvise_response",
+                skill_path_tags=["social", "improvisation"],
+                action_families=["communication", "movement"],
+                eligibility={"required_rank": "basic"},
+            ),
+            SkillActionBinding(
+                binding_id="attention_shifting_to_redirect_attention",
+                skill_id="attention shifting",
+                action_id="redirect_attention",
+                skill_path_tags=["social", "de-escalation", "redirection"],
+                action_families=["communication", "movement", "observation"],
                 eligibility={"required_rank": "basic"},
             ),
         ],
