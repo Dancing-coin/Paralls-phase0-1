@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_serializer, model_validator
+from app.character_agent.cognition.capability_envelope import PlanningHorizon
 
 
 class StrictProfileModel(BaseModel):
@@ -275,6 +276,49 @@ class RuntimeDefaults(StrictProfileModel):
     ] = "agent_full_auto"
 
 
+class _OptionalCognitionFields(StrictProfileModel):
+    @model_serializer(mode="wrap")
+    def _omit_unset_values(self, handler):
+        return {key: value for key, value in handler(self).items() if value is not None}
+
+
+class CognitiveHardLimits(_OptionalCognitionFields):
+    max_context_items: int | None = Field(default=None, ge=0)
+    max_active_hypotheses: int | None = Field(default=None, ge=0)
+    max_reasoning_hops: int | None = Field(default=None, ge=0)
+    max_candidate_intents: int | None = Field(default=None, ge=0)
+    max_concurrent_goals: int | None = Field(default=None, ge=0)
+    planning_horizon: PlanningHorizon | None = None
+    confidence_ceiling_without_evidence: float | None = Field(default=None, ge=0, le=1)
+
+
+class CognitiveComputeDefaults(_OptionalCognitionFields):
+    preferred_effort: Literal["fast", "balanced", "deep"] | None = None
+    maximum_effort: Literal["fast", "balanced", "deep"] | None = None
+    memory_recall_limit: int | None = Field(default=None, ge=0)
+    memory_token_budget: int | None = Field(default=None, ge=0)
+    l2_max_tokens: int | None = Field(default=None, ge=0)
+    l3_max_tokens: int | None = Field(default=None, ge=0)
+    dialogue_max_tokens: int | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def _check_effort_order(self):
+        levels = {"fast": 0, "balanced": 1, "deep": 2}
+        if self.preferred_effort is not None and self.maximum_effort is not None and levels[self.preferred_effort] > levels[self.maximum_effort]:
+            raise ValueError("preferred_effort_exceeds_maximum")
+        return self
+
+
+class CognitiveExpressionConstraints(_OptionalCognitionFields):
+    explanation_depth: str | None = Field(default=None, min_length=1)
+
+
+class CognitiveCapabilityLayer(_OptionalCognitionFields):
+    hard_limits: CognitiveHardLimits | None = None
+    compute_defaults: CognitiveComputeDefaults | None = None
+    expression_constraints: CognitiveExpressionConstraints | None = None
+
+
 class CharacterProfile(StrictProfileModel):
     identity_core: IdentityCore
     resource_template: CharacterResourceTemplate | None = None
@@ -284,6 +328,7 @@ class CharacterProfile(StrictProfileModel):
     trait_vector_layer: TraitVectorLayer | None = None
     personality_layer: PersonalityLayer | None = None
     capability_constraint_layer: CapabilityConstraintLayer
+    cognitive_capability_layer: CognitiveCapabilityLayer | None = None
     style_expression_bias_layer: StyleExpressionBiasLayer
     conversation_personality_layer: ConversationPersonalityLayer
     need_hierarchy_layer: NeedHierarchyLayer
@@ -292,3 +337,10 @@ class CharacterProfile(StrictProfileModel):
         default_factory=LongTermPersonalityDriftLayer
     )
     runtime_defaults: RuntimeDefaults = Field(default_factory=RuntimeDefaults)
+
+    @model_serializer(mode="wrap")
+    def _serialize_profile(self, handler):
+        value = handler(self)
+        if self.cognitive_capability_layer is None:
+            value.pop("cognitive_capability_layer", None)
+        return value
