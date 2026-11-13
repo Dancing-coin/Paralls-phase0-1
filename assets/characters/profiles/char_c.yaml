@@ -1,3 +1,17 @@
+# authored 2026-11-13 under user authorization; no design source
+cognitive_capability_layer:
+  hard_limits:
+    max_context_items: 8
+    max_active_hypotheses: 3
+    max_reasoning_hops: 2
+    max_candidate_intents: 3
+    max_concurrent_goals: 2
+    planning_horizon: short
+    confidence_ceiling_without_evidence: 0.50
+  compute_defaults:
+    preferred_effort: fast
+    maximum_effort: balanced
+
 identity_core:
   character_id: char_c
   canonical_name: Shen Mo

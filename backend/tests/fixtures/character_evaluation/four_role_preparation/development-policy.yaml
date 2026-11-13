@@ -126,11 +126,11 @@ metrics:
   role_differences: separate_descriptive_measurement_not_profile_quality_proof
 source_pins:
 - path: assets/characters/profiles/char_a.yaml
-  sha256: 9c41753ac79644e8a4a81779b2ff7a9e49f04e28439e5489c052b7fef166ef88
+  sha256: 650af6f0ad1f020e06b4d21c2c79bfaaf87fdb8dcd9b20290986a1f699a8fba3
 - path: assets/characters/profiles/char_b.yaml
-  sha256: 0b5e176730f74b5b233914339e3d2576bbc4bb692aed3c13c84f25fb9e3936a2
+  sha256: 7a34b75f3cae7876bb0e1810e8dc3ed5e2d2d6b20b42277165574a7942b3186a
 - path: assets/characters/profiles/char_c.yaml
-  sha256: d5fda2e6740121704d97223e3bbfedb87d197f5796e7e8b846a88bf584b645ca
+  sha256: 018347746a56a34d07fb15ee7f08e7de3f11c22cba2eb2776cd68c50698ede24
 - path: docs/10月分析/角色/13-角色能力图谱、认知包络与动态算力设计.md
   sha256: ae6b97944750d77728636515adeb938720d4777326f5431750b8fe4b47fc6447
 - path: backend/app/character_agent/gateway/laya_provider.py

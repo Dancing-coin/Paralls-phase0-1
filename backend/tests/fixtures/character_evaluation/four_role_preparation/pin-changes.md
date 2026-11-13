@@ -10,3 +10,11 @@ These records authorize the subsequent pin update. Hashes use SHA-256 after CRLF
 | `backend/tests/fixtures/character_evaluation/four_role_preparation/development.yaml` | `af58d14087e81641875bd281e31888321e17d999d715b4b7aff7fd89657b6157` | `65cb9f4fd81050935f7a0d1532fe4be904aa8365934582f9931f4f81baeaa9e8` | `666bbcdd` (CRLF bytes) | `666bbcdd` (LF) | Line endings only |
 
 The diff from `19551f49` to `8af22a6a` adds only `resource_template` to each profile. The preparation projection admits an explicit set of character fact fields which excludes that template; existing personality, needs, temperament and other evaluated facts are unchanged. No later profile changes occur through baseline `4a0205cb`. The two unattributed inputs are documented in `pin-forensics.md`.
+
+## P1 R6-4 cognitive capability admission
+Old hashes are the P0 pins from source commit `8af22a6a` (updated in `a6b0d89f`). New hashes are the LF-normalized profile contents authored in the same R6-4 commit as this record. The added cognition layers change Laya inputs; other authored facts are unchanged.
+| Profile | P0 SHA-256 | R6-4 SHA-256 |
+|---|---|---|
+| `char_a` | `9c41753ac79644e8a4a81779b2ff7a9e49f04e28439e5489c052b7fef166ef88` | `650af6f0ad1f020e06b4d21c2c79bfaaf87fdb8dcd9b20290986a1f699a8fba3` |
+| `char_b` | `0b5e176730f74b5b233914339e3d2576bbc4bb692aed3c13c84f25fb9e3936a2` | `7a34b75f3cae7876bb0e1810e8dc3ed5e2d2d6b20b42277165574a7942b3186a` |
+| `char_c` | `d5fda2e6740121704d97223e3bbfedb87d197f5796e7e8b846a88bf584b645ca` | `018347746a56a34d07fb15ee7f08e7de3f11c22cba2eb2776cd68c50698ede24` |

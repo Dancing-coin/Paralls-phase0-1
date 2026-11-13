@@ -1,3 +1,16 @@
+cognitive_capability_layer:
+  hard_limits:
+    max_context_items: 6
+    max_active_hypotheses: 2
+    max_reasoning_hops: 1
+    max_candidate_intents: 3
+    max_concurrent_goals: 2
+    planning_horizon: immediate
+    confidence_ceiling_without_evidence: 0.55
+  compute_defaults:
+    preferred_effort: balanced
+    maximum_effort: deep
+
 identity_core:
   character_id: char_b
   canonical_name: Qiao Ren

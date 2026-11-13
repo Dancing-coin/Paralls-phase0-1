@@ -1,3 +1,16 @@
+cognitive_capability_layer:
+  hard_limits:
+    max_context_items: 8
+    max_active_hypotheses: 3
+    max_reasoning_hops: 2
+    max_candidate_intents: 3
+    max_concurrent_goals: 2
+    planning_horizon: short
+    confidence_ceiling_without_evidence: 0.68
+  compute_defaults:
+    preferred_effort: balanced
+    maximum_effort: deep
+
 identity_core:
   character_id: char_a
   canonical_name: Lin Yue
