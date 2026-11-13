@@ -8,6 +8,7 @@ sys.path.insert(0, str(ROOT / 'backend'))
 from app.character_agent.models.mind_frame import CharacterMindFrame, MentalFactorProjectionCard, MindFrameLayer
 from app.character_agent.planning.l3_planner import CandidateCompiler
 from app.character_agent.gateway.model_gateway import CharacterModelGateway
+from app.character_agent.gateway.memory_recall import CharacterMemoryRecallPolicy
 from app.character_agent.gateway.laya_provider import LayaSystemOneProvider
 from app.character_agent.profile.models import CharacterProfile
 from app.character_agent.profile.personality_projection import PersonalityProjectionResolver
@@ -171,6 +172,7 @@ def prepare(repo:Path,fixture:Path,*,policy=None,corpus=None,splits=None):
             frame = _frame(actor, scenario, 1000 + offset, projection)
             request = CharacterModelGateway().prepare_run_request(
                 task_kind='l3_planning', route_override='laya',
+                prepared_recall=CharacterMemoryRecallPolicy().select({}, context={'effective_profile': projection['effective_profile']}),
                 context={
                     'actor_id': actor,
                     'control_mode': 'agent_full_auto',
