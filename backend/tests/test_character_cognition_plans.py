@@ -159,7 +159,7 @@ def test_cognition_policy_clamps_effort_budgets_and_preserves_revision_pins():
         },
         "compute_defaults": {
             "preferred_effort": "fast",
-            "maximum_effort": "medium",
+            "maximum_effort": "balanced",
             "l2_max_tokens": 9999,
             "l3_max_tokens": 9999,
             "dialogue_max_tokens": 9999,

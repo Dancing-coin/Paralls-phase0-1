@@ -128,19 +128,23 @@ class CognitionPolicy(BaseModel):
         if score >= .66:
             reasons.append("high_complexity")
         preferred = str(compute.get("preferred_effort", "balanced"))
-        maximum = str(compute.get("maximum_effort", "deep"))
+        maximum = str(compute["maximum_effort"]) if "maximum_effort" in compute else None
+        tiers = {"fast": "low", "balanced": "medium", "deep": "high"}
+        for field, value in (("preferred_effort", preferred), ("maximum_effort", maximum)):
+            if value is not None and value not in tiers:
+                raise ValueError(f"cognition_effort_invalid:{field}={value}")
         levels = {"low": 0, "medium": 1, "high": 2, "deep": 3}
-        requested = requested_effort or preferred
+        requested = requested_effort or tiers[preferred]
         if requested not in levels:
             requested = "medium"
             reasons.append("unknown_requested_effort")
-        max_level = levels.get(maximum, 3)
+        max_level = levels[tiers[maximum]] if maximum is not None else 3
         actual = min(levels[requested], max_level)
         minimum = {"fast": 0, "balanced": 1, "deep": 2}[tier]
         # A high-complexity event may request deep work, but the authored
         # maximum still wins. Keep the tier as a diagnostic of demand while
         # recording the clamped provider effort.
-        if maximum in levels and levels[maximum] < minimum:
+        if maximum is not None and max_level < minimum:
             reasons.append("tier_effort_clamped_by_profile")
         actual = min(max(actual, minimum), max_level)
         effort: Effort = ("low", "medium", "high", "deep")[actual]

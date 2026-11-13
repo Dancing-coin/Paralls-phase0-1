@@ -13,21 +13,19 @@ def resolve(compute=None, *, requested_effort=None, requested_tier="fast"):
                                    requested_effort=requested_effort)
 
 
-# R6-2 后翻转：这些断言钉住当前过渡行为。
-def test_current_behavior_missing_layer_uses_invalid_default_without_missing_marker():
+def test_missing_layer_uses_valid_default_without_missing_marker():
     policy = resolve()
     assert policy.provider_thinking_effort == "medium"
-    assert "unknown_requested_effort" in policy.reasons
+    assert "unknown_requested_effort" not in policy.reasons
     assert not any("missing" in reason for reason in policy.reasons)
 
 
-@pytest.mark.parametrize("maximum", ["balanced", "fast"])
-def test_current_behavior_tier_maximum_is_ignored(maximum):
-    assert resolve({"maximum_effort": maximum}, requested_effort="deep").provider_thinking_effort == "deep"
-    assert resolve({"maximum_effort": "medium"}, requested_effort="deep").provider_thinking_effort == "medium"
+@pytest.mark.parametrize(("maximum", "effort"), [("balanced", "medium"), ("fast", "low"), ("deep", "high")])
+def test_tier_maximum_clamps_effort(maximum, effort):
+    assert resolve({"maximum_effort": maximum}, requested_effort="deep").provider_thinking_effort == effort
 
 
-def test_current_behavior_real_turn_reports_unknown_default():
+def test_real_turn_uses_valid_default():
     runtime = CharacterAgentRuntime()
     original = runtime._freeze_turn_cognition_contract
     policies = []
@@ -39,5 +37,17 @@ def test_current_behavior_real_turn_reports_unknown_default():
     runtime.ingest_character_perceived_event(CharacterPerceivedEvent(actor_id="char_a", percept_channel="visual",
         producer_ts=10, room_id="room_demo", scene_id="scene_demo", zone_id="zone_focus",
         target_object_id="obj_letter", perceived_summary="letter visible", source_candidate_event_id="p1:turn"))
-    assert "unknown_requested_effort" in policies[0]["reasons"]
+    assert "unknown_requested_effort" not in policies[0]["reasons"]
     runtime.close()
+
+
+@pytest.mark.parametrize("field", ["preferred_effort", "maximum_effort"])
+def test_invalid_profile_effort_rejected(field):
+    with pytest.raises(ValueError, match=f"cognition_effort_invalid:{field}=medium"):
+        resolve({field: "medium"})
+
+
+def test_explicit_unknown_request_still_falls_back():
+    policy = resolve(requested_effort="unknown")
+    assert policy.provider_thinking_effort == "medium"
+    assert "unknown_requested_effort" in policy.reasons
