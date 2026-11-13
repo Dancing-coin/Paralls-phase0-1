@@ -78,7 +78,7 @@ from app.character_agent.reasoning.l1_perception import CharacterAgentL1Service
 from app.character_agent.reasoning.active_perception import ActivePerceptionPlanner, ActivePerceptionRequest, ActivePerceptionResult
 from app.character_agent.reasoning.actor_scene_knowledge import ActorSceneKnowledgeEntry
 from app.character_agent.reasoning.l2_reasoner import CharacterAgentL2Service
-from app.character_agent.planning.l3_planner import CharacterAgentL3Service
+from app.character_agent.planning.l3_planner import CharacterAgentL3Service, require_cognitive_capability_layer
 from app.character_agent.gateway.memory_recall import MissingRequiredMemoryEvidence
 from app.character_agent.execution.l4_adapter import CharacterAgentL4Adapter
 from app.character_agent.execution.l4_executor import CharacterAgentL4Executor
@@ -733,7 +733,7 @@ class CharacterAgentRuntime:
                 },
             )
             return []
-        cognition_contract = self._freeze_turn_cognition_contract(event.actor_id, snapshot, turn)
+        cognition_contract = {}
         interpretation = yield from self._interpret_with_continuity_floor(
             actor_id=event.actor_id,
             producer_ts=event.producer_ts,
@@ -741,7 +741,7 @@ class CharacterAgentRuntime:
             control_mode=self.get_control_mode(event.actor_id),
             source_stage="character_perceived_event",
             frozen_context=cognition_contract,
-            run_model=lambda memory_override=None: self._l2.prepare_perceived_event(
+            run_model=lambda memory_override=None: (cognition_contract.update(self._freeze_turn_cognition_contract(event.actor_id, snapshot, turn)) or self._l2.prepare_perceived_event(
                 snapshot,
                 event,
                 memory_bundle=memory_override if memory_override is not None else memory_record_bundle,
@@ -757,7 +757,7 @@ class CharacterAgentRuntime:
                 turn_context=turn,
                 capability_envelope=cognition_contract["capability_envelope"],
                 cognition_policy=cognition_contract["cognition_policy"],
-            ),
+            )),
         )
         turn = self._turn_coordinator.append_stage(
             context=turn,
@@ -1145,7 +1145,7 @@ class CharacterAgentRuntime:
                 },
             )
             return []
-        cognition_contract = self._freeze_turn_cognition_contract(event.actor_id, snapshot, turn)
+        cognition_contract = {}
         interpretation = yield from self._interpret_with_continuity_floor(
             actor_id=event.actor_id,
             producer_ts=event.producer_ts,
@@ -1153,7 +1153,7 @@ class CharacterAgentRuntime:
             control_mode=self.get_control_mode(event.actor_id),
             source_stage="self_body_perceived_event",
             frozen_context=cognition_contract,
-            run_model=lambda memory_override=None: self._l2.prepare_self_body_event(
+            run_model=lambda memory_override=None: (cognition_contract.update(self._freeze_turn_cognition_contract(event.actor_id, snapshot, turn)) or self._l2.prepare_self_body_event(
                 snapshot,
                 event,
                 memory_bundle=memory_override if memory_override is not None else memory_record_bundle,
@@ -1167,7 +1167,7 @@ class CharacterAgentRuntime:
                 turn_context=turn,
                 capability_envelope=cognition_contract["capability_envelope"],
                 cognition_policy=cognition_contract["cognition_policy"],
-            ),
+            )),
         )
         turn = self._turn_coordinator.append_stage(
             context=turn,
@@ -1410,6 +1410,7 @@ class CharacterAgentRuntime:
         from app.character_agent.cognition.cognition_policy import CognitionPolicy
         if effective_profile is None:
             effective_profile = self._effective_profile_payload(actor_id)
+        require_cognitive_capability_layer(actor_id, effective_profile)
         learning = self._learning_snapshot(actor_id)
         skill_states = self._skill_service.initial_skill_states(actor_id=actor_id, profile=effective_profile)
         if learning is not None:
@@ -1656,7 +1657,7 @@ class CharacterAgentRuntime:
         )
         if "execution" in turn.stage_refs:
             return []
-        cognition_contract = self._freeze_turn_cognition_contract(actor_id, snapshot, turn)
+        cognition_contract = {}
         interpretation = yield from self._interpret_with_continuity_floor(
             actor_id=actor_id,
             producer_ts=producer_ts,
@@ -1664,13 +1665,13 @@ class CharacterAgentRuntime:
             control_mode=self.get_control_mode(actor_id),
             source_stage="siming_output_event",
             frozen_context=cognition_contract,
-            run_model=lambda memory_override=None: self._prepare_siming_l2_request(snapshot, normalized_payload,
+            run_model=lambda memory_override=None: (cognition_contract.update(self._freeze_turn_cognition_contract(actor_id, snapshot, turn)) or self._prepare_siming_l2_request(snapshot, normalized_payload,
                 dict(memory_bundle=memory_record_bundle, control_mode=self.get_control_mode(actor_id),
                     working_memory_state=working_memory_state, current_goal_state=current_goal_state,
                     goal_state_history=goal_state_history, supervision_state=supervision_state,
                     unresolved_tensions=unresolved_tensions, background_agenda_state=self.get_background_agenda_state(actor_id),
                     turn_context=turn, **{key: value for key, value in cognition_contract.items() if key != "stable_ability_snapshot"}),
-                memory_override=memory_override),
+                memory_override=memory_override)),
         )
         turn = self._turn_coordinator.append_stage(
             context=turn,
@@ -3336,7 +3337,7 @@ class CharacterAgentRuntime:
             policy_revision="policy:character-runtime:v1", snapshot_revision=producer_ts,
             branch_id="branch:main",
         )
-        background_contract = self._freeze_turn_cognition_contract(actor_id, snapshot, background_turn)
+        background_contract = {}
         interpretation = yield from self._interpret_with_continuity_floor(
             actor_id=actor_id,
             producer_ts=producer_ts,
@@ -3344,7 +3345,7 @@ class CharacterAgentRuntime:
             control_mode=self.get_control_mode(actor_id),
             source_stage="background_cognition_tick",
             frozen_context=background_contract,
-            run_model=lambda memory_override=None: self._l2.prepare_background_state(
+            run_model=lambda memory_override=None: (background_contract.update(self._freeze_turn_cognition_contract(actor_id, snapshot, background_turn)) or self._l2.prepare_background_state(
                 snapshot,
                 background_payload,
                 memory_bundle=memory_override if memory_override is not None else memory_record_bundle,
@@ -3359,7 +3360,7 @@ class CharacterAgentRuntime:
                 turn_context=background_turn,
                 capability_envelope=background_contract["capability_envelope"],
                 cognition_policy=background_contract["cognition_policy"],
-            ),
+            )),
         )
         if interpretation.cognition_status == "model":
             self._apply_cognition_update(

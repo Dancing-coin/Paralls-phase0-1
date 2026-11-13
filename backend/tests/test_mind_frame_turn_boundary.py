@@ -28,7 +28,7 @@ def prepare(value, context):
         interpretation=CharacterInterpretation(actor_id="char_a", interpreted_summary="visible scene",
             interpretation_type="state_change", salience_score=.5, ambiguity_level="low",
             risk_level="low", opportunity_level="low"),
-        control_mode="agent_full_auto", snapshot={}, profile={}, memory_bundle={},
+        control_mode="agent_full_auto", snapshot={}, profile={"cognitive_capability_layer": {}}, memory_bundle={},
         frame=value, turn_context=context,
     )
 

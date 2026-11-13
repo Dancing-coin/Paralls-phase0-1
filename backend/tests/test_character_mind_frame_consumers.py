@@ -50,7 +50,7 @@ def test_l3_prepared_request_carries_frozen_mind_frame() -> None:
             actor_id="char_a", interpreted_summary="observe", interpretation_type="state_change",
             salience_score=0.5, ambiguity_level="low", risk_level="low", opportunity_level="low",
         ),
-        control_mode="agent_full_auto", snapshot={}, profile={}, memory_bundle={}, frame=frame, turn_context=_turn(),
+        control_mode="agent_full_auto", snapshot={}, profile={"cognitive_capability_layer": {}}, memory_bundle={}, frame=frame, turn_context=_turn(),
     )
     request = json.loads(prepared.request_json)
     assert request["context"]["frame"]["frame_digest"] == frame.frame_digest

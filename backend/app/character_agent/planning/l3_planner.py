@@ -34,6 +34,11 @@ from app.models.character_agent_runtime import CharacterActiveGoalFrame
 from app.models.character_agent_runtime import CharacterIntentDecision, CharacterInterpretation, CharacterSuggestionPacket
 
 
+def require_cognitive_capability_layer(actor_id: str, profile: dict) -> None:
+    if profile.get("cognitive_capability_layer") is None:
+        raise ValueError(f"cognition_capability_layer_missing:{actor_id}")
+
+
 @dataclass(frozen=True)
 class CandidateCompilation:
     """Auditable complete candidate universe and provider-presented subset.
@@ -541,6 +546,8 @@ class CharacterAgentL3Service:
         dynamic_state: dict[str, object],
         skill_affordance_summary: dict[str, object],
     ) -> tuple[CapabilityEnvelope, CognitionPolicy]:
+        if turn_context is not None:
+            require_cognitive_capability_layer(actor_id, effective_profile or profile)
         stable = skill_affordance_summary.get("stable_ability_snapshot") or skill_affordance_summary.get("stable_snapshot") or {
             "actor_id": actor_id,
             "capability_revision": str(skill_affordance_summary.get("capability_revision", f"capability:{actor_id}:prepared")),

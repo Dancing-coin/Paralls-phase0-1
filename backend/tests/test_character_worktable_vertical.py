@@ -23,7 +23,7 @@ def selected_contract(runtime, owner, sessions, intent, sequence):
         policy_revision="policy:1", snapshot_revision=sequence, branch_id="main")
     planner = CharacterAgentL3Service()
     prepared = planner.prepare_intent_plan(interpretation=interpretation, control_mode="agent_full_auto",
-        snapshot=snapshot.model_dump(mode="json"), turn_context=turn)
+        snapshot=snapshot.model_dump(mode="json"), profile={"cognitive_capability_layer": {}}, turn_context=turn)
     label = f"{intent}:obj_worktable"
     assert label in prepared.candidate_mapping
     output = {"candidate_intents": [label], "selected_intent": label,

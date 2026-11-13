@@ -15,6 +15,7 @@ def profile_data():
 
 
 def test_missing_cognitive_layer_is_optional(profile_data):
+    profile_data.pop("cognitive_capability_layer", None)
     assert CharacterProfile.model_validate(profile_data).cognitive_capability_layer is None
 
 
