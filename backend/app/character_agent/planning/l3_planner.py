@@ -732,7 +732,7 @@ class CharacterAgentL3Service:
             recall = recall.__class__(memory=semantic_recall.memory, metadata=recall_metadata)
         recalled_memory_bundle = self._memory_record_bundle_model(recall.memory)
         verification = self._verification_context(
-            interpretation, normalized_snapshot, recall.memory, normalized_effective_profile,
+            interpretation, normalized_snapshot, normalized_memory_bundle, normalized_effective_profile,
             self._list_entries(unresolved_tensions),
         )
         normalized_goal_state_history = self._goal_state_history_mappings(
