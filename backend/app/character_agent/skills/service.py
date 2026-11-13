@@ -77,6 +77,26 @@ class CharacterSkillService:
 
         return states
 
+    def unresolved_profile_skills(self, *, profile: dict[str, Any]) -> list[str]:
+        capability_layer = profile.get("capability_constraint_layer")
+        if not isinstance(capability_layer, dict):
+            return []
+        skill_ids = capability_layer.get("skills")
+        if not isinstance(skill_ids, list):
+            return []
+
+        unresolved: list[str] = []
+        seen: set[str] = set()
+        for skill_id in skill_ids:
+            name = str(skill_id)
+            try:
+                self._registry.canonical_skill_id(name)
+            except ValueError:
+                if name not in seen:
+                    unresolved.append(name)
+                    seen.add(name)
+        return unresolved
+
     def compile_stable_snapshot(
         self,
         *,
