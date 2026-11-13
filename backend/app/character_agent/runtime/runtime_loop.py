@@ -1406,11 +1406,22 @@ class CharacterAgentRuntime:
 
     def _freeze_turn_cognition_contract(self, actor_id, snapshot, turn, *, effective_profile=None,
                                        revision_pins=None):
+        import logging
+
         from app.character_agent.cognition.capability_envelope import CapabilityEnvelope
         from app.character_agent.cognition.cognition_policy import CognitionPolicy
+
+        logger = logging.getLogger(__name__)
         if effective_profile is None:
             effective_profile = self._effective_profile_payload(actor_id)
         require_cognitive_capability_layer(actor_id, effective_profile)
+        unresolved_profile_skills = self._skill_service.unresolved_profile_skills(profile=effective_profile)
+        if unresolved_profile_skills:
+            logger.warning(
+                "unresolved authored profile skills actor_id=%s skills=%s",
+                actor_id,
+                unresolved_profile_skills,
+            )
         learning = self._learning_snapshot(actor_id)
         skill_states = self._skill_service.initial_skill_states(actor_id=actor_id, profile=effective_profile)
         if learning is not None:
@@ -1430,6 +1441,14 @@ class CharacterAgentRuntime:
             source_refs=tuple(stable.source_refs),
             revision_pins=revision_pins,
         )
+        if unresolved_profile_skills:
+            envelope_payload = envelope.model_dump(mode="python")
+            envelope_payload["degradation_reasons"] = tuple(dict.fromkeys((
+                *envelope.degradation_reasons,
+                *(f"profile_skill_unresolved:{name}" for name in unresolved_profile_skills),
+            )))
+            envelope_payload["envelope_digest"] = ""
+            envelope = CapabilityEnvelope.model_validate(envelope_payload)
         policy = CognitionPolicy.resolve(
             envelope=envelope, profile=effective_profile,
             event_complexity={'ambiguity': 1.0 - snapshot.certainty_score} if snapshot is not None else {},
