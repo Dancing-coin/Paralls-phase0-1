@@ -100,7 +100,7 @@ class FloodPopulationFixture:
         self.store = DurableGameplayEventStore(self.storage_root / "world.sqlite3", event_schema_registry=self.schemas)
         self.character_runtime = CharacterAgentRuntime(storage_root=self.storage_root / "character")
         self.activation_authority = ProfileActivationAuthority(registry=self.registry, store=self.store)
-        self.character_runtime.set_activation_authority(self.activation_authority)
+        self.character_runtime.set_activation_authority(self.activation_authority, world_ref=self.mode.world_ref)
         self.world = WorldContinuityRuntime(store=self.store, mode=self.mode, roster=self.roster)
         self.bus = InMemoryAuthorityEventBus()
         merger = ContinuityMergeAuthority(store=self.store, registry=self.registry, mode=self.mode)

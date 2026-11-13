@@ -738,7 +738,7 @@ class SimingLedPopulationFixture:
             context_builder=ScheduleGatedSupplyOwnerExecutor.context_from_intent_payload,
         )
         character_runtime = CharacterAgentRuntime(
-            activation_authority=activation_authority
+            activation_authority=activation_authority, activation_world_ref=bakery.mode.world_ref
         )
         continuity_port = _CharacterRuntimeContinuityPort(character_runtime)
         capability = _RecordingPopulationSimulationCapability(
@@ -1290,7 +1290,7 @@ class ThreeActorCohortContinuityFixture:
             registry=bakery.registry, store=bakery.store
         )
         character_runtime = CharacterAgentRuntime(
-            activation_authority=activation_authority
+            activation_authority=activation_authority, activation_world_ref=bakery.mode.world_ref
         )
         continuity_port = _CharacterRuntimeContinuityPort(character_runtime)
         owner = _CohortOwnerExecutor(

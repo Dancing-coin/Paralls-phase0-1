@@ -43,3 +43,10 @@ def test_worlds_are_isolated_and_live_handle_prevents_world_change():
     with pytest.raises(RuntimeError, match="activation cleanup is pending"):
         runtime.set_activation_authority(authority, world_ref="world:default")
     assert runtime.finish_actor_activation(handle, reason="completed").committed
+
+
+def test_main_runtime_uses_population_world():
+    from app import main
+
+    main.reset_runtime_state()
+    assert main.character_agent_runtime._activation_world_ref == main._bakery_population_mode().world_ref

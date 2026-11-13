@@ -1914,7 +1914,7 @@ def _reset_runtime_state(*, restore_gameplay: bool = False) -> None:
         store=gameplay_event_store,
         grants=tuple(settings.population_activation_grants),
     )
-    character_agent_runtime.set_activation_authority(population_activation_authority)
+    character_agent_runtime.set_activation_authority(population_activation_authority, world_ref=_bakery_population_mode().world_ref)
     population_presence_authority = PopulationPresenceAuthority(
         store=gameplay_event_store,
         activation_sources=ActivationSourceReader(
@@ -4600,7 +4600,7 @@ def _player_activation_decision(
                 ProfileActivationAuthority(
                     registry=character_agent_runtime._profile_registry,
                     store=store,
-                )
+                ), world_ref=_bakery_population_mode().world_ref
             )
     supported_actor = character_agent_runtime.supports_actor(target_actor_id)
     projection = (
