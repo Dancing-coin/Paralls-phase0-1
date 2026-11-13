@@ -293,6 +293,8 @@ def test_websocket_environment_visual_fact_emits_runtime_delta_without_candidate
 
 
 def test_handle_envelope_raw_visual_fact_matches_legacy_visual_fact_runtime_messages() -> None:
+    import re
+
     event = VisualFactEvent(
         actor_id="char_c",
         room_id="room_demo",
@@ -326,6 +328,36 @@ def test_handle_envelope_raw_visual_fact_matches_legacy_visual_fact_runtime_mess
     assert raw_messages[0]["payload"]["accepted"] is True
     assert legacy_messages[0]["payload"]["route"] == "authority_visual_fact"
     assert raw_messages[0]["payload"]["route"] == "authority_visual_fact"
+    # Each new runtime has random event IDs, so its digests cannot be compared across runtimes.
+    def normalize_runtime_digests(value: object) -> dict[str, int]:
+        counts = {"candidate_digest": 0, "frame_digest": 0}
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if key == "candidate_digest":
+                    assert isinstance(item, str)
+                    assert re.fullmatch(r"sha256:[0-9a-f]{64}", item)
+                    value[key] = "<runtime-digest>"
+                    counts[key] += 1
+                elif key == "frame_digest":
+                    assert isinstance(item, str)
+                    assert re.fullmatch(r"[0-9a-f]{64}", item)
+                    value[key] = "<runtime-digest>"
+                    counts[key] += 1
+                else:
+                    nested_counts = normalize_runtime_digests(item)
+                    for nested_key, nested_count in nested_counts.items():
+                        counts[nested_key] += nested_count
+        elif isinstance(value, list):
+            for item in value:
+                nested_counts = normalize_runtime_digests(item)
+                for nested_key, nested_count in nested_counts.items():
+                    counts[nested_key] += nested_count
+        return counts
+
+    for messages in (legacy_messages, raw_messages):
+        counts = normalize_runtime_digests(messages)
+        assert counts["candidate_digest"] >= 2
+        assert counts["frame_digest"] >= 2
     assert legacy_messages[1:] == raw_messages[1:]
 
 
