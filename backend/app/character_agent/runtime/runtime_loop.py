@@ -156,6 +156,7 @@ class CharacterAgentRuntime:
         memory_store: CharacterMemoryStorePort | None = None,
         continuity_store: CharacterGraphContinuityStore | None = None,
         activation_authority: ProfileActivationAuthority | None = None,
+        activation_world_ref: str | None = None,
         behavior_turn_recorder: BehaviorTurnRecorder | None = None,
         behavior_turn_scope_resolver: Callable[[str], HeavenlyGraphScope] | None = None,
         memory_correction_authorizer: Callable[[str, MemoryCorrectionRequest], bool] | None = None,
@@ -191,7 +192,9 @@ class CharacterAgentRuntime:
         self._memory_known_time_provider = memory_known_time_provider
         self._supported_actor_ids = set(self._profile_registry.actor_ids())
         self._continuity_actor_ids = set(continuity_actor_ids or ())
-        self._activation_world_ref = "world:default"
+        if activation_world_ref is not None and not activation_world_ref.startswith("world:"):
+            raise ValueError("activation_world_ref_invalid")
+        self._activation_world_ref = activation_world_ref if activation_world_ref is not None else "world:default"
         self._activation_authority = activation_authority
         self._activation_generation = uuid4().hex
         self._activation_handles: dict[str, ActivationHandle] = {}
@@ -2061,10 +2064,16 @@ class CharacterAgentRuntime:
     def set_target_catalog_resolver(self, resolver: Callable[[CharacterPrivateWorldSnapshot], list[dict[str, object]]]) -> None:
         self._l1._target_catalog_resolver = resolver
 
-    def set_activation_authority(self, authority: ProfileActivationAuthority) -> None:
+    def set_activation_authority(self, authority: ProfileActivationAuthority, *, world_ref: str | None = None) -> None:
+        if world_ref is not None and not world_ref.startswith("world:"):
+            raise ValueError("activation_world_ref_invalid")
+        new_world_ref = world_ref if world_ref is not None else "world:default"
         if self._activation_handles and authority is not self._activation_authority:
             raise RuntimeError("cannot replace authority while activation cleanup is pending")
+        if self._activation_handles and new_world_ref != self._activation_world_ref:
+            raise RuntimeError("cannot replace world while activation cleanup is pending")
         self._activation_authority = authority
+        self._activation_world_ref = new_world_ref
 
     def record_character_perceived_event_without_cognition(self, event: CharacterPerceivedEvent) -> None:
         if not self.supports_actor(event.actor_id):
