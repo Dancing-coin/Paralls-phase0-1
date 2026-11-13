@@ -22,12 +22,12 @@ def test_unresolved_profile_skills_preserves_unknown_order_and_deduplicates() ->
     result = service.unresolved_profile_skills(
         profile={
             "capability_constraint_layer": {
-                "skills": ["observation", "custom skill", "improvisation", "custom skill"]
+                "skills": ["observation", "custom skill", "another custom skill", "custom skill"]
             }
         }
     )
 
-    assert result == ["custom skill", "improvisation"]
+    assert result == ["custom skill", "another custom skill"]
 
 
 def test_unresolved_profile_skills_ignores_missing_or_non_list_skill_data() -> None:
