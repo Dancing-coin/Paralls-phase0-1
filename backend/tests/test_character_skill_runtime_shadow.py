@@ -107,7 +107,7 @@ def test_runtime_shadow_frame_projects_compressed_skill_affordance_summary() -> 
     assert payload["available_action_families"]["observation"]["examples"] == ["survey_scene"]
     assert payload["available_action_families"]["observation"]["level"] == "basic"
     assert payload["available_action_families"]["social"]["examples"] == [
-        "defuse_social_tension"
+        "defuse_social_tension", "probe_social_dynamics", "improvise_response", "redirect_attention"
     ]
     assert payload["available_action_families"]["procedure"]["examples"] == [
         "follow_room_protocol",

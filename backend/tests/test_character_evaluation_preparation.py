@@ -170,12 +170,13 @@ def test_development_inventory_exposes_registered_actions_and_explicit_owner_gat
     assert {item["action_id"] for item in inventory} == {
         "survey_scene", "defuse_social_tension", "follow_room_protocol",
         "assess_visible_threat", "enforce_access_boundary", "secure_perimeter",
+        "probe_social_dynamics", "improvise_response", "redirect_attention",
     }
     assert all(item["source"] == "backend/app/character_agent/skills/catalog.py" for item in inventory)
     assert all(item["owner_route"] == "" for item in inventory)
     assert all(item["execution_contract"] == "unverified_owner_admission" for item in inventory)
     assert all(item["formal_quality_eligible"] is False for item in inventory)
-    assert len(inventory) == 6 * len(scenario["visible_targets"])
+    assert len(inventory) == 9 * len(scenario["visible_targets"])
     actor_rows = [item for item in inventory if item["target_refs"]["target"] == scenario["contact"]]
     assert all(item["target_type"] == "actor" for item in actor_rows)
     assert next(item for item in actor_rows if item["action_id"] == "defuse_social_tension")["target_type_compatible"] is True
