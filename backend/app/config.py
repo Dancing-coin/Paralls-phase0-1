@@ -74,6 +74,7 @@ class Settings(BaseModel):
     tts_provider_api_key: str | None = Field(default=None, repr=False, exclude=True)
     tts_provider_model: str | None = None
     tts_provider_timeout_seconds: float = Field(default=15.0, gt=0)
+    tts_aigc_watermark: bool = False
     tts_default_voice: str = "default"
     tts_voice_map: dict[str, str] = Field(default_factory=dict)
     tts_voice_profiles_enabled: bool = False
@@ -307,6 +308,7 @@ settings = Settings(
     tts_provider_api_key=_env_optional("TTS_PROVIDER_API_KEY"),
     tts_provider_model=_env_optional("TTS_PROVIDER_MODEL"),
     tts_provider_timeout_seconds=float(_env_value("TTS_PROVIDER_TIMEOUT_SECONDS", "15") or "15"),
+    tts_aigc_watermark=_env_bool("TTS_AIGC_WATERMARK", False),
     tts_default_voice=_env_value("TTS_DEFAULT_VOICE", "default") or "default",
     tts_voice_map=_env_tts_voice_map(),
     tts_voice_profiles_enabled=_env_bool("TTS_VOICE_PROFILES_ENABLED", False),

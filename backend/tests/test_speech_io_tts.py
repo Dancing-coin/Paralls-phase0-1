@@ -95,3 +95,27 @@ def test_minimax_rejects_bad_responses(monkeypatch, body):
     monkeypatch.setattr(tts, "urlopen", lambda *a, **kw: FakeResponse(body))
     with pytest.raises(tts.TTSProviderError):
         tts.MiniMaxHttpTTSProvider(config(tts_provider_model="model")).synthesize(content="hello", voice_id="voice")
+
+
+def test_watermark_and_sample_rate_requirements(monkeypatch):
+    with pytest.raises(tts.TTSProviderError):
+        tts.DeepSeekHttpTTSProvider(config(tts_aigc_watermark=True))
+    with pytest.raises(tts.TTSProviderError):
+        tts.MiniMaxHttpTTSProvider(config(tts_provider_model="m", tts_output_sample_rate_hz=48000))
+    seen = []
+    def send(request, timeout):
+        seen.append(json.loads(request.data))
+        return FakeResponse(json.dumps({"data": {"audio": wav_bytes().hex()}, "base_resp": {"status_code": 0}}).encode())
+    monkeypatch.setattr(tts, "urlopen", send)
+    provider = tts.MiniMaxHttpTTSProvider(config(tts_provider_model="m", tts_aigc_watermark=True))
+    provider.synthesize(content="hello", voice_id="voice")
+    assert seen[0]["aigc_watermark"] is True
+    with pytest.raises(tts.TTSProviderError):
+        provider.synthesize(content="hello", voice_id="default")
+
+
+@pytest.mark.parametrize("status,code", [(1004,"provider_authentication_failed"), (1039,"provider_rate_limited"), (1042,"provider_invalid_characters"), (2013,"provider_invalid_parameters")])
+def test_minimax_status_codes(monkeypatch, status, code):
+    monkeypatch.setattr(tts, "urlopen", lambda *a, **k: FakeResponse(json.dumps({"base_resp": {"status_code": status, "status_msg": "bad"}}).encode()))
+    with pytest.raises(tts.TTSProviderError, match=code):
+        tts.MiniMaxHttpTTSProvider(config(tts_provider_model="m")).synthesize(content="hello", voice_id="voice")
