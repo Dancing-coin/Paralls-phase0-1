@@ -76,6 +76,6 @@ def test_asr_disabled_and_provider_limits():
 
 
 def test_minimax_duration_seconds_rounds_to_milliseconds(monkeypatch):
-    monkeypatch.setattr(asr, "urlopen", lambda *a, **kw: FakeResponse({"text": "hello", "duration": 26.3254}))
+    monkeypatch.setattr(asr, "urlopen", lambda *a, **kw: FakeResponse({"text": "hello", "duration": 1.0005}))
     result = asr.ASRService(config("minimax_http")).transcribe(audio=audio(), audio_format="wav", sample_rate_hz=16000, language_hint=None)
-    assert result.duration_ms == 26325
+    assert result.duration_ms == 1001

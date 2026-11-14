@@ -4,6 +4,7 @@ import json
 import time
 import wave
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from http.client import IncompleteRead
 from typing import Protocol
 from urllib.error import HTTPError, URLError
@@ -74,10 +75,14 @@ class _HttpASRProvider:
             supplied_duration = payload["duration_ms" if self.provider_name == "deepseek_http" else "duration"]
             if isinstance(supplied_duration, bool) or not isinstance(supplied_duration, (int, float)) or supplied_duration < 0:
                 raise ASRProviderError("provider_response_invalid")
-            duration_ms = round(supplied_duration if self.provider_name == "deepseek_http" else supplied_duration * 1000)
+            duration = Decimal(str(supplied_duration))
+            if not duration.is_finite():
+                raise ASRProviderError("provider_response_invalid")
+            duration_ms = int((duration if self.provider_name == "deepseek_http" else duration * 1000)
+                              .quantize(Decimal("1"), rounding=ROUND_HALF_UP))
         except HTTPError as exc:
             raise ASRProviderError(f"provider_http_{exc.code}") from exc
-        except (URLError, TimeoutError, OSError, IncompleteRead, ValueError, KeyError, TypeError) as exc:
+        except (URLError, TimeoutError, OSError, IncompleteRead, ValueError, KeyError, TypeError, InvalidOperation) as exc:
             raise ASRProviderError("provider_request_failed") from exc
         return ASRResult(text=text, provider=self.provider_name, duration_ms=duration_ms, request_id=request_id,
                          language=None, model=self._config.asr_provider_model if self.provider_name == "minimax_http" else None,
