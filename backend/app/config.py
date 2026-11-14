@@ -69,7 +69,7 @@ class Settings(BaseModel):
         return value
 
     dialogue_mode: str = "stub"
-    tts_mode: Literal["stub", "openai_compatible", "dashscope_http"] = "stub"
+    tts_mode: Literal["stub", "openai_compatible", "dashscope_http", "deepseek_http", "minimax_http"] = "stub"
     tts_provider_endpoint: str | None = None
     tts_provider_api_key: str | None = Field(default=None, repr=False, exclude=True)
     tts_provider_model: str | None = None

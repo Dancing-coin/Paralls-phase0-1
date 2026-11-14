@@ -1,8 +1,11 @@
 import base64
+import io
 import json
 import os
 import struct
+import wave
 from dataclasses import dataclass
+from http.client import IncompleteRead
 from typing import Protocol
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
@@ -178,6 +181,89 @@ class DashScopeHttpTTSProvider:
         return audio_url
 
 
+class DeepSeekHttpTTSProvider:
+    provider_name = "deepseek_http"
+
+    def __init__(self, configuration: Settings) -> None:
+        if not configuration.tts_provider_endpoint or not configuration.tts_provider_api_key:
+            raise TTSProviderError("deepseek_http TTS requires endpoint and API key")
+        if configuration.tts_output_sample_rate_hz != 24000:
+            raise TTSProviderError("deepseek_http TTS requires 24000 Hz")
+        self._endpoint = configuration.tts_provider_endpoint
+        self._api_key = configuration.tts_provider_api_key
+        self._timeout_seconds = configuration.tts_provider_timeout_seconds
+        self.capabilities = TTSProviderCapabilities(
+            provider_name=self.provider_name, supported_models=frozenset(),
+            supported_catalog_contracts=frozenset({"tts_voice_catalog.v1"}),
+            catalog_revision_policy="configuration_pinned", supports_presentation_instruction=False,
+        )
+
+    def synthesize(self, *, content: str, voice_id: str, presentation_instruction: str | None = None) -> bytes:
+        if presentation_instruction is not None or voice_id not in {"stella", "tide"}:
+            raise TTSProviderError("invalid deepseek voice or presentation instruction")
+        billed = sum(2 if "\u3400" <= ch <= "\u9fff" or "\U00020000" <= ch <= "\U000323af" else 1 for ch in content)
+        body = json.dumps({"text": content, "voice_id": voice_id, "format": "pcm"}, ensure_ascii=False).encode("utf-8")
+        if not content.strip() or billed > 10000 or len(body) > 65536:
+            raise TTSProviderError("invalid deepseek TTS text")
+        request = Request(self._endpoint, data=body, headers={"Authorization": f"Bearer {self._api_key}", "Content-Type": "application/json"}, method="POST")
+        try:
+            with urlopen(request, timeout=self._timeout_seconds) as response:
+                pcm = response.read()
+        except HTTPError as exc:
+            if exc.code == 400 and b"Content Exists Risk" in exc.read():
+                raise TTSProviderError("provider_content_rejected") from exc
+            raise TTSProviderError(f"provider_http_{exc.code}") from exc
+        except (URLError, TimeoutError, ValueError, IncompleteRead, OSError) as exc:
+            raise TTSProviderError("provider_request_failed") from exc
+        if not pcm or len(pcm) % 2:
+            raise TTSProviderError("provider_invalid_audio")
+        output = io.BytesIO()
+        with wave.open(output, "wb") as wav:
+            wav.setnchannels(1)
+            wav.setsampwidth(2)
+            wav.setframerate(24000)
+            wav.writeframes(pcm)
+        return output.getvalue()
+
+
+class MiniMaxHttpTTSProvider:
+    provider_name = "minimax_http"
+
+    def __init__(self, configuration: Settings) -> None:
+        if not configuration.tts_provider_endpoint or not configuration.tts_provider_api_key or not configuration.tts_provider_model:
+            raise TTSProviderError("minimax_http TTS requires endpoint, API key, and model")
+        self._endpoint = configuration.tts_provider_endpoint
+        self._api_key = configuration.tts_provider_api_key
+        self._model = configuration.tts_provider_model
+        self._sample_rate_hz = configuration.tts_output_sample_rate_hz
+        self._timeout_seconds = configuration.tts_provider_timeout_seconds
+        self.capabilities = TTSProviderCapabilities(
+            provider_name=self.provider_name, supported_models=frozenset({self._model}),
+            supported_catalog_contracts=frozenset({"tts_voice_catalog.v1"}),
+            catalog_revision_policy="configuration_pinned", supports_presentation_instruction=False,
+        )
+
+    def synthesize(self, *, content: str, voice_id: str, presentation_instruction: str | None = None) -> bytes:
+        if not content.strip() or len(content) >= 10000 or not voice_id or presentation_instruction is not None:
+            raise TTSProviderError("invalid minimax TTS input")
+        body = json.dumps({"model": self._model, "text": content, "stream": False, "output_format": "hex",
+                           "voice_setting": {"voice_id": voice_id},
+                           "audio_setting": {"format": "wav", "sample_rate": self._sample_rate_hz, "channel": 1}}).encode()
+        request = Request(self._endpoint, data=body, headers={"Authorization": f"Bearer {self._api_key}", "Content-Type": "application/json"}, method="POST")
+        try:
+            with urlopen(request, timeout=self._timeout_seconds) as response:
+                payload = json.loads(response.read())
+            if payload["base_resp"]["status_code"] != 0:
+                raise TTSProviderError("provider_response_failed")
+            audio = bytes.fromhex(payload["data"]["audio"])
+            _inspect_pcm_wav(audio, expected_sample_rate_hz=self._sample_rate_hz)
+            return audio
+        except HTTPError as exc:
+            raise TTSProviderError(f"provider_http_{exc.code}") from exc
+        except (URLError, TimeoutError, ValueError, KeyError, TypeError, IncompleteRead, OSError) as exc:
+            raise TTSProviderError("provider_response_invalid_or_failed") from exc
+
+
 class TTSService:
     def __init__(self, *, configuration: Settings | None = None, provider: TTSProvider | None = None) -> None:
         self._configuration = configuration or settings
@@ -283,6 +369,10 @@ class TTSService:
         return self._configuration.tts_voice_map.get(actor_id, self._configuration.tts_default_voice)
 
     def _build_provider(self) -> TTSProvider:
+        if self._configuration.tts_mode == "deepseek_http":
+            return DeepSeekHttpTTSProvider(self._configuration)
+        if self._configuration.tts_mode == "minimax_http":
+            return MiniMaxHttpTTSProvider(self._configuration)
         if self._configuration.tts_mode == "openai_compatible":
             return OpenAICompatibleTTSProvider(self._configuration)
         if self._configuration.tts_mode == "dashscope_http":
