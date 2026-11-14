@@ -46,6 +46,7 @@ def test_asr_provider_transcribes_using_fake_http(monkeypatch, mode, response):
     monkeypatch.setattr(asr, "urlopen", send)
     result = asr.ASRService(config(mode)).transcribe(audio=audio(), audio_format="wav", sample_rate_hz=16000, language_hint="zh-CN")
     assert result.text == "hello" and result.request_id == "r" and result.language is None
+    assert result.duration_ms == 10
     assert result.language_hint_applied is (mode == "minimax_http")
     assert requests[0].get_header("Language") == ("zh-CN" if mode == "minimax_http" else None)
     assert b'name="file"' in requests[0].data
@@ -72,3 +73,9 @@ def test_asr_disabled_and_provider_limits():
         asr.ASRService(Settings()).transcribe(audio=audio(), audio_format="wav", sample_rate_hz=16000, language_hint=None)
     with pytest.raises(asr.ASRProviderError):
         asr.ASRService(config(asr_max_audio_seconds=121))
+
+
+def test_minimax_duration_seconds_rounds_to_milliseconds(monkeypatch):
+    monkeypatch.setattr(asr, "urlopen", lambda *a, **kw: FakeResponse({"text": "hello", "duration": 26.3254}))
+    result = asr.ASRService(config("minimax_http")).transcribe(audio=audio(), audio_format="wav", sample_rate_hz=16000, language_hint=None)
+    assert result.duration_ms == 26325

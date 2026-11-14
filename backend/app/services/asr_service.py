@@ -2,7 +2,6 @@
 import io
 import json
 import time
-import uuid
 import wave
 from dataclasses import dataclass
 from http.client import IncompleteRead
@@ -11,6 +10,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from app.config import Settings
+from app.services.multipart_form import encode_multipart
 
 
 class ASRProviderError(RuntimeError):
@@ -51,20 +51,16 @@ class _HttpASRProvider:
     def transcribe(self, *, audio: bytes, audio_format: str, sample_rate_hz: int,
                    language_hint: str | None) -> ASRResult:
         duration_ms = validate_audio(audio, audio_format, sample_rate_hz, self._config)
-        boundary = "speech-" + uuid.uuid4().hex
-        chunks = []
+        fields = {}
         if self.provider_name == "minimax_http":
-            chunks.append((f'--{boundary}\r\nContent-Disposition: form-data; name="model"\r\n\r\n'
-                           f'{self._config.asr_provider_model}\r\n').encode())
-        chunks.append((f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="audio.wav"\r\n'
-                       'Content-Type: audio/wav\r\n\r\n').encode() + audio + b"\r\n")
-        chunks.append(f'--{boundary}--\r\n'.encode())
+            fields["model"] = self._config.asr_provider_model
+        body, content_type = encode_multipart(fields, {"file": ("audio.wav", "audio/wav", audio)})
         headers = {"Authorization": f"Bearer {self._config.asr_provider_api_key}",
-                   "Content-Type": f"multipart/form-data; boundary={boundary}"}
+                   "Content-Type": content_type}
         applied = self.provider_name == "minimax_http" and bool(language_hint)
         if applied:
             headers["language"] = language_hint
-        request = Request(self._config.asr_provider_endpoint, data=b"".join(chunks), headers=headers, method="POST")
+        request = Request(self._config.asr_provider_endpoint, data=body, headers=headers, method="POST")
         start = time.monotonic()
         try:
             with urlopen(request, timeout=self._config.asr_provider_timeout_seconds) as response:
@@ -75,6 +71,10 @@ class _HttpASRProvider:
             request_id = payload.get("request_id" if self.provider_name == "deepseek_http" else "trace_id")
             if request_id is not None and not isinstance(request_id, str):
                 raise ASRProviderError("provider_response_invalid")
+            supplied_duration = payload["duration_ms" if self.provider_name == "deepseek_http" else "duration"]
+            if isinstance(supplied_duration, bool) or not isinstance(supplied_duration, (int, float)) or supplied_duration < 0:
+                raise ASRProviderError("provider_response_invalid")
+            duration_ms = round(supplied_duration if self.provider_name == "deepseek_http" else supplied_duration * 1000)
         except HTTPError as exc:
             raise ASRProviderError(f"provider_http_{exc.code}") from exc
         except (URLError, TimeoutError, OSError, IncompleteRead, ValueError, KeyError, TypeError) as exc:
