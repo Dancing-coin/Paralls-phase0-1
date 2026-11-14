@@ -54,7 +54,11 @@ from app.models.character_agent_runtime import CharacterGoalCommand
 from app.models.character_agent_runtime import CharacterSuggestionPacket
 from app.character_agent.models.character_execution import CharacterExecutionContract
 from app.contracts.l1.action_request import ActionRequest
-from app.models.player_input import DialogueSubmit, FocusTargetChange, InteractIntent, MoveIntent, PickupIntent, RetrieveIntent, StowIntent
+from app.models.player_input import DialogueAudioSubmit, DialogueSubmit, FocusTargetChange, InteractIntent, MoveIntent, PickupIntent, RetrieveIntent, StowIntent
+from app.services.asr_service import ASRProviderError, ASRService, validate_audio
+from contextvars import ContextVar
+
+_speech_io_private_dialogue = ContextVar("speech_io_private_dialogue", default=False)
 from app.models.raw_fact import RawFactEvent
 from app.models.runtime_state import ConversationCandidateEvent
 from app.models.self_body_perceived import SelfBodyPerceivedEvent
@@ -4253,6 +4257,21 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                         )
                         active[1].set()
                     continue
+                speech_io_private = envelope.message_type == "player_input" and envelope.payload.get("intent_type") == "dialogue_audio_submit"
+                if speech_io_private:
+                    try:
+                        audio_event = DialogueAudioSubmit(**envelope.payload)
+                        dialogue_event, asr_result = await asyncio.to_thread(_audio_submit_to_dialogue, audio_event)
+                    except ASRProviderError as exc:
+                        await send(_as_envelope("ack", {"accepted": False, "source_type": "player_input",
+                            "route": "asr", "error_code": exc.code}))
+                        continue
+                    await send(_as_envelope("ack", {"accepted": True, "source_type": "player_input",
+                        "route": "asr", "transcript": asr_result.text, "provider": asr_result.provider,
+                        "model": asr_result.model, "duration_ms": asr_result.duration_ms,
+                        "request_id": asr_result.request_id, "language": asr_result.language,
+                        "language_hint_applied": asr_result.language_hint_applied}))
+                    envelope = envelope.model_copy(update={"payload": dialogue_event.model_dump()})
                 stream_event = _streamable_dialogue_submit(envelope)
                 if stream_event is not None:
                     request_id = stream_event.request_id or f"dialogue:{uuid4()}"
@@ -4275,8 +4294,12 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                                 route = runtime.accept_player_input(event_copy)
                                 if route["route"] != "character_service":
                                     raise ValueError("dialogue_route_invalid")
-                                result = coordinator.begin(event_json, connection_ref=connection_ref,
-                                                           deadline_monotonic=deadline)
+                                privacy_token = _speech_io_private_dialogue.set(speech_io_private)
+                                try:
+                                    result = coordinator.begin(event_json, connection_ref=connection_ref,
+                                                               deadline_monotonic=deadline)
+                                finally:
+                                    _speech_io_private_dialogue.reset(privacy_token)
                                 # 同一 owner 命令内固定冲突持有者；lease 可在结果交付前释放。
                                 non_player = (result.status == "requeued"
                                     and result.reason == "activation_lock_conflict"
@@ -7244,8 +7267,10 @@ def _embodied_carry_place_event_envelope_from_authority_event(event: AuthorityEv
     return _as_envelope("embodied_carry_place_event", safe_payload)
 
 
-def _parse_player_input(payload: dict) -> MoveIntent | DialogueSubmit | InteractIntent | PickupIntent | StowIntent | RetrieveIntent | FocusTargetChange:
+def _parse_player_input(payload: dict) -> MoveIntent | DialogueSubmit | DialogueAudioSubmit | InteractIntent | PickupIntent | StowIntent | RetrieveIntent | FocusTargetChange:
     intent_type = payload.get("intent_type", "")
+    if intent_type == "dialogue_audio_submit":
+        return DialogueAudioSubmit(**payload)
     if intent_type == "dialogue_submit":
         return DialogueSubmit(**payload)
     if intent_type == "interact_intent":
@@ -7261,6 +7286,26 @@ def _parse_player_input(payload: dict) -> MoveIntent | DialogueSubmit | Interact
     if intent_type == "focus_target_change":
         return FocusTargetChange(**payload)
     raise ValueError(f"unsupported intent_type: {intent_type}")
+
+
+def _audio_submit_to_dialogue(event: DialogueAudioSubmit):
+    import base64
+    import binascii
+
+    if len(event.audio_base64) > ((settings.asr_max_audio_bytes + 2) // 3) * 4:
+        raise ASRProviderError("audio_size_invalid")
+    try:
+        audio = base64.b64decode(event.audio_base64, validate=True)
+    except (ValueError, binascii.Error) as exc:
+        raise ASRProviderError("audio_format_invalid") from exc
+    validate_audio(audio, event.audio_format, event.sample_rate_hz, settings)
+    result = ASRService(settings).transcribe(audio=audio, audio_format=event.audio_format,
+                                             sample_rate_hz=event.sample_rate_hz, language_hint=event.language_hint)
+    if not isinstance(result.text, str) or not result.text.strip():
+        raise ASRProviderError("provider_empty_transcript")
+    fields = event.model_dump(exclude={"audio_base64", "audio_format", "sample_rate_hz", "language_hint"})
+    fields.update(intent_type="dialogue_submit", content=result.text)
+    return DialogueSubmit(**fields), result
 
 
 def _begin_dialogue_activation(event: DialogueSubmit, deadline: float):
@@ -7280,7 +7325,7 @@ def _prepare_dialogue_cognition(event: DialogueSubmit, handle, on_finished):
     _publish_debug_event(build_debug_event(
         producer_ts=event.producer_ts, domain="character", stage="character_input_received",
         actor_id=event.target_actor_id, summary=summarize_character_input(event.target_actor_id, "收到玩家对话输入"),
-        detail=event.model_dump()))
+        detail=event.model_dump(exclude={"content"}) if _speech_io_private_dialogue.get() else event.model_dump()))
     event_trace.record(event.intent_type)
     if not _is_agent_dialogue_target(event.target_actor_id):
         return CognitionAdvance("completed", result=[])

@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class PlayerInputBase(BaseModel):
@@ -22,6 +22,16 @@ class DialogueSubmit(PlayerInputBase):
     intent_type: str = "dialogue_submit"
     target_actor_id: str
     content: str
+    context_hint: str | None = None
+
+
+class DialogueAudioSubmit(PlayerInputBase):
+    intent_type: str = "dialogue_audio_submit"
+    target_actor_id: str
+    audio_base64: str = Field(repr=False)
+    audio_format: str
+    sample_rate_hz: int
+    language_hint: str | None = None
     context_hint: str | None = None
 
 
