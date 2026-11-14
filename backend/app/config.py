@@ -85,6 +85,13 @@ class Settings(BaseModel):
     tts_voice_enrollment_endpoint: str | None = None
     tts_output_sample_rate_hz: int = Field(default=24000, ge=8000, le=48000)
     tts_max_encoded_payload_bytes: int = Field(default=1_000_000, ge=1, le=1_000_000)
+    asr_mode: Literal["disabled", "deepseek_http", "minimax_http"] = "disabled"
+    asr_provider_endpoint: str | None = None
+    asr_provider_api_key: str | None = Field(default=None, repr=False, exclude=True)
+    asr_provider_model: str | None = None
+    asr_provider_timeout_seconds: float = Field(default=15.0, gt=0)
+    asr_max_audio_bytes: int = Field(default=8 * 1024 * 1024, gt=0)
+    asr_max_audio_seconds: float = Field(default=120, gt=0)
     character_dialogue_cascade_limit: int = Field(default=180, ge=1)
     character_model_provider_kind: str = "qwen"
     character_model_endpoint: str | None = None
@@ -289,6 +296,13 @@ def _env_secret_map(name: str) -> dict[str, str]:
 settings = Settings(
     dialogue_mode=_env_value("DIALOGUE_MODE", "stub") or "stub",
     tts_mode=_env_value("TTS_MODE", "stub") or "stub",
+    asr_mode=_env_value("ASR_MODE", "disabled") or "disabled",
+    asr_provider_endpoint=_env_optional("ASR_PROVIDER_ENDPOINT"),
+    asr_provider_api_key=_env_optional("ASR_PROVIDER_API_KEY"),
+    asr_provider_model=_env_optional("ASR_PROVIDER_MODEL"),
+    asr_provider_timeout_seconds=float(_env_value("ASR_PROVIDER_TIMEOUT_SECONDS", "15") or "15"),
+    asr_max_audio_bytes=int(_env_value("ASR_MAX_AUDIO_BYTES", str(8 * 1024 * 1024)) or str(8 * 1024 * 1024)),
+    asr_max_audio_seconds=float(_env_value("ASR_MAX_AUDIO_SECONDS", "120") or "120"),
     tts_provider_endpoint=_env_optional("TTS_PROVIDER_ENDPOINT"),
     tts_provider_api_key=_env_optional("TTS_PROVIDER_API_KEY"),
     tts_provider_model=_env_optional("TTS_PROVIDER_MODEL"),
