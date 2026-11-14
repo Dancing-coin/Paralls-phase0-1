@@ -52,6 +52,15 @@ def test_deepseek_pcm_to_wav_and_request(monkeypatch):
         assert wav.readframes(2) == b"\x01\x00\x02\x00"
 
 
+def test_deepseek_voice_profile_model_is_optional_and_not_sent(monkeypatch):
+    calls = []
+    monkeypatch.setattr(tts, "urlopen", lambda request, timeout: calls.append(json.loads(request.data)) or FakeResponse(b"\0\0"))
+    provider = tts.DeepSeekHttpTTSProvider(config(tts_provider_model="catalog-label"))
+    assert provider.capabilities.supported_models == frozenset({"catalog-label"})
+    provider.synthesize(content="hello", voice_id="stella")
+    assert "model" not in calls[0]
+
+
 @pytest.mark.parametrize("text,voice", [("", "stella"), ("中" * 5001, "stella"), ("hello", "unknown")])
 def test_deepseek_rejects_invalid_input_without_http(monkeypatch, text, voice):
     monkeypatch.setattr(tts, "urlopen", lambda *a, **kw: pytest.fail("unexpected HTTP"))

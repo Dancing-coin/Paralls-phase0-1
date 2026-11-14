@@ -195,7 +195,7 @@ class DeepSeekHttpTTSProvider:
         self._api_key = configuration.tts_provider_api_key
         self._timeout_seconds = configuration.tts_provider_timeout_seconds
         self.capabilities = TTSProviderCapabilities(
-            provider_name=self.provider_name, supported_models=frozenset(),
+            provider_name=self.provider_name, supported_models=frozenset({configuration.tts_provider_model} if configuration.tts_provider_model else ()),
             supported_catalog_contracts=frozenset({"tts_voice_catalog.v1"}),
             catalog_revision_policy="configuration_pinned", supports_presentation_instruction=False,
         )
