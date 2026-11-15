@@ -28,6 +28,8 @@ from app.character_agent.models.working_memory_state import CharacterWorkingMemo
 from app.character_agent.models.behavior_policy import BehaviorPolicyRecord
 from app.character_agent.cognition.capability_envelope import CapabilityEnvelope
 from app.character_agent.cognition.cognition_policy import CognitionPolicy
+from app.config import settings
+from app.character_agent.execution.communication_target_catalog import COMMUNICATION_OWNER_ROUTE
 from app.character_agent.planning.triple_filter import CharacterTripleFilter
 from app.character_agent.profile.personality_projection import PersonalityProjectionResolver
 from app.models.character_agent_runtime import CharacterActiveGoalFrame
@@ -180,6 +182,7 @@ class CandidateCompiler:
         envelope: object | None = None,
         policy: object | None = None,
         visible_targets: set[str] | list[str] | None = None,
+        communication_reservation: int = 0,
     ) -> CandidateCompilation:
         envelope_map = envelope if isinstance(envelope, dict) else getattr(envelope, "model_dump", lambda **_: {})()
         envelope_map = envelope_map if isinstance(envelope_map, dict) else {}
@@ -272,6 +275,24 @@ class CandidateCompiler:
         universe = legal_universe
         presented: list[dict[str, object]] = []
         pruned: list[dict[str, object]] = []
+        # Communication reservation: the first N communication candidates
+        # admitted by the communication catalog (owner_route match; untargeted
+        # speak_public never reserves, so events without that catalog are
+        # unchanged) are guaranteed a slot out of max_count; everything else
+        # keeps its relative order and competes for the remainder. Without
+        # communication candidates (or with N == 0) nothing changes.
+        reserved_ids: set[str] = set()
+        if communication_reservation > 0 and max_count is not None:
+            admitted_comm = [
+                item["candidate_id"] for item in universe
+                if item.get("action_family") == "communication"
+                and item.get("owner_route") == COMMUNICATION_OWNER_ROUTE
+                and str((item.get("affordance_result") or {}).get("status", "available") if isinstance(item.get("affordance_result"), dict) else "available")
+                not in {"unknown", "unavailable", "blocked"}
+            ]
+            reserved_ids = set(admitted_comm[:min(communication_reservation, max_count)])
+        general_budget = None if max_count is None else max_count - len(reserved_ids)
+        general_used = 0
         for item in universe:
             affordance = item.get("affordance_result")
             if isinstance(affordance, dict) and str(affordance.get("status", "available")) in {"unknown", "unavailable", "blocked"}:
@@ -279,9 +300,13 @@ class CandidateCompiler:
                 diagnostics.append({"candidate_id": item["candidate_id"], "reason": affordance_reason})
                 pruned.append({"candidate_id": item["candidate_id"], "reason": affordance_reason})
                 continue
-            if max_count is not None and len(presented) >= max_count:
+            if item["candidate_id"] in reserved_ids:
+                presented.append(item)
+                continue
+            if general_budget is not None and general_used >= general_budget:
                 pruned.append({"candidate_id": item["candidate_id"], "reason": "max_candidate_intents"})
                 continue
+            general_used += 1
             presented.append(item)
         payload = {
             "universe": universe,
@@ -772,7 +797,7 @@ class CharacterAgentL3Service:
         )
         normalized_skill_affordance_summary = self._normalize_mapping(skill_affordance_summary)
         normalized_skill_affordance_summary.pop("registry", None)
-        candidate_intents = self._generate_candidates(interpretation, control_mode)
+        candidate_intents = self._generate_candidates(interpretation, control_mode, normalized_snapshot)
         candidate_intents = self._expand_domain_candidates(candidate_intents, normalized_snapshot)
         if behavior_policy:
             candidate_intents = self._apply_behavior_policy(
@@ -797,6 +822,7 @@ class CharacterAgentL3Service:
                 str(item) for item in normalized_snapshot.get("visible_target_refs", [])
                 if str(item or "")
             ) if isinstance(normalized_snapshot.get("visible_target_refs", []), list) else None,
+            communication_reservation=settings.character_communication_candidate_reservation,
         )
         frozen_candidate_intents = compilation.wire_labels
         candidate_mapping = compilation.by_wire_label
@@ -901,7 +927,7 @@ class CharacterAgentL3Service:
         behavior_policy = prepared.behavior_policy
         local_active_goal_tags = prepared.local_active_goal_tags
         active_goal_frame = prepared.active_goal_frame
-        local_affordances = self._generate_candidates(interpretation, control_mode)
+        local_affordances = self._generate_candidates(interpretation, control_mode, normalized_snapshot)
         candidate_mapping = deepcopy(prepared.candidate_mapping)
         frozen_labels = list(candidate_mapping)
         strict_mapping = bool(str(model_output.get("candidate_digest", "") or "")) or bool(model_output.get("laya_evidence"))
@@ -1568,10 +1594,24 @@ class CharacterAgentL3Service:
             return candidate
         return ""
 
+    @staticmethod
+    def _has_expression_audience(snapshot: dict[str, object] | None) -> bool:
+        """True when the communication catalog admitted at least one receiver.
+
+        Admission already requires a visible, same-scene, alive, non-self
+        character, so this is the single audience test for speak_public.
+        """
+        catalog = (snapshot or {}).get("target_catalog", [])
+        return any(
+            isinstance(item, dict) and item.get("owner_route") == COMMUNICATION_OWNER_ROUTE
+            for item in (catalog if isinstance(catalog, list) else [])
+        )
+
     def _generate_candidates(
         self,
         interpretation: CharacterInterpretation,
         control_mode: str,
+        snapshot: dict[str, object] | None = None,
     ) -> list[str]:
         candidates = ["observe", "inspect_object", "self_protect"]
         if interpretation.interpretation_type == "combat_threat" and interpretation.attention_target:
@@ -1590,7 +1630,7 @@ class CharacterAgentL3Service:
                     "approach",
                 ]
             )
-        if interpretation.opportunity_level in {"medium", "high"}:
+        if interpretation.opportunity_level in {"medium", "high"} or self._has_expression_audience(snapshot):
             candidates.append("speak_public")
         if control_mode == "player_priority_assisted":
             candidates.append("stay_silent")

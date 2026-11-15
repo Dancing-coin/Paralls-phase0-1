@@ -27,6 +27,7 @@ from app.config import Settings, settings
 from app.character_agent.storage.session_store import CharacterAgentSessionStore
 from app.character_agent.execution.object_execution import CharacterObjectExecution
 from app.character_agent.execution.combat_target_catalog import CharacterCombatTargetCatalog
+from app.character_agent.execution.communication_target_catalog import CharacterCommunicationTargetCatalog
 from app.character_agent.execution.social_target_catalog import CharacterSocialTargetCatalog
 from app.debug_narration import (
     build_debug_event,
@@ -1994,6 +1995,11 @@ def _reset_runtime_state(*, restore_gameplay: bool = False) -> None:
             timeline=lambda: (_population_runtime_driver.clock.timeline
                               if _population_runtime_driver is not None else None)),
         social_targets=CharacterSocialTargetCatalog(
+            store=gameplay_event_store, source=embodied_spatial_source,
+            scopes=settings.embodied_spatial_scopes,
+            timeline=lambda: (_population_runtime_driver.clock.timeline
+                              if _population_runtime_driver is not None else None)),
+        communication_targets=CharacterCommunicationTargetCatalog(
             store=gameplay_event_store, source=embodied_spatial_source,
             scopes=settings.embodied_spatial_scopes,
             timeline=lambda: (_population_runtime_driver.clock.timeline
