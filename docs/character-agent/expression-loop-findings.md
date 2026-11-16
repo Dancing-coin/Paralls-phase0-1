@@ -69,3 +69,46 @@
 - Laya 服务未启动，**没有真实 Laya 调用**；交流候选进入 wire 后 Laya 是否选中、概率如何、`usage.truncated` 是否为真，均未验证（A2 属后续阶段）。wire 因候选更多变长，需在真实调用时读 `usage.truncated`。
 - 三个角色用的是社交测试夹具里的 char_a↔char_b 对（沿用 P1.6 做法），不是真实游戏场景。
 - 真实 L2（非兜底）下的 `opportunity_level` 分布未测。
+
+## 2026-11-16 出口保护收口：D-A 合同差异与消费者
+
+**[证实] 用户在 exit-guard-closeout 交接 D-A 接受以下五处差异。** 对既有非说话候选 `approach:char_b`，相对 `6643792e`：
+
+| `allowed_realization_hints` 内的路径 | 改前 → 改后 |
+|---|---|
+| `expression_plan.speech_channel.utterance_request` | `"ctx"` → `""` |
+| `expression_plan.speech_channel.utterance_template_id` | 缺失 → `""` |
+| `expression_plan.speech_channel.rejection_reason_code` | 缺失 → `""` |
+| `presentation.speech_state.utterance_request` | `"ctx"` → `""` |
+| `presentation.speech_state.utterance_template_id` | 缺失 → `""` |
+
+这使 E5 的“内部摘要不能作为台词”也覆盖非说话意图。`speech_channel` 有三个显式键，`speech_state` 只投影两个台词键；没有在后者新增拒绝键，避免引入第六处未批准差异。`expected_observation.summary` 仍属内部诊断，不改成台词。
+
+**[证实] 消费者已穷尽检索并按源码逐条审计。** 全清单、精确行号、原始 `rg` 结果和源码片段在 `D:\cl-laya-evidence\expression-exit-guard-20261116-final\G3-consumer-audit.md`、`G3-source-excerpts.txt`、`G3-*-rg.txt`。包含产品后端、Godot 脚本、验证/trace 工具与仓库外探针，未只看测试。关键行为如下：
+
+| 消费者 | 空值、缺失与新增键的行为 |
+|---|---|
+| `execution/l4_executor.py` 的 plan、contract、requested_actions 投影 | 非说话三字段为空；只有四种说话意图调用 composer。合同保留显式键；空台词不产说话 action，无摘要兜底。 |
+| `execution/l4_adapter.py` 的 legacy translator、command builder | 保留提示；非空拒绝码不产命令。仅 speak 且 action 无正文时读 speech_state；空值保持无正文，不恢复摘要。 |
+| `main.py` 的 `_semantic_action_from_execution_contract`、执行入口与对话请求投影 | 缺失或空正文读作 `""`；拒绝码非空走拒绝 ack，不产对白；非说话类型不进入对白分支。空的异常说话请求仍会被 TTS 前检查拒绝。 |
+| `runtime/runtime_loop.py` 的 realization metadata 更新 | 仅替换 skill，保留 speech 子映射与空字符串。 |
+| `models/character_execution.py` 的校验、冻结与序列化 | 顶层严格；嵌套 hints 为 JSON 映射，允许这些键和空值，往返保留，不注入历史摘要。 |
+| Godot `CharacterRuntimeState.gd`、`CharacterPresentationInput.gd`、`KnightRoleSkin.gd` | 提示复制/规范化保留子映射；行为读取 `active_command_type`，不朗读 utterance/template。现有 presentation 默认空字典的分支行为保持不变；没有为本任务修其他路由。 |
+| `CharacterAgentExecutionProbe.gd`、`backend/app/verification_audit.py` | 检查映射类型与序列化键存在，空字符串和新增子键不影响这些检查。 |
+| `scripts/verification/runtime_trace.py`、外部台账/自然泄漏探针 | trace 记录存在性与原文；探针对显式键读取或输出，不把空串补为摘要。原始 JSON 变化如实保留。 |
+
+**[证实] 存在整合同相等比较和摘要消费者，D-A 不是整合同字节透明变更：**
+
+- `l4_adapter._execution_digest` 包含完整合同；同一幂等 key 的 payload 改写会得到 `payload_mismatch`。legacy translation 同样散列完整 payload，改写同一 turn 会冲突。
+- `runtime_loop.verify_recorded_execution_contract` 精确比较已保存与收到的完整合同；同一旧 key 的提示被重写会得到 `execution_source_mismatch`。
+- `storage/session_store.py` 的阶段指纹、receipt/event 精确比较涵盖完整执行计划；新计划的指纹因此变化，历史计划必须原样重放。
+- `evaluation/runtime_trace_export.py` 的 execution/record/artifact/source 摘要会随原文变化；把同一 turn 的历史/新提示混合可能被判 `execution_ambiguous`。不得通过丢字段或放宽校验来隐藏差异。
+- `planning/l3_planner.py` 的 `candidate_digest` 仍只含 `universe/presented/pruned/diagnostics`，不含 L4 表达提示。descriptor 五元组与摘要口径均未改；实际跨版本相等性由最终 G2 产物验证。
+
+**[证实] 静态审计未发现上述空值带来额外 schema/消费者不兼容。** 没有针对 speech 子映射的严格键集或密码学签名；上述整合同 hash/精确比较仍必须保留。历史合同、回执和 trace 不迁移、不重写。跨版本原始合同只允许上表五叶差异，不能把原始不相等报告成相等。
+
+**[证实] 新增锁定测试** `backend/tests/test_expression_loop_contract_speech.py` 覆盖 20 个非说话意图与 4 个说话意图：非说话三键显式为空；说话正文与 template_id 来自 composer 且正文不等于 `interpreted_summary`；同时检查 plan 与真实合同中的投影。历史 `6643792e` 的非说话测试 RED 为 `20 failed`；当前与出口/原有表达测试合跑 `309 passed`。仅新增测试，未修改既有测试。原始输出 `G3-RED.log`、`G0-G3-GREEN.log`。
+
+**[证实] 出口保护代码提交 `2e7db7e1`：** main.py 必须接线，因为它直接拥有玩家 direct TTS 和同步错误回执；services/ 必须接线，因为 CharacterService 和 continuation worker 各自有独立 synthesize 调用，不能靠 main 的检查覆盖。拒绝静默且保留原因，复用 ack/stream_end；未引入公开消息、动作合同或依赖。
+
+**P3 交接边界：** 依据本次 D-B，动作底座恢复单独立项，不在本任务或 P3 接默认动作。真实 Laya 仅在启动前可用物理内存大于 8 GiB 时验证；真实 TTS/音频、个性化风格和事实文本接线不得用本地 spy 结果冒充完成。本次完整全量、最终独立 worktree 字节对照、增强自然泄漏探针与台账的最终结论统一见 `D:\cl-laya-evidence\expression-exit-guard-20261116-final\final-report.md`。本阶段不启动 P3。
