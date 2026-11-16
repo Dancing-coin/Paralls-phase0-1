@@ -6,6 +6,7 @@ from app.models.dialogue_audio import DialogueAudio
 from app.models.player_input import DialogueSubmit, FocusTargetChange
 from app.services.dialogue_service import DialogueService
 from app.services.tts_service import TTSService
+from app.character_agent.expression.utterance_safety import ensure_safe_utterance
 
 DialogueContextProvider = Callable[[str], Mapping[str, object]]
 
@@ -50,6 +51,7 @@ class CharacterService:
     def handle_dialogue(self, event: DialogueSubmit) -> DialogueResponse:
         output = self.dialogue._gateway.complete_prepared_request(self.prepare_dialogue(event))
         response = self.build_dialogue_response(event, output)
+        ensure_safe_utterance(response.content, actor_id=response.actor_id)
         return response.model_copy(update={"audio": self.tts.synthesize(response.actor_id, response.content)})
 
     def stream_dialogue(self, event: DialogueSubmit, *, cancelled):

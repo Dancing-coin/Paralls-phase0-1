@@ -120,7 +120,7 @@ from app.services.candidate_percept_service import compile_candidate_percepts
 from app.services.character_service import CharacterService
 from app.character_agent.expression.utterance_safety import (
     UtteranceRejected,
-    utterance_rejection_reason,
+    ensure_safe_utterance,
 )
 from app.services.character_perceived_input_service import CharacterPerceivedInputService
 from app.services.character_agent_runtime import CharacterAgentRuntime
@@ -5992,12 +5992,15 @@ def _handle_envelope(
                         producer_ts=execution_contract.producer_ts,
                         payload=action,
                     )
-                response = _handle_character_agent_speech_action(
-                    actor_id=actor_id,
-                    action=action,
-                    producer_ts=execution_contract.producer_ts,
-                    execution_contract=None if is_legacy_bundle else execution_contract,
-                )
+                try:
+                    response = _handle_character_agent_speech_action(
+                        actor_id=actor_id,
+                        action=action,
+                        producer_ts=execution_contract.producer_ts,
+                        execution_contract=None if is_legacy_bundle else execution_contract,
+                    )
+                except UtteranceRejected as exc:
+                    return [_speech_rejection_ack(exc, source_type=envelope.message_type)]
                 messages.append(
                     {
                         "message_type": "dialogue_response",
@@ -6256,6 +6259,9 @@ def _handle_envelope(
             activation_receipt = _activate_character_for_player_input(
                 event, cognition_callback=run_dialogue_cognition
             )
+        except UtteranceRejected as exc:
+            return [_speech_rejection_ack(exc, source_type=envelope.message_type,
+                                          request_id=event.request_id or "")]
         except Exception as exc:
             return _activation_requeue_messages(
                 event, None, reason=f"activation_failed:{type(exc).__name__}"
@@ -7459,6 +7465,7 @@ def _dialogue_direct_content(event: DialogueSubmit) -> str:
 
 
 def _direct_dialogue_response(event: DialogueSubmit, content: str) -> DialogueResponse:
+    ensure_safe_utterance(content, actor_id=event.target_actor_id)
     audio = character_service.tts.synthesize(event.target_actor_id, content)
     return DialogueResponse(
         actor_id=event.target_actor_id,
@@ -7473,6 +7480,14 @@ def _direct_dialogue_response(event: DialogueSubmit, content: str) -> DialogueRe
         audio=audio,
         request_id=event.request_id,
     )
+
+
+def _speech_rejection_ack(error: UtteranceRejected, *, source_type: str,
+                          request_id: str = "") -> dict[str, object]:
+    message = _as_error_ack(source_type=source_type, route="character_service",
+                            error=error, request_id=request_id)
+    message["payload"]["error_code"] = error.reason_code
+    return message
 
 
 def _record_completed_dialogue_response(response: DialogueResponse) -> None:
@@ -7529,13 +7544,7 @@ def _handle_character_agent_speech_action(
     target_actor_id = str(action.get("target_actor_id", "") or "")
     tone = str(action.get("tone", "") or "neutral")
     room_id = str(action.get("room_id", "") or "room_demo")
-    rejection_reason = utterance_rejection_reason(content)
-    if rejection_reason:
-        logging.getLogger(__name__).warning(
-            "character_agent_utterance_rejected",
-            extra={"reason_code": rejection_reason, "actor_id": speaking_actor_id},
-        )
-        raise UtteranceRejected(rejection_reason)
+    ensure_safe_utterance(content, actor_id=speaking_actor_id, policy="template")
     audio = character_service.tts.synthesize(speaking_actor_id, content)
     response = DialogueResponse(
         actor_id=speaking_actor_id,

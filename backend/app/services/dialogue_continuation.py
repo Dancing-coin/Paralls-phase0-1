@@ -13,6 +13,7 @@ from app.models.ai_output import DialogueResponse
 from app.models.dialogue_audio import DialogueAudio
 from app.models.player_input import DialogueSubmit
 from app.character_agent.models.speech_lease import SpeechLease
+from app.character_agent.expression.utterance_safety import UtteranceRejected, ensure_safe_utterance
 
 
 _MAX_COGNITION_PROVIDER_ATTEMPTS = 4
@@ -257,6 +258,10 @@ class DialogueCoordinator:
                               else {'output': completion['output']})
                     advance = self.runtime.commit_cognition_result(turn.cognition_job, **kwargs)
                     result = self._after_cognition(job.ticket_id, turn, advance)
+            elif completion.get('no_speech'):
+                reason = 'no_speech:' + completion['reason']
+                self.cancel(job.ticket_id, reason=reason)
+                result = DialogueAdvance('failed', reason=reason)
             elif 'error' in completion or completion.get('cancelled'):
                 self.cancel(job.ticket_id, reason='failed' if 'error' in completion else 'cancelled')
                 result = DialogueAdvance('failed' if 'error' in completion else 'cancelled', reason=str(completion.get('error', '')))
@@ -339,6 +344,7 @@ def run_dialogue_provider(job: PreparedDialogueJob, provider, cancelled, emit) -
             return _json({'output': provider.complete_prepared_request(job.request_json)})
         if job.stage == 'tts':
             request = json.loads(job.request_json)
+            ensure_safe_utterance(request['content'], actor_id=request['actor_id'])
             audio = provider.synthesize(request['actor_id'], request['content'])
             if no_longer_permitted():
                 return _json({'cancelled': True})
@@ -361,6 +367,8 @@ def run_dialogue_provider(job: PreparedDialogueJob, provider, cancelled, emit) -
             else:
                 raise ValueError('unsupported dialogue provider event')
         raise ValueError('dialogue provider ended without completion')
+    except UtteranceRejected as error:
+        return _json({'no_speech': True, 'reason': error.reason_code})
     except Exception as error:
         return _json({'error': f'{type(error).__name__}: {error}'})
 
