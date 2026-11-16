@@ -275,14 +275,26 @@ class CandidateCompiler:
         universe = legal_universe
         presented: list[dict[str, object]] = []
         pruned: list[dict[str, object]] = []
-        # Communication reservation: the first N communication candidates
-        # admitted by the communication catalog (owner_route match; untargeted
-        # speak_public never reserves, so events without that catalog are
-        # unchanged) are guaranteed a slot out of max_count; everything else
-        # keeps its relative order and competes for the remainder. Without
-        # communication candidates (or with N == 0) nothing changes.
-        reserved_ids: set[str] = set()
-        if communication_reservation > 0 and max_count is not None:
+        # Pin available safety-floor candidates first, then reserve communication
+        # candidates only from the remaining limit. Other candidates keep order.
+        floor_order = {"observe": 0, "self_protect": 1}
+        available_floor = sorted(
+            (
+                item for item in universe
+                if item.get("candidate_id") in floor_order
+                and str((item.get("affordance_result") or {}).get("status", "available")
+                        if isinstance(item.get("affordance_result"), dict) else "available")
+                not in {"unknown", "unavailable", "blocked"}
+            ),
+            key=lambda item: floor_order[str(item["candidate_id"])],
+        )
+        floor_limit = len(available_floor) if max_count is None else min(len(available_floor), max_count)
+        reserved_ids = {item["candidate_id"] for item in available_floor[:floor_limit]}
+        remaining_capacity = None if max_count is None else max(0, max_count - len(reserved_ids))
+        reservation_limit = communication_reservation
+        if remaining_capacity is not None:
+            reservation_limit = min(reservation_limit, remaining_capacity)
+        if reservation_limit > 0:
             admitted_comm = [
                 item["candidate_id"] for item in universe
                 if item.get("action_family") == "communication"
@@ -290,7 +302,7 @@ class CandidateCompiler:
                 and str((item.get("affordance_result") or {}).get("status", "available") if isinstance(item.get("affordance_result"), dict) else "available")
                 not in {"unknown", "unavailable", "blocked"}
             ]
-            reserved_ids = set(admitted_comm[:min(communication_reservation, max_count)])
+            reserved_ids.update(admitted_comm[:reservation_limit])
         general_budget = None if max_count is None else max_count - len(reserved_ids)
         general_used = 0
         for item in universe:
