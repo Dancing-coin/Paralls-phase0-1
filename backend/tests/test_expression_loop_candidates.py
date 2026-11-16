@@ -137,3 +137,218 @@ def test_untargeted_speak_public_never_takes_reserved_slot(social_catalog):
         envelope={"max_candidate_intents": 3}, communication_reservation=1)
     assert [c["candidate_id"] for c in comp.presented] == ["observe", "speak_public", "self_protect"]
     assert comp.pruned[0]["candidate_id"] == "pause"
+
+
+def test_reservation_handles_zero_and_unbounded_candidate_limits():
+    from app.character_agent.execution.communication_target_catalog import COMMUNICATION_OWNER_ROUTE
+    from app.character_agent.planning.l3_planner import CandidateCompiler
+
+    candidates = [
+        {"candidate_id": "observe", "action_family": "observation", "target_refs": {}},
+        {"candidate_id": "share_info:char_b", "action_family": "communication", "target_refs": {"character": "char_b"},
+         "owner_route": COMMUNICATION_OWNER_ROUTE},
+    ]
+    compiler = CandidateCompiler()
+
+    zero = compiler.compile(candidates=candidates, envelope={"max_candidate_intents": 0}, communication_reservation=1)
+    unbounded = compiler.compile(candidates=candidates, envelope={"max_candidate_intents": None}, communication_reservation=1)
+
+    assert zero.presented == []
+    assert [item["candidate_id"] for item in unbounded.presented] == ["observe", "share_info:char_b"]
+
+
+def test_reservation_above_remaining_cap_preserves_observation_floors():
+    from app.character_agent.execution.communication_target_catalog import COMMUNICATION_OWNER_ROUTE
+    from app.character_agent.planning.l3_planner import CandidateCompiler
+
+    rec = lambda cid, family, **kw: {"candidate_id": cid, "action_family": family, "target_refs": {}, **kw}
+    comp = CandidateCompiler().compile(
+        candidates=[
+            rec("observe", "observation"), rec("self_protect", "protection"),
+            rec("share_info:char_b", "communication", owner_route=COMMUNICATION_OWNER_ROUTE),
+            rec("speak_private:char_b", "communication", owner_route=COMMUNICATION_OWNER_ROUTE),
+        ],
+        envelope={"max_candidate_intents": 3}, communication_reservation=5)
+
+    assert [item["candidate_id"] for item in comp.presented] == [
+        "observe", "self_protect", "share_info:char_b"]
+
+
+@pytest.mark.parametrize(
+    ("reservation", "expected"),
+    [
+        (5, ["observe", "self_protect", "share_info:char_b"]),
+        (2, ["observe", "self_protect", "share_info:char_b"]),
+        (1, ["observe", "self_protect", "share_info:char_b"]),
+        (0, ["observe", "self_protect", "share_info:char_b"]),
+    ],
+)
+def test_reservation_is_clamped_after_both_safety_floor_candidates(reservation, expected):
+    from app.character_agent.execution.communication_target_catalog import COMMUNICATION_OWNER_ROUTE
+    from app.character_agent.planning.l3_planner import CandidateCompiler
+
+    rec = lambda cid, family, **kw: {"candidate_id": cid, "action_family": family, "target_refs": {}, **kw}
+    comp = CandidateCompiler().compile(
+        candidates=[
+            rec("observe", "observation"), rec("self_protect", "protection"),
+            rec("share_info:char_b", "communication", owner_route=COMMUNICATION_OWNER_ROUTE),
+            rec("speak_private:char_b", "communication", owner_route=COMMUNICATION_OWNER_ROUTE),
+        ],
+        envelope={"max_candidate_intents": 3}, communication_reservation=reservation)
+
+    assert [item["candidate_id"] for item in comp.presented] == expected
+
+
+@pytest.mark.parametrize(
+    ("max_count", "expected"),
+    [(1, ["observe"]), (2, ["observe", "self_protect"])],
+)
+def test_small_candidate_limit_keeps_safety_floor_ahead_of_reservation(max_count, expected):
+    from app.character_agent.execution.communication_target_catalog import COMMUNICATION_OWNER_ROUTE
+    from app.character_agent.planning.l3_planner import CandidateCompiler
+
+    rec = lambda cid, family, **kw: {"candidate_id": cid, "action_family": family, "target_refs": {}, **kw}
+    comp = CandidateCompiler().compile(
+        candidates=[
+            rec("observe", "observation"), rec("self_protect", "protection"),
+            rec("share_info:char_b", "communication", owner_route=COMMUNICATION_OWNER_ROUTE),
+            rec("speak_private:char_b", "communication", owner_route=COMMUNICATION_OWNER_ROUTE),
+        ],
+        envelope={"max_candidate_intents": max_count}, communication_reservation=2)
+
+    assert [item["candidate_id"] for item in comp.presented] == expected
+
+
+def test_reservation_uses_remaining_capacity_when_only_observe_is_a_floor():
+    from app.character_agent.execution.communication_target_catalog import COMMUNICATION_OWNER_ROUTE
+    from app.character_agent.planning.l3_planner import CandidateCompiler
+
+    rec = lambda cid, family, **kw: {"candidate_id": cid, "action_family": family, "target_refs": {}, **kw}
+    comp = CandidateCompiler().compile(
+        candidates=[
+            rec("observe", "observation"),
+            rec("share_info:char_b", "communication", owner_route=COMMUNICATION_OWNER_ROUTE),
+            rec("speak_private:char_b", "communication", owner_route=COMMUNICATION_OWNER_ROUTE),
+        ],
+        envelope={"max_candidate_intents": 3}, communication_reservation=2)
+
+    assert [item["candidate_id"] for item in comp.presented] == [
+        "observe", "share_info:char_b", "speak_private:char_b"]
+
+
+def test_blocked_self_protect_does_not_consume_safety_floor_capacity():
+    from app.character_agent.execution.communication_target_catalog import COMMUNICATION_OWNER_ROUTE
+    from app.character_agent.planning.l3_planner import CandidateCompiler
+
+    rec = lambda cid, family, **kw: {"candidate_id": cid, "action_family": family, "target_refs": {}, **kw}
+    comp = CandidateCompiler().compile(
+        candidates=[
+            rec("observe", "observation"),
+            rec("self_protect", "protection", affordance_result={"status": "blocked", "reason": "unavailable"}),
+            rec("share_info:char_b", "communication", owner_route=COMMUNICATION_OWNER_ROUTE),
+            rec("speak_private:char_b", "communication", owner_route=COMMUNICATION_OWNER_ROUTE),
+        ],
+        envelope={"max_candidate_intents": 3}, communication_reservation=2)
+
+    assert [item["candidate_id"] for item in comp.presented] == [
+        "observe", "share_info:char_b", "speak_private:char_b"]
+    assert {item["candidate_id"]: item["reason"] for item in comp.pruned} == {
+        "self_protect": "unavailable"}
+
+
+def test_multiple_communication_candidates_compete_for_one_reserved_slot():
+    from app.character_agent.execution.communication_target_catalog import COMMUNICATION_OWNER_ROUTE
+    from app.character_agent.planning.l3_planner import CandidateCompiler
+
+    rec = lambda cid, family, **kw: {"candidate_id": cid, "action_family": family, "target_refs": {}, **kw}
+    comp = CandidateCompiler().compile(
+        candidates=[
+            rec("observe", "observation"), rec("self_protect", "protection"),
+            rec("share_info:char_b", "communication", owner_route=COMMUNICATION_OWNER_ROUTE),
+            rec("speak_private:char_b", "communication", owner_route=COMMUNICATION_OWNER_ROUTE),
+        ],
+        envelope={"max_candidate_intents": 3}, communication_reservation=1)
+
+    assert [item["candidate_id"] for item in comp.presented] == [
+        "observe", "self_protect", "share_info:char_b"]
+    assert comp.pruned == [{"candidate_id": "speak_private:char_b", "reason": "max_candidate_intents"}]
+
+
+def test_blocked_communication_candidate_does_not_consume_reserved_slot():
+    from app.character_agent.execution.communication_target_catalog import COMMUNICATION_OWNER_ROUTE
+    from app.character_agent.planning.l3_planner import CandidateCompiler
+
+    rec = lambda cid, family, **kw: {"candidate_id": cid, "action_family": family, "target_refs": {}, **kw}
+    comp = CandidateCompiler().compile(
+        candidates=[
+            rec("observe", "observation"),
+            rec("share_info:char_b", "communication", owner_route=COMMUNICATION_OWNER_ROUTE,
+                affordance_result={"status": "blocked", "reason": "receiver_ineligible"}),
+            rec("approach:char_b", "social", owner_route="social_spatial_owner"),
+        ],
+        envelope={"max_candidate_intents": 2}, communication_reservation=1)
+
+    assert [item["candidate_id"] for item in comp.presented] == ["observe", "approach:char_b"]
+    assert comp.pruned == [{"candidate_id": "share_info:char_b", "reason": "receiver_ineligible"}]
+
+
+def test_no_communication_esm_catalog_leaves_digest_and_presentation_unchanged(tmp_path, monkeypatch):
+    import itertools
+    import sys
+    import uuid
+    from unittest.mock import patch
+
+    from test_character_object_execution import vertical
+    import app.character_agent.planning.l3_planner as planner
+
+    import app.main
+    counter = itertools.count(1)
+    real_uuid4 = uuid.uuid4
+    fixed_uuid4 = lambda: uuid.UUID(int=next(counter), version=4)
+    modules = [module for name, module in list(sys.modules.items())
+               if name.startswith("app.") and getattr(module, "uuid4", None) is real_uuid4]
+    with patch.object(uuid, "uuid4", fixed_uuid4):
+        patches = [patch.object(module, "uuid4", fixed_uuid4) for module in modules]
+        for item in patches:
+            item.start()
+        try:
+            with vertical(tmp_path) as (execution, runtime, owner, source, world, sessions, clock, contract):
+                snapshot = runtime._l1._snapshots["char_a"]
+                esm_catalog = execution.project_character_targets(snapshot)
+                assert esm_catalog and all(item["owner_route"] == "esm.interaction" for item in esm_catalog)
+                assert all(not set(item["supported_intents"]) & set(COMM) for item in esm_catalog)
+                big = {"cognitive_capability_layer": {"hard_limits": {"max_candidate_intents": 20}}}
+                outputs = []
+                for reservation in (0, 1, 2):
+                    if hasattr(planner, "settings") and hasattr(planner.settings, "character_communication_candidate_reservation"):
+                        monkeypatch.setattr(planner.settings, "character_communication_candidate_reservation", reservation)
+                    prepared = _prepare(snapshot, catalog=esm_catalog, attention_target="obj_plaque",
+                                        opportunity="low", profile=big)
+                    outputs.append((prepared.candidate_digest, list(prepared.candidate_mapping)))
+        finally:
+            for item in reversed(patches):
+                item.stop()
+
+    assert outputs[0] == outputs[1] == outputs[2]
+    assert "inspect_object:obj_plaque" in outputs[0][1]
+    assert not set(outputs[0][1]) & {"speak_public", "share_info:obj_plaque", "speak_private:obj_plaque", "withhold:obj_plaque"}
+    print(json.dumps({"candidate_digest": outputs[0][0], "presented": outputs[0][1]}, sort_keys=True))
+
+
+def test_l1_refresh_preserves_unknown_descriptor_fields_and_plan_compiles(social_catalog):
+    from app.character_agent.reasoning.l1_perception import CharacterAgentL1Service
+    from app.models.character_perceived import CharacterPerceivedEvent
+
+    catalog, snapshot, *_ = social_catalog
+    descriptor = catalog.project_character_targets(snapshot)[0]
+    extension = {"future_consumer": {"opaque_revision": 7}}
+    l1 = CharacterAgentL1Service(
+        target_catalog_resolver=lambda _: [dict(descriptor, future_extension=extension)])
+    refreshed = l1.apply_character_perceived_event(CharacterPerceivedEvent(
+        actor_id="char_a", room_id="r", scene_id="s", zone_id="z", producer_ts=11,
+        percept_channel="visual", perceived_summary="another character", target_actor_id="char_b",
+        source_candidate_event_id="percept:private:a:11"))
+
+    assert refreshed.target_catalog[0]["future_extension"] == extension
+    prepared = _prepare(refreshed, catalog=refreshed.target_catalog, attention_target="char_b")
+    assert prepared.candidate_digest.startswith("sha256:")
