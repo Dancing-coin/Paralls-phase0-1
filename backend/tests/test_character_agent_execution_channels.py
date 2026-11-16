@@ -249,7 +249,9 @@ def test_execution_channels_surface_stage2_actor_family_semantics(
     plan = executor.build_execution_plan(
         snapshot=_snapshot().model_copy(update={"attention_targets": ["char_a"]}),
         interpretation=_interpretation().model_copy(update={"attention_target": "char_a"}),
-        decision=_decision().model_copy(update={"selected_intent": selected_intent}),
+        decision=_decision().model_copy(update={
+            "selected_intent": selected_intent, "target_refs": ["char_a"],
+        }),
     )
 
     assert plan["body_channel"]["posture"] == expected_posture

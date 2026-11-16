@@ -1,0 +1,50 @@
+contract: utterance_templates.v1
+templates:
+  - template_id: speak_public_formal
+    intent: speak_public
+    language: zh
+    body: "诸位，请容我说几句。"
+    required_facts: []
+    status: example
+  - template_id: speak_public_neutral
+    intent: speak_public
+    language: zh
+    body: "各位，请听我说。"
+    required_facts: []
+    status: example
+  - template_id: speak_private_formal
+    intent: speak_private
+    language: zh
+    body: "我有一件事想与您单独谈谈。"
+    required_facts: []
+    status: example
+  - template_id: speak_private_neutral
+    intent: speak_private
+    language: zh
+    body: "我有件事想单独和你谈谈。"
+    required_facts: []
+    status: example
+  - template_id: share_info_fact
+    intent: share_info
+    language: zh
+    body: "我刚注意到{fact}。"
+    required_facts: [fact]
+    status: example
+  - template_id: share_info_generic
+    intent: share_info
+    language: zh
+    body: "我有一件事需要告诉你。"
+    required_facts: []
+    status: example
+  - template_id: withhold_topic
+    intent: withhold
+    language: zh
+    body: "关于{topic}，我暂时不能透露。"
+    required_facts: [topic]
+    status: example
+  - template_id: withhold_generic
+    intent: withhold
+    language: zh
+    body: "这件事我暂时不能告诉你。"
+    required_facts: []
+    status: example

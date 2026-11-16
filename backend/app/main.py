@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import json
+import logging
 import os
 from collections import OrderedDict
 from collections.abc import Callable, Mapping
@@ -117,6 +118,10 @@ from app.gameplay.p5.social_knowledge import SocialFactAuthority
 from app.gameplay.organization_government_runtime import OrganizationAuthority
 from app.services.candidate_percept_service import compile_candidate_percepts
 from app.services.character_service import CharacterService
+from app.character_agent.expression.utterance_safety import (
+    UtteranceRejected,
+    utterance_rejection_reason,
+)
 from app.services.character_perceived_input_service import CharacterPerceivedInputService
 from app.services.character_agent_runtime import CharacterAgentRuntime
 from app.character_agent.storage.graph_memory_store import CharacterGraphMemoryStore
@@ -5804,6 +5809,12 @@ def _handle_envelope(
                 )]
             actor_id = execution_contract.actor_id
             requested_actions = [_semantic_action_from_execution_contract(execution_contract)]
+            if requested_actions[0].get("rejection_reason_code"):
+                return [_as_envelope("ack", {
+                    "accepted": False, "source_type": envelope.message_type,
+                    "route": "character_service",
+                    "error_code": requested_actions[0]["rejection_reason_code"],
+                })]
             execution_payload = execution_contract.model_dump()
             if str(requested_actions[0].get("request_type", "")) == "interact":
                 try:
@@ -7518,6 +7529,13 @@ def _handle_character_agent_speech_action(
     target_actor_id = str(action.get("target_actor_id", "") or "")
     tone = str(action.get("tone", "") or "neutral")
     room_id = str(action.get("room_id", "") or "room_demo")
+    rejection_reason = utterance_rejection_reason(content)
+    if rejection_reason:
+        logging.getLogger(__name__).warning(
+            "character_agent_utterance_rejected",
+            extra={"reason_code": rejection_reason, "actor_id": speaking_actor_id},
+        )
+        raise UtteranceRejected(rejection_reason)
     audio = character_service.tts.synthesize(speaking_actor_id, content)
     response = DialogueResponse(
         actor_id=speaking_actor_id,
@@ -7706,8 +7724,9 @@ def _semantic_action_from_execution_contract(
         if isinstance(speech_state, Mapping)
         else ""
     )
-    if not content:
-        content = str(expected_observation.get("summary", "") or "")
+    expression_plan = contract.allowed_realization_hints.get("expression_plan", {})
+    speech_channel = expression_plan.get("speech_channel", {}) if isinstance(expression_plan, Mapping) else {}
+    rejection_reason = speech_channel.get("rejection_reason_code", "") if isinstance(speech_channel, Mapping) else ""
     interaction_type = contract.semantic_action_id
     interaction_actions = {
         "inspect_object": ("action:inspect", "inspect"),
@@ -7728,6 +7747,7 @@ def _semantic_action_from_execution_contract(
         "target_environment_id": target_environment_id,
         "interaction_type": interaction_type,
         "content": content,
+        "rejection_reason_code": rejection_reason,
     }
 
 
@@ -7753,6 +7773,8 @@ def _as_character_agent_contract_action_request_envelopes(
         "correlation_id": contract.correlation_id,
     }
     if request_type in {"speak_public", "speak_private", "share_info", "withhold"}:
+        if action["rejection_reason_code"]:
+            return []
         return [{
             "message_type": "character_agent_dialogue_request",
             "payload": {

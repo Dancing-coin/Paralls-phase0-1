@@ -91,7 +91,8 @@ def test_l4_adapter_derives_legacy_commands_from_executor_bundle() -> None:
     assert commands
     assert commands[0].command_type == "speak"
     assert commands[0].actor_id == "char_b"
-    assert commands[0].target_actor_id == "char_a"
+    assert commands[0].target_actor_id is None
+    assert commands[0].dialogue_text == "各位，请听我说。"
     assert commands[0].producer_ts == 1400
     assert commands[0].causation_id == "character_agent:1400:char_b"
     assert commands[0].correlation_id == "character_agent:1400:char_b"

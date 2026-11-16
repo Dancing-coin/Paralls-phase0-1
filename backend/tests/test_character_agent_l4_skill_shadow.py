@@ -36,6 +36,7 @@ def _decision() -> CharacterIntentDecision:
     return CharacterIntentDecision(
         actor_id="char_a",
         selected_intent="share_info",
+        target_refs=["char_b"],
         persona_passed=True,
         logic_passed=True,
         gain_loss_passed=True,

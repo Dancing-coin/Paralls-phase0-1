@@ -6,6 +6,7 @@ from app.character_agent.models.private_world_snapshot import CharacterPrivateWo
 from app.character_agent.models.character_execution import CharacterExecutionContract
 from app.character_agent.models.expression_regulation import DeviationEpisode, ExpressionRegulationFrame
 from app.character_agent.models.turn_context import CharacterTurnContext
+from app.character_agent.expression.utterance_composer import compose_utterance
 from app.character_agent.skills.models import (
     ActionSettlementResult,
     CompositeActionProposal,
@@ -390,6 +391,25 @@ class CharacterAgentL4Executor:
         decision: CharacterIntentDecision,
     ) -> dict[str, object]:
         target = interpretation.attention_target or (snapshot.attention_targets[0] if snapshot.attention_targets else "")
+        speech_intents = {"speak_public", "speak_private", "share_info", "withhold"}
+        speech_utterance = ""
+        speech_template_id = ""
+        speech_rejection_reason = ""
+        if decision.selected_intent in speech_intents:
+            # recent_world_changes mixes fact refs and runtime event markers;
+            # without a verbalized fact projection, use the generic template.
+            composition = compose_utterance(
+                intent=decision.selected_intent,
+                target=(decision.target_refs[0] if decision.target_refs else None),
+                perceived_facts={},
+                expression_style={"register": "neutral"},
+            )
+            speech_utterance = composition.utterance or ""
+            speech_template_id = composition.template_id or ""
+            speech_rejection_reason = composition.reason_code or ""
+        action_target_ref = target
+        if decision.selected_intent in {"speak_private", "share_info", "withhold"} and decision.target_refs:
+            action_target_ref = decision.target_refs[0]
         composite_action_proposal = self._composite_action_proposal(
             actor_id=decision.actor_id,
             selected_intent=decision.selected_intent,
@@ -451,7 +471,9 @@ class CharacterAgentL4Executor:
             "execution_semantics": execution_semantics,
             "speech_channel": {
                 "dialogue_act": decision.selected_intent,
-                "utterance_request": interpretation.interpreted_summary,
+                "utterance_request": speech_utterance,
+                "utterance_template_id": speech_template_id,
+                "rejection_reason_code": speech_rejection_reason,
             },
             "face_channel": {
                 "expression_hint": expression_hint,
@@ -527,15 +549,17 @@ class CharacterAgentL4Executor:
                 },
                 "speech_state": {
                     "active_command_type": decision.selected_intent,
-                    "utterance_request": interpretation.interpreted_summary,
+                    "utterance_request": speech_utterance,
+                    "utterance_template_id": speech_template_id,
                 },
             },
             "action_request_bundle": {
                 "requested_actions": self._build_requested_actions(
                     actor_id=decision.actor_id,
                     selected_intent=decision.selected_intent,
-                    target_ref=target,
+                    target_ref=action_target_ref,
                     interpretation=interpretation,
+                    speech_content=speech_utterance,
                 ),
             },
             "composite_action_proposal": composite_action_proposal.model_dump(),
@@ -880,7 +904,10 @@ class CharacterAgentL4Executor:
         selected_intent: str,
         target_ref: str,
         interpretation: CharacterInterpretation,
+        speech_content: str,
     ) -> list[dict[str, object]]:
+        if selected_intent in {"speak_public", "speak_private", "share_info", "withhold"} and not speech_content:
+            return []
         if selected_intent in {"inspect_object", "use_object", "finish_use"} and target_ref.startswith("obj_"):
             interaction_type = {"inspect_object": "inspect", "use_object": "use",
                                 "finish_use": "finish_use"}[selected_intent]
@@ -900,13 +927,13 @@ class CharacterAgentL4Executor:
                     "target_actor_id": target_ref,
                 }
             ]
-        if selected_intent == "speak_public" and target_ref.startswith("char_"):
+        if selected_intent == "speak_public":
             return [
                 {
                     "request_type": "speak_public",
                     "actor_id": actor_id,
-                    "target_actor_id": target_ref,
-                    "content": interpretation.interpreted_summary,
+                    "target_actor_id": "",
+                    "content": speech_content,
                 }
             ]
         if selected_intent == "speak_private" and target_ref.startswith("char_"):
@@ -915,7 +942,7 @@ class CharacterAgentL4Executor:
                     "request_type": "speak_private",
                     "actor_id": actor_id,
                     "target_actor_id": target_ref,
-                    "content": interpretation.interpreted_summary,
+                    "content": speech_content,
                 }
             ]
         if selected_intent == "share_info" and target_ref.startswith("char_"):
@@ -924,7 +951,7 @@ class CharacterAgentL4Executor:
                     "request_type": "share_info",
                     "actor_id": actor_id,
                     "target_actor_id": target_ref,
-                    "content": interpretation.interpreted_summary,
+                    "content": speech_content,
                 }
             ]
         if selected_intent == "withhold" and target_ref.startswith("char_"):
@@ -933,7 +960,7 @@ class CharacterAgentL4Executor:
                     "request_type": "withhold",
                     "actor_id": actor_id,
                     "target_actor_id": target_ref,
-                    "content": interpretation.interpreted_summary,
+                    "content": speech_content,
                 }
             ]
         if selected_intent == "seek_private_distance" and target_ref.startswith("char_"):

@@ -290,9 +290,13 @@ def test_contract_pins_reach_social_dialogue_settlement() -> None:
         semantic_action_id="speak_public",
         expected_memory_revision_vector={"memory:char_b": 4},
         expected_snapshot_revision=5,
+        allowed_realization_hints={"presentation": {"speech_state": {
+            "utterance_request": "各位，请听我说。",
+            "utterance_template_id": "speak_public_neutral",
+        }}},
         expected_observation={
             "requested_action": "speak_public",
-            "summary": "Please look here.",
+            "summary": "Internal summary must not be spoken.",
         },
     )
 
@@ -309,6 +313,7 @@ def test_contract_pins_reach_social_dialogue_settlement() -> None:
         for message in messages
         if message["message_type"] == "dialogue_response"
     )
+    assert response["content"] == "各位，请听我说。"
     assert response["request_id"] == "execution:turn:char_b:event:perception:1:0"
     assert response["turn_id"] == contract["turn_id"]
     assert response["idempotency_key"] == contract["idempotency_key"]

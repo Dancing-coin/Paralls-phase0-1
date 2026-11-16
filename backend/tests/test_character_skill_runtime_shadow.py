@@ -72,6 +72,7 @@ def _execution_decision() -> CharacterIntentDecision:
     return CharacterIntentDecision(
         actor_id="char_a",
         selected_intent="share_info",
+        target_refs=["char_b"],
         persona_passed=True,
         logic_passed=True,
         gain_loss_passed=True,
@@ -158,7 +159,7 @@ def test_runtime_execution_plan_attaches_advisory_skill_shadow_without_rewriting
             "request_type": "share_info",
             "actor_id": "char_a",
             "target_actor_id": "char_b",
-            "content": "char_b is injured and anxious",
+            "content": "我有一件事需要告诉你。",
         }
     ]
     payload = _latest_execution_payload(runtime)
@@ -229,7 +230,7 @@ def test_runtime_execution_plan_can_attach_advisory_primitive_plan_for_bound_sha
             "request_type": "share_info",
             "actor_id": "char_a",
             "target_actor_id": "char_b",
-            "content": "char_b is injured and anxious",
+            "content": "我有一件事需要告诉你。",
         }
     ]
     assert skill_evaluation_result["selected_path"]["binding_id"] == "mediation_to_share_info"

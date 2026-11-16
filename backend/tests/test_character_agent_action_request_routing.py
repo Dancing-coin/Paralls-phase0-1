@@ -134,8 +134,9 @@ def test_l4_executor_emits_action_request_bundle_for_public_speech() -> None:
 
     assert plan["action_request_bundle"]["requested_actions"]
     assert plan["action_request_bundle"]["requested_actions"][0]["request_type"] == "speak_public"
-    assert plan["action_request_bundle"]["requested_actions"][0]["target_actor_id"] == "char_a"
-    assert plan["action_request_bundle"]["requested_actions"][0]["content"] == "address char_a in public"
+    assert plan["action_request_bundle"]["requested_actions"][0]["target_actor_id"] == ""
+    assert plan["action_request_bundle"]["requested_actions"][0]["content"] == "各位，请听我说。"
+    assert plan["action_request_bundle"]["requested_actions"][0]["content"] != interpretation.interpreted_summary
 
 
 def test_l4_executor_emits_action_request_bundle_for_private_speech() -> None:
@@ -143,6 +144,7 @@ def test_l4_executor_emits_action_request_bundle_for_private_speech() -> None:
     decision = CharacterIntentDecision(
         actor_id="char_b",
         selected_intent="speak_private",
+        target_refs=["char_a"],
         persona_passed=True,
         logic_passed=True,
         gain_loss_passed=True,
@@ -178,7 +180,8 @@ def test_l4_executor_emits_action_request_bundle_for_private_speech() -> None:
     assert plan["action_request_bundle"]["requested_actions"]
     assert plan["action_request_bundle"]["requested_actions"][0]["request_type"] == "speak_private"
     assert plan["action_request_bundle"]["requested_actions"][0]["target_actor_id"] == "char_a"
-    assert plan["action_request_bundle"]["requested_actions"][0]["content"] == "address char_a privately"
+    assert plan["action_request_bundle"]["requested_actions"][0]["content"] == "我有件事想单独和你谈谈。"
+    assert plan["action_request_bundle"]["requested_actions"][0]["content"] != interpretation.interpreted_summary
 
 
 def test_l4_executor_emits_action_request_bundle_for_share_info() -> None:
@@ -186,6 +189,7 @@ def test_l4_executor_emits_action_request_bundle_for_share_info() -> None:
     decision = CharacterIntentDecision(
         actor_id="char_b",
         selected_intent="share_info",
+        target_refs=["char_a"],
         persona_passed=True,
         logic_passed=True,
         gain_loss_passed=True,
@@ -221,7 +225,8 @@ def test_l4_executor_emits_action_request_bundle_for_share_info() -> None:
     assert plan["action_request_bundle"]["requested_actions"]
     assert plan["action_request_bundle"]["requested_actions"][0]["request_type"] == "share_info"
     assert plan["action_request_bundle"]["requested_actions"][0]["target_actor_id"] == "char_a"
-    assert plan["action_request_bundle"]["requested_actions"][0]["content"] == "share what char_b knows with char_a"
+    assert plan["action_request_bundle"]["requested_actions"][0]["content"] == "我有一件事需要告诉你。"
+    assert plan["action_request_bundle"]["requested_actions"][0]["content"] != interpretation.interpreted_summary
 
 
 def test_l4_executor_emits_action_request_bundle_for_withhold() -> None:
@@ -229,6 +234,7 @@ def test_l4_executor_emits_action_request_bundle_for_withhold() -> None:
     decision = CharacterIntentDecision(
         actor_id="char_b",
         selected_intent="withhold",
+        target_refs=["char_a"],
         persona_passed=True,
         logic_passed=True,
         gain_loss_passed=True,
@@ -264,7 +270,8 @@ def test_l4_executor_emits_action_request_bundle_for_withhold() -> None:
     assert plan["action_request_bundle"]["requested_actions"]
     assert plan["action_request_bundle"]["requested_actions"][0]["request_type"] == "withhold"
     assert plan["action_request_bundle"]["requested_actions"][0]["target_actor_id"] == "char_a"
-    assert plan["action_request_bundle"]["requested_actions"][0]["content"] == "choose not to reveal information to char_a"
+    assert plan["action_request_bundle"]["requested_actions"][0]["content"] == "这件事我暂时不能告诉你。"
+    assert plan["action_request_bundle"]["requested_actions"][0]["content"] != interpretation.interpreted_summary
 
 
 def test_l4_executor_emits_action_request_bundle_for_seek_private_distance() -> None:
