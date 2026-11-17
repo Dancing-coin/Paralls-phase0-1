@@ -31,8 +31,13 @@ class AdmittedCharacterTarget:
     target_evidence: object
 
 
-def admit_visible_character_targets(*, store, source, scopes, timeline, snapshot):
-    """Return admitted visible non-self character targets, in sorted target order."""
+def admit_visible_character_targets(*, store, source, scopes, timeline, snapshot,
+                                    include_present=False):
+    """Read current participants; catalogs default to private visual admission.
+
+    Expression delivery can also use current source-backed presence. The default
+    path and its evidence remain identical for the social and target catalogs.
+    """
     timeline = timeline()
     if timeline is None or timeline.status != "active":
         return []
@@ -43,12 +48,21 @@ def admit_visible_character_targets(*, store, source, scopes, timeline, snapshot
         return []
     reader = CanonicalCombatTargetReader(store=store)
     admitted = []
-    for raw_target in sorted(set(snapshot.visible_target_refs)):
+    targets = set(snapshot.visible_target_refs)
+    if include_present:
+        targets = {target.removeprefix("character:") for target in targets} | set(scopes)
+    for raw_target in sorted(targets):
         target = canonical_character_ref(raw_target)
-        if target == actor or raw_target not in snapshot.visible_target_refs:
+        if target == actor:
             continue
         lineage = snapshot.visible_target_sources.get(raw_target, [])
-        if not lineage or any(not isinstance(ref, str) or not ref.strip() for ref in lineage):
+        visible_ref = raw_target
+        if include_present and target in snapshot.visible_target_refs:
+            visible_ref = target
+            lineage = snapshot.visible_target_sources.get(target, [])
+        visible = (visible_ref in snapshot.visible_target_refs and bool(lineage)
+                   and all(isinstance(ref, str) and ref.strip() for ref in lineage))
+        if not visible and not include_present:
             continue
         target_scope = scopes.get(raw_target.removeprefix("character:"))
         if target_scope is None or any(getattr(target_scope, name) != getattr(snapshot, name)
@@ -73,6 +87,8 @@ def admit_visible_character_targets(*, store, source, scopes, timeline, snapshot
                 scene_revision=target_scope.scene_revision)
         except (KeyError, TypeError, ValueError):
             continue
+        if not visible:
+            lineage = [actor_evidence.event_ref, target_evidence.event_ref]
         revisions = dict(neutral["source_revisions"])
         revisions.update(actor_evidence.read_stream_revisions)
         revisions.update(target_evidence.read_stream_revisions)

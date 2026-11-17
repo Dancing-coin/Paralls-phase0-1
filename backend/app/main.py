@@ -123,6 +123,7 @@ from app.character_agent.expression.utterance_safety import (
     ensure_safe_utterance,
 )
 from app.services.character_perceived_input_service import CharacterPerceivedInputService
+from app.services.character_expression_delivery import CharacterExpressionDelivery
 from app.services.character_agent_runtime import CharacterAgentRuntime
 from app.character_agent.storage.graph_memory_store import CharacterGraphMemoryStore
 from app.character_agent.storage.memory_store import CharacterAgentMemoryStore
@@ -1795,6 +1796,7 @@ def _reset_runtime_state(*, restore_gameplay: bool = False) -> None:
     global runtime
     global character_service
     global character_perceived_input_service
+    global character_expression_delivery
     global character_agent_runtime
     global esm_service
     global event_trace
@@ -1991,6 +1993,19 @@ def _reset_runtime_state(*, restore_gameplay: bool = False) -> None:
         store=gameplay_event_store, auth=embodied_controller_auth_service,
         scopes=settings.embodied_spatial_scopes,
     )
+    communication_targets = CharacterCommunicationTargetCatalog(
+        store=gameplay_event_store, source=embodied_spatial_source,
+        scopes=settings.embodied_spatial_scopes,
+        timeline=lambda: (_population_runtime_driver.clock.timeline
+                          if _population_runtime_driver is not None else None),
+        social_memories=lambda actor: character_agent_runtime.get_memory_record_bundle(actor).social_memories,
+        private_talk_threshold=lambda actor: character_agent_runtime._profile_registry.get(
+            actor).conversation_personality_layer.trust_threshold_for_private_talk,
+    )
+    character_expression_delivery = CharacterExpressionDelivery(
+        runtime=character_agent_runtime, catalog=communication_targets,
+        perceived_input=character_perceived_input_service,
+    )
     character_object_execution = CharacterObjectExecution(
         runtime=character_agent_runtime, owner=esm_service, source=embodied_spatial_source,
         scopes=settings.embodied_spatial_scopes,
@@ -2004,11 +2019,7 @@ def _reset_runtime_state(*, restore_gameplay: bool = False) -> None:
             scopes=settings.embodied_spatial_scopes,
             timeline=lambda: (_population_runtime_driver.clock.timeline
                               if _population_runtime_driver is not None else None)),
-        communication_targets=CharacterCommunicationTargetCatalog(
-            store=gameplay_event_store, source=embodied_spatial_source,
-            scopes=settings.embodied_spatial_scopes,
-            timeline=lambda: (_population_runtime_driver.clock.timeline
-                              if _population_runtime_driver is not None else None)),
+        communication_targets=communication_targets,
     )
     character_agent_runtime.set_target_catalog_resolver(character_object_execution.project_character_targets)
     unified_character_action_settlement_service = EmbodiedAuthoritySettlementService(store=gameplay_event_store)
@@ -7588,11 +7599,21 @@ def _handle_character_agent_speech_action(
             if execution_contract is not None else 0
         ),
     )
-    character_agent_runtime.record_dialogue_response(
-        actor_id=response.actor_id,
-        producer_ts=int(response.producer_ts or 0),
-        payload=response.model_dump(),
+    action_ref = response.request_id or (
+        f"character_speech:{speaking_actor_id}:{producer_ts}:{request_type}:{target_actor_id}")
+    delivery_plan = character_expression_delivery.prepare(
+        response, intent=request_type,
+        action_ref=action_ref,
+        limit=settings.character_speech_receiver_limit,
     )
+    if not delivery_plan.replayed:
+        character_agent_runtime.record_dialogue_response(
+            actor_id=response.actor_id,
+            producer_ts=int(response.producer_ts or 0),
+            payload={**response.model_dump(),
+                     "expression_delivery_plan": delivery_plan.as_record()},
+        )
+    character_expression_delivery.deliver(response, plan=delivery_plan)
     return response
 
 
@@ -9318,6 +9339,12 @@ def _public_actor_observatory_message(message: dict[str, object]) -> dict[str, o
     if message.get("message_type") == "character_agent_debug_snapshot":
         # 公开观测保留协议形状；人物私有记忆正文不进入房间广播。
         return {**message, "payload": {**payload, "memory_summary": ""}}
+    if message.get("message_type") == "character_agent_debug_event" and payload.get("stage") == "dialogue_writeback":
+        detail = payload.get("detail", {})
+        if isinstance(detail, dict) and "expression_delivery_plan" in detail:
+            public_detail = {key: value for key, value in detail.items()
+                if key != "expression_delivery_plan"}
+            return {**message, "payload": {**payload, "detail": public_detail}}
     if message.get("message_type") == "character_agent_debug_event" and payload.get("stage") == "settlement_result":
         detail = payload.get("detail", {})
         if isinstance(detail, dict):

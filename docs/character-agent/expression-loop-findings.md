@@ -112,3 +112,78 @@
 **[证实] 出口保护代码提交 `2e7db7e1`：** main.py 必须接线，因为它直接拥有玩家 direct TTS 和同步错误回执；services/ 必须接线，因为 CharacterService 和 continuation worker 各自有独立 synthesize 调用，不能靠 main 的检查覆盖。拒绝静默且保留原因，复用 ack/stream_end；未引入公开消息、动作合同或依赖。
 
 **P3 交接边界：** 依据本次 D-B，动作底座恢复单独立项，不在本任务或 P3 接默认动作。真实 Laya 仅在启动前可用物理内存大于 8 GiB 时验证；真实 TTS/音频、个性化风格和事实文本接线不得用本地 spy 结果冒充完成。本次完整全量、最终独立 worktree 字节对照、增强自然泄漏探针与台账的最终结论统一见 `D:\cl-laya-evidence\expression-exit-guard-20261116-final\final-report.md`。本阶段不启动 P3。
+
+## 2026-11-16 P3：资格、出声与接收方证据
+
+本节承接上节的历史停点；用户随后授权P3及其更新交接。证据目录为`D:\cl-laya-evidence\expression-p3-20261116\`，完整全量、最终提交与原始输出以该目录的最终报告为准，不用本节替代最终验收。
+
+**[证实] 资格是一份纯函数、两处调用。** `expression/information_eligibility.py`只接收身份、场景实例/修订、存活、可见/在场与关系数值/来源事实，不接感知正文，不读时钟，不写状态。目录逐意图过滤和音频完成后的接收方解析均调用它。两处都复用既有`admit_visible_character_targets`读取中立Presence/Life与新鲜空间证据；社交目录的默认可见准入保持原路。出声后的接收解析可用当前在场证据，不能把只有scope配置、过期样本或已撤销控制绑定当作在场。
+
+**[证实] 关系判据按用户修订D2b执行。** 仅`speak_private`比较说话者→听者、带`source_event_id`或`source_event_refs`的`CharacterSocialMemoryRecord.trust_baseline`与说话者档案既有`conversation_personality_layer.trust_threshold_for_private_talk`。真实值低于阈值拒绝，原因`relation_threshold_unmet`；等于阈值通过。关系记录缺失/无来源，或没有可用阈值时，返回`relation_tier="unknown"`、`relation_unknown`，只对关系条件无限制。整体`affect_state.trust`、角色默认0和认知默认0.5均不作为双方关系证据。场景、存活或在场证据缺失仍拒绝，不能被关系unknown覆盖。
+
+**[证实] `share_info`不套用私聊阈值，生产继续泛模板。** 私聊意愿与具体信息披露资格不是同一规则：公开消息/警告可面向陌生人，高信任也不自动允许披露秘密。当前L4的composer调用仍传`perceived_facts={}`，不接事实正文。后续披露条件必须跟随具体信息，并在TTS前检查，覆盖public/share/private等表达方式；不能仅通过不生成percept阻止已经出声的信息，也不能靠更换意图绕过。该内容级规则本轮未实现，不能宣称敏感信息保护完成。
+
+**[证实] 无目标`speak_public`逐个解析合格接收方。** 使用同场景实例与修订、双方alive及当前可见/在场来源；排除自身，按`target_ref`排序后取`character_speech_receiver_limit`个，默认4、范围1–8。超出逐项记录`receiver_limit_exceeded`。配置落在用户D3b明确批准的`backend/app/config.py`，仅新增该Field和`CHARACTER_SPEECH_RECEIVER_LIMIT`装配。此为P1后的第二次配置接线，单列说明；没有新配置体系。
+
+**[证实] 出口检查、音频和percept使用同一正文。** main既有说话action路径先做最接近`synthesize`的template出口检查，再取得`DialogueAudio`，记录说话者响应，随后交给`CharacterExpressionDelivery`重读接收资格。该服务为每个合格听者生成auditory `CharacterPerceivedEvent`：source是说话者、target是该听者，正文`'{说话者}对你说："{台词}"'`，lineage首项为说话动作引用。复用`CharacterPerceivedInputService`和runtime既有无递归认知的percept记录通路；不生成新的公开WS消息，不启动听者模型连锁调用。重放用的`expression_delivery_plan`只保存在内部对话事件中，既有公开`dialogue_writeback`调试投影会剔除此字段，避免广播接收名单与资格依据。重复动作引用保持接收方percept幂等，冲突正文明确拒绝，不覆盖历史。
+
+**G4推荐：withhold产生percept。** 当前台词明确说出了“这件事我暂时不能告诉你。”，听者应获得“听到拒绝”这一证据；不声称获知被隐瞒事实。该行为按交接G4授权采用，属于可在后续设计中调整的产品决定。生产仍用泛拒绝模板，不把秘密主题作为旁路披露。
+
+**[证实] 所有权边界保持。** main必须修改，因为它实际拥有交流action的TTS出口与响应；services新增接收记录服务，是为复用已存在的私有percept输入/记录通路，不是新Owner。资格纯函数和新服务均不结算世界事实，`fact_claim`为空。没有把“听到某人说X”提升成“X已为世界真相”。descriptor五元组、候选digest口径、CharacterExecutionContract字段、公开消息、角色档案、依赖及既有测试不变。
+
+### 当前模块边界与后续B方案
+
+```mermaid
+flowchart LR
+    Sources[既有Presence/Life与空间来源] --> Admission[共用角色准入]
+    Memory[说话者social memory与既有档案] --> Eligibility[纯资格函数]
+    Admission --> Catalog[交流目录逐意图投影]
+    Catalog --> Eligibility
+    Eligibility --> L3[L3冻结候选与选择]
+    L3 --> L4[L4 composer]
+    L4 --> Main[main出口检查与TTS]
+    Main --> Delivery[角色侧接收记录服务]
+    Admission --> Delivery
+    Delivery --> Eligibility
+    Delivery --> Private[既有听者私有percept记录]
+    B[后续B 信息传播Owner 尚未实现] -. 独立评审的后续接缝 .-> Private
+```
+
+```mermaid
+sequenceDiagram
+    participant C as 交流目录
+    participant E as 纯资格函数
+    participant L as L3/L4
+    participant M as main/TTS
+    participant D as 接收记录服务
+    participant R as 既有听者percept输入与记录
+    C->>E: 当前来源事实+意图+关系证据
+    E-->>C: eligible/reason/refs
+    C->>L: 合格descriptor，既有冻结合同
+    L->>M: 已组合的唯一台词
+    M->>M: 出口检查并获得DialogueAudio
+    M->>D: 原正文/音频/动作引用
+    D->>E: 重读当前资格事实
+    E-->>D: 逐接收方结果
+    D->>D: public排序与上限
+    D->>R: 合格者auditory percept，不递归认知
+    Note over D,R: 当前不做信息传播或世界事实结算
+```
+
+```mermaid
+flowchart TD
+    Facts[仅资格事实与source refs] --> Eligible[确定性资格结果]
+    Text[模板正文 不含内部摘要] --> Guard[出口检查]
+    Guard --> Audio[DialogueAudio stub已验证]
+    Audio --> Pair[原正文与说话动作引用]
+    Eligible --> Pair
+    Pair --> Percept[听者私有证据：对方说了这句话]
+    Percept -. 不自动推出 .-> Truth[世界事实真值]
+    Policy[后续具体信息披露条件] -. 必须在出声前，尚未接线 .-> Guard
+```
+
+**B方案仅为后续规格接缝，不是本轮实现：** 角色表达层声明“尝试向哪些接收方表达哪一条可披露的信息”，不是声明信息已传播成功。后续信息传播Owner消费显式提案，输入包含信息引用、原声明者与转述者、目标接收者、作用域、资格结果及其source refs/修订、动作引用和幂等键；Owner应在自身结算边界重验来源与披露授权，记录每个接收者的信息传播结果与回执。资格结果是带来源的输入证据，不是不可撤销的授权凭证。秘密披露策略须在产生音频前检查，Owner不能事后靠抹掉percept补救已经说出的内容。
+
+口头信息的结算只证明“某人在某条件下表达/接收了某项声称”，不自动认证声称为真。原命题的世界真值仍归原事实Owner；听者是否相信归角色认知与记忆通路。既有`social_spatial_owner`只处理靠近、跟随、退离等空间社交结算，可为资格提供当前空间来源与修订；它不拥有口头信息传播，也不因一次说话生成空间世界变更。B接缝需另行设计与验收，本轮没有创建Owner、公开协议或代码占位。
+
+**[未核实]** 真实Laya选择/概率、真实TTS与音频、角色个性化风格、真实事实文本、动作底座恢复动作及交互式引擎表现。三角色同意图仍采用既有中性模板；stub与私有percept证据不能代替这些真实验收。A2真实Laya选择要求须保留，不能被本轮固定L3选择的离线链路冒充。
