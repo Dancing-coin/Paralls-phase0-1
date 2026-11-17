@@ -17,6 +17,20 @@
 | G5 B 方案接缝 | **[证实]** findings 记录了未来信息传播 Owner 的提案、资格证据、结算和 `social_spatial_owner` 边界；未新增 Owner、代码 TODO 或协议。 | `expression-loop-findings.md` 的“B方案”段落 |
 | G6 稳定证据 | **[证实]** 三个角色各自固定 UUID 双跑 hash 相同，并与早前基准 run1 相同。 | `G6-final-comparison.json`、`G6-run5.log`、`G6-run6.log` |
 
+### RED / GREEN 原始片段索引
+
+| 行为 | RED 原始片段 | GREEN 原始片段 |
+|---|---|---|
+| G1 资格判定 | `G1-RED.log`: `19 failed` | `G1-GREEN.log`: `19 passed` |
+| G2 目录筛选与现有目标目录兼容 | `G2-RED.log`: `5 failed` | `G2-GREEN.log`: `81 passed` |
+| G3 音频后接收 percept | `G3-RED.log`: `12 failed` | `G3-GREEN-attempt.log`: `12 passed` |
+| G3 接收方上限 | `G3-cap-RED.log`: `2 failed` | `P3-focused-final.log`: `52 passed`，含上限断言 |
+| 重放冻结受众 | `replay-audience-RED.log`: `2 failed`；`replay-frozen-plan-RED.log` | `replay-audience-GREEN.log`: `4 passed, 13 deselected`；最终聚焦 `52 passed` |
+| 已持久化 percept 修复输入投影 | `replay-projection-RED.md`: `1 failed` | `replay-projection-GREEN.log`: `1 passed` |
+| 公开投影不泄漏接收计划 | `public-projection-RED.log`: `1 failed`，断言观察到接收计划泄漏 | `P3-focused-final.log`: `52 passed`，包括新增过滤断言 |
+
+固定 UUID 双跑片段：`G6-final-comparison.json` 中三个角色均为 `"repeat_equal": true`、`"matches_prior": true`；G2 候选字节哨兵中 `complete_probe_raw_equal` 和 digest 比较均为 `true`。
+
 接收计划需随响应持久化，以便动作重放复用最初受众；重放不重新解析当前受众，避免把历史发言投递给新获得资格的角色。部分投递可恢复；若 percept 已持久化但输入投影中断，精确重放会修复投影，且不会覆盖更晚的接收方输入。对应 RED/GREEN 为 `replay-audience-RED.log` / `replay-audience-GREEN.log`、`replay-frozen-plan-RED.log`、`replay-projection-RED.md` / `replay-projection-GREEN.log`。
 
 最终复核发现该内部接收计划会从既有 `dialogue_writeback.detail` 泄漏到公开调试与派生 script-beat 投影。已在公开投影处剔除 `expression_delivery_plan`，保留 spoken content 与其余字段。新测试先 RED 后 GREEN，未修改任何既有测试：`public-projection-RED.log`、`P3-focused-final.log`。
