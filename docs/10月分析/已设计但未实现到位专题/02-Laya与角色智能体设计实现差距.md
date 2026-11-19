@@ -1,5 +1,7 @@
 # Laya与角色智能体设计实现差距
 
+> **2026-11-18 专项状态更新。** 本轮静态核查仍未发现 score/noul 生产 consumer；原三类型未接线判断保留。任务已承接至 [专项规格](<D:/Users/User/Documents/Unreal Projects/Paralls-docs/docs/superpowers/specs/2026-11-18-laya-typed-cognition-design.md>)及[两阶段实施计划](<D:/Users/User/Documents/Unreal Projects/Paralls-docs/docs/superpowers/plans/2026-11-18-laya-typed-cognition-implementation-plan.md>)，不再采用旧 S1 前置复杂度路由。动态/需求/有限记忆/写回底层已有实现；新增 typed 状态与信念接线、异步准入和分类型质量仍 planned。本次未重跑历史运行证据，后文其他领域差距保留原日期含义。
+
 更新日期：2026-10-23。状态：`analysis/non-authorizing`；实现为局部到位，整体未验收。
 
 本文记录既有设计目标与当前实现差距，不新增模型权限、领域owner或运行时协议。执行进度见[阶段一至三执行进度](../计划/09-阶段一至三执行进度.md)，逐批原始证据见[统一验收矩阵](../回写/october-stages-1-3-acceptance-20261020.md)。本文复用历史运行证据，本次仅完成代码与文档核对。

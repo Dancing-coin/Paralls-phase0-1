@@ -17,6 +17,7 @@
 
 | 回写编号 | 原始设计文档 | 变化 | 状态 | 收敛规格/计划 |
 |---|---|---|---|---|
+| RW-SN-20261118 | 角色01、02、13；规格01、05；计划01 | 旧 S1 复杂度前置路由被替代；按需 typed 情境/动态状态/需求/信念等认知任务，先独立写回、第二阶段普通/Deep 工具协作；原 owner/动作边界不变 | `changed / design-revised / implementation-planned / runtime-unverified` | [专项规格](<D:/Users/User/Documents/Unreal Projects/Paralls-docs/docs/superpowers/specs/2026-11-18-laya-typed-cognition-design.md>)；[两阶段实施计划](<D:/Users/User/Documents/Unreal Projects/Paralls-docs/docs/superpowers/plans/2026-11-18-laya-typed-cognition-implementation-plan.md>)；解除条件：实际接线、分类型 CPU/质量、准入/幂等/恢复及下回合消费证据；本轮只修订文档 |
 | RW-01 | 角色01、角色02 | Laya 采用官方 multilingual 基线；本地先探测，未发现可用本地 LLM 时走 API；模型协议、候选预算和微调由实测冻结。2026-10-10 已固定官方源码/权重 revision 并取得仓库外 WSL2/CUDA 裸服务探针；接入设计复用现有持久 L3 provider stage、driver/slots/gateway，choice 映射与生成式合同分开，显式取消与停机恢复分开。两持久来源与 staged job 四来源不可混算；角色 receipt 不代替领域 receipt | `changed; 接入责任设计已收敛/实施与验收仍blocked` | 规格01 §3.1.2/§3.2/§4/§5；规格02；计划01 Task1B/1A；解除条件：冻结输入/候选/协议映射，实施专用 adapter 和所需同 owner 来源扩展，再取得真实 admission、取消/旧结果/恢复、receipt/replay 与独立质量证据 |
 | RW-02 | 角色01、角色02、角色11 | 首版一次选择完整“动作＋目标”；先做包络内完整候选实验，再决定生产受控候选集 | `changed/blocked` | 规格01、02、05、07；计划01、02 |
 | RW-03 | 角色02 | A 单角色跨情境 → B 单角色连续 Boss → C 双角色连续协同；B/C 必须独立验证，动作底座复用 StreetCombatActorDemo，新场景不复用 StreetCombatDemo | `changed/blocked` | 总规格00；计划00、01、03 |
