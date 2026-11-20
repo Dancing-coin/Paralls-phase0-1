@@ -84,6 +84,37 @@ class CandidateAdmissionEvidence(BaseModel):
         )
 
 
+class LayaMeasurementEvidence(BaseModel):
+    model_config = ConfigDict(extra="allow", strict=True)
+
+    input_received_monotonic_ns: int | None = Field(default=None, ge=0)
+    decision_ready_monotonic_ns: int | None = Field(default=None, ge=0)
+    l4_accepted_monotonic_ns: int | None = Field(default=None, ge=0)
+    commitment_started_monotonic_ns: int | None = Field(default=None, ge=0)
+    queue_wait_ms: float | None = Field(default=None, ge=0)
+    local_queue_wait_ms: float | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def validate_lifecycle_order(self) -> "LayaMeasurementEvidence":
+        received = self.input_received_monotonic_ns
+        ready = self.decision_ready_monotonic_ns
+        accepted = self.l4_accepted_monotonic_ns
+        started = self.commitment_started_monotonic_ns
+        if received is not None and ready is not None and ready < received:
+            raise ValueError("Laya decision-ready time precedes input receipt")
+        if ready is not None and accepted is not None and accepted < ready:
+            raise ValueError("L4 acceptance precedes Laya decision readiness")
+        if accepted is not None and started is not None and started < accepted:
+            raise ValueError("commitment starts before L4 acceptance")
+        return self
+
+
+class LayaEvidence(BaseModel):
+    model_config = ConfigDict(extra="allow", strict=True)
+
+    measurement: LayaMeasurementEvidence | None = None
+
+
 class DecisionContext(BaseModel):
     """Immutable semantic input plus the revisions that identify its source."""
 

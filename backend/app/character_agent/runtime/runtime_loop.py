@@ -5635,25 +5635,6 @@ class CharacterAgentRuntime:
                     frame["authority_request_ref"] = (
                         f"authority-request:{turn_context.turn_id}"
                     )
-        if turn_context is not None:
-            execution_ref = f"execution:{turn_context.turn_id}"
-            authority_request_ref = f"authority-request:{turn_context.turn_id}"
-            turn_context = self._turn_coordinator.mark_awaiting_settlement(
-                context=turn_context,
-                execution_ref=execution_ref,
-                authority_request_ref=authority_request_ref,
-                producer_ts=producer_ts,
-                expected_revision=self._session_timeline_event_count(actor_id),
-            )
-            self._persist_graph_continuity(actor_id=actor_id, producer_ts=producer_ts, force_checkpoint=True)
-            plan["turn_id"] = turn_context.turn_id
-            plan["causation_id"] = turn_context.causation_id
-            plan["correlation_id"] = turn_context.correlation_id
-            plan["authority_request_ref"] = authority_request_ref
-            # Completed behavior-turn projection is written after authoritative
-            # settlement so evaluation/unknown dimensions share the same graph
-            # anchor and replay identity. Canonical stage events remain durable
-            # in the session timeline while awaiting settlement.
         self._attach_skill_shadow_fields(actor_id=actor_id, plan=plan)
         self._attach_skill_behavior_guardrail(actor_id=actor_id, plan=plan)
         return plan
@@ -5777,6 +5758,34 @@ class CharacterAgentRuntime:
             execution_contract = CharacterExecutionContract.model_validate({
                 **dumped_contract, "allowed_realization_hints": allowed_hints,
             })
+            laya_evidence = decision.laya_evidence
+            if laya_evidence is not None and laya_evidence.measurement is not None:
+                measurement = laya_evidence.measurement.model_copy(update={
+                    "l4_accepted_monotonic_ns": monotonic_ns(),
+                })
+                measurement = measurement.model_copy(update={
+                    "commitment_started_monotonic_ns": monotonic_ns(),
+                })
+                laya_evidence = laya_evidence.model_copy(update={"measurement": measurement})
+            authority_request_ref = f"authority-request:{turn_context.turn_id}"
+            turn_context = self._turn_coordinator.mark_awaiting_settlement(
+                context=turn_context,
+                execution_ref=f"execution:{turn_context.turn_id}",
+                authority_request_ref=authority_request_ref,
+                producer_ts=producer_ts,
+                expected_revision=self._session_timeline_event_count(actor_id),
+                laya_evidence=(laya_evidence.model_dump(mode="json", exclude_none=True)
+                    if laya_evidence is not None else None),
+            )
+            self._persist_graph_continuity(actor_id=actor_id, producer_ts=producer_ts, force_checkpoint=True)
+            plan["turn_id"] = turn_context.turn_id
+            plan["causation_id"] = turn_context.causation_id
+            plan["correlation_id"] = turn_context.correlation_id
+            plan["authority_request_ref"] = authority_request_ref
+            # Completed behavior-turn projection is written after authoritative
+            # settlement so evaluation/unknown dimensions share the same graph
+            # anchor and replay identity. Canonical stage events remain durable
+            # in the session timeline while awaiting settlement.
             plan["execution_contract"] = execution_contract.model_dump(mode="json")
         self._set_observatory_context(actor_id, "execution_summary", str(plan.get("social_spatial_channel", {}).get("spacing_behavior", "") if isinstance(plan.get("social_spatial_channel"), dict) else ""))
         self.record_execution_request(

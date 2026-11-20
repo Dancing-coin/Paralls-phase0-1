@@ -1,3 +1,9 @@
+import json
+from time import monotonic_ns
+
+import pytest
+
+from app.character_agent.storage.session_store import CharacterAgentSessionStore
 from app.models.character_agent_runtime import CharacterInterpretation
 from test_cognition_completion_revision import perceived, runtime
 
@@ -157,6 +163,113 @@ def test_parallel_cancel_rejects_both_late_provider_completions_without_writes()
         assert rt.commit_cognition_result(fast_job, output=fast_output).status == "zero_write"
         assert rt.commit_cognition_result(slow_job, output=slow_output).status == "zero_write"
         assert rt._session_store.list_all_events() == before
+    finally:
+        rt.close()
+
+
+def test_fast_decision_laya_measurement_is_completed_at_l4_owner(monkeypatch, tmp_path):
+    session_path = tmp_path / "sessions.sqlite3"
+    rt = runtime(session_store=CharacterAgentSessionStore(database_path=session_path))
+    rt._record_interpretation_event(
+        "char_a", 100,
+        CharacterInterpretation(
+            actor_id="char_a", interpreted_summary="A trusted person approaches.",
+            interpretation_type="social_signal", salience_score=0.4,
+            ambiguity_level="low", risk_level="low", opportunity_level="medium",
+        ),
+    )
+    gateway = rt._l3._gateway
+    complete = gateway.complete_prepared_request
+
+    def complete_with_measurement(request_json):
+        output = complete(request_json)
+        request = json.loads(request_json)
+        if request["task_kind"] == "l3_planning":
+            input_received_ns = request["context"]["input_received_monotonic_ns"]
+            output["laya_evidence"] = {
+                "measurement": {
+                    "input_received_monotonic_ns": input_received_ns,
+                    "decision_ready_monotonic_ns": monotonic_ns(),
+                    "l4_accepted_monotonic_ns": None,
+                    "commitment_started_monotonic_ns": None,
+                    "queue_wait_ms": 7.5,
+                    "local_queue_wait_ms": 2.0,
+                },
+            }
+        return output
+
+    monkeypatch.setattr(gateway, "complete_prepared_request", complete_with_measurement)
+
+    try:
+        advance = rt.prepare_cognition_job(
+            source_kind="ingest_character_perceived_event",
+            payload=perceived(ts=300),
+            parallel_decision=True,
+        )
+        decision_job = advance.next_job
+        output = gateway.complete_prepared_request(decision_job.request_json)
+        decided = rt.commit_cognition_result(decision_job, output=output)
+
+        execution = next(
+            event["payload"]["stage_event"]["payload"]
+            for event in rt.get_session_timeline("char_a")
+            if event["event_type"] == "character_turn_stage_recorded"
+            and event["payload"].get("stage") == "execution"
+        )
+        measurement = execution["laya_evidence"]["measurement"]
+        assert measurement["input_received_monotonic_ns"] > 0
+        assert measurement["decision_ready_monotonic_ns"] > measurement["input_received_monotonic_ns"]
+        assert measurement["l4_accepted_monotonic_ns"] > measurement["decision_ready_monotonic_ns"]
+        assert measurement["commitment_started_monotonic_ns"] > measurement["l4_accepted_monotonic_ns"]
+        assert measurement["queue_wait_ms"] == 7.5
+        assert measurement["local_queue_wait_ms"] == 2.0
+        assert decided.result
+
+        turn_id = execution["execution_ref"].removeprefix("execution:")
+        rt.close()
+        rt = runtime(session_store=CharacterAgentSessionStore(database_path=session_path))
+        restored = rt._turn_coordinator._load_context("char_a", turn_id)
+        assert restored is not None
+        restored_measurement = restored.stage_events["execution"].payload["laya_evidence"]["measurement"]
+        assert restored_measurement == measurement
+    finally:
+        rt.close()
+
+
+def test_l4_contract_rejection_does_not_persist_execution_commitment(monkeypatch):
+    rt = runtime()
+    rt._record_interpretation_event(
+        "char_a", 100,
+        CharacterInterpretation(
+            actor_id="char_a", interpreted_summary="A trusted person approaches.",
+            interpretation_type="social_signal", salience_score=0.4,
+            ambiguity_level="low", risk_level="low", opportunity_level="medium",
+        ),
+    )
+
+    def reject_contract(**kwargs):
+        raise ValueError("execution_contract_invalid")
+
+    monkeypatch.setattr(rt._l4_executor, "build_execution_contract", reject_contract)
+    try:
+        advance = rt.prepare_cognition_job(
+            source_kind="ingest_character_perceived_event",
+            payload=perceived(ts=300),
+            parallel_decision=True,
+        )
+        decision_job = advance.next_job
+        output = rt._l3._gateway.complete_prepared_request(decision_job.request_json)
+        with pytest.raises(ValueError, match="execution_contract_invalid"):
+            rt.commit_cognition_result(decision_job, output=output)
+
+        timeline = rt.get_session_timeline("char_a")
+        assert not any(
+            event["event_type"] == "character_turn_stage_recorded"
+            and event["payload"].get("stage") == "execution"
+            for event in timeline
+        )
+        assert not any(event["event_type"] == "character_agent_execution_request" for event in timeline)
+        assert rt.pending_cognition_jobs() == ()
     finally:
         rt.close()
 

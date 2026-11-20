@@ -1,6 +1,7 @@
 from typing import Literal
 
 from pydantic import BaseModel, Field
+from app.character_agent.models.decision_context import LayaEvidence
 
 from app.character_agent.models.cognition_delta import (
     CharacterBeliefDelta,
@@ -131,6 +132,7 @@ class CharacterIntentDecision(BaseModel):
     admission_status: Literal["admit", "admit_limited", "preserve_commitment", "reject"] | None = None
     admission_contract_ref: str | None = None
     commitment_revision: str | None = None
+    laya_evidence: LayaEvidence | None = None
 
 
 class CharacterSuggestionPacket(BaseModel):

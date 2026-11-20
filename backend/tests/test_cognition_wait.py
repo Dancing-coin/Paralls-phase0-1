@@ -1,6 +1,7 @@
 import asyncio
 import json
 from threading import Event, get_ident
+from time import monotonic_ns
 
 import pytest
 
@@ -95,6 +96,77 @@ def test_fast_decision_is_reported_while_slow_l2_provider_is_still_pending():
         finally:
             release_slow.set()
             slots._executor.shutdown(wait=True)
+            rt.close()
+
+    asyncio.run(run())
+
+
+def test_local_provider_slot_wait_is_measured_separately():
+    async def run():
+        rt = runtime()
+        gateway = rt._l3._gateway
+        original = gateway.complete_prepared_request
+
+        def complete(request_json):
+            output = original(request_json)
+            request = json.loads(request_json)
+            if request["task_kind"] == "l3_planning":
+                output["laya_evidence"] = {
+                    "measurement": {
+                        "input_received_monotonic_ns": request["context"]["input_received_monotonic_ns"],
+                        "decision_ready_monotonic_ns": monotonic_ns(),
+                        "queue_wait_ms": 7.5,
+                    },
+                }
+            return output
+
+        gateway.complete_prepared_request = complete
+
+        class DelayedSecondSlot:
+            def __init__(self):
+                self.pool = DialogueProviderSlots()
+                self.calls = 0
+                self.waiting = Event()
+                self.release = Event()
+
+            def acquire(self):
+                self.calls += 1
+                if self.calls >= 2 and not self.release.is_set():
+                    self.waiting.set()
+                    return None
+                return self.pool.acquire()
+
+        slots = DelayedSecondSlot()
+
+        async def owner_call(command):
+            return command()
+
+        try:
+            advance = rt.prepare_cognition_job(
+                source_kind="ingest_character_perceived_event",
+                payload=perceived(),
+            )
+            waiting = asyncio.create_task(finish_cognition_wait(
+                runtime=rt, advance=advance, owner_call=owner_call, slots=slots,
+            ))
+            assert await asyncio.to_thread(slots.waiting.wait, 2)
+            await asyncio.sleep(0.05)
+            slots.release.set()
+            result = await waiting
+
+            execution = next(
+                event["payload"]["stage_event"]["payload"]
+                for event in rt.get_session_timeline("char_a")
+                if event["event_type"] == "character_turn_stage_recorded"
+                and event["payload"].get("stage") == "execution"
+            )
+            measurement = execution["laya_evidence"]["measurement"]
+            assert result.status == "completed"
+            assert measurement["local_queue_wait_ms"] >= 30
+            assert measurement["queue_wait_ms"] == 7.5
+        finally:
+            slots.release.set()
+            slots.pool._executor.shutdown(wait=True)
             rt.close()
 
     asyncio.run(run())

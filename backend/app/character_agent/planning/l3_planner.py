@@ -13,7 +13,13 @@ from app.character_agent.gateway.model_gateway import CharacterModelGateway
 from app.character_agent.gateway.laya_provider import LayaSystemOneProvider
 from app.character_agent.gateway.memory_recall import CharacterMemoryRecallPolicy, MissingRequiredMemoryEvidence
 from app.character_agent.models.turn_context import CharacterTurnContext
-from app.character_agent.models.decision_context import CandidateAdmissionEvidence, DecisionContext, build_decision_context, content_revision
+from app.character_agent.models.decision_context import (
+    CandidateAdmissionEvidence,
+    DecisionContext,
+    LayaEvidence,
+    build_decision_context,
+    content_revision,
+)
 from app.character_agent.models.mind_frame import CharacterMindFrame
 from app.character_agent.services.character_semantic_recall import CharacterSemanticRecallService
 from app.character_agent.models.cognition_delta import CharacterBeliefDelta
@@ -1265,6 +1271,8 @@ class CharacterAgentL3Service:
             admission_contract_ref=admission_contract_ref,
             commitment_revision=str(frozen_context.get("commitment_revision", "") or "") or None
             if isinstance(frozen_context, dict) else None,
+            laya_evidence=(LayaEvidence.model_validate(plan["model_output"]["laya_evidence"])
+                if isinstance(plan.get("model_output", {}).get("laya_evidence"), dict) else None),
         )
 
     def build_suggestion_packet(

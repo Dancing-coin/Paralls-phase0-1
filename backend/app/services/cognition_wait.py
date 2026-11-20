@@ -1,14 +1,21 @@
 """普通感知事实已提交后的临时等待；不产生 durable delivery 声明。"""
 import asyncio
+from functools import partial
 from threading import Event
-from time import monotonic
+from time import monotonic, monotonic_ns
 
 
-def _complete(request, gateway, cancelled, emit):
+def _complete(request, gateway, cancelled, emit, *, queued_at_ns):
+    provider_started_ns = monotonic_ns()
     try:
-        return gateway.complete_prepared_request(request), None
+        output = gateway.complete_prepared_request(request)
     except Exception as error:
         return None, error
+    evidence = output.get('laya_evidence') if isinstance(output, dict) else None
+    measurement = evidence.get('measurement') if isinstance(evidence, dict) else None
+    if isinstance(measurement, dict):
+        measurement['local_queue_wait_ms'] = round(max(0, provider_started_ns - queued_at_ns) / 1_000_000, 3)
+    return output, None
 
 
 async def finish_cognition_wait(*, runtime, advance, owner_call, slots, connection_current=None,
@@ -17,6 +24,7 @@ async def finish_cognition_wait(*, runtime, advance, owner_call, slots, connecti
     pending_jobs = []
     active_jobs = {}
     started_job_ids = set()
+    queued_at_ns = {}
     cancelled = Event()
 
     def enqueue_jobs(current):
@@ -24,6 +32,7 @@ async def finish_cognition_wait(*, runtime, advance, owner_call, slots, connecti
         for job in jobs:
             if job.job_id not in started_job_ids:
                 pending_jobs.append(job)
+                queued_at_ns[job.job_id] = monotonic_ns()
 
     try:
         enqueue_jobs(advance)
@@ -51,7 +60,8 @@ async def finish_cognition_wait(*, runtime, advance, owner_call, slots, connecti
                         turn_id, reason='connection_stale'))
                     break
 
-                worker = slot.submit(job.request_json, gateway, cancelled, None, runner=_complete)
+                worker = slot.submit(job.request_json, gateway, cancelled, None,
+                    runner=partial(_complete, queued_at_ns=queued_at_ns[job.job_id]))
                 future = asyncio.wrap_future(worker)
                 active_jobs[future] = (job, slot)
                 started_job_ids.add(job.job_id)

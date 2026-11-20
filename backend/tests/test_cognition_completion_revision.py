@@ -40,8 +40,8 @@ class ModelGateway:
         return output
 
 
-def runtime():
-    result = CharacterAgentRuntime()
+def runtime(*, session_store=None):
+    result = CharacterAgentRuntime(session_store=session_store)
     result._session_store._runtime_id = "equivalence"
     gateway = ModelGateway()
     result._l2 = CharacterAgentL2Service(gateway=gateway, profile_registry=result._profile_registry)
