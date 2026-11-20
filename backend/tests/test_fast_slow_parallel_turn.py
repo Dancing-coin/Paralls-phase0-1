@@ -1,4 +1,6 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from time import monotonic_ns
 
 import pytest
@@ -57,6 +59,347 @@ def test_ordinary_input_prepares_current_decision_while_full_l2_is_pending():
         assert completed.result == decided.result
         assert any(event["event_type"] == "character_interpretation_event" and
                    event["producer_ts"] == 300 for event in rt.get_session_timeline("char_a"))
+    finally:
+        rt.close()
+
+
+def test_ordinary_inputs_are_durably_admitted_while_actor_has_pending_work(tmp_path):
+    store = CharacterAgentSessionStore(database_path=tmp_path / "sessions.sqlite3")
+    rt = runtime(session_store=store)
+    rt._record_interpretation_event(
+        "char_a",
+        100,
+        CharacterInterpretation(
+            actor_id="char_a",
+            interpreted_summary="A trusted person approaches.",
+            interpretation_type="social_signal",
+            salience_score=0.4,
+            ambiguity_level="low",
+            risk_level="low",
+            opportunity_level="medium",
+        ),
+    )
+    first_event = perceived(ts=300)
+    queued_event = perceived(ts=301)
+
+    try:
+        first = rt.prepare_cognition_job(
+            source_kind="ingest_character_perceived_event",
+            payload=first_event,
+            parallel_decision=True,
+        )
+        queued = rt.prepare_cognition_job(
+            source_kind="ingest_character_perceived_event",
+            payload=queued_event,
+            parallel_decision=True,
+        )
+        duplicate = rt.prepare_cognition_job(
+            source_kind="ingest_character_perceived_event",
+            payload=queued_event,
+            parallel_decision=True,
+        )
+
+        assert first.status == "pending"
+        assert queued.status == "requeued" and queued.reason == "actor_busy"
+        assert duplicate.status == "requeued" and duplicate.reason == "actor_busy"
+        first_admission = store.read_receipt(
+            "char_a",
+            kind="cognition_turn_admission",
+            key=first_event.source_candidate_event_id,
+        )
+        queued_admission = store.read_receipt(
+            "char_a",
+            kind="cognition_turn_admission",
+            key=queued_event.source_candidate_event_id,
+        )
+        assert first_admission["payload"] == first_event.model_dump(mode="json")
+        assert queued_admission["payload"] == queued_event.model_dump(mode="json")
+        assert first_admission["turn_id"] != queued_admission["turn_id"]
+        assert len(store.list_receipts("char_a", "cognition_turn_admission")) == 2
+    finally:
+        rt.close()
+
+
+def test_queued_ordinary_input_resumes_from_durable_admission_after_reopen(tmp_path):
+    database_path = tmp_path / "sessions.sqlite3"
+    rt = runtime(session_store=CharacterAgentSessionStore(database_path=database_path))
+    rt._record_interpretation_event(
+        "char_a",
+        100,
+        CharacterInterpretation(
+            actor_id="char_a",
+            interpreted_summary="A trusted person approaches.",
+            interpretation_type="social_signal",
+            salience_score=0.4,
+            ambiguity_level="low",
+            risk_level="low",
+            opportunity_level="medium",
+        ),
+    )
+
+    try:
+        active = rt.prepare_cognition_job(
+            source_kind="ingest_character_perceived_event",
+            payload=perceived(ts=300),
+            parallel_decision=True,
+        )
+        queued_event = perceived(ts=301)
+        queued = rt.prepare_cognition_job(
+            source_kind="ingest_character_perceived_event",
+            payload=queued_event,
+            parallel_decision=True,
+        )
+        assert queued.status == "requeued" and queued.reason == "actor_busy"
+        rt.cancel_cognition_turn(active.next_job.turn_id, reason="test_cancel")
+    finally:
+        rt.close()
+
+    rt = runtime(session_store=CharacterAgentSessionStore(database_path=database_path))
+    try:
+        (admission,) = rt.pending_cognition_input_admissions()
+        assert admission.source_ref == queued_event.source_candidate_event_id
+        resumed = rt.resume_admitted_cognition_input(admission)
+        assert resumed.status == "pending"
+        assert resumed.next_job is not None
+        assert resumed.next_job.turn_id == admission.turn_id
+        assert resumed.next_job.actor_id == "char_a"
+        request = json.loads(resumed.next_job.request_json)
+        assert request["context"]["input_received_monotonic_ns"] == admission.input_received_monotonic_ns
+        assert len(rt._session_store.list_receipts("char_a", "cognition_turn_admission")) == 2
+    finally:
+        rt.close()
+
+
+def test_concurrent_duplicate_input_admission_keeps_one_durable_turn(tmp_path):
+    database_path = tmp_path / "sessions.sqlite3"
+    first = runtime(session_store=CharacterAgentSessionStore(database_path=database_path))
+    first._record_interpretation_event(
+        "char_a",
+        100,
+        CharacterInterpretation(
+            actor_id="char_a",
+            interpreted_summary="A trusted person approaches.",
+            interpretation_type="social_signal",
+            salience_score=0.4,
+            ambiguity_level="low",
+            risk_level="low",
+            opportunity_level="medium",
+        ),
+    )
+    second = runtime(session_store=CharacterAgentSessionStore(database_path=database_path))
+    event = perceived(ts=300)
+    barrier = Barrier(2)
+
+    try:
+        for instance in (first, second):
+            read_receipt = instance._session_store.read_receipt
+            synchronized_reads = {"admission_checked": False}
+
+            def synchronized_read(
+                actor_id, *, kind, key, read_receipt=read_receipt,
+                synchronized_reads=synchronized_reads,
+            ):
+                receipt = read_receipt(actor_id, kind=kind, key=key)
+                if (kind == "cognition_turn_admission" and key == event.source_candidate_event_id
+                        and not synchronized_reads["admission_checked"]):
+                    synchronized_reads["admission_checked"] = True
+                    barrier.wait()
+                return receipt
+
+            instance._session_store.read_receipt = synchronized_read
+
+        def prepare(instance):
+            return instance.prepare_cognition_job(
+                source_kind="ingest_character_perceived_event",
+                payload=event,
+                parallel_decision=True,
+            )
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            advances = tuple(executor.map(prepare, (first, second)))
+
+        assert sorted(advance.status for advance in advances) == ["pending", "requeued"]
+        receipt = first._session_store.read_receipt(
+            "char_a", kind="cognition_turn_admission", key=event.source_candidate_event_id,
+        )
+        assert receipt["source_ref"] == event.source_candidate_event_id
+        assert receipt["payload"] == event.model_dump(mode="json")
+        assert len(first._session_store.list_receipts("char_a", "cognition_turn_admission")) == 1
+    finally:
+        first.close()
+        second.close()
+
+
+def test_committed_fast_lane_recovers_only_the_pending_slow_lane_after_reopen(tmp_path):
+    database_path = tmp_path / "sessions.sqlite3"
+    rt = runtime(session_store=CharacterAgentSessionStore(database_path=database_path))
+    rt._record_interpretation_event(
+        "char_a",
+        100,
+        CharacterInterpretation(
+            actor_id="char_a",
+            interpreted_summary="A trusted person approaches.",
+            interpretation_type="social_signal",
+            salience_score=0.4,
+            ambiguity_level="low",
+            risk_level="low",
+            opportunity_level="medium",
+        ),
+    )
+    event = perceived(ts=300)
+
+    try:
+        advance = rt.prepare_cognition_job(
+            source_kind="ingest_character_perceived_event",
+            payload=event,
+            parallel_decision=True,
+        )
+        fast_job = advance.next_job
+        (slow_job,) = advance.concurrent_jobs
+        frozen_slow_request = slow_job.request_json
+        slow_checkpoint = rt._session_store.read_receipt(
+            "char_a",
+            kind="cognition_turn_lane",
+            key=f"{event.source_candidate_event_id}:slow_analysis",
+        )
+        assert slow_checkpoint["source_revision_vector"] == dict(slow_job.source_revision_vector)
+        assert slow_checkpoint["read_set_digest"] == slow_job.read_set_digest
+        fast_output = rt._l3._gateway.complete_prepared_request(fast_job.request_json)
+        decided = rt.commit_cognition_result(fast_job, output=fast_output)
+        assert decided.status == "pending"
+        assert decided.next_job == slow_job
+        assert decided.result is not None
+        committed_execution_count = sum(
+            event["event_type"] == "character_agent_execution_request"
+            for event in rt.get_session_timeline("char_a")
+        )
+        committed_percept_count = sum(
+            entry["event_type"] == "character_perceived_event"
+            and entry["payload"].get("source_candidate_event_id") == event.source_candidate_event_id
+            for entry in rt.get_session_timeline("char_a")
+        )
+    finally:
+        rt.close()
+
+    rt = runtime(session_store=CharacterAgentSessionStore(database_path=database_path))
+    try:
+        (admission,) = rt.pending_cognition_input_admissions()
+        resumed = rt.resume_admitted_cognition_input(admission)
+        assert resumed.status == "pending"
+        assert resumed.next_job is not None
+        assert resumed.next_job.lane == "slow_analysis"
+        assert resumed.next_job.task_kind == "l2_reasoning"
+        assert resumed.next_job.request_json == frozen_slow_request
+        assert resumed.next_job.source_revision_vector == slow_job.source_revision_vector
+        assert resumed.next_job.read_set_digest == slow_job.read_set_digest
+        assert not resumed.concurrent_jobs
+
+        l2_output = rt._l2._gateway.complete_prepared_request(resumed.next_job.request_json)
+        completed = rt.commit_cognition_result(resumed.next_job, output=l2_output)
+        assert completed.status == "completed"
+        assert sum(
+            entry["event_type"] == "character_agent_execution_request"
+            for entry in rt.get_session_timeline("char_a")
+        ) == committed_execution_count
+        assert sum(
+            entry["event_type"] == "character_perceived_event"
+            and entry["payload"].get("source_candidate_event_id") == event.source_candidate_event_id
+            for entry in rt.get_session_timeline("char_a")
+        ) == committed_percept_count
+        terminal = rt._session_store.read_receipt(
+            "char_a", kind="cognition_turn_terminal", key=event.source_candidate_event_id,
+        )
+        assert terminal["status"] == "completed"
+    finally:
+        rt.close()
+
+    rt = runtime(session_store=CharacterAgentSessionStore(database_path=database_path))
+    try:
+        assert not rt.pending_cognition_input_admissions()
+        replay = rt.resume_admitted_cognition_input(admission)
+        assert replay.status == "zero_write"
+        assert replay.reason == "input_already_terminal"
+    finally:
+        rt.close()
+
+
+def test_both_committed_lanes_recover_terminal_after_terminal_receipt_write_crash(tmp_path):
+    database_path = tmp_path / "sessions.sqlite3"
+    rt = runtime(session_store=CharacterAgentSessionStore(database_path=database_path))
+    rt._record_interpretation_event(
+        "char_a",
+        100,
+        CharacterInterpretation(
+            actor_id="char_a",
+            interpreted_summary="A trusted person approaches.",
+            interpretation_type="social_signal",
+            salience_score=0.4,
+            ambiguity_level="low",
+            risk_level="low",
+            opportunity_level="medium",
+        ),
+    )
+    event = perceived(ts=300)
+
+    try:
+        advance = rt.prepare_cognition_job(
+            source_kind="ingest_character_perceived_event",
+            payload=event,
+            parallel_decision=True,
+        )
+        fast_job = advance.next_job
+        (slow_job,) = advance.concurrent_jobs
+        slow_output = rt._l2._gateway.complete_prepared_request(slow_job.request_json)
+        waiting = rt.commit_cognition_result(slow_job, output=slow_output)
+        assert waiting.status == "pending"
+        assert waiting.next_job == fast_job
+
+        save_receipt = rt._session_store.save_receipt
+
+        def fail_terminal_write(actor_id, *, kind, key, receipt, event_id=None):
+            if kind == "cognition_turn_terminal":
+                raise OSError("simulated response-boundary crash")
+            return save_receipt(actor_id, kind=kind, key=key, receipt=receipt, event_id=event_id)
+
+        rt._session_store.save_receipt = fail_terminal_write
+        fast_output = rt._l3._gateway.complete_prepared_request(fast_job.request_json)
+        with pytest.raises(OSError, match="simulated response-boundary crash"):
+            rt.commit_cognition_result(fast_job, output=fast_output)
+        rt._session_store.save_receipt = save_receipt
+        assert rt._session_store.read_receipt(
+            "char_a", kind="cognition_turn_terminal", key=event.source_candidate_event_id,
+        ) is None
+        execution_count = sum(
+            entry["event_type"] == "character_agent_execution_request"
+            for entry in rt.get_session_timeline("char_a")
+        )
+        interpretation_count = sum(
+            entry["event_type"] == "character_interpretation_event"
+            and entry["producer_ts"] == event.producer_ts
+            for entry in rt.get_session_timeline("char_a")
+        )
+    finally:
+        rt.close()
+
+    rt = runtime(session_store=CharacterAgentSessionStore(database_path=database_path))
+    try:
+        (admission,) = rt.pending_cognition_input_admissions()
+        recovered = rt.resume_admitted_cognition_input(admission)
+        assert recovered.status == "zero_write"
+        assert recovered.reason == "input_already_committed"
+        terminal = rt._session_store.read_receipt(
+            "char_a", kind="cognition_turn_terminal", key=event.source_candidate_event_id,
+        )
+        assert terminal["status"] == "completed"
+        assert sum(
+            entry["event_type"] == "character_agent_execution_request"
+            for entry in rt.get_session_timeline("char_a")
+        ) == execution_count
+        assert sum(
+            entry["event_type"] == "character_interpretation_event"
+            and entry["producer_ts"] == event.producer_ts
+            for entry in rt.get_session_timeline("char_a")
+        ) == interpretation_count
     finally:
         rt.close()
 

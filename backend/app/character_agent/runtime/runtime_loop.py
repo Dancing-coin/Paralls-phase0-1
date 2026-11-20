@@ -6,7 +6,8 @@ from time import monotonic, monotonic_ns
 from uuid import uuid4
 from pydantic import BaseModel
 from app.character_agent.runtime.cognition_continuation import (
-    CognitionAdvance, CognitionRequest, PendingCognitionTurn, PreparedCognitionJob,
+    CognitionAdvance, CognitionFastLaneCommit, CognitionInputAdmission,
+    CognitionRequest, CognitionSlowLaneCheckpoint, PendingCognitionTurn, PreparedCognitionJob,
 )
 import hashlib
 import json
@@ -350,6 +351,9 @@ class CharacterAgentRuntime:
         activation_is_current: Callable[[str, str], bool] | None = None,
         on_finished: Callable[[str, str], None] | None = None,
         parallel_decision: bool = False,
+        _admission: CognitionInputAdmission | None = None,
+        _slow_lane_checkpoint: CognitionSlowLaneCheckpoint | None = None,
+        _fast_lane_commit: CognitionFastLaneCommit | None = None,
     ) -> CognitionAdvance:
         """Owner 先预留容量，再接收感知；worker 仅获不可变请求，不获续执行对象。"""
         self._assert_cognition_owner()
@@ -365,6 +369,10 @@ class CharacterAgentRuntime:
                 event,
                 slow_only=parallel_decision,
                 parallel_context=parallel_context,
+                frozen_l2_request=(
+                    _slow_lane_checkpoint.request_json.encode("utf-8")
+                    if _slow_lane_checkpoint is not None else None
+                ),
             )
         elif source_kind == "ingest_self_body_perceived_event":
             event = SelfBodyPerceivedEvent.model_validate(payload).model_copy(deep=True)
@@ -396,28 +404,286 @@ class CharacterAgentRuntime:
         elif activation_lock_ref and not activation_is_current(activation_lock_ref, activation_token):
             reason = "activation_invalid"
         if reason:
+            if (source_kind == "ingest_character_perceived_event"
+                    and reason in {"actor_busy", "pending_capacity"}):
+                admission, _ = self._admit_cognition_input(
+                    event, parallel_decision=parallel_decision,
+                    activation_lock_ref=activation_lock_ref,
+                )
             steps.close()
             result = CharacterBackgroundCognitionResult(actor_id=actor_id, producer_ts=producer_ts,
                 ran=False, reason=reason) if source_kind == "run_background_cognition_tick" else []
             return CognitionAdvance("requeued", result=result, reason=reason)
-        turn = PendingCognitionTurn(turn_id=uuid4().hex, actor_id=actor_id, producer_ts=producer_ts, source_kind=source_kind,
+
+        admission = None
+        if source_kind == "ingest_character_perceived_event":
+            admission, created = self._admit_cognition_input(
+                event, parallel_decision=parallel_decision,
+                activation_lock_ref=activation_lock_ref, admitted=_admission,
+            )
+            terminal = self._session_store.read_receipt(
+                actor_id, kind="cognition_turn_terminal", key=admission.source_ref,
+            )
+            if terminal is not None:
+                steps.close()
+                return CognitionAdvance("zero_write", reason="input_already_terminal")
+            if not created and _admission is None:
+                steps.close()
+                return CognitionAdvance("requeued", reason="input_already_admitted")
+
+        turn = PendingCognitionTurn(turn_id=admission.turn_id if admission else uuid4().hex,
+            actor_id=actor_id, producer_ts=producer_ts, source_kind=source_kind,
             steps=steps, deadline_monotonic=deadline, activation_lock_ref=activation_lock_ref,
             activation_token=activation_token, activation_is_current=activation_is_current,
             on_finished=on_finished, owner_thread=get_ident(), parallel_decision=parallel_decision,
+            admission_ref=admission.source_ref if admission else "",
             parallel_context=parallel_context if source_kind == "ingest_character_perceived_event" else None)
+        if admission is not None and parallel_context is not None:
+            parallel_context["input_received_monotonic_ns"] = admission.input_received_monotonic_ns
         self._pending_cognition[actor_id] = turn
         advance = self._advance_cognition(turn)
         if (parallel_decision and advance.status == "pending" and advance.next_job is not None
                 and advance.next_job.task_kind == "l2_reasoning"):
             turn.job = advance.next_job
+            if _slow_lane_checkpoint is not None:
+                expected_revision_vector = tuple(sorted(
+                    _slow_lane_checkpoint.source_revision_vector.items()
+                ))
+                if (turn.job.stage != _slow_lane_checkpoint.stage
+                        or turn.job.task_kind != _slow_lane_checkpoint.task_kind
+                        or turn.job.request_json.decode("utf-8") != _slow_lane_checkpoint.request_json):
+                    self._finish_cognition_turn(turn, "checkpoint_conflict")
+                    raise ValueError("cognition_slow_lane_checkpoint_conflict")
+                turn.job = replace(
+                    turn.job,
+                    source_revision_vector=expected_revision_vector,
+                    read_set_digest=_slow_lane_checkpoint.read_set_digest,
+                    policy_id=_slow_lane_checkpoint.policy_id,
+                )
+                turn.parallel_done = True
+                turn.parallel_result = []
+                turn.parallel_commit_pin = tuple(sorted(
+                    _fast_lane_commit.commit_revision_vector.items()
+                ))
+                turn.parallel_policy_id = _fast_lane_commit.policy_id
+                return CognitionAdvance("pending", next_job=turn.job)
             fast_job = self._prepare_parallel_decision_job(turn)
             if fast_job is not None:
                 revisions = self._capture_cognition_pin(turn.actor_id, policy_id=turn.job.policy_id)
                 turn.job = replace(turn.job, source_revision_vector=revisions,
                     read_set_digest=self._cognition_digest(revisions))
+                if admission is not None:
+                    self._save_slow_lane_checkpoint(admission, turn.job)
                 return CognitionAdvance("pending", next_job=fast_job, concurrent_jobs=(turn.job,))
             turn.parallel_decision = False
         return advance
+
+    def _save_slow_lane_checkpoint(self, admission, job: PreparedCognitionJob) -> None:
+        checkpoint = CognitionSlowLaneCheckpoint(
+            actor_id=admission.actor_id,
+            source_ref=admission.source_ref,
+            turn_id=job.turn_id,
+            task_kind="l2_reasoning",
+            stage=job.stage,
+            request_json=job.request_json.decode("utf-8"),
+            source_revision_vector=dict(job.source_revision_vector),
+            read_set_digest=job.read_set_digest,
+            policy_id=job.policy_id,
+        )
+        self._session_store.save_receipt(
+            admission.actor_id,
+            kind="cognition_turn_lane",
+            key=f"{admission.source_ref}:slow_analysis",
+            receipt=checkpoint.model_dump(mode="json"),
+        )
+
+    def _admit_cognition_input(self, event, *, parallel_decision, activation_lock_ref, admitted=None):
+        source_ref = event.source_candidate_event_id
+        turn_id = "cognition-input:" + hashlib.sha256(
+            f"{event.actor_id}\0{source_ref}".encode("utf-8")
+        ).hexdigest()
+        if admitted is not None:
+            admission = CognitionInputAdmission.model_validate(admitted)
+            if (admission.actor_id != event.actor_id or admission.source_ref != source_ref
+                    or admission.payload != event.model_dump(mode="json")
+                    or admission.parallel_decision != parallel_decision):
+                raise ValueError("cognition_input_admission_conflict")
+            return admission, False
+
+        existing = self._session_store.read_receipt(
+            event.actor_id, kind="cognition_turn_admission", key=source_ref,
+        )
+        if existing is not None:
+            admission = CognitionInputAdmission.model_validate(existing)
+            if (admission.actor_id != event.actor_id or admission.source_kind != "ingest_character_perceived_event"
+                    or admission.turn_id != turn_id or admission.payload != event.model_dump(mode="json")
+                    or admission.parallel_decision != parallel_decision
+                    or admission.activation_lock_ref != activation_lock_ref):
+                raise ValueError("cognition_input_admission_conflict")
+            return admission, False
+
+        admission = CognitionInputAdmission(
+            actor_id=event.actor_id,
+            source_ref=source_ref,
+            source_kind="ingest_character_perceived_event",
+            turn_id=turn_id,
+            producer_ts=event.producer_ts,
+            payload=event.model_dump(mode="json"),
+            input_received_monotonic_ns=monotonic_ns(),
+            parallel_decision=parallel_decision,
+            activation_lock_ref=activation_lock_ref,
+        )
+        try:
+            self._session_store.save_receipt(
+                event.actor_id, kind="cognition_turn_admission", key=source_ref,
+                receipt=admission.model_dump(mode="json"),
+            )
+        except ValueError as error:
+            if str(error) != "character_session_receipt_conflict":
+                raise
+            existing = self._session_store.read_receipt(
+                event.actor_id, kind="cognition_turn_admission", key=source_ref,
+            )
+            if existing is None:
+                raise
+            saved_admission = CognitionInputAdmission.model_validate(existing)
+            if (saved_admission.actor_id != event.actor_id
+                    or saved_admission.source_ref != source_ref
+                    or saved_admission.turn_id != turn_id
+                    or saved_admission.payload != event.model_dump(mode="json")
+                    or saved_admission.parallel_decision != parallel_decision
+                    or saved_admission.activation_lock_ref != activation_lock_ref):
+                raise ValueError("cognition_input_admission_conflict") from error
+            return saved_admission, False
+        return admission, True
+
+    def pending_cognition_input_admissions(self):
+        self._assert_cognition_owner()
+        pending = []
+        for actor_id in self._session_store.actor_ids():
+            if actor_id in self._pending_cognition:
+                continue
+            for source_ref, raw in self._session_store.list_receipts(
+                    actor_id, "cognition_turn_admission").items():
+                if self._session_store.read_receipt(
+                        actor_id, kind="cognition_turn_terminal", key=source_ref) is None:
+                    pending.append(CognitionInputAdmission.model_validate(raw))
+        return tuple(sorted(pending, key=lambda item: (
+            item.input_received_monotonic_ns, item.actor_id, item.source_ref,
+        )))
+
+    def resume_admitted_cognition_input(
+        self, admission: CognitionInputAdmission, *, activation_lock_ref="", activation_token="",
+        activation_is_current=None, on_finished=None,
+    ):
+        self._assert_cognition_owner()
+        frozen = CognitionInputAdmission.model_validate(admission)
+        saved = self._session_store.read_receipt(
+            frozen.actor_id, kind="cognition_turn_admission", key=frozen.source_ref,
+        )
+        if saved != frozen.model_dump(mode="json"):
+            raise ValueError("cognition_input_admission_conflict")
+        if self._session_store.read_receipt(
+                frozen.actor_id, kind="cognition_turn_terminal", key=frozen.source_ref) is not None:
+            return CognitionAdvance("zero_write", reason="input_already_terminal")
+        if self._character_turn_has_stage(frozen.actor_id, frozen.source_ref, "execution"):
+            self._session_store.save_receipt(
+                frozen.actor_id,
+                kind="cognition_turn_terminal",
+                key=frozen.source_ref,
+                receipt={"schema_version": 1, "turn_id": frozen.turn_id,
+                    "status": "completed", "reason": "execution_already_committed"},
+            )
+            return CognitionAdvance("zero_write", reason="input_already_committed")
+        if frozen.actor_id in self._pending_cognition:
+            return CognitionAdvance("requeued", reason="actor_busy")
+        fast_raw = self._session_store.read_receipt(
+            frozen.actor_id,
+            kind="cognition_turn_lane",
+            key=f"{frozen.source_ref}:fast_decision",
+        )
+        slow_raw = self._session_store.read_receipt(
+            frozen.actor_id,
+            kind="cognition_turn_lane",
+            key=f"{frozen.source_ref}:slow_analysis",
+        )
+        fast_commit = CognitionFastLaneCommit.model_validate(fast_raw) if fast_raw is not None else None
+        slow_checkpoint = CognitionSlowLaneCheckpoint.model_validate(slow_raw) if slow_raw is not None else None
+        decision_execution_committed = self._character_turn_has_stage(
+            frozen.actor_id, f"decision:{frozen.source_ref}", "execution",
+        )
+        if (decision_execution_committed
+                and self._character_turn_has_stage(frozen.actor_id, frozen.source_ref, "interpretation")):
+            self._session_store.save_receipt(
+                frozen.actor_id,
+                kind="cognition_turn_terminal",
+                key=frozen.source_ref,
+                receipt={"schema_version": 1, "turn_id": frozen.turn_id,
+                    "status": "completed", "reason": "both_lanes_already_committed"},
+            )
+            return CognitionAdvance("zero_write", reason="input_already_committed")
+        if decision_execution_committed and fast_commit is None:
+            self._session_store.save_receipt(
+                frozen.actor_id,
+                kind="cognition_turn_terminal",
+                key=frozen.source_ref,
+                receipt={"schema_version": 1, "turn_id": frozen.turn_id,
+                    "status": "stale", "reason": "fast_lane_checkpoint_missing"},
+            )
+            return CognitionAdvance("zero_write", reason="fast_lane_checkpoint_missing")
+        if fast_commit is not None:
+            if (fast_commit.actor_id != frozen.actor_id
+                    or fast_commit.source_ref != frozen.source_ref
+                    or fast_commit.turn_id != frozen.turn_id):
+                raise ValueError("cognition_fast_lane_checkpoint_conflict")
+            if slow_checkpoint is None:
+                raise ValueError("cognition_slow_lane_checkpoint_missing")
+            if (slow_checkpoint.actor_id != frozen.actor_id
+                    or slow_checkpoint.source_ref != frozen.source_ref
+                    or slow_checkpoint.turn_id != frozen.turn_id):
+                raise ValueError("cognition_slow_lane_checkpoint_conflict")
+        handle = self._activation_handles.get(frozen.actor_id)
+        if frozen.activation_lock_ref:
+            if handle is None or handle.lock_ref != frozen.activation_lock_ref:
+                self._session_store.save_receipt(
+                    frozen.actor_id, kind="cognition_turn_terminal", key=frozen.source_ref,
+                    receipt={"schema_version": 1, "turn_id": frozen.turn_id,
+                        "status": "stale", "reason": "activation_invalid"},
+                )
+                return CognitionAdvance("zero_write", reason="activation_invalid")
+            activation = dict(activation_lock_ref=handle.lock_ref, activation_token=handle.token,
+                activation_is_current=self.activation_is_current)
+        elif activation_lock_ref:
+            activation = dict(activation_lock_ref=activation_lock_ref,
+                activation_token=activation_token, activation_is_current=activation_is_current)
+        else:
+            activation = {}
+        return self.prepare_cognition_job(
+            source_kind=frozen.source_kind,
+            payload=frozen.payload,
+            producer_ts=frozen.producer_ts,
+            parallel_decision=frozen.parallel_decision,
+            _admission=frozen,
+            _slow_lane_checkpoint=slow_checkpoint if fast_commit is not None else None,
+            _fast_lane_commit=fast_commit,
+            on_finished=on_finished,
+            **activation,
+        )
+
+    def _character_turn_has_stage(self, actor_id: str, source_event_ref: str, stage: str) -> bool:
+        turn_id = None
+        for event in self._session_store.list_events(actor_id):
+            payload = event.get("payload")
+            if event.get("event_type") == "character_turn_context_created" and isinstance(payload, dict):
+                if payload.get("source_event_ref") == source_event_ref:
+                    turn_id = payload.get("turn_id")
+            elif turn_id is not None and event.get("event_type") == "character_turn_stage_recorded":
+                if not isinstance(payload, dict) or payload.get("turn_id") != turn_id:
+                    continue
+                stage_event = payload.get("stage_event")
+                if isinstance(stage_event, dict) and stage_event.get("stage") == stage:
+                    return True
+        return False
 
     def commit_cognition_result(
         self, job: PreparedCognitionJob, *, output: dict[str, object] | None = None,
@@ -493,6 +759,23 @@ class CharacterAgentRuntime:
             except BaseException as cleanup_failure:
                 raise failure from cleanup_failure
             raise
+        if (job.lane == "fast_decision" and turn.admission_ref and turn.parallel_done
+                and advance.status == "pending"):
+            if turn.parallel_commit_pin is None:
+                raise RuntimeError("parallel_decision_commit_pin_missing")
+            committed = CognitionFastLaneCommit(
+                actor_id=turn.actor_id,
+                source_ref=turn.admission_ref,
+                turn_id=turn.turn_id,
+                policy_id=turn.parallel_policy_id,
+                commit_revision_vector=dict(turn.parallel_commit_pin),
+            )
+            self._session_store.save_receipt(
+                turn.actor_id,
+                kind="cognition_turn_lane",
+                key=f"{turn.admission_ref}:fast_decision",
+                receipt=committed.model_dump(mode="json"),
+            )
         self._remember_cognition_receipt(job, fingerprint, advance)
         return deepcopy(advance)
 
@@ -540,7 +823,16 @@ class CharacterAgentRuntime:
             turn.policy_id = request.policy_id
             # 日志使用同一请求；存储失败必须终止，不能注入模型 fallback。
             if request.task_kind == "l2_reasoning":
-                self._record_reasoning_request(turn.actor_id, turn.producer_ts, json.loads(request.request_json))
+                saved_slow_lane = (
+                    self._session_store.read_receipt(
+                        turn.actor_id,
+                        kind="cognition_turn_lane",
+                        key=f"{turn.admission_ref}:slow_analysis",
+                    )
+                    if turn.admission_ref else None
+                )
+                if saved_slow_lane is None:
+                    self._record_reasoning_request(turn.actor_id, turn.producer_ts, json.loads(request.request_json))
             revisions = self._capture_cognition_pin(turn.actor_id, policy_id=request.policy_id)
             if request.task_kind in {"l2_reasoning", "l3_planning"}:
                 self._validate_learning_contract(turn.actor_id, json.loads(request.request_json)["context"],
@@ -745,6 +1037,15 @@ class CharacterAgentRuntime:
         if self._pending_cognition.get(turn.actor_id) is not turn:
             return
         self._pending_cognition.pop(turn.actor_id)
+        if turn.admission_ref:
+            self._session_store.save_receipt(
+                turn.actor_id,
+                kind="cognition_turn_terminal",
+                key=turn.admission_ref,
+                receipt={"schema_version": 1, "turn_id": turn.turn_id,
+                    "status": "completed" if reason == "completed" else "terminal",
+                    "reason": reason},
+            )
         try:
             turn.steps.close()
             if turn.parallel_steps is not None:
@@ -848,8 +1149,12 @@ class CharacterAgentRuntime:
     def _ingest_character_perceived_event_steps(
         self, event: CharacterPerceivedEvent, *, slow_only: bool = False,
         parallel_context: dict[str, object] | None = None,
+        frozen_l2_request: bytes | None = None,
     ) -> Generator[CognitionRequest, dict[str, object], list[CharacterGoalCommand]]:
-        input_received_monotonic_ns = monotonic_ns()
+        input_received_monotonic_ns = (
+            parallel_context.get("input_received_monotonic_ns")
+            if parallel_context is not None else None
+        ) or monotonic_ns()
         if not self.supports_actor(event.actor_id):
             return []
         previous_interpretation, previous_interpretation_ref = self._latest_committed_interpretation(event.actor_id)
@@ -862,7 +1167,8 @@ class CharacterAgentRuntime:
         )
         if "execution" in turn.stage_refs:
             return []
-        if self._should_defer_perception(event.actor_id, event.producer_ts):
+        input_context_committed = "context" in turn.stage_refs
+        if not input_context_committed and self._should_defer_perception(event.actor_id, event.producer_ts):
             snapshot = self._get_snapshot_for_observatory(event.actor_id, event.producer_ts)
             self._queue_observatory_stage_event(
                 actor_id=event.actor_id,
@@ -878,79 +1184,90 @@ class CharacterAgentRuntime:
                 },
             )
             return []
-        self._record_character_perceived_event(event)
-        self._record_relational_belief_from_perceived_event(event)
-        self._record_mind_projection_for_percept(event)
-        snapshot = self._l1.apply_character_perceived_event(event)
-        turn = self._turn_coordinator.append_stage(
-            context=turn,
-            stage="context",
-            payload={"l1_snapshot": snapshot.model_dump(mode="json")},
-            producer_ts=event.producer_ts,
-        )
-        self._refresh_weak_supervision_state(
-            actor_id=event.actor_id,
-            producer_ts=event.producer_ts,
-            reason_summary="weak supervision refreshed after perceived event",
-        )
-        if event.clarity_score < 0.85 or event.certainty_score < 0.85:
-            self._remember_unresolved_tension(
-                actor_id=event.actor_id,
-                category="ambiguous_signal",
-                summary=event.perceived_summary,
-                target_ref=self._resolve_target_ref(
-                    event.target_actor_id,
-                    event.target_object_id,
-                    event.target_environment_id,
-                ),
+        if input_context_committed:
+            context_stage = turn.stage_events.get("context")
+            frozen_snapshot = context_stage.payload.get("l1_snapshot") if context_stage is not None else None
+            if not isinstance(frozen_snapshot, Mapping):
+                raise ValueError("cognition_input_context_checkpoint_invalid")
+            snapshot = CharacterPrivateWorldSnapshot.model_validate(dict(frozen_snapshot))
+        else:
+            self._record_character_perceived_event(event)
+            self._record_relational_belief_from_perceived_event(event)
+            self._record_mind_projection_for_percept(event)
+            snapshot = self._l1.apply_character_perceived_event(event)
+            turn = self._turn_coordinator.append_stage(
+                context=turn,
+                stage="context",
+                payload={"l1_snapshot": snapshot.model_dump(mode="json")},
                 producer_ts=event.producer_ts,
-                source_event_id=event.source_candidate_event_id,
-                source_stage="character_perceived_event",
-                priority=max(0.4, 1.0 - min(event.clarity_score, event.certainty_score)),
             )
-        self._queue_observatory_stage_event(
-            actor_id=event.actor_id,
-            producer_ts=event.producer_ts,
-            stage="character_perceived_event",
-            summary=event.perceived_summary,
-            focus_target=self._snapshot_focus_target(snapshot),
-            intent_label="",
-            participants=self._participants_for_actor(event.actor_id, self._snapshot_focus_target(snapshot)),
-            detail=event.model_dump(),
-        )
+            self._refresh_weak_supervision_state(
+                actor_id=event.actor_id,
+                producer_ts=event.producer_ts,
+                reason_summary="weak supervision refreshed after perceived event",
+            )
+            if event.clarity_score < 0.85 or event.certainty_score < 0.85:
+                self._remember_unresolved_tension(
+                    actor_id=event.actor_id,
+                    category="ambiguous_signal",
+                    summary=event.perceived_summary,
+                    target_ref=self._resolve_target_ref(
+                        event.target_actor_id,
+                        event.target_object_id,
+                        event.target_environment_id,
+                    ),
+                    producer_ts=event.producer_ts,
+                    source_event_id=event.source_candidate_event_id,
+                    source_stage="character_perceived_event",
+                    priority=max(0.4, 1.0 - min(event.clarity_score, event.certainty_score)),
+                )
+            self._queue_observatory_stage_event(
+                actor_id=event.actor_id,
+                producer_ts=event.producer_ts,
+                stage="character_perceived_event",
+                summary=event.perceived_summary,
+                focus_target=self._snapshot_focus_target(snapshot),
+                intent_label="",
+                participants=self._participants_for_actor(event.actor_id, self._snapshot_focus_target(snapshot)),
+                detail=event.model_dump(),
+            )
         effective_profile = self._effective_profile_payload(event.actor_id)
-        need_tension_event = self._need_tension_event_payload(event, snapshot)
-        need_delta = self._need_tension_engine.evaluate(
-            effective_profile=effective_profile,
-            event=need_tension_event,
-        )
-        need_tension_state = self._need_tension_store.merge_delta(
-            event.actor_id,
-            self._need_tension_delta_payload(need_delta),
-        )
-        self._record_need_tension_state_event(
-            actor_id=event.actor_id,
-            producer_ts=event.producer_ts,
-            need_tension_state=need_tension_state,
-        )
-        dynamic_delta: dict[str, object] = dict(
-            self._affect_engine.evaluate(
+        if input_context_committed:
+            need_tension_state = self._need_tension_store.read(event.actor_id)
+        else:
+            need_tension_event = self._need_tension_event_payload(event, snapshot)
+            need_delta = self._need_tension_engine.evaluate(
                 effective_profile=effective_profile,
-                need_delta=need_delta,
-            ).get("dynamic_state_delta", {})
-        )
-        if dynamic_delta:
-            self._dynamic_state_store.merge_delta(event.actor_id, dynamic_delta)
+                event=need_tension_event,
+            )
+            need_tension_state = self._need_tension_store.merge_delta(
+                event.actor_id,
+                self._need_tension_delta_payload(need_delta),
+            )
+            self._record_need_tension_state_event(
+                actor_id=event.actor_id,
+                producer_ts=event.producer_ts,
+                need_tension_state=need_tension_state,
+            )
+            dynamic_delta: dict[str, object] = dict(
+                self._affect_engine.evaluate(
+                    effective_profile=effective_profile,
+                    need_delta=need_delta,
+                ).get("dynamic_state_delta", {})
+            )
+            if dynamic_delta:
+                self._dynamic_state_store.merge_delta(event.actor_id, dynamic_delta)
         memory_record_bundle = self.get_memory_record_bundle(event.actor_id)
         working_memory_state = self.get_working_memory_state_record(
             event.actor_id, snapshot.model_dump(), max_entries=self.COGNITION_WORKING_MEMORY_LIMIT
         )
-        self._queue_observatory_snapshot(
-            actor_id=event.actor_id,
-            producer_ts=event.producer_ts,
-            snapshot=snapshot,
-            memory_bundle=memory_record_bundle,
-        )
+        if not input_context_committed:
+            self._queue_observatory_snapshot(
+                actor_id=event.actor_id,
+                producer_ts=event.producer_ts,
+                snapshot=snapshot,
+                memory_bundle=memory_record_bundle,
+            )
         current_goal_state = self.get_goal_state(event.actor_id)
         goal_state_history = self.get_goal_state_history(event.actor_id)
         supervision_state = self.get_supervision_state(event.actor_id)
@@ -958,7 +1275,7 @@ class CharacterAgentRuntime:
         behavior_policy_snapshot = self._behavior_policy_store.accepted_snapshot(
             event.actor_id, now=event.producer_ts
         )
-        if self._should_defer_cognition(event.actor_id, event.producer_ts):
+        if not input_context_committed and self._should_defer_cognition(event.actor_id, event.producer_ts):
             self._queue_observatory_stage_event(
                 actor_id=event.actor_id,
                 producer_ts=event.producer_ts,
@@ -1019,6 +1336,7 @@ class CharacterAgentRuntime:
                 capability_envelope=cognition_contract["capability_envelope"],
                 cognition_policy=cognition_contract["cognition_policy"],
             ),
+            frozen_request_json=frozen_l2_request,
         )
         turn = self._turn_coordinator.append_stage(
             context=turn,
@@ -5212,9 +5530,14 @@ class CharacterAgentRuntime:
         source_stage: str,
         run_model,
         frozen_context: dict | None = None,
+        frozen_request_json: bytes | None = None,
     ) -> Generator[CognitionRequest, dict[str, object], CharacterInterpretation]:
         try:
-            request_json = self._run_with_memory_recall(actor_id, snapshot, run_model)
+            request_json = (
+                frozen_request_json
+                if frozen_request_json is not None
+                else self._run_with_memory_recall(actor_id, snapshot, run_model)
+            )
             if frozen_context is not None:
                 prepared_context = json.loads(request_json)["context"]
                 if prepared_context.get("frame") is not None:

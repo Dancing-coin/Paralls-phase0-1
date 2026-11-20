@@ -1,10 +1,14 @@
 """Character 持久阶段的 loop 调度；只有冻结请求进入共用四槽 worker。"""
 import asyncio
+import logging
 from threading import Event
 from time import monotonic, time
 
+from app.services.cognition_wait import finish_cognition_wait
+
 
 _PROVIDER_RETRY_DELAYS = (1.0, 2.0, 4.0)
+_logger = logging.getLogger(__name__)
 
 
 def _run_provider(request, gateway, cancelled, emit):
@@ -19,6 +23,7 @@ class CharacterCognitionDriver:
         self.begin_activation, self.on_completed, self.clock = begin_activation, on_completed, clock
         self.retry_clock = retry_clock
         self._active, self._handles = {}, {}
+        self._ordinary_input_tasks = {}
         self._provider_attempts, self._retry_after = {}, {}
         self._cursor = None
         self._closed = self._polling = False
@@ -51,6 +56,60 @@ class CharacterCognitionDriver:
             if not receipt.lock_released:
                 raise RuntimeError('cognition_activation_cleanup_pending')
             self._handles.pop(key)
+
+    async def _run_ordinary_input(self, admission):
+        runtime = self.coordinator.runtime
+        handle = await self._owner(lambda: self.begin_activation(admission))
+        if handle is None:
+            return
+        released = False
+
+        def on_finished(_turn_id, reason):
+            nonlocal released
+            receipt = runtime.finish_actor_activation(handle, reason=reason)
+            if not receipt.lock_released:
+                raise RuntimeError('cognition_activation_cleanup_pending')
+            released = True
+
+        async def release(reason):
+            nonlocal released
+            receipt = await self._owner(lambda: runtime.finish_actor_activation(handle, reason=reason))
+            if not receipt.lock_released:
+                raise RuntimeError('cognition_activation_cleanup_pending')
+            released = True
+
+        try:
+            advance = await self._owner(lambda: runtime.resume_admitted_cognition_input(
+                admission,
+                activation_lock_ref=handle.lock_ref,
+                activation_token=handle.token,
+                activation_is_current=runtime.activation_is_current,
+                on_finished=on_finished,
+            ))
+            if advance.status == 'pending':
+                await finish_cognition_wait(
+                    runtime=runtime,
+                    advance=advance,
+                    owner_call=self.owner_call,
+                    slots=self.slots,
+                )
+        except BaseException:
+            if not released:
+                await release('ordinary_input_driver_failed')
+            raise
+        finally:
+            if not released:
+                await release('ordinary_input_driver_finished')
+
+    def _ordinary_input_done(self, key, task):
+        self._ordinary_input_tasks.pop(key, None)
+        try:
+            task.result()
+        except asyncio.CancelledError:
+            return
+        except Exception as error:
+            _logger.error('admitted ordinary cognition failed',
+                exc_info=(type(error), error, error.__traceback__))
 
     def preempt_actor(self, actor_id: str, *, reason: str = "player_priority_preempted") -> tuple[str, ...]:
         """Release scheduled cognition so a focused player turn can own the actor.
@@ -263,11 +322,26 @@ class CharacterCognitionDriver:
                 except BaseException:
                     slot.close()
                     raise
+            runtime = self.coordinator.runtime
+            admissions = await self._owner(runtime.pending_cognition_input_admissions)
+            for admission in admissions:
+                key = admission.actor_id, admission.source_ref
+                if key in self._ordinary_input_tasks or self._closed:
+                    continue
+                task = asyncio.create_task(self._run_ordinary_input(admission))
+                self._ordinary_input_tasks[key] = task
+                task.add_done_callback(lambda done, task_key=key: self._ordinary_input_done(task_key, done))
         finally:
             self._polling = False
 
     async def close(self):
         self._closed = True
+        ordinary_tasks = tuple(self._ordinary_input_tasks.values())
+        for task in ordinary_tasks:
+            task.cancel()
+        if ordinary_tasks:
+            await asyncio.gather(*ordinary_tasks, return_exceptions=True)
+        self._ordinary_input_tasks.clear()
         try:
             await self._owner(lambda: [self._release(key, 'shutdown') for key in tuple(self._handles)])
         finally:

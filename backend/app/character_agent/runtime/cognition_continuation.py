@@ -3,6 +3,66 @@
 from collections.abc import Callable, Generator
 from dataclasses import dataclass
 from typing import Literal
+import json
+
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator, model_validator
+
+
+class CognitionInputAdmission(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True, frozen=True)
+
+    schema_version: Literal[1] = 1
+    actor_id: str
+    source_ref: str
+    source_kind: Literal['ingest_character_perceived_event']
+    turn_id: str
+    producer_ts: int
+    payload: dict[str, JsonValue]
+    input_received_monotonic_ns: int = Field(gt=0)
+    parallel_decision: bool
+    activation_lock_ref: str = ''
+
+    @model_validator(mode='after')
+    def validate_source(self):
+        if (not self.actor_id or not self.source_ref or not self.turn_id
+                or self.payload.get('actor_id') != self.actor_id
+                or self.payload.get('source_candidate_event_id') != self.source_ref
+                or self.payload.get('producer_ts') != self.producer_ts):
+            raise ValueError('cognition_input_admission_source_invalid')
+        return self
+
+
+class CognitionSlowLaneCheckpoint(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True, frozen=True)
+
+    schema_version: Literal[1] = 1
+    actor_id: str
+    source_ref: str
+    turn_id: str
+    task_kind: Literal['l2_reasoning']
+    stage: int = Field(ge=1)
+    request_json: str = Field(min_length=2)
+    source_revision_vector: dict[str, str]
+    read_set_digest: str = Field(min_length=1)
+    policy_id: str = ''
+
+    @field_validator('request_json')
+    @classmethod
+    def validate_request_json(cls, value: str) -> str:
+        if not isinstance(json.loads(value), dict):
+            raise ValueError('cognition_slow_lane_request_invalid')
+        return value
+
+
+class CognitionFastLaneCommit(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True, frozen=True)
+
+    schema_version: Literal[1] = 1
+    actor_id: str
+    source_ref: str
+    turn_id: str
+    policy_id: str = ''
+    commit_revision_vector: dict[str, str]
 
 
 @dataclass(frozen=True)
@@ -56,6 +116,7 @@ class PendingCognitionTurn:
     activation_is_current: Callable[[str, str], bool] | None
     on_finished: Callable[[str, str], None] | None
     owner_thread: int
+    admission_ref: str = ''
     stage: int = 0
     job: PreparedCognitionJob | None = None
     parallel_decision: bool = False

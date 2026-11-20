@@ -1,12 +1,112 @@
 import asyncio
+import hashlib
 import pytest
 from threading import Event, get_ident
 from urllib.error import HTTPError
+from types import SimpleNamespace
 
 from app.services.dialogue_continuation import DialogueProviderSlots
 from app.services.runtime_execution import RuntimeExecution
 from test_character_cognition_coordinator import setup
 from test_character_agent_activation_handoff import active_dialogue_decision
+from test_cognition_completion_revision import perceived, runtime
+from app.character_agent.storage.session_store import CharacterAgentSessionStore
+from app.models.character_agent_runtime import CharacterInterpretation
+from app.gameplay.event_store import GameplayEventStore
+from app.population_continuity.activation import ProfileActivationAuthority
+
+
+def test_character_driver_reschedules_durable_ordinary_input_after_actor_turn_finishes(tmp_path):
+    from app.character_agent.services.cognition_driver import CharacterCognitionDriver
+    execution, pool = RuntimeExecution(), DialogueProviderSlots()
+
+    def init():
+        rt = runtime(session_store=CharacterAgentSessionStore(
+            database_path=tmp_path / "sessions.sqlite3",
+        ))
+        rt.set_activation_authority(ProfileActivationAuthority(
+            registry=rt._profile_registry,
+            store=GameplayEventStore(),
+        ))
+        rt._record_interpretation_event(
+            "char_a",
+            100,
+            CharacterInterpretation(
+                actor_id="char_a",
+                interpreted_summary="A trusted person approaches.",
+                interpretation_type="social_signal",
+                salience_score=0.4,
+                ambiguity_level="low",
+                risk_level="low",
+                opportunity_level="medium",
+            ),
+        )
+        active = rt.prepare_cognition_job(
+            source_kind="ingest_character_perceived_event",
+            payload=perceived(ts=300),
+            parallel_decision=True,
+        )
+        queued_event = perceived(ts=301)
+        queued = rt.prepare_cognition_job(
+            source_kind="ingest_character_perceived_event",
+            payload=queued_event,
+            parallel_decision=True,
+        )
+        rt.cancel_cognition_turn(active.next_job.turn_id, reason="test_cancel")
+        return rt, queued_event.source_candidate_event_id
+
+    rt, source_ref = execution.submit(init).result(3)
+    coordinator = SimpleNamespace(
+        runtime=rt,
+        admissions=SimpleNamespace(list_pending=lambda **_: ()),
+    )
+
+    async def owner_call(command):
+        return await asyncio.wrap_future(execution.submit(command))
+
+    async def check():
+        begin_calls = []
+        driver = CharacterCognitionDriver(
+            coordinator=coordinator,
+            owner_call=owner_call,
+            slots=pool,
+            begin_activation=lambda entry: (
+                begin_calls.append(entry.source_ref),
+                rt.begin_actor_activation(
+                    entry.actor_id,
+                    active_dialogue_decision(),
+                    producer_ts=entry.producer_ts,
+                )[0],
+            )[1],
+            on_completed=lambda *_: None,
+        )
+        try:
+            pending = await owner_call(rt.pending_cognition_input_admissions)
+            assert [item.source_ref for item in pending] == [source_ref]
+            for _ in range(100):
+                await driver.poll()
+                terminal = await owner_call(lambda: rt._session_store.read_receipt(
+                    "char_a", kind="cognition_turn_terminal", key=source_ref,
+                ))
+                if terminal is not None:
+                    break
+                await asyncio.sleep(0.01)
+            assert begin_calls == [source_ref]
+            assert terminal is not None
+            assert terminal["status"] == "completed"
+            expected_turn_id = "cognition-input:" + hashlib.sha256(
+                f"char_a\0{source_ref}".encode(),
+            ).hexdigest()
+            assert terminal["turn_id"] == expected_turn_id
+        finally:
+            await driver.close()
+
+    try:
+        asyncio.run(check())
+    finally:
+        pool._executor.shutdown(wait=True)
+        execution.submit(rt.close).result(3)
+        execution.stop()
 
 
 def test_character_driver_uses_shared_slots_and_owner_keeps_progressing(tmp_path):
