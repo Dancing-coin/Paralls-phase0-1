@@ -4,7 +4,7 @@ import json
 import hashlib
 from pathlib import Path
 from collections.abc import Callable, Sequence
-from time import monotonic
+from time import monotonic, monotonic_ns
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -58,11 +58,20 @@ class LayaSystemOneProvider:
 
     def build_wire_request(self, request: dict[str, object]) -> dict[str, object]:
         """Validate frozen inputs and serialize the same payload used by live calls."""
+        self.last_input_budget = None
         if request.get("task_kind") != "l3_planning":
             raise ValueError("laya provider only supports l3_planning")
         context = request.get("context")
         if not isinstance(context, dict):
             raise ValueError("laya provider requires a context object")
+        decision_context = context.get("decision_context")
+        if decision_context is not None:
+            if not isinstance(decision_context, dict):
+                raise ValueError("laya decision context must be an object")
+            if (decision_context.get("actor_id") != context.get("actor_id")
+                    or decision_context.get("turn_id") != context.get("turn_id")
+                    or decision_context.get("available_actions") != context.get("candidate_intents")):
+                raise ValueError("laya decision context pins do not match request")
         raw_candidates = context.get("candidate_intents", [])
         if not isinstance(raw_candidates, list):
             raise ValueError("laya provider requires a frozen candidate list")
@@ -257,6 +266,38 @@ class LayaSystemOneProvider:
         if not isinstance(probabilities, dict):
             probabilities = {}
         frame = self._active_goal_frame(context.get("active_goal_frame"))
+        decision_ready_ns = monotonic_ns()
+        raw_usage = response.get("usage") if isinstance(response, dict) else None
+        usage = {
+            str(key): value
+            for key, value in raw_usage.items()
+            if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0
+        } if isinstance(raw_usage, dict) else {}
+        raw_state_tokens = self._measure_state_tokens(str(payload["state"]))
+        raw_device = response.get("device") if isinstance(response, dict) else None
+        device = raw_device if isinstance(raw_device, str) else None
+        raw_queue_wait = response.get("queue_wait_ms") if isinstance(response, dict) else None
+        queue_wait_ms = (float(raw_queue_wait) if isinstance(raw_queue_wait, (int, float))
+                         and not isinstance(raw_queue_wait, bool) and raw_queue_wait >= 0 else None)
+        cold_start = response.get("cold_start") if isinstance(response, dict) else None
+        if not isinstance(cold_start, bool):
+            cold_start = None
+        measurement = {
+            "input_received_monotonic_ns": self._measurement_int(context.get("input_received_monotonic_ns")),
+            "decision_ready_monotonic_ns": decision_ready_ns,
+            "l4_accepted_monotonic_ns": self._measurement_int(context.get("l4_accepted_monotonic_ns")),
+            "commitment_started_monotonic_ns": self._measurement_int(
+                context.get("commitment_started_monotonic_ns")
+            ),
+            "queue_wait_ms": queue_wait_ms,
+            "state_tokens": raw_state_tokens if isinstance(raw_state_tokens, int) else None,
+            "usage": usage or None,
+            "cold_start": cold_start,
+            "model": response.get("model") if isinstance(response, dict) else None,
+            "checkpoint_revision": self.CHECKPOINT_REVISION,
+            "device": device,
+            "provider_latency_ms": elapsed_ms,
+        }
         result = {
             "candidate_intents": candidates,
             "selected_intent": selected,
@@ -278,6 +319,7 @@ class LayaSystemOneProvider:
                 "expiry": context.get("expiry", context.get("expires_at")),
                 "choice_probabilities": {str(k): float(v) for k, v in probabilities.items() if isinstance(v, (int, float))},
                 "latency_ms": elapsed_ms,
+                "measurement": measurement,
             },
         }
         self.last_call = {
@@ -287,6 +329,18 @@ class LayaSystemOneProvider:
             "frozen_request": self._frozen_request_evidence(context, candidates),
         }
         return result
+
+    def _measure_state_tokens(self, state: str) -> int | None:
+        if self.sequence_tokenizer is None or not self.tokenizer_sha256:
+            return None
+        ids = self.sequence_tokenizer(state.replace("<mask>", " "))
+        if not isinstance(ids, Sequence) or isinstance(ids, (str, bytes)):
+            raise ValueError("input budget tokenizer returned unverifiable ids")
+        return len(ids)
+
+    @staticmethod
+    def _measurement_int(value: object) -> int | None:
+        return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
 
     def _post(self, payload: dict[str, object]) -> dict[str, object]:
         body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
@@ -306,6 +360,33 @@ class LayaSystemOneProvider:
 
     @staticmethod
     def _state(context: dict[str, object]) -> str:
+        frozen = context.get("decision_context")
+        if isinstance(frozen, dict) and isinstance(frozen.get("semantic_state_json"), str):
+            state_json = frozen["semantic_state_json"]
+            digest = hashlib.sha256(state_json.encode("utf-8")).hexdigest()
+            if digest != frozen.get("semantic_state_digest"):
+                raise ValueError("frozen decision state digest mismatch")
+            state = json.loads(state_json)
+            if not isinstance(state, dict):
+                raise ValueError("frozen decision state must be an object")
+            from app.character_agent.models.decision_context import DecisionContext
+            DecisionContext.validate_semantic_state(state)
+            return json.dumps(state, ensure_ascii=False, sort_keys=True, allow_nan=False)
+
+        def finish(state_text: str) -> str:
+            if isinstance(frozen, dict) and frozen.get("semantic_state_digest"):
+                try:
+                    state_value = json.loads(state_text)
+                except json.JSONDecodeError:
+                    state_value = {"event": state_text}
+                canonical = json.dumps(
+                    state_value, ensure_ascii=False, sort_keys=True,
+                    separators=(",", ":"), allow_nan=False,
+                )
+                if hashlib.sha256(canonical.encode("utf-8")).hexdigest() != frozen["semantic_state_digest"]:
+                    raise ValueError("frozen decision state digest mismatch")
+            return state_text
+
         # Reuse the existing runtime profile projection; raw dossiers and private
         # archives are never serialized by this boundary.
         from app.character_agent.gateway.prompt_policy import CharacterPromptPolicy
@@ -333,22 +414,10 @@ class LayaSystemOneProvider:
         ):
             if key in context:
                 payload[key] = context[key]
-        contract_fields = {
-            "capability_envelope": ("actor_id", "turn_id", "capability_revision", "envelope_revision",
-                "cognitive_limits", "active_domains", "allowed_action_families", "blocked_action_families",
-                "degradation_reasons", "source_refs", "revision_pins", "envelope_digest"),
-            "cognition_policy": ("policy_id", "actor_id", "turn_id", "tier", "provider_thinking_effort",
-                "memory", "reasoning", "dialogue", "reasons", "source_refs", "revision_pins",
-                "envelope_digest", "policy_digest"),
-        }
-        for key, fields in contract_fields.items():
-            value = context.get(key)
-            if isinstance(value, dict):
-                payload[key] = {field: value[field] for field in fields if field in value}
         # Direct adapter callers with only an explicit event keep their contract.
         if set(payload) == {"event"}:
-            return payload["event"]
-        return json.dumps(payload, ensure_ascii=False, sort_keys=True, allow_nan=False)
+            return finish(str(payload["event"]))
+        return finish(json.dumps(payload, ensure_ascii=False, sort_keys=True, allow_nan=False))
 
     @classmethod
     def _frozen_request_evidence(cls, context: dict[str, object], candidates: list[str]) -> dict[str, object]:

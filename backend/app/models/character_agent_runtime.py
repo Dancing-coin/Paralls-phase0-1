@@ -128,6 +128,9 @@ class CharacterIntentDecision(BaseModel):
     candidate_digest: str | None = None
     candidate_revision_pins: dict[str, object] = Field(default_factory=dict)
     owner_route: str = ""
+    admission_status: Literal["admit", "admit_limited", "preserve_commitment", "reject"] | None = None
+    admission_contract_ref: str | None = None
+    commitment_revision: str | None = None
 
 
 class CharacterSuggestionPacket(BaseModel):

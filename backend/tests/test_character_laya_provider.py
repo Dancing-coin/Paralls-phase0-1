@@ -82,9 +82,28 @@ def test_laya_runtime_role_conditions_reach_wire_without_private_archive():
     state = LayaSystemOneProvider._state(request["context"])
     assert "archive attendant" in state
     assert "archive procedure" in state
-    assert "max_reasoning_hops" in state
-    assert "provider_thinking_effort" in state
     assert "private-sentinel" not in state
+    assert "capability_envelope" not in json.loads(state)
+    assert "cognition_policy" not in json.loads(state)
+
+
+def test_laya_semantic_state_excludes_host_governance_contracts():
+    interpretation = CharacterInterpretation(
+        actor_id="char_a", interpreted_summary="Visible person approaches",
+        interpretation_type="ambiguous_event", salience_score=.5,
+        ambiguity_level="high", risk_level="low", opportunity_level="low",
+    )
+    prepared = CharacterAgentL3Service().prepare_intent_plan(
+        interpretation=interpretation, control_mode="agent_full_auto",
+    )
+    context = json.loads(prepared.request_json)["context"]
+    state = json.loads(LayaSystemOneProvider._state(context))
+
+    assert "capability_envelope" not in state
+    assert "cognition_policy" not in state
+    serialized = json.dumps(state)
+    for field in ("revision_pins", "envelope_digest", "policy_digest", "source_refs", "policy_id"):
+        assert field not in serialized
 
 
 def test_laya_prepared_goal_and_recall_reach_the_actual_http_payload():
@@ -107,6 +126,39 @@ def test_laya_prepared_goal_and_recall_reach_the_actual_http_payload():
         assert state[key] == request["context"][key]
     assert list(wire["questions"]["choice"]["criteria"]) == request["context"]["candidate_intents"]
     assert json.dumps(request, sort_keys=True) == original
+
+
+def test_prepared_laya_request_carries_frozen_decision_context_without_changing_state(monkeypatch):
+    monkeypatch.setenv("CHARACTER_LAYA_ENDPOINT", "http://127.0.0.1:1")
+    interpretation = CharacterInterpretation(
+        actor_id="char_a", interpreted_summary="Visible person approaches",
+        interpretation_type="ambiguous_event", salience_score=0.7,
+        ambiguity_level="medium", risk_level="low", opportunity_level="low",
+        attention_target="char_b",
+    )
+    request = json.loads(CharacterAgentL3Service().prepare_intent_plan(
+        interpretation=interpretation,
+        control_mode="agent_full_auto",
+        snapshot={"visible_target_refs": ["char_b"], "unknown_fact": None},
+    ).request_json)
+    context = request["context"]
+    decision_context = context["decision_context"]
+    projected = json.loads(LayaSystemOneProvider._state(context))
+
+    assert decision_context["actor_id"] == "char_a"
+    assert decision_context["turn_id"] == context["turn_id"]
+    assert decision_context["available_actions"] == context["candidate_intents"]
+    assert decision_context["goal_revision"] is None
+    assert decision_context["commitment_revision"] is None
+    assert decision_context["profile_revision_pin"].startswith("sha256:")
+    assert decision_context["dynamic_revision_pin"].startswith("sha256:")
+    assert decision_context["attention_revision_pin"].startswith("sha256:")
+    assert decision_context["goal_revision"] is None
+    assert decision_context["semantic_state_digest"]
+    assert "semantic_state_json" not in decision_context
+    assert decision_context["semantic_state_digest"]
+    assert projected["snapshot"]["visible_target_refs"] == ["char_b"]
+    assert "decision_context" not in projected
 
 
 def test_laya_counts_recalled_memory_in_total_budget_before_http():
@@ -184,6 +236,17 @@ def test_laya_maps_real_systemone_wire_to_l3_choice():
         assert list(_Handler.request_body["questions"]["choice"]["criteria"]) == [
             "attack_boss", "observe_boss"
         ]
+        measurement = result["laya_evidence"]["measurement"]
+        assert measurement["usage"] == {"input_tokens": 10, "output_tokens": 0}
+        assert measurement["state_tokens"] is None
+        assert measurement["device"] is None
+        assert measurement["cold_start"] is None
+        assert measurement["model"] == "laya-rl-agent"
+        assert measurement["checkpoint_revision"] == provider.CHECKPOINT_REVISION
+        assert measurement["decision_ready_monotonic_ns"] > 0
+        assert measurement["input_received_monotonic_ns"] is None
+        assert measurement["l4_accepted_monotonic_ns"] is None
+        assert measurement["commitment_started_monotonic_ns"] is None
     finally:
         server.shutdown()
 

@@ -122,7 +122,7 @@ class FrozenMindFrameEnvelope(StrictMindFrameModel):
             raise ValueError("mind frame turn mismatch")
         if frame.actor_id != turn.actor_id:
             raise ValueError("mind frame actor mismatch")
-        refs = tuple(sorted(set(frame.provenance.source_refs)))
+        refs = tuple(dict.fromkeys(frame.provenance.source_refs))
         payload = frame.model_dump(mode="json", exclude={"frame_digest"})
         payload["turn_id"] = turn.turn_id
         payload["branch_id"] = turn.branch_id
@@ -236,7 +236,7 @@ class CharacterMindFrame(StrictMindFrameModel):
             "memory_revision_vector": MappingProxyType(dict(turn.memory_revision_vector)),
             "policy_revision": turn.policy_revision,
             "snapshot_revision": turn.snapshot_revision,
-            "source_refs": tuple(sorted(set(self.provenance.source_refs))),
+            "source_refs": tuple(dict.fromkeys(self.provenance.source_refs)),
         })
         return bound.model_copy(update={"frame_digest": bound._content_digest()})
 

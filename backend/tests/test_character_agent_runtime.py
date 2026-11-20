@@ -105,6 +105,116 @@ def _failing_runtime() -> CharacterAgentRuntime:
     return runtime
 
 
+def test_l4_execution_boundary_rejects_unadmitted_decision_before_writing():
+    runtime = _local_runtime()
+    interpretation = CharacterInterpretation(
+        actor_id="char_b", interpreted_summary="test", interpretation_type="social_signal",
+        salience_score=0.5, ambiguity_level="medium", risk_level="low", opportunity_level="low",
+    )
+    snapshot = CharacterPrivateWorldSnapshot(
+        actor_id="char_b", room_id="room_demo", scene_id="scene_demo", zone_id="zone_focus",
+        producer_ts=100, updated_at=100,
+    )
+    decision = CharacterIntentDecision(
+        actor_id="char_b", selected_intent="share_info", persona_passed=True,
+        logic_passed=True, gain_loss_passed=True, rationale="test",
+        admission_status="reject",
+    )
+
+    plan = runtime._build_execution_plan(
+        "char_b", snapshot, interpretation, decision, producer_ts=100,
+    )
+
+    assert plan["execution_status"] == "admission_rejected"
+    assert runtime.get_session_timeline("char_b") == []
+
+
+def test_l4_execution_boundary_rejects_result_after_commitment_revision_changes():
+    runtime = _local_runtime()
+    interpretation = CharacterInterpretation(
+        actor_id="char_b", interpreted_summary="test", interpretation_type="social_signal",
+        salience_score=0.5, ambiguity_level="medium", risk_level="low", opportunity_level="low",
+    )
+    snapshot = CharacterPrivateWorldSnapshot(
+        actor_id="char_b", room_id="room_demo", scene_id="scene_demo", zone_id="zone_focus",
+        producer_ts=100, updated_at=100,
+    )
+    decision = CharacterIntentDecision(
+        actor_id="char_b", selected_intent="observe", persona_passed=True,
+        logic_passed=True, gain_loss_passed=True, rationale="test",
+        admission_status="admit_limited", commitment_revision="sha256:old-pending-state",
+    )
+
+    plan = runtime._build_execution_plan(
+        "char_b", snapshot, interpretation, decision, producer_ts=100,
+    )
+
+    assert plan["execution_status"] == "stale_commitment_revision"
+    assert runtime.get_session_timeline("char_b") == []
+
+
+def test_l3_host_evidence_admission_reaches_l4_execution_boundary():
+    from app.character_agent.models.decision_context import DecisionContext
+
+    runtime = _local_runtime()
+    decision_context = DecisionContext.freeze(
+        actor_id="char_b", turn_id="turn-admission", source_event_refs=["event-1"],
+        input_revision_pins={}, visible_evidence={}, available_actions=["observe"],
+        semantic_state={"snapshot": {"producer_ts": 100}},
+    )
+    plan = {
+        "model_output": {
+            "selected_intent": "observe", "recommended_intents": ["observe"],
+        },
+        "candidates": ["observe"],
+        "filter_results": [{"candidate": "observe", "persona_passed": True,
+                             "logic_passed": True, "gain_loss_score": 0.8}],
+        "candidate_mapping": {
+            "observe": {
+                "candidate_id": "observe", "semantic_intent_id": "observe",
+                "semantic_action_id": "action:observe", "target_refs": {},
+                "revision_pins": {"catalog": 2}, "action_definition_revision": "observe:3",
+                "admission_evidence": {
+                    "candidate_id": "observe", "risk_level": "low", "reversible": True,
+                    "contract_ref": "action-admission:observe:v1",
+                    "contract_version": "action-admission.v1",
+                    "action_definition_revision": "observe:3",
+                    "candidate_revision_pins": {"catalog": 2}, "expires_at": 200,
+                },
+            },
+        },
+        "active_goal_frame": {}, "candidate_digest": "sha256:candidates",
+        "decision_context": decision_context.model_dump(mode="json"), "producer_ts": 100,
+    }
+    interpretation = CharacterInterpretation(
+        actor_id="char_b", interpreted_summary="test", interpretation_type="observation",
+        salience_score=0.5, ambiguity_level="low", risk_level="low", opportunity_level="low",
+    )
+    snapshot = CharacterPrivateWorldSnapshot(
+        actor_id="char_b", room_id="room_demo", scene_id="scene_demo", zone_id="zone_focus",
+        producer_ts=100, updated_at=100,
+    )
+
+    decision = runtime._l3.decision_from_plan(plan, interpretation=interpretation)
+    execution_plan = runtime._build_execution_plan(
+        "char_b", snapshot, interpretation, decision, producer_ts=100,
+    )
+
+    assert decision.admission_status == "admit_limited"
+    assert decision.admission_contract_ref == "action-admission:observe:v1"
+    assert "execution_status" not in execution_plan
+
+    plan["candidate_mapping"]["observe"].pop("admission_evidence")
+    rejected_decision = runtime._l3.decision_from_plan(plan, interpretation=interpretation)
+    rejected_plan = runtime._build_execution_plan(
+        "char_b", snapshot, interpretation, rejected_decision, producer_ts=100,
+    )
+
+    assert rejected_decision.admission_status == "reject"
+    assert rejected_plan["execution_status"] == "admission_rejected"
+    assert runtime.get_session_timeline("char_b") == []
+
+
 def _execution_snapshot() -> CharacterPrivateWorldSnapshot:
     return CharacterPrivateWorldSnapshot(
         actor_id="char_a",

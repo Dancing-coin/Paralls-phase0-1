@@ -812,6 +812,7 @@ class CharacterAgentRuntime:
             run_model=lambda memory_override=None: self._l3.prepare_intent_plan(
                 interpretation=interpretation,
                 snapshot=snapshot.model_dump(),
+                commitment_revision=self._active_execution_revision(event.actor_id),
                 profile=self._profile_payload(event.actor_id),
                 effective_profile=effective_profile,
                 memory_bundle=memory_override if memory_override is not None else memory_record_bundle,
@@ -1214,6 +1215,7 @@ class CharacterAgentRuntime:
             run_model=lambda memory_override=None: self._l3.prepare_intent_plan(
                 interpretation=interpretation,
                 snapshot=snapshot.model_dump(),
+                commitment_revision=self._active_execution_revision(event.actor_id),
                 profile=self._profile_payload(event.actor_id),
                 memory_bundle=memory_override if memory_override is not None else memory_record_bundle,
                 control_mode=self.get_control_mode(event.actor_id),
@@ -1510,6 +1512,7 @@ class CharacterAgentRuntime:
     def _prepare_siming_l3_request(self, actor_id, snapshot, interpretation, context, *, memory_override=None):
         return self._l3.prepare_intent_plan(
             interpretation=interpretation, snapshot=snapshot.model_dump(), profile=self._profile_payload(actor_id),
+            commitment_revision=self._active_execution_revision(actor_id),
             memory_bundle=memory_override if memory_override is not None else context['memory_bundle'],
             control_mode=self.get_control_mode(actor_id), working_memory_state=context['working_memory_state'],
             current_goal_state=context['current_goal_state'], goal_state_history=context['goal_state_history'],
@@ -3403,6 +3406,7 @@ class CharacterAgentRuntime:
             run_model=lambda memory_override=None: self._l3.prepare_intent_plan(
                 interpretation=interpretation,
                 snapshot=snapshot.model_dump(),
+                commitment_revision=self._active_execution_revision(actor_id),
                 profile=self._profile_payload(actor_id),
                 memory_bundle=memory_override if memory_override is not None else memory_record_bundle,
                 control_mode=self.get_control_mode(actor_id),
@@ -5336,6 +5340,19 @@ class CharacterAgentRuntime:
 
     def _build_execution_plan(self, actor_id, snapshot, interpretation, decision, *, causation_id='', correlation_id='',
                               producer_ts=0, turn_context: CharacterTurnContext | None = None):
+        if decision.admission_status is not None and decision.commitment_revision != self._active_execution_revision(actor_id):
+            return {
+                "actor_id": actor_id,
+                "execution_status": "stale_commitment_revision",
+                "admission_status": decision.admission_status,
+            }
+        if decision.admission_status in {"preserve_commitment", "reject"}:
+            return {
+                "actor_id": actor_id,
+                "execution_status": "admission_rejected",
+                "admission_status": decision.admission_status,
+                "admission_contract_ref": decision.admission_contract_ref,
+            }
         if actor_id in self._recovery_blocked_actor_ids:
             return {"actor_id": actor_id, "execution_status": "recovery_required", "recovery_required": True}
         plan = self._l4_executor.build_execution_plan(
@@ -5444,6 +5461,8 @@ class CharacterAgentRuntime:
             actor_id, snapshot, interpretation, decision,
             causation_id=str(payload.get('causation_id', '') or ''),
             correlation_id=str(payload.get('correlation_id', '') or ''))
+        if plan.get("execution_status") in {"admission_rejected", "stale_commitment_revision"}:
+            return dict(execution_plan=plan, commands=[], events=[])
         # Durable children must use the same canonical contract egress as the
         # direct ingest path.  Keep planning read-only; only the admission
         # coordinator commits the resulting execution event.
@@ -5483,7 +5502,9 @@ class CharacterAgentRuntime:
         plan = self._build_execution_plan(actor_id, snapshot, interpretation, decision,
             causation_id=causation_id, correlation_id=correlation_id,
             producer_ts=producer_ts, turn_context=turn_context)
-        if plan.get("recovery_required"):
+        if plan.get("recovery_required") or plan.get("execution_status") in {
+            "admission_rejected", "stale_commitment_revision"
+        }:
             return plan
         if turn_context is not None and not plan.get("recovery_required"):
             execution_contract = self._l4_executor.build_execution_contract(
@@ -5692,6 +5713,7 @@ class CharacterAgentRuntime:
             lambda memory_override=None: self._l3.prepare_intent_plan(
                 interpretation=interpretation,
                 control_mode="player_priority_assisted",
+                commitment_revision=self._active_execution_revision(actor_id),
                 snapshot=original_snapshot,
                 profile=self._profile_payload(actor_id),
                 memory_bundle=memory_override if memory_override is not None else original_memory,
@@ -6750,6 +6772,13 @@ class CharacterAgentRuntime:
                 "receipt_ref": None,
             }
         return pending
+
+    def _active_execution_revision(self, actor_id: str) -> str | None:
+        pending = self._pending_execution_snapshot(actor_id)
+        if not pending:
+            return None
+        encoded = json.dumps(pending, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        return "sha256:" + hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
     def _last_committed_turn_id(self, actor_id: str) -> str | None:
         if actor_id in self._last_committed_turn_ids:

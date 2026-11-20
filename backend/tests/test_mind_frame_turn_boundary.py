@@ -55,6 +55,24 @@ def test_actual_frame_is_bound_and_serialized_with_candidate_execution_pins():
     assert restored.bind_to_turn(context).frame_digest == frozen["frame_digest"]
 
 
+def test_frame_source_refs_keep_temporal_order_when_bound_and_frozen():
+    context = turn().model_copy(update={"source_event_ref": "event:z-first"})
+    source_frame = CharacterMindFrame(
+        actor_id="char_a",
+        mind_turn_id="mind_turn:char_a:10",
+        producer_ts=10,
+        provenance=MindFrameProvenance(source_refs=["event:z-first", "event:a-second"]),
+    )
+
+    bound = source_frame.bind_to_turn(context)
+
+    assert bound.source_refs == ("event:z-first", "event:a-second")
+    from app.character_agent.models.mind_frame import FrozenMindFrameEnvelope
+
+    envelope = FrozenMindFrameEnvelope.from_turn(bound, context)
+    assert envelope.source_refs == ("event:z-first", "event:a-second")
+
+
 @pytest.mark.parametrize("change", [
     {"actor_id": "char_b"}, {"turn_id": "other:turn"}, {"branch_id": "branch:other"},
     {"input_revision_vector": {"perception": 4}}, {"memory_revision_vector": {"memory": 8}},
@@ -84,6 +102,6 @@ def test_l3_rejects_cross_actor_unbound_frame_and_bound_frame_without_context():
         prepare(frame().bind_to_turn(turn()), None)
 
 
-def test_legacy_diagnostic_frame_still_prepares_without_canonical_turn():
-    prepared = prepare(frame(), None)
-    assert not json.loads(prepared.request_json)["context"]["frame"]["turn_id"]
+def test_unbound_diagnostic_frame_cannot_cross_frozen_model_boundary():
+    with pytest.raises(ValueError, match="gateway requires a frozen mind frame"):
+        prepare(frame(), None)

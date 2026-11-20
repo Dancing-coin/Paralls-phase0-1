@@ -13,6 +13,7 @@ from app.character_agent.gateway.model_gateway import CharacterModelGateway
 from app.character_agent.gateway.laya_provider import LayaSystemOneProvider
 from app.character_agent.gateway.memory_recall import CharacterMemoryRecallPolicy, MissingRequiredMemoryEvidence
 from app.character_agent.models.turn_context import CharacterTurnContext
+from app.character_agent.models.decision_context import CandidateAdmissionEvidence, DecisionContext, build_decision_context, content_revision
 from app.character_agent.models.mind_frame import CharacterMindFrame
 from app.character_agent.services.character_semantic_recall import CharacterSemanticRecallService
 from app.character_agent.models.cognition_delta import CharacterBeliefDelta
@@ -368,6 +369,7 @@ class PreparedCharacterIntentPlan:
     candidate_digest: str = ""
     capability_envelope: dict[str, object] = field(default_factory=dict)
     cognition_policy: dict[str, object] = field(default_factory=dict)
+    decision_context: dict[str, object] = field(default_factory=dict)
 
     def to_json_value(self) -> dict[str, object]:
         """按明确字段结构冻结续执行帧，不保存运行时引用。"""
@@ -378,9 +380,10 @@ class PreparedCharacterIntentPlan:
         if set(value) != {'schema_version', 'prepared'} or type(value['schema_version']) is not int or value['schema_version'] != 1:
             raise ValueError('character_intent_frame_schema_invalid')
         fields = set(cls.__dataclass_fields__)
-        legacy_fields = fields - {'frozen_candidates', 'candidate_mapping', 'candidate_digest',
-                                  'capability_envelope', 'cognition_policy'}
-        if not isinstance(value['prepared'], dict) or set(value['prepared']) not in (fields, legacy_fields):
+        older_fields = fields - {'frozen_candidates', 'candidate_mapping', 'candidate_digest',
+                                 'capability_envelope', 'cognition_policy', 'decision_context'}
+        legacy_fields = older_fields | {'decision_context'}
+        if not isinstance(value['prepared'], dict) or set(value['prepared']) not in (fields, legacy_fields, older_fields):
             raise ValueError('character_intent_frame_fields_invalid')
         return TypeAdapter(cls).validate_json(json.dumps(value['prepared'], ensure_ascii=False), strict=True)
 
@@ -525,6 +528,9 @@ class CharacterAgentL3Service:
                     "action_family": family,
                     "required_conditions": condition,
                     "owner_route": str(descriptor.get("owner_route", "") or ""),
+                    "admission_evidence": dict(descriptor.get("admission_evidence", {}))
+                    if isinstance(descriptor.get("admission_evidence"), dict) else {},
+                    "action_definition_revision": str(descriptor.get("action_definition_revision", "") or ""),
                     "source_refs": list(descriptor.get("source_refs", []) or []) if isinstance(descriptor.get("source_refs", []), list) else [],
                     "frame_ref": str(descriptor.get("frame_ref", "") or frame_pins.get("frame_digest", "")),
                     "revision_pins": {
@@ -636,6 +642,7 @@ class CharacterAgentL3Service:
         background_agenda_state: dict[str, object] | None = None,
         need_tension_state: dict[str, object] | None = None,
         dynamic_state: dict[str, object] | None = None,
+        commitment_revision: str | None = None,
         skill_affordance_summary: dict[str, object] | None = None,
         behavior_policy_snapshot: dict[str, object] | None = None,
         turn_context: CharacterTurnContext | None = None,
@@ -655,6 +662,7 @@ class CharacterAgentL3Service:
             background_agenda_state=background_agenda_state,
             need_tension_state=need_tension_state,
             dynamic_state=dynamic_state,
+            commitment_revision=commitment_revision,
             skill_affordance_summary=skill_affordance_summary,
             behavior_policy_snapshot=behavior_policy_snapshot,
             turn_context=turn_context,
@@ -679,6 +687,7 @@ class CharacterAgentL3Service:
         background_agenda_state: dict[str, object] | None = None,
         need_tension_state: dict[str, object] | None = None,
         dynamic_state: dict[str, object] | None = None,
+        commitment_revision: str | None = None,
         skill_affordance_summary: dict[str, object] | None = None,
         behavior_policy_snapshot: dict[str, object] | None = None,
         turn_context: CharacterTurnContext | None = None,
@@ -878,7 +887,51 @@ class CharacterAgentL3Service:
         }
         if input_received_monotonic_ns is not None:
             request_context["input_received_monotonic_ns"] = input_received_monotonic_ns
+        decision_context_payload: dict[str, object] = {}
         if laya_route:
+            projected_state = LayaSystemOneProvider._state(request_context)
+            try:
+                semantic_state = json.loads(projected_state)
+            except json.JSONDecodeError:
+                semantic_state = {"event": projected_state}
+            source_event_refs = [turn_context.source_event_ref] if turn_context is not None else []
+            if frame is not None:
+                source_event_refs.extend(frame.provenance.source_refs)
+            source_event_refs = list(dict.fromkeys(source_event_refs))
+            revision_pins = dict(turn_context.input_revision_vector) if turn_context is not None else {}
+            memory_revision_pins = dict(turn_context.memory_revision_vector) if turn_context is not None else {}
+            attention_state = {
+                key: normalized_dynamic_state.get(key)
+                for key in ("vigilance_level", "distraction_level", "attention_pressure")
+                if key in normalized_dynamic_state
+            }
+            decision_context = build_decision_context(
+                actor_id=interpretation.actor_id,
+                turn_id=cognition_policy.turn_id,
+                source_event_refs=source_event_refs,
+                input_revision_pins=revision_pins,
+                memory_revision_pins=memory_revision_pins,
+                visible_evidence={
+                    key: semantic_state[key]
+                    for key in ("event", "interpretation", "snapshot")
+                    if key in semantic_state
+                },
+                available_actions=frozen_candidate_intents,
+                semantic_state=semantic_state,
+                commitment_revision=commitment_revision,
+                committed_cognition_revision=(frame.frame_digest or None) if frame is not None else None,
+                goal_revision=(content_revision(normalized_current_goal_state)
+                               if normalized_current_goal_state else None),
+                policy_revision_pin=turn_context.policy_revision if turn_context is not None else None,
+                snapshot_revision_pin=turn_context.snapshot_revision if turn_context is not None else None,
+                profile_revision_pin=content_revision(normalized_effective_profile),
+                dynamic_revision_pin=content_revision(normalized_dynamic_state),
+                attention_revision_pin=content_revision(attention_state),
+            )
+            request_context["decision_context"] = decision_context.model_dump(
+                mode="json", exclude={"semantic_state_json", "visible_evidence_json"}
+            )
+            decision_context_payload = decision_context.model_dump(mode="json")
             request_context["provider_revision"] = LayaSystemOneProvider.PROVIDER_REVISION
             max_len = os.getenv("CHARACTER_LAYA_INPUT_MAX_LEN", "").strip()
             request_context.update(
@@ -913,6 +966,7 @@ class CharacterAgentL3Service:
             candidate_digest=compilation.digest,
             capability_envelope=capability_envelope.model_dump(mode="json"),
             cognition_policy=cognition_policy.model_dump(mode="json"),
+            decision_context=decision_context_payload,
         )
 
     def finish_intent_plan(
@@ -1023,6 +1077,8 @@ class CharacterAgentL3Service:
             "candidate_digest": prepared.candidate_digest,
             "capability_envelope": deepcopy(prepared.capability_envelope),
             "cognition_policy": deepcopy(prepared.cognition_policy),
+            "decision_context": deepcopy(prepared.decision_context),
+            "producer_ts": int(normalized_snapshot.get("producer_ts", 0) or 0),
         }
 
     @staticmethod
@@ -1130,6 +1186,31 @@ class CharacterAgentL3Service:
         gain_loss_score = float(selected_result.get("gain_loss_score", 0.0) or 0.0) if selected_result else 0.0
         selected_record = plan.get("candidate_mapping", {}).get(chosen_candidate, {}) if isinstance(plan.get("candidate_mapping", {}), dict) else {}
         selected_record = selected_record if isinstance(selected_record, dict) else {}
+        admission_status = None
+        admission_contract_ref = None
+        frozen_context = plan.get("decision_context", {})
+        raw_admission_evidence = selected_record.get("admission_evidence", {})
+        if isinstance(frozen_context, dict) and frozen_context:
+            decision_context = DecisionContext.model_validate(frozen_context)
+            if isinstance(raw_admission_evidence, dict) and raw_admission_evidence:
+                try:
+                    evidence = CandidateAdmissionEvidence.model_validate(raw_admission_evidence)
+                except ValueError:
+                    evidence = None
+                if evidence is not None:
+                    current_pins = selected_record.get("revision_pins", {})
+                    current_pins = current_pins if isinstance(current_pins, dict) else {}
+                    action_revision = str(selected_record.get("action_definition_revision", "") or "") or None
+                    now_ts = int(plan.get("producer_ts", 0) or 0)
+                    admission_status = decision_context.assess_action_admission(
+                        evidence,
+                        action_definition_revision=action_revision,
+                        candidate_revision_pins=current_pins,
+                        now_ts=now_ts,
+                    )
+                    admission_contract_ref = evidence.contract_ref
+            if admission_status is None:
+                admission_status = "reject"
         target_refs = selected_record.get("target_refs", {})
         if isinstance(target_refs, dict):
             target_refs = [str(value) for value in target_refs.values() if str(value or "")]
@@ -1180,6 +1261,10 @@ class CharacterAgentL3Service:
             candidate_digest=str(plan.get("candidate_digest", "") or "") or None,
             candidate_revision_pins=dict(selected_record.get("revision_pins", {})) if isinstance(selected_record.get("revision_pins", {}), dict) else {},
             owner_route=str(selected_record.get("owner_route", "") or ""),
+            admission_status=admission_status,
+            admission_contract_ref=admission_contract_ref,
+            commitment_revision=str(frozen_context.get("commitment_revision", "") or "") or None
+            if isinstance(frozen_context, dict) else None,
         )
 
     def build_suggestion_packet(
