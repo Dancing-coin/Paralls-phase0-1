@@ -1,7 +1,10 @@
 from contextlib import contextmanager
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 import pytest
 
+from app.character_agent.storage.session_store import CharacterAgentSessionStore
 from test_character_cognition_coordinator import setup
 
 
@@ -228,3 +231,47 @@ def test_l2_receipt_committed_before_cancel_survives_response_loss(tmp_path, mon
         assert rt.get_session_timeline("char_a") == saved
     finally:
         rt.close()
+
+
+def test_concurrent_cognition_commits_cannot_both_claim_the_same_actor_revision(tmp_path):
+    database_path = tmp_path / "sessions.sqlite3"
+    first_store = CharacterAgentSessionStore(database_path=database_path)
+    first_store.initialize_recovery()
+    second_store = CharacterAgentSessionStore(database_path=database_path)
+    second_store.initialize_recovery()
+    barrier = Barrier(2)
+
+    def commit(store, key):
+        barrier.wait()
+        try:
+            store.commit_cognition_stage(
+                actor_id="char_a",
+                key=key,
+                expected_revision=0,
+                events=[{
+                    "event_type": "cognition_test_event",
+                    "producer_ts": 1,
+                    "payload": {"proposal": key},
+                }],
+                before={"revision": 0},
+                after={"revision": 1},
+            )
+        except ValueError as error:
+            return str(error)
+        return "committed"
+
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first = pool.submit(commit, first_store, "proposal:first")
+            second = pool.submit(commit, second_store, "proposal:second")
+            outcomes = {first.result(), second.result()}
+
+        assert outcomes == {"committed", "character_revision_conflict"}
+        assert first_store.event_count("char_a") == 1
+        assert sum(
+            first_store.read_receipt("char_a", kind="cognition_stage", key=key) is not None
+            for key in ("proposal:first", "proposal:second")
+        ) == 1
+    finally:
+        first_store.close()
+        second_store.close()
