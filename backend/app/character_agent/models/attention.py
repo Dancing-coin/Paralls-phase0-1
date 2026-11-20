@@ -1,0 +1,105 @@
+from __future__ import annotations
+
+import math
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+
+class CognitiveResourceProfile(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    actor_id: str
+    revision: str
+    fluid_reasoning: float | None = None
+    attention_capacity: float | None = None
+    max_concurrent_tasks: int | None = None
+    base_recovery_rate: float | None = None
+    recovery_policy_ref: str | None = None
+    task_cost_tendencies: dict[str, float | None] | None = None
+    experience_evidence_refs: tuple[str, ...] | None = None
+
+
+class AttentionReservation(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    actor_id: str
+    job_id: str
+    receipt_id: str
+    source_ref: str
+    task_class: str
+    profile_revision: str
+    policy_revision: str
+    revision: int = Field(default=1, ge=1)
+    status: Literal["admitted_test_only", "partial", "completed", "cancelled", "expired", "stale"]
+    test_only: bool
+    cost_status: Literal["unknown"] = "unknown"
+    capacity_status: Literal["unknown"] = "unknown"
+    energy_status: Literal["unknown"] = "unknown"
+    reserved_cost: float | None = None
+    spent_cost: float | None = None
+    released_cost: float | None = None
+    priority: str
+    effort: str
+    expires_at: int | float
+    cancel_generation: int = Field(default=0, ge=0)
+    work_receipt_ref: str | None = None
+
+
+class RecoveryRateModifier(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    actor_id: str
+    source_ref: str
+    effect_ref: str
+    revision: str
+    multiplier: float
+    effective_from: int | float
+    effective_until: int | float | None = None
+
+    @field_validator("multiplier")
+    @classmethod
+    def validate_multiplier(cls, value: float) -> float:
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError("recovery_rate_modifier_invalid")
+        return value
+
+    @model_validator(mode="after")
+    def validate_interval(self) -> "RecoveryRateModifier":
+        if any(not value.strip() for value in (
+            self.actor_id, self.source_ref, self.effect_ref, self.revision
+        )):
+            raise ValueError("recovery_rate_modifier_identity_invalid")
+        if (not math.isfinite(self.effective_from)
+                or (self.effective_until is not None
+                    and (not math.isfinite(self.effective_until)
+                         or self.effective_until <= self.effective_from))):
+            raise ValueError("recovery_rate_modifier_invalid")
+        return self
+
+
+class AttentionLedgerSnapshot(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    actor_id: str
+    revision: int = Field(ge=0)
+    recovery_revision: int = Field(default=0, ge=0)
+    energy: float | None = None
+    capacity: float | None = None
+    ambient_load: float | None = None
+    energy_status: Literal["unknown", "available", "overloaded"] = "unknown"
+    capacity_status: Literal["unknown", "available", "overloaded"] = "unknown"
+    ambient_load_status: Literal["unknown", "clear", "overloaded"] = "unknown"
+    task_slots: int | None = None
+    effective_recovery_multiplier: float | None = None
+    active_reservation_count: int = Field(default=0, ge=0)
+    ambient_load_refs: tuple[str, ...] = ()
+    overload: Literal["unknown", "energy", "capacity", "ambient"] = "unknown"
+
+
+__all__ = [
+    "AttentionLedgerSnapshot",
+    "AttentionReservation",
+    "CognitiveResourceProfile",
+    "RecoveryRateModifier",
+]

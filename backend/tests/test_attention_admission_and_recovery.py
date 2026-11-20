@@ -1,0 +1,595 @@
+from pathlib import Path
+from contextlib import contextmanager
+
+import pytest
+
+from app.character_agent.services.attention_ledger import (
+    AttentionLedgerOwner,
+    AttentionTestBootstrapPolicy,
+)
+from app.character_agent.storage.session_store import CharacterAgentSessionStore
+
+
+def _durable_store(path: Path) -> CharacterAgentSessionStore:
+    store = CharacterAgentSessionStore(database_path=path)
+    store.initialize_recovery()
+    store.initialize_cognition_admissions()
+    return store
+
+
+def test_test_only_admission_is_unknown_cost_and_idempotent_per_actor_job(tmp_path: Path) -> None:
+    path = tmp_path / "sessions.sqlite3"
+    store = _durable_store(path)
+    owner = AttentionLedgerOwner(
+        store=store,
+        test_bootstrap_policy=AttentionTestBootstrapPolicy(
+            allowed_task_classes=frozenset({"laya_choice"})
+        ),
+    )
+    request = dict(
+        actor_id="actor-a",
+        job_id="job-1",
+        source_ref="source-1",
+        task_class="laya_choice",
+        profile_revision="profile-r1",
+        policy_revision="policy-r1",
+        priority="normal",
+        effort="unknown",
+        now=10,
+        expires_at=20,
+    )
+
+    first = owner.admit(**request)
+    duplicate = owner.admit(**request)
+    other_actor = owner.admit(**{**request, "actor_id": "actor-b"})
+
+    assert first == duplicate
+    assert first["test_only"] is True
+    assert first["cost_status"] == "unknown"
+    assert first["reserved_cost"] is None
+    assert other_actor["actor_id"] == "actor-b"
+    assert other_actor["receipt_id"] != first["receipt_id"]
+    snapshot = owner.snapshot("actor-a")
+    assert snapshot["active_reservation_count"] == 1
+    assert snapshot["energy_status"] == "unknown"
+    assert snapshot["capacity_status"] == "unknown"
+    assert snapshot["ambient_load_status"] == "unknown"
+    assert snapshot["overload"] == "unknown"
+    store.close()
+
+
+def test_committed_admission_receipt_replays_after_response_loss(tmp_path: Path, monkeypatch) -> None:
+    store = _durable_store(tmp_path / "sessions.sqlite3")
+    owner = AttentionLedgerOwner(
+        store=store,
+        test_bootstrap_policy=AttentionTestBootstrapPolicy(
+            allowed_task_classes=frozenset({"laya_choice"})
+        ),
+    )
+    request = dict(
+        actor_id="actor-a", job_id="job-lost-response", source_ref="source-1",
+        task_class="laya_choice", profile_revision="profile-r1", policy_revision="policy-r1",
+        priority="normal", effort="unknown", now=10, expires_at=20,
+    )
+    original_transaction = store.transaction
+    fail_after_commit = True
+
+    @contextmanager
+    def commit_then_lose_response():
+        nonlocal fail_after_commit
+        outer_transaction = not store._connection.in_transaction
+        with original_transaction():
+            yield
+        if outer_transaction and fail_after_commit:
+            fail_after_commit = False
+            raise TimeoutError("response_lost_after_commit")
+
+    monkeypatch.setattr(store, "transaction", commit_then_lose_response)
+    with pytest.raises(TimeoutError, match="response_lost_after_commit"):
+        owner.admit(**request)
+    saved = store.read_receipt("actor-a", kind="attention_ledger", key="admit:job-lost-response")
+    assert saved is not None
+
+    monkeypatch.setattr(store, "transaction", original_transaction)
+    replay = owner.admit(**request)
+    assert replay == saved["reservation"]
+    assert len(store.list_receipts("actor-a", "attention_ledger")) == 1
+    store.close()
+
+
+def test_committed_settlement_replays_after_response_loss(tmp_path: Path, monkeypatch) -> None:
+    store = _durable_store(tmp_path / "sessions.sqlite3")
+    owner = AttentionLedgerOwner(
+        store=store,
+        test_bootstrap_policy=AttentionTestBootstrapPolicy(
+            allowed_task_classes=frozenset({"laya_choice"})
+        ),
+    )
+    admitted = owner.admit(
+        actor_id="actor-a", job_id="job-settlement", source_ref="source-1",
+        task_class="laya_choice", profile_revision="profile-r1", policy_revision="policy-r1",
+        priority="normal", effort="unknown", now=10, expires_at=20,
+    )
+    original_transaction = store.transaction
+    fail_after_commit = True
+
+    @contextmanager
+    def commit_then_lose_response():
+        nonlocal fail_after_commit
+        outer_transaction = not store._connection.in_transaction
+        with original_transaction():
+            yield
+        if outer_transaction and fail_after_commit:
+            fail_after_commit = False
+            raise TimeoutError("response_lost_after_commit")
+
+    monkeypatch.setattr(store, "transaction", commit_then_lose_response)
+    settlement = dict(
+        actor_id="actor-a", job_id="job-settlement", expected_revision=admitted["revision"],
+        outcome="completed", work_receipt_ref="work-1", now=11,
+    )
+    with pytest.raises(TimeoutError, match="response_lost_after_commit"):
+        owner.settle(**settlement)
+    saved = owner.read_reservation("actor-a", "job-settlement")
+    assert saved["status"] == "completed"
+
+    monkeypatch.setattr(store, "transaction", original_transaction)
+    assert owner.settle(**settlement) == saved
+    assert owner.snapshot("actor-a")["active_reservation_count"] == 0
+    store.close()
+
+
+def test_unknown_task_and_production_unknown_profile_fail_closed(tmp_path: Path) -> None:
+    store = _durable_store(tmp_path / "sessions.sqlite3")
+    owner = AttentionLedgerOwner(store=store)
+    request = dict(
+        actor_id="actor-a",
+        job_id="job-1",
+        source_ref="source-1",
+        task_class="unregistered_task",
+        profile_revision="profile-r1",
+        policy_revision="policy-r1",
+        priority="normal",
+        effort="unknown",
+        now=10,
+        expires_at=20,
+    )
+
+    with pytest.raises(ValueError, match="cognitive_task_class_unknown"):
+        owner.admit(**request)
+    with pytest.raises(ValueError, match="attention_resource_values_unknown"):
+        owner.admit(**{**request, "task_class": "laya_choice"})
+    with pytest.raises(ValueError, match="attention_resource_values_unknown"):
+        owner.admit(**{
+            **request, "job_id": "high-priority-job", "task_class": "laya_choice",
+            "priority": "high",
+        })
+    with pytest.raises(ValueError, match="attention_work_receipt_unverified"):
+        owner.settle(
+            actor_id="actor-a", job_id="job-1", expected_revision=1,
+            outcome="completed", work_receipt_ref="unverified", now=11,
+        )
+    assert store.list_receipts("actor-a", "attention_ledger") == {}
+    store.close()
+
+
+def test_test_policy_allowlist_and_revision_pins_are_enforced(tmp_path: Path) -> None:
+    store = _durable_store(tmp_path / "sessions.sqlite3")
+    owner = AttentionLedgerOwner(
+        store=store,
+        test_bootstrap_policy=AttentionTestBootstrapPolicy(
+            allowed_task_classes=frozenset({"laya_choice"})
+        ),
+    )
+    request = dict(
+        actor_id="actor-a", job_id="job-1", source_ref="source-1",
+        task_class="deep_reasoning", profile_revision="profile-r1",
+        policy_revision="policy-r1", priority="normal", effort="unknown",
+        now=10, expires_at=20,
+    )
+    with pytest.raises(ValueError, match="attention_test_task_class_not_allowed"):
+        owner.admit(**request)
+
+    admitted = owner.admit(**{**request, "task_class": "laya_choice"})
+    with pytest.raises(ValueError, match="attention_reservation_conflict"):
+        owner.admit(**{**request, "task_class": "laya_choice", "profile_revision": "profile-r2"})
+    assert admitted["profile_revision"] == "profile-r1"
+    assert admitted["policy_revision"] == "policy-r1"
+    store.close()
+
+
+def test_cancel_partial_reopen_and_duplicate_receipt_do_not_double_settle(tmp_path: Path) -> None:
+    path = tmp_path / "sessions.sqlite3"
+    store = _durable_store(path)
+    owner = AttentionLedgerOwner(
+        store=store,
+        test_bootstrap_policy=AttentionTestBootstrapPolicy(
+            allowed_task_classes=frozenset({"deep_reasoning"})
+        ),
+    )
+    reservation = owner.admit(
+        actor_id="actor-a", job_id="deep-1", source_ref="source-1",
+        task_class="deep_reasoning", profile_revision="profile-r1",
+        policy_revision="policy-r1", priority="low", effort="unknown",
+        now=10, expires_at=20,
+    )
+    partial = owner.settle(
+        actor_id="actor-a", job_id="deep-1", expected_revision=reservation["revision"],
+        outcome="partial", work_receipt_ref="work-1", now=11,
+    )
+    store.close()
+
+    reopened = _durable_store(path)
+    recovered_owner = AttentionLedgerOwner(
+        store=reopened,
+        test_bootstrap_policy=AttentionTestBootstrapPolicy(
+            allowed_task_classes=frozenset({"deep_reasoning"})
+        ),
+    )
+    assert recovered_owner.read_reservation("actor-a", "deep-1") == partial
+    assert recovered_owner.settle(
+        actor_id="actor-a", job_id="deep-1", expected_revision=reservation["revision"],
+        outcome="partial", work_receipt_ref="work-1", now=11,
+    ) == partial
+    cancelled = recovered_owner.release(
+        actor_id="actor-a", job_id="deep-1", expected_revision=partial["revision"],
+        reason="cancelled", now=12,
+    )
+    assert cancelled["status"] == "cancelled"
+    assert cancelled["released_cost"] is None
+    reopened.close()
+
+
+def test_work_receipt_cannot_be_settled_again_for_same_or_different_job(tmp_path: Path) -> None:
+    store = _durable_store(tmp_path / "sessions.sqlite3")
+    owner = AttentionLedgerOwner(
+        store=store,
+        test_bootstrap_policy=AttentionTestBootstrapPolicy(
+            allowed_task_classes=frozenset({"deep_reasoning", "ordinary_reasoning"})
+        ),
+    )
+    deep = owner.admit(
+        actor_id="actor-a", job_id="deep-1", source_ref="source-1",
+        task_class="deep_reasoning", profile_revision="profile-r1",
+        policy_revision="policy-r1", priority="low", effort="unknown",
+        now=10, expires_at=20,
+    )
+    partial = owner.settle(
+        actor_id="actor-a", job_id="deep-1", expected_revision=deep["revision"],
+        outcome="partial", work_receipt_ref="work-unit-1", now=11,
+    )
+    assert owner.settle(
+        actor_id="actor-a", job_id="deep-1", expected_revision=deep["revision"],
+        outcome="partial", work_receipt_ref="work-unit-1", now=11,
+    ) == partial
+    with pytest.raises(ValueError, match="attention_work_receipt_reused"):
+        owner.settle(
+            actor_id="actor-a", job_id="deep-1", expected_revision=partial["revision"],
+            outcome="completed", work_receipt_ref="work-unit-1", now=12,
+        )
+
+    ordinary = owner.admit(
+        actor_id="actor-a", job_id="ordinary-1", source_ref="source-2",
+        task_class="ordinary_reasoning", profile_revision="profile-r1",
+        policy_revision="policy-r1", priority="normal", effort="unknown",
+        now=12, expires_at=20,
+    )
+    with pytest.raises(ValueError, match="attention_work_receipt_reused"):
+        owner.settle(
+            actor_id="actor-a", job_id="ordinary-1", expected_revision=ordinary["revision"],
+            outcome="completed", work_receipt_ref="work-unit-1", now=13,
+        )
+    store.close()
+
+
+def test_stale_revision_expiry_and_external_recovery_do_not_write_energy(tmp_path: Path) -> None:
+    store = _durable_store(tmp_path / "sessions.sqlite3")
+    owner = AttentionLedgerOwner(
+        store=store,
+        test_bootstrap_policy=AttentionTestBootstrapPolicy(
+            allowed_task_classes=frozenset({"ordinary_reasoning"})
+        ),
+    )
+    reservation = owner.admit(
+        actor_id="actor-a", job_id="job-1", source_ref="source-1",
+        task_class="ordinary_reasoning", profile_revision="profile-r1",
+        policy_revision="policy-r1", priority="normal", effort="unknown",
+        now=10, expires_at=20,
+    )
+    with pytest.raises(ValueError, match="attention_reservation_revision_conflict"):
+        owner.settle(
+            actor_id="actor-a", job_id="job-1", expected_revision=99,
+            outcome="completed", work_receipt_ref="work-1", now=11,
+        )
+    with pytest.raises(ValueError, match="attention_reservation_expired"):
+        owner.settle(
+            actor_id="actor-a", job_id="job-1", expected_revision=reservation["revision"],
+            outcome="completed", work_receipt_ref="work-1", now=20,
+        )
+    before = owner.snapshot("actor-a")
+    with pytest.raises(ValueError, match="attention_recovery_source_invalid"):
+        owner.apply_recovery_tick(
+            actor_id="actor-a", tick_id="provider-wait-1", source_kind="provider_wait",
+            game_time_start=10, game_time_end=11,
+        )
+    assert owner.snapshot("actor-a") == before
+    store.close()
+
+
+def test_recovery_ticks_are_idempotent_and_effect_modifiers_are_bounded(tmp_path: Path) -> None:
+    store = _durable_store(tmp_path / "sessions.sqlite3")
+    owner = AttentionLedgerOwner(
+        store=store,
+        test_bootstrap_policy=AttentionTestBootstrapPolicy(
+            allowed_task_classes=frozenset({"ordinary_reasoning"})
+        ),
+    )
+    modifier = owner.register_recovery_modifier({
+        "actor_id": "actor-a", "source_ref": "status-owner:effect-1",
+        "effect_ref": "rest-effect-1", "revision": "effect-r1", "multiplier": 1.25,
+        "effective_from": 100, "effective_until": 200,
+    })
+    modifier_key = f"{modifier['effect_ref']}:{modifier['revision']}"
+    assert owner.register_recovery_modifier({
+        "actor_id": "actor-a", "source_ref": "status-owner:effect-1",
+        "effect_ref": "rest-effect-1", "revision": "effect-r1", "multiplier": 1.25,
+        "effective_from": 100, "effective_until": 200,
+    }) == modifier
+    with pytest.raises(ValueError, match="attention_recovery_modifier_conflict"):
+        owner.register_recovery_modifier({
+            "actor_id": "actor-a", "source_ref": "status-owner:effect-1",
+            "effect_ref": "rest-effect-1", "revision": "effect-r1", "multiplier": 1.3,
+            "effective_from": 100, "effective_until": 200,
+        })
+    tick = owner.apply_recovery_tick(
+        actor_id="actor-a", tick_id="world-tick-1", source_kind="rest",
+        game_time_start=110, game_time_end=115, modifier_refs=[modifier_key], expected_revision=0,
+    )
+    assert owner.apply_recovery_tick(
+        actor_id="actor-a", tick_id="world-tick-1", source_kind="rest",
+        game_time_start=110, game_time_end=115, modifier_refs=[modifier_key], expected_revision=0,
+    ) == tick
+    assert tick["effective_recovery_multiplier"] == 1.25
+    assert tick["recovered_amount"] is None
+    assert tick["energy_status"] == "unknown"
+    with pytest.raises(ValueError, match="attention_recovery_modifier_invalid"):
+        owner.apply_recovery_tick(
+            actor_id="actor-a", tick_id="world-tick-wrong-revision", source_kind="rest",
+            game_time_start=110, game_time_end=115,
+            modifier_refs=["rest-effect-1:effect-r2"], expected_revision=1,
+        )
+    with pytest.raises(ValueError, match="attention_recovery_modifier_invalid"):
+        owner.apply_recovery_tick(
+            actor_id="actor-b", tick_id="world-tick-2", source_kind="rest",
+            game_time_start=110, game_time_end=115, modifier_refs=[modifier_key], expected_revision=0,
+        )
+    with pytest.raises(ValueError, match="attention_recovery_modifier_invalid"):
+        owner.apply_recovery_tick(
+            actor_id="actor-a", tick_id="world-tick-3", source_kind="rest",
+            game_time_start=195, game_time_end=205, modifier_refs=[modifier_key], expected_revision=0,
+        )
+    store.close()
+
+
+def test_validated_effect_modifier_applies_only_to_its_full_game_time_interval(tmp_path: Path) -> None:
+    store = _durable_store(tmp_path / "sessions.sqlite3")
+    owner = AttentionLedgerOwner(
+        store=store,
+        recovery_modifier_validator=lambda actor_id, modifier: (
+            actor_id == "actor-a" and modifier.source_ref == "status-effect-receipt-1"
+        ),
+        recovery_tick_validator=lambda actor_id, tick_id, source_kind, start, end: (
+            actor_id == "actor-a" and tick_id.startswith("world-tick-") and source_kind == "sleep"
+            and start < end
+        ),
+    )
+    modifier = owner.register_recovery_modifier({
+        "actor_id": "actor-a", "source_ref": "status-effect-receipt-1",
+        "effect_ref": "sleep-effect", "revision": "effect-r1", "multiplier": 1.2,
+        "effective_from": 100, "effective_until": 150,
+    })
+    ref = f"{modifier['effect_ref']}:{modifier['revision']}"
+    tick = owner.apply_recovery_tick(
+        actor_id="actor-a", tick_id="world-tick-1", source_kind="sleep",
+        game_time_start=120, game_time_end=130, modifier_refs=[ref], expected_revision=0,
+    )
+    assert tick["test_only"] is False
+    assert tick["effective_recovery_multiplier"] == 1.2
+    assert tick["recovered_amount"] is None
+    with pytest.raises(ValueError, match="attention_recovery_revision_conflict"):
+        owner.apply_recovery_tick(
+            actor_id="actor-a", tick_id="world-tick-stale", source_kind="sleep",
+            game_time_start=130, game_time_end=140, expected_revision=0,
+        )
+    with pytest.raises(ValueError, match="attention_recovery_modifier_invalid"):
+        owner.apply_recovery_tick(
+            actor_id="actor-a", tick_id="world-tick-crossing", source_kind="sleep",
+            game_time_start=140, game_time_end=160, modifier_refs=[ref], expected_revision=1,
+        )
+    store.close()
+
+
+def test_expiry_releases_only_through_ledger_owner(tmp_path: Path) -> None:
+    store = _durable_store(tmp_path / "sessions.sqlite3")
+    owner = AttentionLedgerOwner(
+        store=store,
+        test_bootstrap_policy=AttentionTestBootstrapPolicy(
+            allowed_task_classes=frozenset({"ordinary_reasoning"})
+        ),
+    )
+    reservation = owner.admit(
+        actor_id="actor-a", job_id="job-expired", source_ref="source-1",
+        task_class="ordinary_reasoning", profile_revision="profile-r1",
+        policy_revision="policy-r1", priority="normal", effort="unknown",
+        now=10, expires_at=20,
+    )
+    expired = owner.release(
+        actor_id="actor-a", job_id="job-expired", expected_revision=reservation["revision"],
+        reason="expired", now=20,
+    )
+    assert expired["status"] == "expired"
+    assert expired["reserved_cost"] is None
+    assert expired["released_cost"] is None
+    store.close()
+
+
+def test_stale_release_keeps_unknown_cost_and_energy_unchanged(tmp_path: Path) -> None:
+    store = _durable_store(tmp_path / "sessions.sqlite3")
+    owner = AttentionLedgerOwner(
+        store=store,
+        test_bootstrap_policy=AttentionTestBootstrapPolicy(
+            allowed_task_classes=frozenset({"laya_choice"})
+        ),
+    )
+    reservation = owner.admit(
+        actor_id="actor-a", job_id="job-stale", source_ref="source-1",
+        task_class="laya_choice", profile_revision="profile-r1",
+        policy_revision="policy-r1", priority="high", effort="unknown",
+        now=10, expires_at=20,
+    )
+    stale = owner.release(
+        actor_id="actor-a", job_id="job-stale", expected_revision=reservation["revision"],
+        reason="stale", now=11,
+    )
+    snapshot = owner.snapshot("actor-a")
+    assert stale["status"] == "stale"
+    assert stale["reserved_cost"] is None
+    assert stale["spent_cost"] is None
+    assert stale["released_cost"] is None
+    assert snapshot["energy"] is None
+    assert snapshot["active_reservation_count"] == 0
+    store.close()
+
+
+def test_reopen_recovery_expires_jobs_without_releasing_unknown_cost(tmp_path: Path) -> None:
+    path = tmp_path / "sessions.sqlite3"
+    store = _durable_store(path)
+    owner = AttentionLedgerOwner(
+        store=store,
+        test_bootstrap_policy=AttentionTestBootstrapPolicy(
+            allowed_task_classes=frozenset({"deep_reasoning"})
+        ),
+    )
+    owner.admit(
+        actor_id="actor-a", job_id="deep-expiring", source_ref="source-1",
+        task_class="deep_reasoning", profile_revision="profile-r1",
+        policy_revision="policy-r1", priority="low", effort="unknown",
+        now=10, expires_at=20,
+    )
+    store.close()
+
+    reopened = _durable_store(path)
+    recovered = AttentionLedgerOwner(
+        store=reopened,
+        test_bootstrap_policy=AttentionTestBootstrapPolicy(
+            allowed_task_classes=frozenset({"deep_reasoning"})
+        ),
+    )
+    snapshot = recovered.recover(actor_id="actor-a", now=20)
+    reservation = recovered.read_reservation("actor-a", "deep-expiring")
+    assert reservation["status"] == "expired"
+    assert reservation["released_cost"] is None
+    assert snapshot["active_reservation_count"] == 0
+    reopened.close()
+
+
+def test_production_recovery_requires_validated_external_sources(tmp_path: Path) -> None:
+    store = _durable_store(tmp_path / "sessions.sqlite3")
+    owner = AttentionLedgerOwner(store=store)
+
+    with pytest.raises(ValueError, match="attention_recovery_modifier_source_unverified"):
+        owner.register_recovery_modifier({
+            "actor_id": "actor-a", "source_ref": "effect-owner:1",
+            "effect_ref": "medicine-1", "revision": "r1", "multiplier": 1.1,
+            "effective_from": 1, "effective_until": 5,
+        })
+    with pytest.raises(ValueError, match="attention_recovery_source_unverified"):
+        owner.apply_recovery_tick(
+            actor_id="actor-a", tick_id="tick-1", source_kind="sleep",
+            game_time_start=1, game_time_end=2, expected_revision=0,
+        )
+    with pytest.raises(ValueError, match="attention_ambient_load_source_unverified"):
+        owner.record_ambient_load(
+            actor_id="actor-a", load_ref="conflict-1", source_owner="mind-owner",
+            source_receipt_ref="receipt-1", revision=1,
+        )
+    store.close()
+
+
+def test_ambient_load_only_resolves_against_source_owner_receipt(tmp_path: Path) -> None:
+    store = _durable_store(tmp_path / "sessions.sqlite3")
+    valid_receipts = {"actor-a:source-1", "actor-a:resolved-1"}
+    owner = AttentionLedgerOwner(
+        store=store,
+        ambient_load_receipt_validator=lambda actor_id, source_owner, receipt_ref: (
+            source_owner == "mind-owner" and f"{actor_id}:{receipt_ref}" in valid_receipts
+        ),
+    )
+    active = owner.record_ambient_load(
+        actor_id="actor-a", load_ref="conflict-1", source_owner="mind-owner",
+        source_receipt_ref="source-1", revision=1,
+    )
+    assert owner.snapshot("actor-a")["ambient_load_refs"] == ["conflict-1"]
+    active_snapshot = owner.snapshot("actor-a")
+    assert active_snapshot["ambient_load_status"] == "unknown"
+    assert active_snapshot["ambient_load"] is None
+    assert active_snapshot["energy_status"] == "unknown"
+    assert active_snapshot["capacity_status"] == "unknown"
+    assert active_snapshot["overload"] == "unknown"
+    with pytest.raises(ValueError, match="attention_ambient_load_resolution_unverified"):
+        owner.resolve_ambient_load(
+            actor_id="actor-a", load_ref="conflict-1", expected_revision=1,
+            resolution_receipt_ref="unverified",
+        )
+    resolved = owner.resolve_ambient_load(
+        actor_id="actor-a", load_ref="conflict-1", expected_revision=active["revision"],
+        resolution_receipt_ref="resolved-1",
+    )
+    assert resolved["status"] == "resolved"
+    assert resolved["load_amount"] is None
+    assert owner.resolve_ambient_load(
+        actor_id="actor-a", load_ref="conflict-1", expected_revision=active["revision"],
+        resolution_receipt_ref="resolved-1",
+    ) == resolved
+    assert owner.snapshot("actor-a")["ambient_load_refs"] == []
+    store.close()
+
+
+def test_partial_settlement_requires_registered_pausable_class_and_work_evidence(tmp_path: Path) -> None:
+    store = _durable_store(tmp_path / "sessions.sqlite3")
+    owner = AttentionLedgerOwner(
+        store=store,
+        test_bootstrap_policy=AttentionTestBootstrapPolicy(
+            allowed_task_classes=frozenset({"laya_choice", "deep_reasoning"})
+        ),
+        work_receipt_validator=lambda actor_id, job_id, receipt_ref: (
+            (actor_id, job_id, receipt_ref) == ("actor-a", "deep-1", "deep-work-receipt")
+        ),
+    )
+    choice = owner.admit(
+        actor_id="actor-a", job_id="choice-1", source_ref="source-1",
+        task_class="laya_choice", profile_revision="profile-r1", policy_revision="policy-r1",
+        priority="normal", effort="unknown", now=10, expires_at=20,
+    )
+    with pytest.raises(ValueError, match="attention_task_not_pausable"):
+        owner.settle(
+            actor_id="actor-a", job_id="choice-1", expected_revision=choice["revision"],
+            outcome="partial", work_receipt_ref="deep-work-receipt", now=11,
+        )
+
+    deep = owner.admit(
+        actor_id="actor-a", job_id="deep-1", source_ref="source-1",
+        task_class="deep_reasoning", profile_revision="profile-r1", policy_revision="policy-r1",
+        priority="low", effort="unknown", now=10, expires_at=20,
+    )
+    with pytest.raises(ValueError, match="attention_work_receipt_unverified"):
+        owner.settle(
+            actor_id="actor-a", job_id="deep-1", expected_revision=deep["revision"],
+            outcome="partial", work_receipt_ref="unverified", now=11,
+        )
+    partial = owner.settle(
+        actor_id="actor-a", job_id="deep-1", expected_revision=deep["revision"],
+        outcome="partial", work_receipt_ref="deep-work-receipt", now=11,
+    )
+    assert partial["status"] == "partial"
+    store.close()
