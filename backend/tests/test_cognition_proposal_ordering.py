@@ -1,0 +1,181 @@
+from contextlib import contextmanager
+
+import pytest
+
+from test_character_cognition_coordinator import setup
+
+
+def _ready_l2(tmp_path):
+    rt, admissions, coordinator, child, handle = setup(tmp_path)
+    coordinator.begin_entry(child.child_key, activation=handle, now=110.0)
+    coordinator.resume_entry(child.child_key, activation=handle, now=111.0)
+    coordinator.prepare_l2(child.child_key, activation=handle, now=112.0)
+    output = {
+        "interpreted_summary": "A hostile person has drawn a knife.",
+        "interpretation_type": "threat_assessment",
+        "salience_score": 0.9,
+        "ambiguity_level": "medium",
+        "risk_level": "high",
+        "opportunity_level": "low",
+        "attention_target": "char_b",
+        "inner_prompt_candidate": "protect the player",
+        "belief_deltas": [{"proposition_key": "b_armed", "proposition": "B is armed", "state": "suspected", "confidence": 0.8}],
+        "social_deltas": [{"entity_id": "char_b", "suspicion_baseline": 0.8}],
+        "higher_order_deltas": [{"subject_actor_id": "char_b", "proposition_key": "a_fears_b", "meta_belief": "A may fear B", "confidence": 0.4}],
+        "dynamic_state_delta": {"fear": 0.7, "stress_load": 0.6},
+        "goal_hints": [{"goal": "protect_player", "source": "model", "strength": 0.9, "evidence_tags": ["armed_threat"]}],
+        "reasoning_trace_summary": "knife observed near player",
+    }
+    coordinator.accept_l2(child.child_key, activation=handle, now=113.0, output=output)
+    return rt, admissions, coordinator, child, handle, output
+
+
+def test_l2_commit_receipt_contains_complete_frozen_proposal_and_is_idempotent(tmp_path):
+    rt, admissions, coordinator, child, handle, output = _ready_l2(tmp_path)
+    before = rt._session_store.event_count("char_a")
+    pending = coordinator.freeze_l2(child.child_key, activation=handle, now=114.0)
+    proposal = pending.plan["after"]["cognition_proposal"]
+
+    assert proposal["actor_id"] == "char_a"
+    assert proposal["producer"] == "l2_reasoner"
+    assert proposal["task_class"] == "l2_full"
+    assert proposal["source_refs"]
+    assert proposal["base_read_set"] == dict(pending.frame["actor_pin"])
+    assert proposal["created_at"] == 114.0
+    assert proposal["expires_at"] == admissions.read(child.child_key).expires_at
+    assert proposal["interpretation"]["interpreted_summary"] == output["interpreted_summary"]
+    assert proposal["interpretation"]["risk_level"] == output["risk_level"]
+    assert proposal["interpretation"]["ambiguity_level"] == output["ambiguity_level"]
+    assert proposal["interpretation"]["attention_target"] == output["attention_target"]
+    assert proposal["interpretation"]["belief_deltas"][0]["proposition_key"] == "b_armed"
+    assert proposal["interpretation"]["social_deltas"][0]["entity_id"] == "char_b"
+    assert proposal["interpretation"]["higher_order_deltas"][0]["subject_actor_id"] == "char_b"
+    assert proposal["interpretation"]["dynamic_state_delta"]["fear"] == 0.7
+    assert proposal["interpretation"]["goal_hints"] == output["goal_hints"]
+
+    ready = coordinator.resume_l2(child.child_key, activation=handle, now=115.0)
+    assert rt._session_store.event_count("char_a") > before
+    rt.close()
+    rt, admissions, coordinator, _, handle = setup(tmp_path)
+    reopened = coordinator.resume_l2(child.child_key, activation=handle, now=116.0)
+    assert reopened == ready
+    assert reopened.frame["cognition_proposal"] == proposal
+    assert rt._session_store.event_count("char_a") == before + len(pending.plan["events"])
+    rt.close()
+
+
+def test_cancelled_l2_provider_job_has_zero_write(tmp_path):
+    rt, admissions, coordinator, child, handle, _ = _ready_l2(tmp_path)
+    # The L2 result is durable as progress, but no domain event is committed yet.
+    count = rt._session_store.event_count("char_a")
+    cancelled = coordinator.cancel(child.child_key, activation=handle, now=114.0, reason="superseded_input")
+    assert cancelled.status == "cancelled"
+    assert rt._session_store.event_count("char_a") == count
+    with pytest.raises(ValueError, match="terminal"):
+        coordinator.freeze_l2(child.child_key, activation=handle, now=115.0)
+    rt.close()
+
+
+def test_competing_l2_completion_cannot_replace_accepted_result_at_same_revision(tmp_path):
+    rt, admissions, coordinator, child, handle, output = _ready_l2(tmp_path)
+    key = child.child_key
+    try:
+        accepted = admissions.read_progress(key)
+        writes = admissions.store._connection.total_changes
+        assert coordinator.accept_l2(key, activation=handle, now=114.0, output=output) == accepted
+        with pytest.raises(ValueError, match="cognition_progress_completion_conflict"):
+            coordinator.accept_l2(key, activation=handle, now=114.0,
+                output={**output, "dynamic_state_delta": {"fear": 0.1}})
+        assert admissions.store._connection.total_changes == writes
+        frozen = coordinator.freeze_l2(key, activation=handle, now=115.0)
+        assert frozen.plan["after"]["cognition_proposal"]["interpretation"]["dynamic_state_delta"]["fear"] == 0.7
+    finally:
+        rt.close()
+
+
+def test_late_l2_proposal_cannot_overwrite_newer_dynamic_state(tmp_path):
+    rt, admissions, coordinator, child, handle, _ = _ready_l2(tmp_path)
+    pending = coordinator.freeze_l2(child.child_key, activation=handle, now=114.0)
+    rt._append_session_event("char_a", "dynamic_state_event", 301, {
+        **rt.get_dynamic_state_record("char_a").storage_dump(),
+        "affect_state": {**rt.get_dynamic_state_record("char_a").storage_dump()["affect_state"], "fear": 0.1},
+    })
+    timeline = rt.get_session_timeline("char_a")
+    count = len(timeline)
+
+    with pytest.raises(ValueError, match="cognition_entry_stale_pin"):
+        coordinator.resume_l2(child.child_key, activation=handle, now=115.0)
+
+    assert len(rt.get_session_timeline("char_a")) == count
+    assert rt.get_dynamic_state_record("char_a").storage_dump()["affect_state"]["fear"] == 0.1
+    assert admissions.read_progress(child.child_key).plan == pending.plan
+    rt.close()
+
+
+def test_l2_expiry_at_commit_boundary_has_zero_writes(tmp_path):
+    rt, admissions, coordinator, child, handle, _ = _ready_l2(tmp_path)
+    try:
+        pending = coordinator.freeze_l2(child.child_key, activation=handle, now=114.0)
+        writes = admissions.store._connection.total_changes
+        with pytest.raises(ValueError, match="cognition_admission_expired"):
+            coordinator.resume_l2(child.child_key, activation=handle, now=child.expires_at)
+        assert admissions.read_progress(child.child_key) == pending
+        assert admissions.store._connection.total_changes == writes
+    finally:
+        rt.close()
+
+
+def test_cancellation_between_resume_read_and_transaction_prevents_l2_effects(tmp_path, monkeypatch):
+    rt, admissions, coordinator, child, handle, _ = _ready_l2(tmp_path)
+    key = child.child_key
+    store = admissions.store
+    coordinator.freeze_l2(key, activation=handle, now=114.0)
+    timeline = rt.get_session_timeline("char_a")
+    transaction = store.transaction
+
+    @contextmanager
+    def cancel_before_transaction():
+        monkeypatch.setattr(store, "transaction", transaction)
+        cancelled = coordinator.cancel(key, activation=handle, now=115.0, reason="superseded_input")
+        assert cancelled.status == "cancelled"
+        with transaction():
+            yield
+
+    try:
+        monkeypatch.setattr(store, "transaction", cancel_before_transaction)
+        with pytest.raises(ValueError, match="cognition_progress_conflict"):
+            coordinator.resume_l2(key, activation=handle, now=115.0)
+        assert rt.get_session_timeline("char_a") == timeline
+        assert store.read_receipt("char_a", kind="cognition_stage", key=f"{key}/l2/effects") is None
+    finally:
+        rt.close()
+
+
+def test_l2_receipt_committed_before_cancel_survives_response_loss(tmp_path, monkeypatch):
+    rt, admissions, coordinator, child, handle, _ = _ready_l2(tmp_path)
+    key = child.child_key
+    pending = coordinator.freeze_l2(key, activation=handle, now=114.0)
+
+    def lost_response(**_):
+        raise OSError("lost response after stage commit")
+
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(admissions, "advance_progress", lost_response)
+            with pytest.raises(OSError, match="lost response"):
+                coordinator.resume_l2(key, activation=handle, now=115.0)
+        saved = rt.get_session_timeline("char_a")
+        assert admissions.read_progress(key) == pending
+        with pytest.raises(ValueError, match="cognition_stage_already_committed"):
+            coordinator.cancel(key, activation=handle, now=116.0, reason="superseded_input")
+    finally:
+        rt.close()
+
+    rt, _, coordinator, _, handle = setup(tmp_path)
+    try:
+        ready = coordinator.resume_l2(key, activation=handle, now=117.0)
+        assert ready.status == "stage_ready"
+        assert ready.frame["cognition_proposal"] == pending.plan["after"]["cognition_proposal"]
+        assert rt.get_session_timeline("char_a") == saved
+    finally:
+        rt.close()

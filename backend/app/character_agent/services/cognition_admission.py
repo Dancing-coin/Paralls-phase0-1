@@ -221,6 +221,10 @@ class CharacterCognitionAdmissionService:
             if status == 'stale':
                 allowed = (stage == current.stage and bool(reason) and frame == current.frame
                     and plan == current.plan)
+            elif status == 'cancelled':
+                allowed = (stage == current.stage and bool(reason) and frame == current.frame
+                    and plan == current.plan
+                    and current.status in {'provider_pending', 'result_ready', 'commit_started'})
             elif stage == current.stage:
                 allowed = (current.status, status) in {
                     ('provider_pending', 'result_ready'), ('result_ready', 'commit_started'),

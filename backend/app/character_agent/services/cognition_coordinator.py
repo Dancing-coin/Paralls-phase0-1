@@ -1,6 +1,7 @@
 """Character owner 的原计划阶段提交；模型调度仍使用后续同槽驱动。"""
 import math
 import json
+from app.character_agent.models.cognition_proposal import CognitionProposal
 from .cognition_frame import freeze_fields, validate_cognition_contract
 from .cognition_admission import CharacterCognitionProgress, _digest
 
@@ -291,6 +292,35 @@ class CharacterCognitionCoordinator:
         if dict(self.runtime._capture_cognition_pin(actor_id, policy_id=frame.get('policy_id', ''))) != dict(frame['actor_pin']):
             raise ValueError('cognition_provider_stale_pin')
 
+    def cancel(self, key, *, activation, now, reason):
+        entry = self._entry(key, activation, now)
+        progress = self.admissions.read_progress(key)
+        if progress is None or progress.status in {'completed', 'stale', 'cancelled', 'failed'}:
+            if progress is not None and progress.status == 'cancelled' and progress.reason == reason:
+                return progress
+            raise ValueError('cognition_progress_terminal')
+        if not isinstance(reason, str) or not reason.strip():
+            raise ValueError('cognition_cancel_reason_required')
+        if progress.stage == 'goal_proposal':
+            self.terminate_goal_proposal(key, activation=activation, now=now,
+                status='cancelled', reason=reason)
+            return self.admissions.read_progress(key)
+        if progress.status not in {'provider_pending', 'result_ready', 'commit_started'}:
+            raise ValueError('cognition_progress_not_cancellable')
+        with self.admissions.store.transaction():
+            if progress.status == 'commit_started':
+                if progress.stage == 'entry':
+                    raise ValueError('cognition_stage_already_committed')
+                committed = self.admissions.store.read_receipt(
+                    entry.actor_id, kind='cognition_stage', key=f'{key}/{progress.stage}/effects')
+                if committed is not None:
+                    raise ValueError('cognition_stage_already_committed')
+            return self.admissions.advance_progress(
+                key=key, expected_revision=progress.revision, stage=progress.stage,
+                status='cancelled', frame=progress.frame, plan=progress.plan,
+                completion=progress.completion, request_json=progress.request_json,
+                reason=reason, now=now)
+
     def accept_l2(self, key, *, activation, now, output):
         return self._accept_provider(key, activation=activation, now=now, output=output, stage='l2')
 
@@ -338,11 +368,25 @@ class CharacterCognitionCoordinator:
         progress = self.admissions.read_progress(key)
         if progress.stage == 'l2' and progress.status == 'commit_started':
             return progress
+        if progress.status in {'cancelled', 'stale', 'failed'}:
+            raise ValueError('cognition_progress_terminal')
         if progress.stage != 'l2' or progress.status != 'result_ready':
             raise ValueError('cognition_l2_result_not_ready')
         self._validate_provider_pin(entry.actor_id, progress.frame)
         events, interpretation = self.runtime._plan_l2_effects(progress.frame, progress.completion.get('output'),
             fallback=progress.completion.get('fallback'))
+        read_set = dict(progress.frame['actor_pin'])
+        source_refs = [entry.source_event['event_id']]
+        for ref in entry.payload.get('evidence_refs', []):
+            if isinstance(ref, str) and ref and ref not in source_refs:
+                source_refs.append(ref)
+        proposal = CognitionProposal(
+            proposal_id=f'{key}/l2', actor_id=entry.actor_id,
+            source_refs=tuple(source_refs), producer='l2_reasoner', task_class='l2_full',
+            model_ref=progress.completion.get('model_ref'), base_read_set=read_set,
+            read_set_digest=self.runtime._cognition_digest(read_set), created_at=now,
+            expires_at=entry.expires_at, cancel_generation=0,
+            interpretation=interpretation)
         revision = self.admissions.store.event_count(entry.actor_id)
         pins = dict(progress.frame['actor_pin'])
         own = dict(timeline=self.runtime._cognition_digest(revision + len(events)))
@@ -350,7 +394,9 @@ class CharacterCognitionCoordinator:
             if event['event_type'] == 'dynamic_state_event':
                 own['dynamic'] = self.runtime._cognition_digest(event['payload'])
         pins.update(own)
-        after = dict(progress.frame, interpretation=interpretation, actor_pin=[list(pair) for pair in sorted(pins.items())])
+        after = dict(progress.frame, interpretation=interpretation,
+            cognition_proposal=proposal.model_dump(mode='json'),
+            actor_pin=[list(pair) for pair in sorted(pins.items())])
         plan = dict(expected_revision=revision, before=progress.frame, after=after, events=events, self_write_pin=own)
         return self.admissions.advance_progress(key=key, expected_revision=progress.revision, stage='l2',
             status='commit_started', frame=progress.frame, plan=plan, now=now)
@@ -372,10 +418,13 @@ class CharacterCognitionCoordinator:
         if progress.stage != stage or progress.status != 'commit_started':
             raise ValueError(f'cognition_{stage}_commit_not_started')
         plan = progress.plan
-        existing = self.admissions.store.read_receipt(entry.actor_id, kind='cognition_stage', key=f'{key}/{stage}/effects')
-        if existing is None:
-            self._validate_entry_pin(entry.actor_id, plan, self_write=False)
         with self.admissions.store.transaction():
+            current = self.admissions.read_progress(key)
+            if current != progress:
+                raise ValueError('cognition_progress_conflict')
+            existing = self.admissions.store.read_receipt(entry.actor_id, kind='cognition_stage', key=f'{key}/{stage}/effects')
+            if existing is None:
+                self._validate_entry_pin(entry.actor_id, plan, self_write=False)
             self.admissions.store.commit_cognition_stage(actor_id=entry.actor_id, key=f'{key}/{stage}/effects',
                 expected_revision=plan['expected_revision'], events=plan['events'], before=plan['before'], after=plan['after'])
             if stage == 'execution' and existing is None and not plan['after']['execution']['deferred']:
