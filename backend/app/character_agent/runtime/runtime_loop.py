@@ -2,7 +2,7 @@ from copy import deepcopy
 from collections import OrderedDict
 from collections.abc import Generator
 from dataclasses import asdict, dataclass, is_dataclass, replace
-from time import monotonic
+from time import monotonic, monotonic_ns
 from uuid import uuid4
 from pydantic import BaseModel
 from app.character_agent.runtime.cognition_continuation import (
@@ -614,6 +614,7 @@ class CharacterAgentRuntime:
             return []
 
     def _ingest_character_perceived_event_steps(self, event: CharacterPerceivedEvent) -> Generator[CognitionRequest, dict[str, object], list[CharacterGoalCommand]]:
+        input_received_monotonic_ns = monotonic_ns()
         if not self.supports_actor(event.actor_id):
             return []
         turn = self._begin_canonical_turn(
@@ -828,6 +829,7 @@ class CharacterAgentRuntime:
                 capability_envelope=cognition_contract["capability_envelope"],
                 cognition_policy=cognition_contract["cognition_policy"],
                 frame=self._restore_cognition_mind_frame(dict(cognition_contract, turn_context=turn)),
+                input_received_monotonic_ns=input_received_monotonic_ns,
             ),
         )
         self._consume_behavior_policy_for_turn(

@@ -685,6 +685,7 @@ class CharacterAgentL3Service:
         frame: CharacterMindFrame | None = None,
         capability_envelope: dict[str, object] | None = None,
         cognition_policy: dict[str, object] | None = None,
+        input_received_monotonic_ns: int | None = None,
     ) -> PreparedCharacterIntentPlan:
         if frame is not None:
             if frame.actor_id != interpretation.actor_id:
@@ -875,6 +876,8 @@ class CharacterAgentL3Service:
             "turn_id": cognition_policy.turn_id,
             **({"frame": frame} if frame is not None else {}),
         }
+        if input_received_monotonic_ns is not None:
+            request_context["input_received_monotonic_ns"] = input_received_monotonic_ns
         if laya_route:
             request_context["provider_revision"] = LayaSystemOneProvider.PROVIDER_REVISION
             max_len = os.getenv("CHARACTER_LAYA_INPUT_MAX_LEN", "").strip()
