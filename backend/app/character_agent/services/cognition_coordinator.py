@@ -423,10 +423,24 @@ class CharacterCognitionCoordinator:
             if current != progress:
                 raise ValueError('cognition_progress_conflict')
             existing = self.admissions.store.read_receipt(entry.actor_id, kind='cognition_stage', key=f'{key}/{stage}/effects')
+            proposal = plan['after'].get('cognition_proposal') if stage == 'l2' else None
+            evidence_key = None
+            evidence_receipt = None
+            if proposal is not None:
+                evidence_key = self.runtime._cognition_digest([
+                    entry.actor_id, proposal['task_class'], proposal['source_refs']])
+                evidence_receipt = self.admissions.store.read_receipt(
+                    entry.actor_id, kind='cognition_proposal_evidence', key=evidence_key)
+                if evidence_receipt is not None and evidence_receipt['proposal_id'] != proposal['proposal_id']:
+                    raise ValueError('cognition_proposal_duplicate_evidence')
             if existing is None:
                 self._validate_entry_pin(entry.actor_id, plan, self_write=False)
             self.admissions.store.commit_cognition_stage(actor_id=entry.actor_id, key=f'{key}/{stage}/effects',
                 expected_revision=plan['expected_revision'], events=plan['events'], before=plan['before'], after=plan['after'])
+            if proposal is not None and evidence_receipt is None:
+                self.admissions.store.save_receipt(entry.actor_id, kind='cognition_proposal_evidence',
+                    key=evidence_key, receipt=dict(proposal_id=proposal['proposal_id'],
+                        source_refs=proposal['source_refs'], task_class=proposal['task_class']))
             if stage == 'execution' and existing is None and not plan['after']['execution']['deferred']:
                 self.admissions.store.save_runtime_state(entry.actor_id,
                     expected_head=plan['expected_revision']+len(plan['events']),

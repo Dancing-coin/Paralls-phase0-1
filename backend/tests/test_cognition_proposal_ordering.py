@@ -97,6 +97,51 @@ def test_alternate_model_result_for_same_evidence_cannot_be_counted_twice(tmp_pa
         rt.close()
 
 
+def test_same_source_evidence_under_new_delivery_is_not_committed_twice(tmp_path):
+    rt, admissions, coordinator, child, handle, output = _ready_l2(tmp_path)
+    try:
+        coordinator.freeze_l2(child.child_key, activation=handle, now=114.0)
+        first = coordinator.resume_l2(child.child_key, activation=handle, now=115.0)
+        first_l2_events = [event for event in rt.get_session_timeline("char_a")
+            if event["event_type"] in {"character_interpretation_event", "dynamic_state_event"}]
+
+        entry = admissions.read(child.child_key)
+        duplicate_delivery_id = entry.delivery_id + ":retry-from-another-model"
+        duplicate_payload = dict(entry.payload, delivery_id=duplicate_delivery_id)
+        duplicate = admissions.admit(
+            source_event=entry.source_event,
+            actor_id=entry.actor_id,
+            delivery_id=duplicate_delivery_id,
+            source_kind=entry.source_kind,
+            payload=duplicate_payload,
+            source_pins=entry.source_pins,
+            now=116.0,
+            expires_at=entry.expires_at + 100.0,
+            producer_ts=entry.producer_ts,
+            parent_effect_key=entry.parent_effect_key,
+        )
+        coordinator.begin_entry(duplicate.child_key, activation=handle, now=117.0)
+        coordinator.resume_entry(duplicate.child_key, activation=handle, now=118.0)
+        pending = coordinator.prepare_l2(duplicate.child_key, activation=handle, now=119.0)
+        coordinator.accept_l2(duplicate.child_key, activation=handle, now=120.0,
+            output={**output, "interpreted_summary": "alternate model paraphrase"})
+        coordinator.freeze_l2(duplicate.child_key, activation=handle, now=121.0)
+        before = rt.get_session_timeline("char_a")
+        writes = admissions.store._connection.total_changes
+
+        with pytest.raises(ValueError, match="cognition_proposal_duplicate_evidence"):
+            coordinator.resume_l2(duplicate.child_key, activation=handle, now=122.0)
+
+        after = rt.get_session_timeline("char_a")
+        assert len(after) == len(before)
+        assert admissions.store._connection.total_changes == writes
+        assert first.status == "stage_ready"
+        assert len(first_l2_events) >= 1
+        assert pending.stage == "l2"
+    finally:
+        rt.close()
+
+
 def test_late_l2_proposal_cannot_overwrite_newer_dynamic_state(tmp_path):
     rt, admissions, coordinator, child, handle, _ = _ready_l2(tmp_path)
     pending = coordinator.freeze_l2(child.child_key, activation=handle, now=114.0)
