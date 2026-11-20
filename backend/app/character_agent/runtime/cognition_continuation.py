@@ -21,12 +21,15 @@ class PreparedCognitionJob:
     activation_token: str
     deadline_monotonic: float
     token: str
+    lane: str = 'serial'
+    policy_id: str = ''
 
 
 @dataclass(frozen=True)
 class CognitionAdvance:
     status: Literal['pending', 'completed', 'requeued', 'zero_write']
     next_job: PreparedCognitionJob | None = None
+    concurrent_jobs: tuple[PreparedCognitionJob, ...] = ()
     result: object = None
     reason: str = ''
     # 重复回执中的 next_job 已交付，调度器不得再次发起该 job 的 provider 调用。
@@ -55,4 +58,14 @@ class PendingCognitionTurn:
     owner_thread: int
     stage: int = 0
     job: PreparedCognitionJob | None = None
+    parallel_decision: bool = False
+    parallel_context: dict | None = None
+    parallel_steps: Generator | None = None
+    parallel_job: PreparedCognitionJob | None = None
+    parallel_stage: int = 0
+    parallel_policy_id: str = ''
+    parallel_result: object = None
+    parallel_done: bool = False
+    parallel_commit_pin: tuple[tuple[str, str], ...] | None = None
+    pending_slow_completion: tuple[dict | None, Exception | None] | None = None
     policy_id: str = ''

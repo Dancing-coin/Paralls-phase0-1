@@ -11,41 +11,92 @@ def _complete(request, gateway, cancelled, emit):
         return None, error
 
 
-async def finish_cognition_wait(*, runtime, advance, owner_call, slots, connection_current=None, on_completed=None):
+async def finish_cognition_wait(*, runtime, advance, owner_call, slots, connection_current=None,
+                                on_completed=None, on_decision_ready=None):
     turn_id = advance.next_job.turn_id if advance.next_job else None
-    slot = None
+    pending_jobs = []
+    active_jobs = {}
+    started_job_ids = set()
     cancelled = Event()
+
+    def enqueue_jobs(current):
+        jobs = tuple(job for job in (current.next_job, *current.concurrent_jobs) if job is not None)
+        for job in jobs:
+            if job.job_id not in started_job_ids:
+                pending_jobs.append(job)
+
     try:
+        enqueue_jobs(advance)
         while advance.status == 'pending':
-            job = advance.next_job
-            while slot is None:
-                if monotonic() >= job.deadline_monotonic:
-                    return await owner_call(lambda: runtime.cancel_cognition_turn(turn_id, reason='deadline_expired'))
+            while pending_jobs:
+                job = pending_jobs[0]
                 slot = slots.acquire()
                 if slot is None:
+                    break
+                pending_jobs.pop(0)
+
+                def prepare_gateway():
+                    if connection_current is not None and not connection_current():
+                        return None
+                    return runtime._l2._gateway if job.task_kind == 'l2_reasoning' else runtime._l3._gateway
+
+                try:
+                    gateway = await owner_call(prepare_gateway)
+                except BaseException:
+                    slot.close()
+                    raise
+                if gateway is None:
+                    slot.close()
+                    advance = await owner_call(lambda: runtime.cancel_cognition_turn(
+                        turn_id, reason='connection_stale'))
+                    break
+
+                worker = slot.submit(job.request_json, gateway, cancelled, None, runner=_complete)
+                future = asyncio.wrap_future(worker)
+                active_jobs[future] = (job, slot)
+                started_job_ids.add(job.job_id)
+
+            if advance.status != 'pending':
+                break
+            if not active_jobs:
+                if pending_jobs:
+                    if monotonic() >= min(job.deadline_monotonic for job in pending_jobs):
+                        advance = await owner_call(lambda: runtime.cancel_cognition_turn(
+                            turn_id, reason='deadline_expired'))
+                        break
                     await asyncio.sleep(.02)
-            def prepare_gateway():
-                if connection_current is not None and not connection_current():
-                    return None
-                return runtime._l2._gateway if job.task_kind == 'l2_reasoning' else runtime._l3._gateway
-            gateway = await owner_call(prepare_gateway)
-            if gateway is None:
-                return await owner_call(lambda: runtime.cancel_cognition_turn(turn_id, reason='connection_stale'))
-            future = slot.submit(job.request_json, gateway, cancelled, None, runner=_complete)
-            try:
-                output, error = await asyncio.wait_for(asyncio.shield(asyncio.wrap_future(future)),
-                    timeout=max(0., job.deadline_monotonic-monotonic()))
-            except TimeoutError:
-                return await owner_call(lambda: runtime.cancel_cognition_turn(turn_id, reason='deadline_expired'))
-            else:
+                    continue
+                raise ValueError('pending cognition has no scheduled jobs')
+
+            deadline = min(job.deadline_monotonic for job, _ in active_jobs.values())
+            done, _ = await asyncio.wait(active_jobs, timeout=max(0., deadline - monotonic()),
+                return_when=asyncio.FIRST_COMPLETED)
+            if not done:
+                advance = await owner_call(lambda: runtime.cancel_cognition_turn(
+                    turn_id, reason='deadline_expired'))
+                break
+
+            for future in done:
+                job, slot = active_jobs.pop(future)
+                slot.close()
+                output, error = future.result()
+
                 def commit():
                     if connection_current is not None and not connection_current():
                         return runtime.cancel_cognition_turn(turn_id, reason='connection_stale')
-                    result = runtime.commit_cognition_result(job, output=output, error=error)
-                    if result.status == 'completed' and on_completed is not None:
-                        on_completed(result)
-                    return result
+                    return runtime.commit_cognition_result(job, output=output, error=error)
+
                 advance = await owner_call(commit)
+                if (job.lane == 'fast_decision' and advance.result is not None
+                        and on_decision_ready is not None):
+                    decision_result = on_decision_ready(advance)
+                    if asyncio.iscoroutine(decision_result):
+                        await decision_result
+                if advance.status == 'completed' and on_completed is not None:
+                    on_completed(advance)
+                enqueue_jobs(advance)
+                if advance.status != 'pending':
+                    break
         return advance
     finally:
         cancelled.set()
@@ -60,5 +111,5 @@ async def finish_cognition_wait(*, runtime, advance, owner_call, slots, connecti
                         continue
                 cleanup.result()
         finally:
-            if slot is not None:
+            for _, slot in active_jobs.values():
                 slot.close()

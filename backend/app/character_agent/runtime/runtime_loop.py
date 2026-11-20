@@ -349,6 +349,7 @@ class CharacterAgentRuntime:
         activation_lock_ref: str = "", activation_token: str = "",
         activation_is_current: Callable[[str, str], bool] | None = None,
         on_finished: Callable[[str, str], None] | None = None,
+        parallel_decision: bool = False,
     ) -> CognitionAdvance:
         """Owner 先预留容量，再接收感知；worker 仅获不可变请求，不获续执行对象。"""
         self._assert_cognition_owner()
@@ -359,7 +360,12 @@ class CharacterAgentRuntime:
         if source_kind == "ingest_character_perceived_event":
             event = CharacterPerceivedEvent.model_validate(payload).model_copy(deep=True)
             actor_id, producer_ts = event.actor_id, event.producer_ts
-            steps = self._ingest_character_perceived_event_steps(event)
+            parallel_context = {} if parallel_decision else None
+            steps = self._ingest_character_perceived_event_steps(
+                event,
+                slow_only=parallel_decision,
+                parallel_context=parallel_context,
+            )
         elif source_kind == "ingest_self_body_perceived_event":
             event = SelfBodyPerceivedEvent.model_validate(payload).model_copy(deep=True)
             actor_id, producer_ts = event.actor_id, event.producer_ts
@@ -397,9 +403,21 @@ class CharacterAgentRuntime:
         turn = PendingCognitionTurn(turn_id=uuid4().hex, actor_id=actor_id, producer_ts=producer_ts, source_kind=source_kind,
             steps=steps, deadline_monotonic=deadline, activation_lock_ref=activation_lock_ref,
             activation_token=activation_token, activation_is_current=activation_is_current,
-            on_finished=on_finished, owner_thread=get_ident())
+            on_finished=on_finished, owner_thread=get_ident(), parallel_decision=parallel_decision,
+            parallel_context=parallel_context if source_kind == "ingest_character_perceived_event" else None)
         self._pending_cognition[actor_id] = turn
-        return self._advance_cognition(turn)
+        advance = self._advance_cognition(turn)
+        if (parallel_decision and advance.status == "pending" and advance.next_job is not None
+                and advance.next_job.task_kind == "l2_reasoning"):
+            turn.job = advance.next_job
+            fast_job = self._prepare_parallel_decision_job(turn)
+            if fast_job is not None:
+                revisions = self._capture_cognition_pin(turn.actor_id, policy_id=turn.job.policy_id)
+                turn.job = replace(turn.job, source_revision_vector=revisions,
+                    read_set_digest=self._cognition_digest(revisions))
+                return CognitionAdvance("pending", next_job=fast_job, concurrent_jobs=(turn.job,))
+            turn.parallel_decision = False
+        return advance
 
     def commit_cognition_result(
         self, job: PreparedCognitionJob, *, output: dict[str, object] | None = None,
@@ -419,7 +437,7 @@ class CharacterAgentRuntime:
                 return CognitionAdvance("zero_write", reason="conflicting_completion")
             return replace(deepcopy(advance), replayed=True)
         turn = self._pending_cognition.get(job.actor_id)
-        if turn is None or turn.job != job:
+        if turn is None or job not in {turn.job, turn.parallel_job}:
             return CognitionAdvance("zero_write", reason="unknown_or_invalid_job")
         try:
             reason = ""
@@ -429,15 +447,45 @@ class CharacterAgentRuntime:
                 reason = "deadline_expired"
             elif turn.activation_lock_ref and not turn.activation_is_current(turn.activation_lock_ref, turn.activation_token):
                 reason = "activation_invalid"
-            elif self._capture_cognition_pin(job.actor_id, policy_id=turn.policy_id) != job.source_revision_vector:
+            elif job.lane == "fast_decision" and self._capture_cognition_pin(
+                    job.actor_id, policy_id=job.policy_id
+            ) != job.source_revision_vector:
+                reason = "stale_context"
+            elif job.lane == "slow_analysis" and not self._parallel_source_is_current(turn, job):
+                reason = "stale_context"
+            elif job.lane == "serial" and self._capture_cognition_pin(
+                    job.actor_id, policy_id=turn.policy_id
+            ) != job.source_revision_vector:
                 reason = "stale_context"
             if reason:
                 self._finish_cognition_turn(turn, reason)
                 advance = CognitionAdvance("requeued", reason=reason)
+            elif job.lane == "fast_decision":
+                turn.parallel_job = None
+                advance = self._advance_parallel_decision(turn, output=deepcopy(output), error=error)
+                if advance.status == "completed":
+                    turn.parallel_result = deepcopy(advance.result)
+                    turn.parallel_commit_pin = self._capture_cognition_pin(
+                        job.actor_id, policy_id=turn.parallel_policy_id)
+                if turn.pending_slow_completion is not None and turn.parallel_done:
+                    slow_output, slow_error = turn.pending_slow_completion
+                    turn.pending_slow_completion = None
+                    advance = self._advance_cognition(turn, output=slow_output, error=slow_error)
+                    if advance.status == "completed":
+                        advance = CognitionAdvance("completed", result=turn.parallel_result)
+                elif turn.job is not None:
+                    advance = CognitionAdvance("pending", next_job=turn.job, result=turn.parallel_result)
             else:
-                # 先消费凭证；任何业务异常也不能使同一阶段再次执行。
-                turn.job = None
-                advance = self._advance_cognition(turn, output=deepcopy(output), error=error)
+                if turn.parallel_decision and not turn.parallel_done:
+                    turn.pending_slow_completion = (deepcopy(output), error)
+                    turn.job = None
+                    advance = CognitionAdvance("pending", next_job=turn.parallel_job)
+                else:
+                    # 先消费凭证；任何业务异常也不能使同一阶段再次执行。
+                    turn.job = None
+                    advance = self._advance_cognition(turn, output=deepcopy(output), error=error)
+                    if turn.parallel_decision and advance.status == "completed":
+                        advance = CognitionAdvance("completed", result=turn.parallel_result)
         except BaseException as failure:
             self._remember_cognition_receipt(job, fingerprint, CognitionAdvance("zero_write", reason="turn_failed"))
             try:
@@ -471,7 +519,8 @@ class CharacterAgentRuntime:
 
     def pending_cognition_jobs(self) -> tuple[PreparedCognitionJob, ...]:
         self._assert_cognition_owner()
-        return tuple(turn.job for turn in self._pending_cognition.values() if turn.job is not None)
+        return tuple(job for turn in self._pending_cognition.values()
+            for job in (turn.job, turn.parallel_job) if job is not None)
 
     def _assert_cognition_owner(self) -> None:
         if self._activation_handles and self._activation_owner_thread != get_ident():
@@ -502,7 +551,9 @@ class CharacterAgentRuntime:
                 generation=self._cognition_generation, source_revision_vector=revisions,
                 read_set_digest=self._cognition_digest(revisions), idempotency_key=job_id,
                 activation_lock_ref=turn.activation_lock_ref, activation_token=turn.activation_token,
-                deadline_monotonic=turn.deadline_monotonic, token=uuid4().hex)
+                deadline_monotonic=turn.deadline_monotonic, token=uuid4().hex,
+                lane="slow_analysis" if turn.parallel_decision else "serial",
+                policy_id=request.policy_id)
             return CognitionAdvance("pending", next_job=turn.job)
         except StopIteration as done:
             self._finish_cognition_turn(turn, "completed")
@@ -511,12 +562,193 @@ class CharacterAgentRuntime:
             self._finish_cognition_turn(turn, "failed")
             raise
 
+    def _latest_committed_interpretation(self, actor_id: str):
+        for event in reversed(self.get_session_timeline(actor_id)):
+            if event.get("event_type") != "character_interpretation_event":
+                continue
+            payload = event.get("payload")
+            if isinstance(payload, dict) and payload.get("actor_id") == actor_id:
+                return CharacterInterpretation.model_validate(payload), str(event.get("event_id", ""))
+        return None, None
+
+    def _prepare_parallel_decision_job(self, turn: PendingCognitionTurn):
+        context = turn.parallel_context
+        if not isinstance(context, dict) or context.get("previous_interpretation") is None:
+            return None
+        turn.parallel_steps = self._parallel_decision_steps(context)
+        request = next(turn.parallel_steps)
+        turn.parallel_stage = 1
+        turn.parallel_policy_id = request.policy_id
+        revisions = self._capture_cognition_pin(turn.actor_id, policy_id=request.policy_id)
+        self._validate_learning_contract(turn.actor_id,
+            json.loads(request.request_json)["context"], actor_pins=dict(revisions))
+        job_id = f"{turn.turn_id}:fast_decision:{turn.parallel_stage}"
+        turn.parallel_job = PreparedCognitionJob(
+            job_id=job_id, turn_id=turn.turn_id, stage=turn.parallel_stage,
+            task_kind=request.task_kind, actor_id=turn.actor_id, request_json=request.request_json,
+            generation=self._cognition_generation, source_revision_vector=revisions,
+            read_set_digest=self._cognition_digest(revisions), idempotency_key=job_id,
+            activation_lock_ref=turn.activation_lock_ref, activation_token=turn.activation_token,
+            deadline_monotonic=turn.deadline_monotonic, token=uuid4().hex,
+            lane="fast_decision", policy_id=request.policy_id)
+        return turn.parallel_job
+
+    def _advance_parallel_decision(self, turn: PendingCognitionTurn, *, output=None, error=None):
+        try:
+            if error is not None:
+                request = turn.parallel_steps.throw(error)
+            else:
+                request = turn.parallel_steps.send(output)
+            turn.parallel_stage += 1
+            turn.parallel_policy_id = request.policy_id
+            revisions = self._capture_cognition_pin(turn.actor_id, policy_id=request.policy_id)
+            if request.task_kind == "l3_planning":
+                self._validate_learning_contract(turn.actor_id,
+                    json.loads(request.request_json)["context"], actor_pins=dict(revisions))
+            job_id = f"{turn.turn_id}:fast_decision:{turn.parallel_stage}"
+            turn.parallel_job = PreparedCognitionJob(
+                job_id=job_id, turn_id=turn.turn_id, stage=turn.parallel_stage,
+                task_kind=request.task_kind, actor_id=turn.actor_id, request_json=request.request_json,
+                generation=self._cognition_generation, source_revision_vector=revisions,
+                read_set_digest=self._cognition_digest(revisions), idempotency_key=job_id,
+                activation_lock_ref=turn.activation_lock_ref, activation_token=turn.activation_token,
+                deadline_monotonic=turn.deadline_monotonic, token=uuid4().hex,
+                lane="fast_decision", policy_id=request.policy_id)
+            return CognitionAdvance("pending", next_job=turn.parallel_job,
+                concurrent_jobs=(turn.job,) if turn.job is not None else ())
+        except StopIteration as done:
+            turn.parallel_result = done.value
+            turn.parallel_done = True
+            turn.parallel_job = None
+            turn.parallel_commit_pin = self._capture_cognition_pin(
+                turn.actor_id, policy_id=turn.parallel_policy_id)
+            return CognitionAdvance("completed", result=done.value)
+
+    def _parallel_source_is_current(self, turn: PendingCognitionTurn, job: PreparedCognitionJob):
+        expected = turn.parallel_commit_pin if turn.parallel_done else job.source_revision_vector
+        return expected is not None and self._capture_cognition_pin(
+            job.actor_id, policy_id=turn.parallel_policy_id if turn.parallel_done else job.policy_id
+        ) == expected
+
+    def _parallel_decision_steps(self, frozen: dict[str, object]):
+        event = frozen["event"]
+        snapshot = frozen["snapshot"]
+        source_turn = frozen["turn_context"]
+        interpretation = frozen["previous_interpretation"]
+        actor_id = event.actor_id
+        producer_ts = event.producer_ts
+        turn = self._begin_canonical_turn(
+            actor_id=actor_id,
+            source_event_ref=f"decision:{event.source_candidate_event_id}",
+            producer_ts=producer_ts,
+            causation_id=f"character_perceived_decision:{actor_id}:{event.source_candidate_event_id}",
+            correlation_id=f"character_perceived_decision:{actor_id}:{event.source_candidate_event_id}",
+        )
+        turn = self._turn_coordinator.append_stage(
+            context=turn, stage="context", producer_ts=producer_ts,
+            payload={"source_event_ref": event.source_candidate_event_id,
+                "shared_turn_id": source_turn.turn_id,
+                "shared_context_digest": self._cognition_digest({
+                    "source": event.model_dump(mode="json"),
+                    "interpretation": interpretation.model_dump(mode="json"),
+                    "interpretation_ref": frozen["previous_interpretation_ref"],
+                    "input_received_monotonic_ns": frozen["input_received_monotonic_ns"],
+                })})
+        turn = self._turn_coordinator.append_stage(
+            context=turn, stage="interpretation", producer_ts=producer_ts,
+            payload={"interpretation_ref": frozen["previous_interpretation_ref"],
+                "interpretation_source": "previously_committed",
+                "interpretation": interpretation.model_dump(mode="json")})
+        memory_record_bundle = frozen["memory_record_bundle"]
+        working_memory_state = frozen["working_memory_state"]
+        effective_profile = frozen["effective_profile"]
+        current_goal_state = frozen["current_goal_state"]
+        goal_state_history = frozen["goal_state_history"]
+        supervision_state = frozen["supervision_state"]
+        unresolved_tensions = frozen["unresolved_tensions"]
+        need_tension_state = frozen["need_tension_state"]
+        behavior_policy_snapshot = frozen["behavior_policy_snapshot"]
+        cognition_contract = frozen["cognition_contract"]
+        control_mode = self.get_control_mode(actor_id)
+        decision = yield from self._select_intent_with_continuity_floor(
+            actor_id=actor_id,
+            producer_ts=producer_ts,
+            snapshot=snapshot,
+            interpretation=interpretation,
+            control_mode=control_mode,
+            source_stage="character_perceived_event_fast_decision",
+            run_model=lambda memory_override=None: self._l3.prepare_intent_plan(
+                interpretation=interpretation,
+                snapshot=snapshot.model_dump(),
+                commitment_revision=self._active_execution_revision(actor_id),
+                profile=self._profile_payload(actor_id),
+                effective_profile=effective_profile,
+                memory_bundle=memory_override if memory_override is not None else memory_record_bundle,
+                control_mode=control_mode,
+                working_memory_state=working_memory_state,
+                current_goal_state=current_goal_state,
+                goal_state_history=goal_state_history,
+                supervision_state=supervision_state,
+                unresolved_tensions=unresolved_tensions,
+                background_agenda_state=self.get_background_agenda_state(actor_id),
+                need_tension_state=need_tension_state,
+                dynamic_state=self.get_dynamic_state_record(actor_id).model_dump(),
+                behavior_policy_snapshot=behavior_policy_snapshot,
+                turn_context=source_turn,
+                capability_envelope=cognition_contract["capability_envelope"],
+                cognition_policy=cognition_contract["cognition_policy"],
+                frame=self._restore_cognition_mind_frame(dict(cognition_contract, turn_context=source_turn)),
+                input_received_monotonic_ns=frozen["input_received_monotonic_ns"],
+            ),
+        )
+        self._consume_behavior_policy_for_turn(
+            behavior_policy_snapshot, turn_id=turn.turn_id, producer_ts=producer_ts, decision=decision,
+            causation_id=turn.causation_id, correlation_id=turn.correlation_id,
+        )
+        turn = self._turn_coordinator.append_stage(
+            context=turn, stage="goal", producer_ts=producer_ts,
+            payload=(decision.active_goal_frame or self._decision_goal_frame(decision)).model_dump(mode="json"))
+        turn = self._turn_coordinator.append_stage(
+            context=turn, stage="intent", producer_ts=producer_ts,
+            payload={"selected_intent": decision.selected_intent, "rationale": decision.rationale,
+                "planning_status": decision.planning_status})
+        self._record_goal_state_event(actor_id, producer_ts, decision)
+        self._set_observatory_context(actor_id, "decision_summary", decision.selected_intent)
+        self._queue_observatory_stage_event(
+            actor_id=actor_id, producer_ts=producer_ts, stage="decision",
+            summary=decision.rationale or interpretation.interpreted_summary,
+            focus_target=str(interpretation.attention_target or self._snapshot_focus_target(snapshot)),
+            intent_label=decision.selected_intent,
+            participants=self._participants_for_actor(actor_id,
+                str(interpretation.attention_target or self._snapshot_focus_target(snapshot))),
+            detail=decision.model_dump())
+        if control_mode == "player_priority_assisted":
+            packet = (
+                self._continuity_floor_suggestion_packet(
+                    actor_id=actor_id, producer_ts=producer_ts,
+                    interpretation=interpretation, decision=decision)
+                if decision.planning_status == "continuity_floor"
+                else (yield from self._planner_suggestion_packet(
+                    actor_id=actor_id, producer_ts=producer_ts, interpretation=interpretation,
+                    working_memory_state=working_memory_state, turn_context=turn,
+                    cognition_contract={key: cognition_contract[key] for key in
+                        ("effective_profile", "capability_envelope", "cognition_policy")}))
+            )
+            self._pending_suggestions.append(packet)
+            return []
+        execution_plan = self._record_execution_plan(
+            actor_id, producer_ts, snapshot, interpretation, decision, turn_context=turn)
+        return self.filter_commands_for_actor(
+            actor_id, self._l4.build_commands_from_execution_plan(execution_plan))
+
     def _finish_cognition_turn(self, turn: PendingCognitionTurn, reason: str) -> None:
         if self._pending_cognition.get(turn.actor_id) is not turn:
             return
         self._pending_cognition.pop(turn.actor_id)
         try:
             turn.steps.close()
+            if turn.parallel_steps is not None:
+                turn.parallel_steps.close()
         finally:
             if turn.on_finished is not None:
                 turn.on_finished(turn.turn_id, reason)
@@ -613,10 +845,14 @@ class CharacterAgentRuntime:
                     producer_ts=kwargs["producer_ts"], ran=False, reason=advance.reason)
             return []
 
-    def _ingest_character_perceived_event_steps(self, event: CharacterPerceivedEvent) -> Generator[CognitionRequest, dict[str, object], list[CharacterGoalCommand]]:
+    def _ingest_character_perceived_event_steps(
+        self, event: CharacterPerceivedEvent, *, slow_only: bool = False,
+        parallel_context: dict[str, object] | None = None,
+    ) -> Generator[CognitionRequest, dict[str, object], list[CharacterGoalCommand]]:
         input_received_monotonic_ns = monotonic_ns()
         if not self.supports_actor(event.actor_id):
             return []
+        previous_interpretation, previous_interpretation_ref = self._latest_committed_interpretation(event.actor_id)
         turn = self._begin_canonical_turn(
             actor_id=event.actor_id,
             source_event_ref=event.source_candidate_event_id,
@@ -719,6 +955,9 @@ class CharacterAgentRuntime:
         goal_state_history = self.get_goal_state_history(event.actor_id)
         supervision_state = self.get_supervision_state(event.actor_id)
         unresolved_tensions = self.get_unresolved_tensions(event.actor_id)
+        behavior_policy_snapshot = self._behavior_policy_store.accepted_snapshot(
+            event.actor_id, now=event.producer_ts
+        )
         if self._should_defer_cognition(event.actor_id, event.producer_ts):
             self._queue_observatory_stage_event(
                 actor_id=event.actor_id,
@@ -735,6 +974,27 @@ class CharacterAgentRuntime:
             )
             return []
         cognition_contract = {}
+        frozen_cognition_contract = self._freeze_turn_cognition_contract(event.actor_id, snapshot, turn)
+        cognition_contract.update(frozen_cognition_contract)
+        if parallel_context is not None:
+            parallel_context.update(
+                event=event,
+                snapshot=snapshot,
+                turn_context=turn,
+                previous_interpretation=previous_interpretation,
+                previous_interpretation_ref=previous_interpretation_ref,
+                memory_record_bundle=memory_record_bundle,
+                working_memory_state=working_memory_state,
+                current_goal_state=current_goal_state,
+                goal_state_history=goal_state_history,
+                supervision_state=supervision_state,
+                unresolved_tensions=unresolved_tensions,
+                effective_profile=effective_profile,
+                need_tension_state=need_tension_state,
+                behavior_policy_snapshot=behavior_policy_snapshot,
+                cognition_contract=dict(cognition_contract),
+                input_received_monotonic_ns=input_received_monotonic_ns,
+            )
         interpretation = yield from self._interpret_with_continuity_floor(
             actor_id=event.actor_id,
             producer_ts=event.producer_ts,
@@ -742,7 +1002,7 @@ class CharacterAgentRuntime:
             control_mode=self.get_control_mode(event.actor_id),
             source_stage="character_perceived_event",
             frozen_context=cognition_contract,
-            run_model=lambda memory_override=None: (cognition_contract.update(self._freeze_turn_cognition_contract(event.actor_id, snapshot, turn)) or self._l2.prepare_perceived_event(
+            run_model=lambda memory_override=None: self._l2.prepare_perceived_event(
                 snapshot,
                 event,
                 memory_bundle=memory_override if memory_override is not None else memory_record_bundle,
@@ -758,7 +1018,7 @@ class CharacterAgentRuntime:
                 turn_context=turn,
                 capability_envelope=cognition_contract["capability_envelope"],
                 cognition_policy=cognition_contract["cognition_policy"],
-            )),
+            ),
         )
         turn = self._turn_coordinator.append_stage(
             context=turn,
@@ -799,9 +1059,8 @@ class CharacterAgentRuntime:
             snapshot=snapshot,
             memory_bundle=memory_record_bundle,
         )
-        behavior_policy_snapshot = self._behavior_policy_store.accepted_snapshot(
-            event.actor_id, now=event.producer_ts
-        )
+        if slow_only and parallel_context.get("previous_interpretation") is not None:
+            return []
         decision = yield from self._select_intent_with_continuity_floor(
             actor_id=event.actor_id,
             producer_ts=event.producer_ts,

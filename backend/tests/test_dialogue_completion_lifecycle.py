@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 import app.main as main
 from app.models.player_input import DialogueSubmit
+from app.models.character_agent_runtime import CharacterInterpretation
 from test_character_agent_activation_handoff import active_dialogue_decision, runtime
 from test_cognition_completion_revision import perceived
 
@@ -145,6 +146,55 @@ def test_required_online_cognition_persistent_failure_is_bounded(monkeypatch):
     assert owner.runtime.pending_cognition_jobs() == ()
     assert not main.activation_lock_is_active('char_a')
     assert response_count() == 0 and releases() == 1
+
+
+def test_parallel_cognition_retries_are_independent_per_prepared_job(monkeypatch):
+    owner = coordinator()
+    owner.runtime._record_interpretation_event('char_a', 90209, CharacterInterpretation(
+        actor_id='char_a', interpreted_summary='Someone approaches.',
+        interpretation_type='social_signal', salience_score=.4,
+        ambiguity_level='low', risk_level='low', opportunity_level='medium'))
+    first = begin(owner)
+    ((second, _),) = first.concurrent_jobs
+    monkeypatch.setenv('CHARACTER_MODEL_REQUIRE_ONLINE', '1')
+
+    error = json.dumps({'error': 'HTTPError: provider unavailable'}).encode()
+    first_retry = owner.advance(first.job, error)
+    second_retry = owner.advance(second, error)
+    first_retry_again = owner.advance(first_retry.job, error)
+    second_retry_again = owner.advance(second_retry.job, error)
+
+    assert first_retry.status == second_retry.status == 'pending'
+    assert first_retry_again.status == second_retry_again.status == 'pending'
+    assert first_retry.job.token != first.job.token
+    assert second_retry.job.token != second.token
+    assert first_retry_again.job.token != first_retry.job.token
+    assert second_retry_again.job.token != second_retry.job.token
+    owner.cancel(first.job.ticket_id, reason='test_complete')
+
+
+def test_slow_completion_keeps_the_current_fast_retry_token(monkeypatch):
+    from app.services.dialogue_continuation import run_dialogue_provider
+
+    owner = coordinator()
+    owner.runtime._record_interpretation_event('char_a', 90209, CharacterInterpretation(
+        actor_id='char_a', interpreted_summary='Someone approaches.',
+        interpretation_type='social_signal', salience_score=.4,
+        ambiguity_level='low', risk_level='low', opportunity_level='medium'))
+    first = begin(owner)
+    ((slow, provider),) = first.concurrent_jobs
+    monkeypatch.setenv('CHARACTER_MODEL_REQUIRE_ONLINE', '1')
+    try:
+        retry = owner.advance(first.job, b'{"error":"provider unavailable"}')
+        monkeypatch.delenv('CHARACTER_MODEL_REQUIRE_ONLINE')
+        completion = run_dialogue_provider(slow, provider, Event(), lambda _: None)
+        waiting = owner.advance(slow, completion)
+
+        assert waiting.status == 'pending', waiting.reason
+        assert waiting.job == retry.job
+        assert waiting.job.token != first.job.token
+    finally:
+        owner.cancel(first.job.ticket_id, reason='test_complete')
 
 
 @pytest.mark.parametrize('stage', ['dialogue_generation', 'tts'])

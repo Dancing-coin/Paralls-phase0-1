@@ -1,7 +1,7 @@
 """对话 owner 续执行；跨线程只交付冻结请求和独立 provider。"""
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 import json
 import math
 import os
@@ -12,6 +12,7 @@ from uuid import uuid4
 from app.models.ai_output import DialogueResponse
 from app.models.dialogue_audio import DialogueAudio
 from app.models.player_input import DialogueSubmit
+from app.character_agent.runtime.cognition_continuation import PreparedCognitionJob
 from app.character_agent.models.speech_lease import SpeechLease
 from app.character_agent.expression.utterance_safety import UtteranceRejected, ensure_safe_utterance
 
@@ -37,6 +38,7 @@ class PreparedDialogueJob:
 class DialogueAdvance:
     status: str
     job: PreparedDialogueJob | None = None
+    concurrent_jobs: tuple[tuple[PreparedDialogueJob, object], ...] = ()
     provider: object = None
     messages_json: bytes = b'[]'
     reason: str = ''
@@ -52,12 +54,13 @@ class _PendingDialogue:
     binding_pin: tuple
     speech_deadline_monotonic: float
     job: PreparedDialogueJob | None = None
-    cognition_job: object = None
+    cognition_jobs: dict[str, tuple[PreparedCognitionJob, PreparedDialogueJob]] = field(default_factory=dict)
+    cognition_retry_attempts: dict[str, int] = field(default_factory=dict)
     pin: tuple = ()
     response: DialogueResponse | None = None
     context_actor_ids: tuple[str, ...] = ()
     fallback_used: bool = False
-    cognition_provider_attempts: int = 0
+    execution_commands_offered: bool = False
     cognition_context_json: bytes = b''
     execution_commands_json: bytes = b'[]'
 
@@ -127,7 +130,7 @@ class DialogueCoordinator:
             self.cancel(ticket_id, reason='failed')
             raise
 
-    def _stage(self, ticket_id, turn, stage, request_json, provider):
+    def _stage(self, ticket_id, turn, stage, request_json, provider, *, cognition_job=None):
         if stage == 'cognition':
             context = json.loads(request_json).get('context', {})
             if 'capability_envelope' in context or 'cognition_policy' in context:
@@ -144,27 +147,44 @@ class DialogueCoordinator:
             target = (turn.response.target_actor_id if turn.response is not None else
                       turn.event.target_actor_id if turn.event.player_id == 'character_agent' else turn.event.actor_id)
             lease = SpeechLease(turn.event.request_id, speaker, target, turn.speech_deadline_monotonic)
+        if cognition_job is not None:
+            for pending, attempt in turn.cognition_jobs.values():
+                if pending == cognition_job:
+                    return DialogueAdvance('pending', job=attempt, provider=provider)
         job = PreparedDialogueJob(ticket_id, uuid4().hex, stage, speaker, request_json, lease)
         turn.job = job
         turn.pin = self._capture_pin(turn)
+        if cognition_job is not None:
+            turn.cognition_jobs[job.token] = (cognition_job, job)
         return DialogueAdvance('pending', job=job, provider=provider, fallback_used=turn.fallback_used)
 
     def _capture_pin(self, turn):
         return tuple((actor, self.runtime._capture_cognition_pin(actor)) for actor in turn.context_actor_ids)
 
     def _after_cognition(self, ticket_id, turn, advance):
+        if advance.result is not None and not turn.execution_commands_offered:
+            turn.execution_commands_json = _json([command.model_dump(mode='json')
+                for command in advance.result or []])
+            turn.pin = self._capture_pin(turn)
         if advance.status == 'pending':
-            turn.cognition_job = advance.next_job
-            turn.cognition_provider_attempts = 0
-            gateway = (self.runtime._l2._gateway if advance.next_job.task_kind == 'l2_reasoning'
-                       else self.runtime._l3._gateway)
-            return self._stage(ticket_id, turn, 'cognition', advance.next_job.request_json, gateway)
-        turn.cognition_job = None
+            cognition_jobs = tuple(job for job in (advance.next_job, *advance.concurrent_jobs) if job is not None)
+            if not cognition_jobs:
+                raise ValueError('dialogue_cognition_pending_job_missing')
+            staged = []
+            for cognition_job in cognition_jobs:
+                gateway = (self.runtime._l2._gateway if cognition_job.task_kind == 'l2_reasoning'
+                           else self.runtime._l3._gateway)
+                staged.append(self._stage(ticket_id, turn, 'cognition', cognition_job.request_json,
+                    gateway, cognition_job=cognition_job))
+            primary = staged[0]
+            concurrent = tuple((item.job, item.provider) for item in staged[1:])
+            return replace(primary, concurrent_jobs=concurrent)
         if advance.status != 'completed':
             self.cancel(ticket_id, reason=advance.reason or advance.status)
             return DialogueAdvance('requeued', reason=advance.reason)
-        turn.execution_commands_json = _json([command.model_dump(mode='json')
-                                               for command in advance.result or []])
+        if advance.result is not None and not turn.execution_commands_offered:
+            turn.execution_commands_json = _json([command.model_dump(mode='json')
+                for command in advance.result or []])
         content = self._speech_content(advance.result or [])
         if content:
             # cognition 直接发言始终属于被激活的接收者；agent fallback 才沿用发起者。
@@ -207,6 +227,7 @@ class DialogueCoordinator:
         commands = json.loads(turn.execution_commands_json)
         turn.execution_commands_json = b'[]'
         messages = self._prepare_execution(commands, turn.handle.actor_id)
+        turn.execution_commands_offered = True
         # Offering the original dispatch lease writes the actor session.
         turn.pin = self._capture_pin(turn)
         return messages
@@ -226,7 +247,11 @@ class DialogueCoordinator:
                 return replace(receipt, replayed=True)
             return DialogueAdvance('zero_write', reason='completion_conflict')
         turn = self._pending.get(job.ticket_id)
-        if turn is None or turn.job != job:
+        cognition_entry = (turn.cognition_jobs.get(job.token)
+            if turn is not None and job.stage == 'cognition' else None)
+        if turn is None or (job.stage == 'cognition' and
+                (cognition_entry is None or cognition_entry[1] != job)) or (
+                job.stage != 'cognition' and turn.job != job):
             return DialogueAdvance('zero_write', reason='dialogue_token_invalid')
         reason = ''
         if job.speech_lease is not None and not job.speech_lease.permits(now_monotonic=monotonic(), actor_id=job.actor_id):
@@ -235,28 +260,34 @@ class DialogueCoordinator:
             reason = 'connection_invalid'
         elif not self.runtime.activation_is_current(turn.handle.lock_ref, turn.handle.token):
             reason = 'activation_invalid'
-        elif self._capture_pin(turn) != turn.pin:
+        elif job.stage != 'cognition' and self._capture_pin(turn) != turn.pin:
             reason = 'context_stale'
         if reason:
             self.cancel(job.ticket_id, reason=reason)
             return DialogueAdvance('zero_write', reason=reason)
         try:
             if job.stage == 'cognition':
+                cognition_job, _ = turn.cognition_jobs.pop(job.token)
+                if completion.get('cancelled'):
+                    self.cancel(job.ticket_id, reason='cancelled', cognition_turn_id=cognition_job.turn_id)
+                    return DialogueAdvance('cancelled', reason='cancelled')
                 if 'error' in completion and os.getenv('CHARACTER_MODEL_REQUIRE_ONLINE', '').strip() == '1':
-                    turn.cognition_provider_attempts += 1
-                    if turn.cognition_provider_attempts >= _MAX_COGNITION_PROVIDER_ATTEMPTS:
-                        self.cancel(job.ticket_id, reason='cognition_provider_retry_exhausted')
+                    attempts = turn.cognition_retry_attempts.get(cognition_job.job_id, 0) + 1
+                    turn.cognition_retry_attempts[cognition_job.job_id] = attempts
+                    if attempts >= _MAX_COGNITION_PROVIDER_ATTEMPTS:
+                        self.cancel(job.ticket_id, reason='cognition_provider_retry_exhausted',
+                                    cognition_turn_id=cognition_job.turn_id)
                         result = DialogueAdvance('failed', reason='cognition_provider_retry_exhausted')
                     else:
-                        cognition = turn.cognition_job
-                        gateway = (self.runtime._l2._gateway if cognition.task_kind == 'l2_reasoning'
+                        gateway = (self.runtime._l2._gateway if cognition_job.task_kind == 'l2_reasoning'
                                    else self.runtime._l3._gateway)
-                        result = self._stage(job.ticket_id, turn, 'cognition', job.request_json, gateway)
+                        result = self._stage(job.ticket_id, turn, 'cognition', job.request_json,
+                            gateway, cognition_job=cognition_job)
                 else:
-                    turn.cognition_provider_attempts = 0
+                    turn.cognition_retry_attempts.pop(cognition_job.job_id, None)
                     kwargs = ({'error': RuntimeError(str(completion['error']))} if 'error' in completion
                               else {'output': completion['output']})
-                    advance = self.runtime.commit_cognition_result(turn.cognition_job, **kwargs)
+                    advance = self.runtime.commit_cognition_result(cognition_job, **kwargs)
                     result = self._after_cognition(job.ticket_id, turn, advance)
             elif completion.get('no_speech'):
                 reason = 'no_speech:' + completion['reason']
@@ -283,14 +314,16 @@ class DialogueCoordinator:
             self._receipts.popitem(last=False)
         return result
 
-    def cancel(self, ticket_id: str, *, reason: str) -> DialogueAdvance:
+    def cancel(self, ticket_id: str, *, reason: str, cognition_turn_id: str | None = None) -> DialogueAdvance:
         # 先从 admission 中移除；子 continuation 的结束不拥有外层 activation。
         turn = self._pending.pop(ticket_id, None)
         if turn is None:
             return DialogueAdvance('zero_write', reason='dialogue_token_invalid')
         try:
-            if turn.cognition_job is not None:
-                self.runtime.cancel_cognition_turn(turn.cognition_job.turn_id, reason=reason)
+            if cognition_turn_id is None and turn.cognition_jobs:
+                cognition_turn_id = next(iter(turn.cognition_jobs.values()))[0].turn_id
+            if cognition_turn_id is not None:
+                self.runtime.cancel_cognition_turn(cognition_turn_id, reason=reason)
         finally:
             receipt = self.runtime.finish_actor_activation(turn.handle, reason=reason)
             if not receipt.lock_released:

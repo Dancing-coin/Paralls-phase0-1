@@ -3506,7 +3506,8 @@ def _prepare_transport_cognition(connection_ref, source_kind, payload_json, bind
         return CognitionAdvance('zero_write', reason='disconnected')
     payload = json.loads(payload_json)
     advance = character_agent_runtime.prepare_cognition_job(source_kind=source_kind,
-        payload=payload, deadline_monotonic=monotonic()+30.)
+        payload=payload, deadline_monotonic=monotonic()+30.,
+        parallel_decision=source_kind == 'ingest_character_perceived_event')
     if advance.status == 'completed':
         _schedule_background_cognition(payload['actor_id'], int(payload['producer_ts']))
     if advance.next_job is not None:
@@ -3917,6 +3918,10 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
         partial_chars = sequence = 0
         fallback_used = False
         ticket_id = advance.job.ticket_id if advance.job else ""
+        active_jobs = {}
+        queued_jobs = {}
+        started_tokens = set()
+        extra_slots = set()
         stream_queue = asyncio.Queue(maxsize=32)
         delta_capacity = BoundedSemaphore(32)
         overflow = ThreadEvent()
@@ -3948,6 +3953,19 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                 "request_id": request_id, "sequence": sequence,
                 "delta": delta, "accumulated_chars": partial_chars}))
 
+        def queue_jobs(current):
+            jobs = []
+            if current.job is not None:
+                jobs.append((current.job, current.provider))
+            jobs.extend(current.concurrent_jobs)
+            for job, provider in jobs:
+                if job.token in started_tokens:
+                    continue
+                existing = queued_jobs.get(job.token)
+                if existing is not None and existing[0] != job:
+                    raise ValueError("dialogue_job_token_conflict")
+                queued_jobs[job.token] = (job, provider)
+
         try:
             # deadline 从 owner admission 起覆盖 ack、send_lock、delta 与 provider 等待。
             async with asyncio.timeout(max(0.0, deadline - monotonic())):
@@ -3956,6 +3974,7 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                 await send(_as_envelope("dialogue_stream_start", {
                     "request_id": request_id, "actor_id": actor_id,
                     "target_actor_id": target_actor_id}))
+                queue_jobs(advance)
                 while advance.status == "pending":
                     if cancelled.is_set():
                         break
@@ -3971,23 +3990,44 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                             await websocket.send_json(message)
                     if cancelled.is_set():
                         break
-                    future = asyncio.wrap_future(slot.submit(advance.job, advance.provider, cancelled, emit))
+                    queue_jobs(advance)
+                    for token, (job, provider) in tuple(queued_jobs.items()):
+                        primary_in_use = any(is_primary for _, _, is_primary in active_jobs.values())
+                        provider_slot = slot if not primary_in_use else _dialogue_provider_slots.acquire()
+                        if provider_slot is None:
+                            break
+                        is_primary = provider_slot is slot
+                        if not is_primary:
+                            extra_slots.add(provider_slot)
+                        future = asyncio.wrap_future(provider_slot.submit(job, provider, cancelled, emit))
+                        active_jobs[future] = (job, provider_slot, is_primary)
+                        queued_jobs.pop(token)
+                        started_tokens.add(token)
+                    if not active_jobs:
+                        if queued_jobs:
+                            await asyncio.sleep(.02)
+                            continue
+                        raise ValueError("pending dialogue has no scheduled jobs")
+
                     while True:
                         if cancelled.is_set():
                             break
                         while not stream_queue.empty():
                             await send_delta(stream_queue.get_nowait())
-                        if future.done():
+                        futures = set(active_jobs)
+                        completed = {future for future in futures if future.done()}
+                        if completed:
                             break
                         delta_task = asyncio.create_task(stream_queue.get())
                         wake_task = asyncio.create_task(wake.wait())
                         try:
-                            done, _ = await asyncio.wait({future, delta_task, wake_task},
+                            done, _ = await asyncio.wait(futures | {delta_task, wake_task},
                                 timeout=max(0.0, deadline - monotonic()), return_when=asyncio.FIRST_COMPLETED)
                             if not done:
                                 raise TimeoutError("dialogue deadline expired")
                             if delta_task in done:
                                 await send_delta(delta_task.result())
+                            completed = {future for future in done if future in active_jobs}
                         finally:
                             for task in (delta_task, wake_task):
                                 if not task.done():
@@ -3995,10 +4035,18 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                             await asyncio.gather(delta_task, wake_task, return_exceptions=True)
                     if cancelled.is_set():
                         break
-                    completion = future.result()
-                    job = advance.job
-                    advance = await _dialogue_owner_call(execution, lambda: coordinator.advance(job, completion))
-                    fallback_used = advance.fallback_used
+                    for future in completed:
+                        job, provider_slot, is_primary = active_jobs.pop(future)
+                        if not is_primary:
+                            provider_slot.close()
+                            extra_slots.discard(provider_slot)
+                        completion = future.result()
+                        advance = await _dialogue_owner_call(execution,
+                            lambda job=job, completion=completion: coordinator.advance(job, completion))
+                        fallback_used = advance.fallback_used
+                        queue_jobs(advance)
+                        if advance.status != "pending":
+                            break
                 if cancelled.is_set():
                     await _dialogue_owner_call(execution, lambda: coordinator.cancel(ticket_id, reason="cancelled"))
                     status = "failed" if overflow.is_set() else "cancelled"
@@ -4033,12 +4081,15 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                         lambda: coordinator.cancel(ticket_id, reason="transport_finished")))
             finally:
                 slot.close()
+                for provider_slot in extra_slots:
+                    provider_slot.close()
                 active_dialogue_streams.pop(request_id, None)
 
     async def send_cognition_inputs(inputs, binding_pin):
         from app.services.cognition_wait import finish_cognition_wait
         for source_kind, payload_json, actor_id in inputs:
             advance = None
+            decision_published = False
             try:
                 preparation = asyncio.create_task(_dialogue_owner_call(execution, lambda: _prepare_transport_cognition(
                     connection_context.connection_ref, source_kind, payload_json, binding_pin)))
@@ -4055,15 +4106,41 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                         await _dialogue_owner_call(execution, lambda: character_agent_runtime.cancel_cognition_turn(
                             advance.next_job.turn_id, reason='cancelled'))
                     raise
+                async def publish_decision(progress):
+                    nonlocal decision_published
+
+                    def outbound():
+                        if not _get_dialogue_coordinator()._connection_current(
+                                connection_context.connection_ref, binding_pin):
+                            return []
+                        return [*_as_character_agent_execution_envelopes(progress.result or []),
+                            *_as_character_agent_suggestion_envelopes(
+                                character_agent_runtime.drain_suggestion_packets(actor_id))]
+
+                    messages = await _dialogue_owner_call(execution, outbound)
+                    async with send_lock:
+                        for message in messages:
+                            current = await _dialogue_owner_call(execution,
+                                lambda: _get_dialogue_coordinator()._connection_current(
+                                    connection_context.connection_ref, binding_pin))
+                            if (not current or _get_dialogue_coordinator()._binding_pin(connection_context.binding) != binding_pin
+                                    or (binding_pin and int(time()) > binding_pin[2])
+                                    or transport_close_requested.is_set()):
+                                break
+                            await websocket.send_json(message)
+                    decision_published = True
+
                 result = await finish_cognition_wait(runtime=character_agent_runtime, advance=advance,
                     owner_call=lambda command: _dialogue_owner_call(execution, command), slots=_dialogue_provider_slots,
                     connection_current=lambda: _get_dialogue_coordinator()._connection_current(connection_context.connection_ref, binding_pin),
-                    on_completed=lambda _: _schedule_background_cognition(actor_id, int(json.loads(payload_json)['producer_ts'])))
+                    on_completed=lambda _: _schedule_background_cognition(actor_id, int(json.loads(payload_json)['producer_ts'])),
+                    on_decision_ready=publish_decision)
                 if result.status == 'completed':
                     def outbound():
                         if not _get_dialogue_coordinator()._connection_current(connection_context.connection_ref, binding_pin):
                             return []
-                        return [*_as_character_agent_execution_envelopes(result.result or []),
+                        commands = [] if decision_published else result.result or []
+                        return [*_as_character_agent_execution_envelopes(commands),
                             *_as_character_agent_suggestion_envelopes(character_agent_runtime.drain_suggestion_packets(actor_id))]
                     messages = await _dialogue_owner_call(execution, outbound)
                     async with send_lock:
@@ -7373,7 +7450,7 @@ def _prepare_dialogue_cognition(event: DialogueSubmit, handle, on_finished):
         deadline_monotonic=handle.deadline_monotonic,
         activation_lock_ref=handle.lock_ref, activation_token=handle.token,
         activation_is_current=character_agent_runtime.activation_is_current,
-        on_finished=on_finished)
+        on_finished=on_finished, parallel_decision=True)
 
 
 def _finish_dialogue_response(response: DialogueResponse):

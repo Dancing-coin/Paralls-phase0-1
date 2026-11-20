@@ -2,12 +2,14 @@ from fastapi.testclient import TestClient
 from threading import Event, Timer
 import time
 import pytest
+import json
 
 import app.main as main
 from app.character_agent.gateway.model_gateway import CharacterModelGateway
 from app.character_agent.gateway.model_provider import CharacterModelProvider
 from app.config import settings
 from app.models.player_input import DialogueSubmit
+from app.models.character_agent_runtime import CharacterInterpretation
 from test_character_agent_activation_handoff import active_dialogue_decision
 
 
@@ -140,6 +142,62 @@ def test_websocket_dialogue_stream_keeps_final_response_as_the_only_written_resu
     }
     bundle = main.character_agent_runtime.get_memory_bundle("char_a")
     assert [entry["event_type"] for entry in bundle["working_memory"]].count("character_agent_dialogue_response") == 1
+
+
+def test_websocket_starts_slow_l2_before_fast_l3_provider_finishes(monkeypatch) -> None:
+    main.reset_runtime_state()
+    release_slow = Event()
+    slow_started = Event()
+    fast_finished_before_release = Event()
+    release_timers = []
+
+    with TestClient(main.component_app) as client:
+        execution = main.runtime_execution
+
+        def prepare():
+            runtime = main.character_agent_runtime
+            runtime._record_interpretation_event('char_a', 90209, CharacterInterpretation(
+                actor_id='char_a', interpreted_summary='A trusted person approaches.',
+                interpretation_type='social_signal', salience_score=.4,
+                ambiguity_level='low', risk_level='low', opportunity_level='medium'))
+            slow_gateway = runtime._l2._gateway
+            fast_gateway = runtime._l3._gateway
+            slow_complete = slow_gateway.complete_prepared_request
+            fast_complete = fast_gateway.complete_prepared_request
+
+            def complete_slow(request_json):
+                if json.loads(request_json)['task_kind'] == 'l2_reasoning':
+                    slow_started.set()
+                    release_timer = Timer(1.5, release_slow.set)
+                    release_timers.append(release_timer)
+                    release_timer.start()
+                    assert release_slow.wait(6)
+                return slow_complete(request_json)
+
+            def complete_fast(request_json):
+                result = fast_complete(request_json)
+                if json.loads(request_json)['task_kind'] == 'l3_planning' and not release_slow.is_set():
+                    fast_finished_before_release.set()
+                return result
+
+            slow_gateway.complete_prepared_request = complete_slow
+            fast_gateway.complete_prepared_request = complete_fast
+
+        execution.submit(prepare).result(2)
+        try:
+            with client.websocket_connect('/ws') as websocket:
+                websocket.send_json(_dialogue_envelope('parallel-dialogue-turn'))
+                messages = []
+                while not messages or messages[-1]['message_type'] != 'dialogue_stream_end':
+                    messages.append(websocket.receive_json())
+        finally:
+            release_slow.set()
+            for release_timer in release_timers:
+                release_timer.cancel()
+
+    assert slow_started.is_set()
+    assert fast_finished_before_release.is_set()
+    assert messages[-1]['payload']['status'] == 'completed'
 
 
 def test_websocket_dialogue_waits_for_background_activation_lease(monkeypatch) -> None:

@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 import app.main as main
 from app.character_agent.runtime.cognition_continuation import CognitionAdvance
-from app.models.character_agent_runtime import CharacterGoalCommand
+from app.models.character_agent_runtime import CharacterGoalCommand, CharacterInterpretation
 from test_dialogue_completion_lifecycle import begin, complete, coordinator, event
 from test_character_object_execution import vertical
 
@@ -83,6 +83,35 @@ def test_speech_cognition_is_not_echoed_as_second_execution(monkeypatch):
     while advance.status == 'pending':
         advance, _ = complete(owner, advance)
     assert json.loads(advance.messages_json)[0]['payload']['content'] == 'direct speech'
+
+
+def test_finishing_slow_cognition_does_not_offer_fast_execution_twice(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    owner = coordinator()
+    owner.runtime._record_interpretation_event('char_a', 90209, CharacterInterpretation(
+        actor_id='char_a', interpreted_summary='Someone approaches.',
+        interpretation_type='social_signal', salience_score=.4,
+        ambiguity_level='low', risk_level='low', opportunity_level='medium'))
+    with vertical(tmp_path) as (execution, _, _, _, _, _, _, contract):
+        monkeypatch.setattr(main, 'character_object_execution', execution)
+        commit = owner.runtime.commit_cognition_result
+
+        def commit_with_object_action(job, **kwargs):
+            progress = commit(job, **kwargs)
+            return replace(progress, result=[command(contract)]) if progress.result else progress
+
+        monkeypatch.setattr(owner.runtime, 'commit_cognition_result', commit_with_object_action)
+        first = begin(owner)
+        try:
+            slow, _ = complete(owner, first)
+            assert slow.status == 'pending'
+            assert len(owner.drain_execution_messages(first.job.ticket_id)) == 1
+            response, _ = complete(owner, slow)
+            assert response.status == 'pending'
+            assert owner.drain_execution_messages(first.job.ticket_id) == []
+        finally:
+            owner.cancel(first.job.ticket_id, reason='test_complete')
 
 
 def test_websocket_dispatch_before_blocked_dialogue_then_original_owner_receipt(tmp_path, monkeypatch):
