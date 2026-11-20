@@ -76,7 +76,7 @@ def test_cancelled_l2_provider_job_has_zero_write(tmp_path):
     rt.close()
 
 
-def test_competing_l2_completion_cannot_replace_accepted_result_at_same_revision(tmp_path):
+def test_alternate_model_result_for_same_evidence_cannot_be_counted_twice(tmp_path):
     rt, admissions, coordinator, child, handle, output = _ready_l2(tmp_path)
     key = child.child_key
     try:
@@ -88,7 +88,11 @@ def test_competing_l2_completion_cannot_replace_accepted_result_at_same_revision
                 output={**output, "dynamic_state_delta": {"fear": 0.1}})
         assert admissions.store._connection.total_changes == writes
         frozen = coordinator.freeze_l2(key, activation=handle, now=115.0)
-        assert frozen.plan["after"]["cognition_proposal"]["interpretation"]["dynamic_state_delta"]["fear"] == 0.7
+        proposal = frozen.plan["after"]["cognition_proposal"]
+        assert proposal["source_refs"] == [admissions.read(key).source_event["event_id"]]
+        assert proposal["task_class"] == "l2_full"
+        assert proposal["model_ref"] is None
+        assert proposal["interpretation"]["dynamic_state_delta"]["fear"] == 0.7
     finally:
         rt.close()
 
