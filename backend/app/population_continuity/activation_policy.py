@@ -77,6 +77,16 @@ class ActivationPolicy:
         return ActivationDecision(actor_id=actor_id, state='active', reason='siming_high_level_input',
             requires_activation_lock=True, load_private_memory=True, policy_revision=self.policy_revision)
 
+    def evaluate_admitted_cognition_input(self, *, actor_id, budget, supported_actor):
+        """A persisted ordinary input is already admitted and may resume when its actor is free."""
+        decision = self.evaluate(actor_id=actor_id, distance_m=float('inf'), focused=False,
+            interaction_type='none', pending_seed=False, budget=budget,
+            supported_actor=supported_actor)
+        if decision.state == 'requeue':
+            return decision
+        return ActivationDecision(actor_id=actor_id, state='active', reason='admitted_cognition_input',
+            requires_activation_lock=True, load_private_memory=True, policy_revision=self.policy_revision)
+
     def evaluate_scheduled_background(self, *, actor_id, eligible, budget, supported_actor):
         """原后台调度资格只唤醒自己的私有快照，不伪造玩家关注。"""
         decision = self.evaluate(actor_id=actor_id, distance_m=float('inf'), focused=False,

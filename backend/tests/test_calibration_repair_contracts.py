@@ -120,6 +120,7 @@ def test_budget_official_layout_rejects_individual_truncation_and_boundary():
                "input_budget_required": True, "max_len": 200, "head_max_len": 100}}
     provider.build_wire_request(request)
     required = provider.last_input_budget["required_tokens"]
+    head_tokens = provider.last_input_budget["head_tokens"]
     request["context"]["max_len"] = required
     assert provider.build_wire_request(request)["max_len"] == required
     request["context"]["max_len"] = required + 1
@@ -127,8 +128,9 @@ def test_budget_official_layout_rejects_individual_truncation_and_boundary():
     request["context"]["max_len"] = required - 1
     with pytest.raises(ValueError, match="input budget exceeded"):
         provider.build_wire_request(request)
+    assert provider.last_input_budget is None
     request["context"]["max_len"] = 200
-    request["context"]["head_max_len"] = provider.last_input_budget["head_tokens"] - 1
+    request["context"]["head_max_len"] = head_tokens - 1
     with pytest.raises(ValueError, match="head exceeds"):
         provider.build_wire_request(request)
 

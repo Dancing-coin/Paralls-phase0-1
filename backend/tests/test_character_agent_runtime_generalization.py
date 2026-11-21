@@ -117,6 +117,8 @@ def _write_profile(
                 "  social_constraints:",
                 "    - none",
                 "",
+                "cognitive_capability_layer: {}",
+                "",
                 "style_expression_bias_layer:",
                 "  speech_style: direct",
                 "  silence_pattern: measured",

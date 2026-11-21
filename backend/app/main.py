@@ -587,6 +587,27 @@ def _build_conflict_cognition(world):
     async def owner_call(command):
         return await _dialogue_owner_call(runtime_execution, command)
     def begin(entry):
+        from app.character_agent.runtime.cognition_continuation import CognitionInputAdmission
+
+        if isinstance(entry, CognitionInputAdmission):
+            frozen = entry.model_dump(mode='json')
+            saved = rt._session_store.read_receipt(
+                entry.actor_id, kind='cognition_turn_admission', key=entry.source_ref,
+            )
+            if saved != frozen:
+                raise ValueError('cognition_input_admission_conflict')
+            if rt._session_store.read_receipt(
+                    entry.actor_id, kind='cognition_turn_terminal', key=entry.source_ref) is not None:
+                return None
+            decision = activation_policy.evaluate_admitted_cognition_input(
+                actor_id=entry.actor_id,
+                budget=int(rt.get_runtime_population_policy()['max_active_actors_per_tick']),
+                supported_actor=rt.supports_actor(entry.actor_id),
+            )
+            return rt.begin_actor_activation(
+                entry.actor_id, decision, producer_ts=entry.producer_ts,
+            )[0]
+
         validate(entry)
         if entry.source_kind == 'run_background_cognition_tick' and 'scheduled_session' in entry.source_pins:
             decision = activation_policy.evaluate_scheduled_background(actor_id=entry.actor_id,

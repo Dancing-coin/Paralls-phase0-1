@@ -236,7 +236,7 @@ class CharacterMindFrame(StrictMindFrameModel):
             "memory_revision_vector": MappingProxyType(dict(turn.memory_revision_vector)),
             "policy_revision": turn.policy_revision,
             "snapshot_revision": turn.snapshot_revision,
-            "source_refs": tuple(dict.fromkeys(self.provenance.source_refs)),
+            "source_refs": tuple(dict.fromkeys((turn.source_event_ref, *self.provenance.source_refs))),
         })
         return bound.model_copy(update={"frame_digest": bound._content_digest()})
 

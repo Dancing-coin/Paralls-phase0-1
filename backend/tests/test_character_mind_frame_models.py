@@ -159,7 +159,7 @@ def test_mind_frame_can_be_frozen_to_one_turn_with_digest_and_source_refs() -> N
     frame = CharacterMindFrame(
         actor_id="char_a",
         mind_turn_id="mind_turn:char_a:123",
-        provenance=MindFrameProvenance(source_refs=["profile:char_a", "event:1"]),
+        provenance=MindFrameProvenance(source_refs=["profile:char_a", "event:2", "event:1"]),
     )
     turn = CharacterTurnContext.begin(
         actor_id="char_a",
@@ -181,7 +181,7 @@ def test_mind_frame_can_be_frozen_to_one_turn_with_digest_and_source_refs() -> N
     assert frozen.input_revision_vector == {"l1": 4}
     assert frozen.memory_revision_vector == {"memory": 9}
     assert frozen.frame_digest
-    assert frozen.source_refs == ("event:1", "profile:char_a")
+    assert frozen.source_refs == ("event:1", "profile:char_a", "event:2")
     with pytest.raises(TypeError):
         frozen.input_revision_vector["l1"] = 8
 

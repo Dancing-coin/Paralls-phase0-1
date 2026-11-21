@@ -1296,8 +1296,15 @@ class CharacterAgentRuntime:
             )
             return []
         cognition_contract = {}
-        frozen_cognition_contract = self._freeze_turn_cognition_contract(event.actor_id, snapshot, turn)
-        cognition_contract.update(frozen_cognition_contract)
+        cognition_contract_error = None
+        try:
+            frozen_cognition_contract = self._freeze_turn_cognition_contract(event.actor_id, snapshot, turn)
+        except ValueError as exc:
+            if not str(exc).startswith("cognition_capability_layer_missing:"):
+                raise
+            cognition_contract_error = exc
+        else:
+            cognition_contract.update(frozen_cognition_contract)
         if parallel_context is not None:
             parallel_context.update(
                 event=event,
@@ -1324,6 +1331,7 @@ class CharacterAgentRuntime:
             control_mode=self.get_control_mode(event.actor_id),
             source_stage="character_perceived_event",
             frozen_context=cognition_contract,
+            preparation_error=cognition_contract_error,
             run_model=lambda memory_override=None: self._l2.prepare_perceived_event(
                 snapshot,
                 event,
@@ -1391,6 +1399,7 @@ class CharacterAgentRuntime:
             interpretation=interpretation,
             control_mode=self.get_control_mode(event.actor_id),
             source_stage="character_perceived_event",
+            preparation_error=cognition_contract_error,
             run_model=lambda memory_override=None: self._l3.prepare_intent_plan(
                 interpretation=interpretation,
                 snapshot=snapshot.model_dump(),
@@ -5730,8 +5739,11 @@ class CharacterAgentRuntime:
         run_model,
         frozen_context: dict | None = None,
         frozen_request_json: bytes | None = None,
+        preparation_error: Exception | None = None,
     ) -> Generator[CognitionRequest, dict[str, object], CharacterInterpretation]:
         try:
+            if preparation_error is not None:
+                raise preparation_error
             request_json = (
                 frozen_request_json
                 if frozen_request_json is not None
@@ -5779,8 +5791,11 @@ class CharacterAgentRuntime:
         control_mode: str,
         source_stage: str,
         run_model,
+        preparation_error: Exception | None = None,
     ) -> Generator[CognitionRequest, dict[str, object], CharacterIntentDecision]:
         try:
+            if preparation_error is not None:
+                raise preparation_error
             prepared = self._run_with_memory_recall(actor_id, snapshot, run_model)
             output = yield CognitionRequest("l3_planning", prepared.request_json,
                 str(prepared.behavior_policy.get("candidate_id", "") or ""))

@@ -1,4 +1,3 @@
-import hashlib
 import json
 import logging
 from copy import deepcopy
@@ -89,24 +88,22 @@ def test_runtime_envelope_records_each_unresolved_authored_profile_skill(tmp_pat
 
 
 @pytest.mark.parametrize(
-    ("actor_id", "expected_sha256"),
+    "actor_id",
     [
-        ("char_a", "ee5377b429cc058fe5b3a35d8e7de69b8056def528e19b8f68137782bcb43d27"),
-        ("char_b", "3f07dcc6c01aa2148b66def7ff12be82fc401bdb310b0a896d752265b27c23e1"),
+        "char_a",
+        "char_b",
     ],
 )
-def test_resolved_profile_wire_bytes_match_pre_diagnostic_t3_baseline(
-    actor_id: str, expected_sha256: str, tmp_path
-) -> None:
+def test_laya_wire_state_excludes_host_capability_and_policy_evidence(actor_id: str, tmp_path) -> None:
     runtime = CharacterAgentRuntime(storage_root=tmp_path / f"runtime-{actor_id}")
     try:
         profile = deepcopy(runtime._effective_profile_payload(actor_id))
         contract = _contract(runtime, actor_id, profile)
         raw_wire = _wire_bytes(actor_id, profile, contract)
 
-        assert hashlib.sha256(raw_wire).hexdigest() == expected_sha256
         payload = json.loads(json.loads(raw_wire.decode("utf-8"))["state"])
-        assert payload["capability_envelope"]["degradation_reasons"] == []
-        assert payload["capability_envelope"]["revision_pins"]["registry_revision"] == "skills:113640ef50376a7f"
+        assert "capability_envelope" not in payload
+        assert "cognition_policy" not in payload
+        assert payload["effective_profile_summary"]
     finally:
         runtime.close()
