@@ -31,7 +31,7 @@ class AttentionReservation(BaseModel):
     profile_revision: str
     policy_revision: str
     revision: int = Field(default=1, ge=1)
-    status: Literal["admitted_test_only", "partial", "completed", "cancelled", "expired", "stale"]
+    status: Literal["admitted_test_only", "partial", "completed", "cancelled", "expired", "failed", "stale"]
     test_only: bool
     cost_status: Literal["unknown"] = "unknown"
     capacity_status: Literal["unknown"] = "unknown"

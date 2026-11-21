@@ -69,6 +69,62 @@ def test_driver_dispatches_goal_proposal_admission_to_goal_preparation():
     assert finishes == ["provider_pending"]
 
 
+def test_driver_does_not_dispatch_cancelled_deep_provider_request():
+    from app.character_agent.services.cognition_driver import CharacterCognitionDriver
+
+    entry = SimpleNamespace(
+        child_key="child:deep", actor_id="char_a", source_kind="goal_proposal_trigger",
+        expires_at=30.0,
+    )
+    progress = SimpleNamespace(
+        stage="goal_proposal", status="provider_pending", request_json="{}",
+        frame={"deep_workflow": {"job": {"job_id": "deep:1"}}},
+    )
+    calls = []
+    finishes = []
+
+    class Admissions:
+        def read(self, key):
+            assert key == entry.child_key
+            return entry
+
+        def read_progress(self, key):
+            assert key == entry.child_key
+            return progress
+
+    class Runtime:
+        _l3 = SimpleNamespace(_gateway=object())
+
+        def finish_actor_activation(self, _handle, *, reason):
+            finishes.append(reason)
+            return SimpleNamespace(lock_released=True)
+
+    class Coordinator:
+        admissions = Admissions()
+        runtime = Runtime()
+
+        def validate_deep_provider_pending(self, key, *, activation, now):
+            calls.append((key, now))
+            return "cancelled"
+
+        def _entry(self, key, activation, now):
+            return entry
+
+        def _validate_provider_pin(self, actor_id, frame):
+            return None
+
+    driver = CharacterCognitionDriver(
+        coordinator=Coordinator(), owner_call=lambda fn: fn(), slots=SimpleNamespace(),
+        begin_activation=lambda _entry: object(), on_completed=lambda *_args: None,
+        clock=lambda: 12.0,
+    )
+
+    assert driver._prepare(entry.child_key) is None
+    assert calls == [(entry.child_key, 12.0)]
+    assert driver._handles == {}
+    assert finishes == ["cancelled"]
+
+
 def test_driver_accepts_goal_proposal_result_before_owner_commit():
     from app.character_agent.services.cognition_driver import CharacterCognitionDriver
 

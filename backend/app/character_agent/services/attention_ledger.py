@@ -98,7 +98,7 @@ class AttentionLedgerOwner:
                                 operation="settle", outcome=outcome, work_ref=work_receipt_ref, now=now)
 
     def release(self, *, actor_id, job_id, expected_revision, reason, now):
-        if reason not in {"cancelled", "expired", "stale"}:
+        if reason not in {"cancelled", "expired", "failed", "stale"}:
             raise ValueError("attention_release_reason_invalid")
         return self._transition(actor_id=actor_id, job_id=job_id, expected_revision=expected_revision,
                                 operation="release", outcome=reason, work_ref=None, now=now)
@@ -126,7 +126,7 @@ class AttentionLedgerOwner:
                 raise ValueError("attention_reservation_missing")
             if current["revision"] != expected_revision:
                 raise ValueError("attention_reservation_revision_conflict")
-            if current["status"] in {"completed", "cancelled", "expired", "stale"}:
+            if current["status"] in {"completed", "cancelled", "expired", "failed", "stale"}:
                 raise ValueError("attention_reservation_terminal")
             if now >= current["expires_at"] and not (operation == "release" and outcome == "expired"):
                 raise ValueError("attention_reservation_expired")

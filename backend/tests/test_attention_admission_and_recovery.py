@@ -58,6 +58,73 @@ def test_test_only_admission_is_unknown_cost_and_idempotent_per_actor_job(tmp_pa
     store.close()
 
 
+def test_failed_cognitive_work_releases_its_attention_reservation(tmp_path: Path) -> None:
+    store = _durable_store(tmp_path / "sessions.sqlite3")
+    owner = AttentionLedgerOwner(
+        store=store,
+        test_bootstrap_policy=AttentionTestBootstrapPolicy(
+            allowed_task_classes=frozenset({"deep_reasoning"}),
+        ),
+    )
+    admitted = owner.admit(
+        actor_id="actor-a", job_id="deep-job", source_ref="source-1",
+        task_class="deep_reasoning", profile_revision="profile-r1", policy_revision="policy-r1",
+        priority="normal", effort="unknown", now=10, expires_at=20,
+    )
+
+    failed = owner.release(
+        actor_id="actor-a", job_id="deep-job", expected_revision=admitted["revision"],
+        reason="failed", now=11,
+    )
+
+    assert failed["status"] == "failed"
+    assert owner.snapshot("actor-a")["active_reservation_count"] == 0
+    store.close()
+
+
+def test_deep_goal_commit_and_attention_settlement_roll_back_together(tmp_path: Path) -> None:
+    from test_character_slow_goal_atomic_acceptance import _admit, _progress
+
+    store = _durable_store(tmp_path / "sessions.sqlite3")
+    _admit(store)
+    owner = AttentionLedgerOwner(
+        store=store,
+        test_bootstrap_policy=AttentionTestBootstrapPolicy(
+            allowed_task_classes=frozenset({"deep_reasoning"}),
+        ),
+    )
+    admitted = owner.admit(
+        actor_id="char_a", job_id="deep-job", source_ref="source:1",
+        task_class="deep_reasoning", profile_revision="profile-r1", policy_revision="policy-r1",
+        priority="normal", effort="unknown", now=10, expires_at=50,
+    )
+    store._connection.execute(
+        "CREATE TRIGGER reject_attention_settlement BEFORE INSERT ON character_session_receipts "
+        "WHEN NEW.kind='attention_ledger' AND "
+        "json_extract(NEW.receipt_json, '$.reservation.status')='completed' "
+        "BEGIN SELECT RAISE(ABORT, 'attention_settlement_failure'); END"
+    )
+    event = {"event_type": "goal_state_event", "producer_ts": 20, "payload": {"primary_goal": "open"}}
+
+    with pytest.raises(Exception, match="attention_settlement_failure"):
+        with store.transaction():
+            result = store.commit_cognition_goal_proposal(
+                actor_id="char_a", key="child:1", expected_revision=0, events=[event],
+                before={"primary_goal": "wait"}, after={"primary_goal": "open"},
+                progress=_progress(), expected_progress_revision=0,
+            )
+            owner.settle(
+                actor_id="char_a", job_id="deep-job", expected_revision=admitted["revision"],
+                outcome="completed", work_receipt_ref="child:1/progress:1", now=20,
+            )
+
+    assert store.list_events("char_a") == []
+    assert store.read_receipt("char_a", kind="cognition_goal_terminal", key="child:1") is None
+    assert store.read_cognition_progress("child:1") is None
+    assert owner.read_reservation("char_a", "deep-job")["status"] == "admitted_test_only"
+    store.close()
+
+
 def test_committed_admission_receipt_replays_after_response_loss(tmp_path: Path, monkeypatch) -> None:
     store = _durable_store(tmp_path / "sessions.sqlite3")
     owner = AttentionLedgerOwner(

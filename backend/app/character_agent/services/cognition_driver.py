@@ -202,6 +202,13 @@ class CharacterCognitionDriver:
                 elif progress.status == 'provider_pending':
                     if self.retry_clock() < self._retry_after.get(key, 0):
                         return None
+                    if progress.stage == 'goal_proposal' and progress.frame.get('deep_workflow') is not None:
+                        terminal = c.validate_deep_provider_pending(
+                            key, activation=handle, now=self.clock(),
+                        )
+                        if terminal is not None:
+                            self._release(key, terminal)
+                            return None
                     c._entry(key, handle, self.clock())
                     c._validate_provider_pin(entry.actor_id, progress.frame)
                     gateway = (

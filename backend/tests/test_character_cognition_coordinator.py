@@ -14,6 +14,7 @@ from test_cognition_completion_revision import source_args
 
 def setup(root):
     from app.character_agent.services.cognition_coordinator import CharacterCognitionCoordinator
+    from app.character_agent.services.attention_ledger import AttentionLedgerOwner
     rt = CharacterAgentRuntime(storage_root=root)
     rt.set_activation_authority(ProfileActivationAuthority(registry=rt._profile_registry, store=GameplayEventStore()))
     admissions = CharacterCognitionAdmissionService(store=rt._session_store, assert_owner=rt._assert_cognition_owner,
@@ -24,7 +25,10 @@ def setup(root):
         'delivery_id': payload['delivery_id'], 'producer_ts': payload['producer_ts']})
     handle, receipt = rt.begin_actor_activation('char_a', active_dialogue_decision(), producer_ts=300)
     assert receipt.committed
-    return rt, admissions, CharacterCognitionCoordinator(runtime=rt, admissions=admissions), child, handle
+    attention_owner = AttentionLedgerOwner(store=rt._session_store)
+    return rt, admissions, CharacterCognitionCoordinator(
+        runtime=rt, admissions=admissions, attention_owner=attention_owner,
+    ), child, handle
 
 
 def test_large_frozen_context_is_stored_once_and_reopened_without_expanding_progress(tmp_path, monkeypatch):

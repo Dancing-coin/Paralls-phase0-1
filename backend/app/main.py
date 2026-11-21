@@ -496,6 +496,7 @@ def _build_conflict_cognition(world):
     from app.character_agent.services.cognition_admission import CharacterCognitionAdmissionService
     from app.character_agent.services.cognition_coordinator import CharacterCognitionCoordinator
     from app.character_agent.services.cognition_driver import CharacterCognitionDriver
+    from app.character_agent.services.attention_ledger import AttentionLedgerOwner
     from app.population_continuity.conflict_activation import PopulationConflictSource, prepare_conflict_activation
     from app.population_continuity.conflict_cadence import PopulationConflictPump
     if runtime_execution is None:
@@ -554,6 +555,28 @@ def _build_conflict_cognition(world):
             raise ValueError('siming_character_source_stale')
     admissions = CharacterCognitionAdmissionService(store=rt._session_store, assert_owner=rt._assert_cognition_owner,
         validate_source=validate, activation_is_current=rt.activation_is_current, delivery_pin_reader=delivery_pins)
+    def validate_attention_work_receipt(actor_id, job_id, receipt_ref):
+        key, separator, revision = receipt_ref.rpartition('/progress:')
+        if not separator or not key or not revision.isdecimal():
+            return False
+        progress = rt._session_store.read_receipt(
+            actor_id, kind='cognition_progress', key=receipt_ref,
+        )
+        workflow = progress.get('frame', {}).get('deep_workflow') if isinstance(progress, dict) else None
+        job = workflow.get('job') if isinstance(workflow, dict) else None
+        return (
+            isinstance(progress, dict)
+            and progress.get('child_key') == key
+            and progress.get('revision') == int(revision)
+            and progress.get('actor_id') == actor_id
+            and isinstance(job, dict)
+            and job.get('job_id') == job_id
+            and job.get('actor_id') == actor_id
+        )
+
+    attention_owner = AttentionLedgerOwner(
+        store=rt._session_store, work_receipt_validator=validate_attention_work_receipt,
+    )
     scheduled.admissions = admissions
     source = PopulationConflictSource(store=gameplay_event_store, world_ref=world.mode.world_ref,
         roster=world.roster, package_registry=production_package_registry, profiles=rt._profile_registry,
@@ -608,7 +631,9 @@ def _build_conflict_cognition(world):
             _schedule_background_cognition(entry.actor_id, entry.producer_ts, source_event=event)
         _complete_siming_character_transport(entry, progress)
     _character_cognition_driver = CharacterCognitionDriver(
-        coordinator=CharacterCognitionCoordinator(runtime=rt, admissions=admissions),
+        coordinator=CharacterCognitionCoordinator(
+            runtime=rt, admissions=admissions, attention_owner=attention_owner,
+        ),
         owner_call=owner_call, slots=_dialogue_provider_slots, begin_activation=begin, on_completed=completed)
     def admit_goal_proposal(*, actor_id, producer_ts, source_event, trigger, frame, cognition_contract):
         from app.character_agent.models.mind_frame import CharacterMindFrame

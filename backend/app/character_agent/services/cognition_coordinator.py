@@ -7,10 +7,91 @@ from .cognition_admission import CharacterCognitionProgress, _digest
 
 
 class CharacterCognitionCoordinator:
-    def __init__(self, *, runtime, admissions):
+    def __init__(self, *, runtime, admissions, attention_owner):
         if runtime._session_store is not admissions.store:
             raise ValueError('cognition_session_store_mismatch')
-        self.runtime, self.admissions = runtime, admissions
+        if attention_owner.store is not admissions.store:
+            raise ValueError('cognition_attention_store_mismatch')
+        self.runtime, self.admissions, self.attention_owner = runtime, admissions, attention_owner
+
+    def _deep_attention_reservation_rejection(self, job, *, now):
+        if not job.attention_reservation_ref:
+            return 'deep_cognition_attention_reservation_missing'
+        self.attention_owner.recover(actor_id=job.actor_id, now=now)
+        reservation = self.attention_owner.read_reservation(job.actor_id, job.job_id)
+        if reservation is None:
+            return 'deep_cognition_attention_reservation_missing'
+        if (
+            reservation['receipt_id'] != job.attention_reservation_ref
+            or reservation['source_ref'] not in job.source_refs
+            or reservation['task_class'] != 'deep_reasoning'
+            or job.expires_at > reservation['expires_at']
+            or (reservation['test_only'] and self.attention_owner.test_bootstrap_policy is None)
+            or (reservation['status'] == 'admitted_test_only' and not reservation['test_only'])
+        ):
+            return 'deep_cognition_attention_reservation_invalid'
+        if reservation['status'] == 'cancelled':
+            return 'deep_cognition_attention_reservation_cancelled'
+        if (reservation['status'] == 'expired' or now >= job.expires_at
+                or now >= reservation['expires_at']):
+            return 'deep_cognition_attention_reservation_expired'
+        if reservation['cancel_generation'] != job.cancel_generation:
+            return 'deep_cognition_attention_reservation_cancelled'
+        if reservation['status'] not in {'admitted_test_only', 'partial'}:
+            return 'deep_cognition_attention_reservation_inactive'
+        return None
+
+    def _validate_deep_attention_reservation(self, job, *, now):
+        reason = self._deep_attention_reservation_rejection(job, now=now)
+        if reason is not None:
+            raise ValueError(reason)
+
+    def _settle_deep_attention(self, job, progress, *, outcome, now):
+        reservation = self.attention_owner.read_reservation(job.actor_id, job.job_id)
+        if reservation is None:
+            raise ValueError('deep_cognition_attention_reservation_missing')
+        child_key = progress['child_key'] if isinstance(progress, dict) else progress.child_key
+        revision = progress['revision'] if isinstance(progress, dict) else progress.revision
+        self.attention_owner.settle(
+            actor_id=job.actor_id, job_id=job.job_id,
+            expected_revision=reservation['revision'], outcome=outcome,
+            work_receipt_ref=f'{child_key}/progress:{revision}', now=now,
+        )
+
+    def _release_deep_attention(self, job, *, reason, now):
+        self.attention_owner.recover(actor_id=job.actor_id, now=now)
+        reservation = self.attention_owner.read_reservation(job.actor_id, job.job_id)
+        if reservation is None:
+            raise ValueError('deep_cognition_attention_reservation_missing')
+        if reservation['status'] in {'completed', 'cancelled', 'expired', 'failed', 'stale'}:
+            if reservation['status'] == reason or reservation['status'] == 'expired':
+                return reservation
+            raise ValueError('deep_cognition_attention_reservation_terminal')
+        return self.attention_owner.release(
+            actor_id=job.actor_id, job_id=job.job_id,
+            expected_revision=reservation['revision'], reason=reason, now=now,
+        )
+
+    def validate_deep_provider_pending(self, key, *, activation, now):
+        entry = self._entry(key, activation, now)
+        progress = self.admissions.read_progress(key)
+        if progress is None or progress.stage != 'goal_proposal' or progress.status != 'provider_pending':
+            raise ValueError('deep_cognition_provider_not_pending')
+        workflow = progress.frame.get('deep_workflow')
+        if workflow is None:
+            return None
+        from app.character_agent.models.deep_cognition import DeepCognitionJob
+
+        job = DeepCognitionJob.model_validate_json(json.dumps(workflow['job']))
+        with self.admissions.store.transaction():
+            reason = self._deep_attention_reservation_rejection(job, now=now)
+            if reason is None:
+                return None
+            status = 'cancelled' if reason.endswith('_cancelled') else 'failed'
+            self.terminate_goal_proposal(
+                key, activation=activation, now=now, status=status, reason=reason,
+            )
+            return status
 
     def _entry(self, key, activation, now):
         self.admissions._owner()
@@ -62,6 +143,7 @@ class CharacterCognitionCoordinator:
                     or now >= job.expires_at or job.expires_at > min(entry.expires_at, context.expires_at)
                     or job.cancel_generation != 0):
                 raise ValueError('deep_cognition_job_stale')
+            self._validate_deep_attention_reservation(job, now=now)
             request = gateway.prepare_deep_cognition_request(
                 job, model_role='ordinary', round_history=(),
             )
@@ -143,14 +225,23 @@ class CharacterCognitionCoordinator:
             job = DeepCognitionJob.model_validate_json(
                 json.dumps(progress.frame['deep_workflow']['job']),
             )
-            if now >= job.expires_at:
-                return self.terminate_goal_proposal(
-                    key, activation=activation, now=now,
-                    status='failed', reason='deep_cognition_job_expired',
+            with self.admissions.store.transaction():
+                try:
+                    self._validate_provider_pin(entry.actor_id, progress.frame)
+                except ValueError as error:
+                    return self.terminate_goal_proposal(
+                        key, activation=activation, now=now,
+                        status='stale', reason=str(error),
+                    )
+                reason = self._deep_attention_reservation_rejection(job, now=now)
+                if reason is not None:
+                    status = 'cancelled' if reason.endswith('_cancelled') else 'failed'
+                    return self.terminate_goal_proposal(
+                        key, activation=activation, now=now, status=status, reason=reason,
+                    )
+                return self._accept_deep_cognition_round(
+                    entry, progress, activation=activation, now=now, context=context, output=output,
                 )
-            return self._accept_deep_cognition_round(
-                entry, progress, activation=activation, now=now, context=context, output=output,
-            )
         validated = validate_proposal_output(output, context.evidence_refs)
         return self.admissions.advance_progress(key=key, expected_revision=progress.revision,
             stage='goal_proposal', status='result_ready', frame=progress.frame,
@@ -224,6 +315,8 @@ class CharacterCognitionCoordinator:
                 completion={'partial': partial, 'model_evidence': evidence.model_dump(mode='json')},
                 request_json=progress.request_json, now=now,
             )
+            if saved is not None:
+                self._settle_deep_attention(job, saved, outcome='partial', now=now)
             return self.terminate_goal_proposal(
                 entry.child_key, activation=activation, now=now,
                 status='failed', reason=reason,
@@ -269,6 +362,8 @@ class CharacterCognitionCoordinator:
                     'model_evidence': evidence.model_dump(mode='json'),
                 }, request_json=progress.request_json, now=now,
             )
+            if partial is not None:
+                self._settle_deep_attention(job, partial, outcome='partial', now=now)
             return self.terminate_goal_proposal(
                 entry.child_key, activation=activation, now=now,
                 status='failed', reason='deep_cognition_partial_budget_exhausted',
@@ -280,11 +375,14 @@ class CharacterCognitionCoordinator:
             job, model_role=next_role, round_history=tuple(history),
         )
         request_json = gateway.freeze_prepared_request(next_request).decode('utf-8')
-        return self.admissions.advance_progress(
+        next_progress = self.admissions.advance_progress(
             key=entry.child_key, expected_revision=progress.revision,
             stage='goal_proposal', status='provider_pending', frame=frame,
             request_json=request_json, now=now,
         )
+        if next_progress is not None:
+            self._settle_deep_attention(job, next_progress, outcome='partial', now=now)
+        return next_progress
 
     @staticmethod
     def _read_deep_tools(job, tool_calls):
@@ -343,14 +441,23 @@ class CharacterCognitionCoordinator:
             job = DeepCognitionJob.model_validate_json(
                 json.dumps(progress.frame['deep_workflow']['job']),
             )
-            if now >= job.expires_at:
-                return self.terminate_goal_proposal(
-                    key, activation=activation, now=now,
-                    status='stale', reason='deep_cognition_job_expired_before_commit',
+            with self.admissions.store.transaction():
+                try:
+                    self._validate_provider_pin(entry.actor_id, progress.frame)
+                except ValueError as error:
+                    return self.terminate_goal_proposal(
+                        key, activation=activation, now=now,
+                        status='stale', reason=str(error),
+                    )
+                reason = self._deep_attention_reservation_rejection(job, now=now)
+                if reason is not None:
+                    status = 'cancelled' if reason.endswith('_cancelled') else 'stale'
+                    return self.terminate_goal_proposal(
+                        key, activation=activation, now=now, status=status, reason=reason,
+                    )
+                return self._commit_deep_goal_proposal(
+                    entry, progress, activation=activation, now=now, context=context,
                 )
-            return self._commit_deep_goal_proposal(
-                entry, progress, activation=activation, now=now, context=context,
-            )
         context = GoalProposalContext.model_validate(json.loads(progress.request_json)['context'])
         planned = self.runtime._plan_goal_proposal_event(context, progress.completion['output'])
         before = dict(progress.frame)
@@ -429,13 +536,15 @@ class CharacterCognitionCoordinator:
         terminal_progress = terminal_progress.model_copy(update={
             'progress_digest': _digest(terminal_progress.model_dump(mode='json', exclude={'progress_digest'})),
         })
-        result = self.admissions.store.commit_cognition_goal_proposal(
-            actor_id=entry.actor_id, key=entry.child_key, expected_revision=expected_revision,
-            events=events, before=before, after=after,
-            progress=terminal_progress.model_dump(mode='json'),
-            expected_progress_revision=progress.revision,
-            proposal_evidence=proposal_evidence,
-        )
+        with self.admissions.store.transaction():
+            result = self.admissions.store.commit_cognition_goal_proposal(
+                actor_id=entry.actor_id, key=entry.child_key, expected_revision=expected_revision,
+                events=events, before=before, after=after,
+                progress=terminal_progress.model_dump(mode='json'),
+                expected_progress_revision=progress.revision,
+                proposal_evidence=proposal_evidence,
+            )
+            self._settle_deep_attention(job, result['progress'], outcome='completed', now=now)
         self.runtime._finish_session_projections(entry.actor_id)
         self.runtime._install_recovery_state(entry.actor_id)
         return result
@@ -451,25 +560,32 @@ class CharacterCognitionCoordinator:
             raise ValueError('cognition_activation_invalid')
         if status not in {'stale', 'cancelled', 'failed'} or not isinstance(reason, str) or not reason.strip():
             raise ValueError('cognition_goal_proposal_terminal_invalid')
-        progress = self.admissions.read_progress(key)
-        if progress is None or progress.stage != 'goal_proposal':
-            raise ValueError('cognition_goal_proposal_progress_required')
-        if progress.status in {'completed', 'stale', 'cancelled', 'failed'}:
-            terminal = self.admissions.store.read_receipt(entry.actor_id, kind='cognition_goal_terminal', key=key)
-            if terminal is None:
-                raise ValueError('cognition_goal_proposal_terminal_missing')
-            return {'terminal': terminal, 'progress': progress}
-        terminal = CharacterCognitionProgress(child_key=key, actor_id=entry.actor_id,
-            input_digest=entry.input_digest, revision=progress.revision + 1,
-            stage='goal_proposal', status=status, frame=progress.frame, plan=progress.plan,
-            completion=progress.completion, request_json=progress.request_json,
-            reason=reason, progress_digest='')
-        terminal = terminal.model_copy(update={
-            'progress_digest': _digest(terminal.model_dump(mode='json', exclude={'progress_digest'}))})
-        return self.admissions.store.commit_cognition_goal_proposal(
-            actor_id=entry.actor_id, key=key, expected_revision=self.admissions.store.event_count(entry.actor_id),
-            events=[], before={}, after={}, progress=terminal.model_dump(mode='json'),
-            expected_progress_revision=progress.revision)
+        with self.admissions.store.transaction():
+            progress = self.admissions.read_progress(key)
+            if progress is None or progress.stage != 'goal_proposal':
+                raise ValueError('cognition_goal_proposal_progress_required')
+            if progress.status in {'completed', 'stale', 'cancelled', 'failed'}:
+                terminal = self.admissions.store.read_receipt(entry.actor_id, kind='cognition_goal_terminal', key=key)
+                if terminal is None:
+                    raise ValueError('cognition_goal_proposal_terminal_missing')
+                return {'terminal': terminal, 'progress': progress}
+            workflow = progress.frame.get('deep_workflow')
+            if isinstance(workflow, dict):
+                from app.character_agent.models.deep_cognition import DeepCognitionJob
+
+                job = DeepCognitionJob.model_validate_json(json.dumps(workflow['job']))
+                self._release_deep_attention(job, reason=status, now=now)
+            terminal = CharacterCognitionProgress(child_key=key, actor_id=entry.actor_id,
+                input_digest=entry.input_digest, revision=progress.revision + 1,
+                stage='goal_proposal', status=status, frame=progress.frame, plan=progress.plan,
+                completion=progress.completion, request_json=progress.request_json,
+                reason=reason, progress_digest='')
+            terminal = terminal.model_copy(update={
+                'progress_digest': _digest(terminal.model_dump(mode='json', exclude={'progress_digest'}))})
+            return self.admissions.store.commit_cognition_goal_proposal(
+                actor_id=entry.actor_id, key=key, expected_revision=self.admissions.store.event_count(entry.actor_id),
+                events=[], before={}, after={}, progress=terminal.model_dump(mode='json'),
+                expected_progress_revision=progress.revision)
 
     def begin_entry(self, key, *, activation, now):
         entry = self._entry(key, activation, now)
