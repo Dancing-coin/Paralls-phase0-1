@@ -111,6 +111,7 @@ def test_character_driver_reschedules_durable_ordinary_input_after_actor_turn_fi
 
 def test_character_driver_uses_shared_slots_and_owner_keeps_progressing(tmp_path):
     from app.character_agent.services.cognition_driver import CharacterCognitionDriver
+    from app.character_agent.gateway.model_provider import CharacterModelCallEvidence
     execution = RuntimeExecution()
     pool = DialogueProviderSlots()
     gate, entered = Event(), Event()
@@ -125,8 +126,25 @@ def test_character_driver_uses_shared_slots_and_owner_keeps_progressing(tmp_path
         threads.append(get_ident())
         entered.set()
         assert gate.wait(5)
-        return original(request)
+        output = original(request)
+        rt._l2._gateway._provider._evidence_local.value = CharacterModelCallEvidence(
+            task_kind="l2_reasoning",
+            provider_kind="qwen",
+            model_name="requested-model",
+            endpoint_host="provider.example",
+            transport_attempted=True,
+            transport_succeeded=True,
+            fallback_used=False,
+            actual_model_ref="served-model-v2",
+        )
+        return output
     rt._l2._gateway.complete_prepared_request = provider
+    model_refs = []
+    original_accept_l2 = coordinator.accept_l2
+    def capture_model_ref(*args, **kwargs):
+        model_refs.append(kwargs.get("model_ref"))
+        return original_accept_l2(*args, **kwargs)
+    coordinator.accept_l2 = capture_model_ref
     async def owner_call(fn):
         return await asyncio.wrap_future(execution.submit(fn))
     async def check():
@@ -150,6 +168,7 @@ def test_character_driver_uses_shared_slots_and_owner_keeps_progressing(tmp_path
                 break
             await asyncio.sleep(.01)
         assert completed and completed[0].status == 'completed'
+        assert model_refs == ["served-model-v2"]
         assert await owner_call(lambda: admissions.list_pending()) == ()
         assert await owner_call(rt.pending_actor_activations) == ()
         await driver.close()

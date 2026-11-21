@@ -4,6 +4,7 @@ import logging
 from threading import Event
 from time import monotonic, time
 
+from app.character_agent.gateway.model_gateway import CharacterPreparedCompletion
 from app.services.cognition_wait import finish_cognition_wait
 
 
@@ -13,6 +14,10 @@ _logger = logging.getLogger(__name__)
 
 def _run_provider(request, gateway, cancelled, emit):
     return gateway.complete_prepared_request(request)
+
+
+def _run_l2_provider(request, gateway, cancelled, emit):
+    return gateway.complete_prepared_request_with_evidence(request)
 
 
 class CharacterCognitionDriver:
@@ -245,7 +250,13 @@ class CharacterCognitionDriver:
                 return False
             self._handles[key] = handle
         try:
-            output = future.result()
+            completion = future.result()
+            model_ref = None
+            if isinstance(completion, CharacterPreparedCompletion):
+                output = completion.output
+                model_ref = completion.actual_model_ref
+            else:
+                output = completion
         except Exception as provider_error:
             if stage == 'goal_proposal':
                 try:
@@ -282,6 +293,8 @@ class CharacterCognitionDriver:
             try:
                 if stage == 'goal_proposal':
                     c.accept_goal_proposal_result(key, activation=handle, now=self.clock(), output=output)
+                elif stage == 'l2':
+                    c.accept_l2(key, activation=handle, now=self.clock(), output=output, model_ref=model_ref)
                 else:
                     getattr(c, 'accept_'+stage)(key, activation=handle, now=self.clock(), output=output)
                 self._provider_attempts.pop(key, None)
@@ -324,7 +337,8 @@ class CharacterCognitionDriver:
                         continue
                     stage, request, gateway = prepared
                     cancelled = Event()
-                    future = slot.submit(request, gateway, cancelled, None, runner=_run_provider)
+                    runner = _run_l2_provider if stage == 'l2' else _run_provider
+                    future = slot.submit(request, gateway, cancelled, None, runner=runner)
                     self._active[key] = stage, future, slot, cancelled
                 except BaseException:
                     slot.close()

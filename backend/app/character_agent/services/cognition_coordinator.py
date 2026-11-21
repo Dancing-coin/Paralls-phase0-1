@@ -715,8 +715,11 @@ class CharacterCognitionCoordinator:
                 completion=progress.completion, request_json=progress.request_json,
                 reason=reason, now=now)
 
-    def accept_l2(self, key, *, activation, now, output):
-        return self._accept_provider(key, activation=activation, now=now, output=output, stage='l2')
+    def accept_l2(self, key, *, activation, now, output, model_ref=None):
+        if model_ref is not None and (not isinstance(model_ref, str) or not model_ref.strip()):
+            raise ValueError('cognition_provider_model_ref_invalid')
+        return self._accept_provider(key, activation=activation, now=now, output=output,
+            stage='l2', model_ref=model_ref)
 
     def accept_l3(self, key, *, activation, now, output):
         return self._accept_provider(key, activation=activation, now=now, output=output, stage='l3')
@@ -743,10 +746,12 @@ class CharacterCognitionCoordinator:
             stage=stage, status='result_ready', frame=progress.frame,
             completion=dict(error=failure, fallback=fallback), now=now)
 
-    def _accept_provider(self, key, *, activation, now, output, stage):
+    def _accept_provider(self, key, *, activation, now, output, stage, model_ref=None):
         entry = self._entry(key, activation, now)
         progress = self.admissions.read_progress(key)
         completion = dict(output=output)
+        if stage == 'l2' and model_ref is not None:
+            completion['model_ref'] = model_ref.strip()
         if progress.stage == stage and progress.status == 'result_ready':
             if progress.completion != completion:
                 raise ValueError('cognition_progress_completion_conflict')

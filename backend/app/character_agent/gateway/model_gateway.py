@@ -1,5 +1,6 @@
 import json
 from collections.abc import Callable, Iterator, Mapping
+from dataclasses import dataclass
 
 from pydantic import BaseModel
 
@@ -15,6 +16,12 @@ from app.character_agent.models.deep_cognition import (
     DeepCognitionJob,
     DeepModelCallEvidence,
 )
+
+
+@dataclass(frozen=True)
+class CharacterPreparedCompletion:
+    output: dict[str, object]
+    actual_model_ref: str | None
 
 
 class CharacterModelGateway:
@@ -248,6 +255,17 @@ class CharacterModelGateway:
             usage_output_tokens=evidence.usage_output_tokens,
         )
         return {"turn": validated, "model_evidence": call_evidence.model_dump(mode="json")}
+
+    def complete_prepared_request_with_evidence(self, request_json: bytes) -> CharacterPreparedCompletion:
+        output = self.complete_prepared_request(request_json)
+        evidence = getattr(self._provider, "last_call_evidence", None)
+        model_ref = getattr(evidence, "actual_model_ref", None)
+        if (evidence is None or not evidence.transport_succeeded or evidence.fallback_used
+                or not isinstance(model_ref, str) or not model_ref.strip()):
+            model_ref = None
+        else:
+            model_ref = model_ref.strip()
+        return CharacterPreparedCompletion(output=output, actual_model_ref=model_ref)
 
     def run_task(
         self,

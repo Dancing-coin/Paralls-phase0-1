@@ -8,7 +8,7 @@ from app.character_agent.storage.session_store import CharacterAgentSessionStore
 from test_character_cognition_coordinator import setup
 
 
-def _ready_l2(tmp_path):
+def _ready_l2(tmp_path, *, model_ref=None):
     rt, admissions, coordinator, child, handle = setup(tmp_path)
     coordinator.begin_entry(child.child_key, activation=handle, now=110.0)
     coordinator.resume_entry(child.child_key, activation=handle, now=111.0)
@@ -29,7 +29,8 @@ def _ready_l2(tmp_path):
         "goal_hints": [{"goal": "protect_player", "source": "model", "strength": 0.9, "evidence_tags": ["armed_threat"]}],
         "reasoning_trace_summary": "knife observed near player",
     }
-    coordinator.accept_l2(child.child_key, activation=handle, now=113.0, output=output)
+    accept_args = {} if model_ref is None else {"model_ref": model_ref}
+    coordinator.accept_l2(child.child_key, activation=handle, now=113.0, output=output, **accept_args)
     return rt, admissions, coordinator, child, handle, output
 
 
@@ -101,10 +102,13 @@ def test_alternate_model_result_for_same_evidence_cannot_be_counted_twice(tmp_pa
 
 
 def test_same_source_evidence_under_new_delivery_is_not_committed_twice(tmp_path):
-    rt, admissions, coordinator, child, handle, output = _ready_l2(tmp_path)
+    rt, admissions, coordinator, child, handle, output = _ready_l2(
+        tmp_path, model_ref="provider-a/model-v1",
+    )
     try:
         coordinator.freeze_l2(child.child_key, activation=handle, now=114.0)
         first = coordinator.resume_l2(child.child_key, activation=handle, now=115.0)
+        assert first.frame["cognition_proposal"]["model_ref"] == "provider-a/model-v1"
         first_l2_events = [event for event in rt.get_session_timeline("char_a")
             if event["event_type"] in {"character_interpretation_event", "dynamic_state_event"}]
 
@@ -127,7 +131,8 @@ def test_same_source_evidence_under_new_delivery_is_not_committed_twice(tmp_path
         coordinator.resume_entry(duplicate.child_key, activation=handle, now=118.0)
         pending = coordinator.prepare_l2(duplicate.child_key, activation=handle, now=119.0)
         coordinator.accept_l2(duplicate.child_key, activation=handle, now=120.0,
-            output={**output, "interpreted_summary": "alternate model paraphrase"})
+            output={**output, "interpreted_summary": "alternate model paraphrase"},
+            model_ref="provider-b/model-v2")
         coordinator.freeze_l2(duplicate.child_key, activation=handle, now=121.0)
         before = rt.get_session_timeline("char_a")
         writes = admissions.store._connection.total_changes

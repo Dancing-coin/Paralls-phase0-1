@@ -87,6 +87,45 @@ def _run_local_task(
     )
 
 
+@pytest.mark.parametrize(
+    ("actual_model_ref", "transport_succeeded", "fallback_used", "expected_model_ref"),
+    [
+        ("served-model-v2", True, False, "served-model-v2"),
+        ("requested-model", False, False, None),
+        ("fallback-model", True, True, None),
+        (None, True, False, None),
+    ],
+)
+def test_prepared_completion_exposes_only_proven_actual_model_identity(
+    actual_model_ref, transport_succeeded, fallback_used, expected_model_ref,
+):
+    from app.character_agent.gateway.model_provider import CharacterModelCallEvidence
+
+    class EvidenceProvider(_RecordingProvider):
+        def __init__(self):
+            super().__init__(_complete_l2_output())
+            self.last_call_evidence = CharacterModelCallEvidence(
+                task_kind="l2_reasoning",
+                provider_kind="qwen",
+                model_name="requested-model",
+                endpoint_host="provider.example",
+                transport_attempted=True,
+                transport_succeeded=transport_succeeded,
+                fallback_used=fallback_used,
+                actual_model_ref=actual_model_ref,
+            )
+
+    gateway = CharacterModelGateway(provider=EvidenceProvider())
+    request = gateway.prepare_run_request(
+        task_kind="l2_reasoning", context={"actor_id": "char_a"}, route_override="online_default",
+    )
+
+    completion = gateway.complete_prepared_request_with_evidence(gateway.freeze_prepared_request(request))
+
+    assert completion.output["interpreted_summary"] == "lamp changed"
+    assert completion.actual_model_ref == expected_model_ref
+
+
 def test_l3_request_declares_goal_portfolio_schema_accepted_by_validator():
     import json
 
