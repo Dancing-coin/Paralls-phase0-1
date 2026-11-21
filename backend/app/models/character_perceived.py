@@ -1,4 +1,6 @@
-from pydantic import BaseModel, Field, model_validator
+from typing import Literal
+
+from pydantic import BaseModel, Field, SerializerFunctionWrapHandler, model_serializer, model_validator
 
 from app.character_agent.models.memory_consistency import MemoryFactClaim
 from app.character_agent.models.local_coordination import LocalCoordinationSignal
@@ -26,6 +28,8 @@ class CharacterPerceivedEvent(BaseModel):
     zone_id: str
     perceived_summary: str
     source_candidate_event_id: str
+    tactile_intensity_band: Literal["light", "unknown"] | None = None
+    tactile_expires_at: int | None = Field(default=None, ge=0)
     source_actor_id: str = ""
     target_actor_id: str = ""
     target_object_id: str = ""
@@ -45,3 +49,15 @@ class CharacterPerceivedEvent(BaseModel):
             if self.fact_claim.subject_ref not in {self.target_ref, self.target_object_id, self.target_actor_id, self.target_environment_id}:
                 raise ValueError("fact claim must match the perceived target")
         return self
+
+    @model_serializer(mode="wrap")
+    def serialize_optional_tactile_projection(
+        self,
+        handler: SerializerFunctionWrapHandler,
+    ) -> dict[str, object]:
+        payload = handler(self)
+        if self.tactile_intensity_band is None:
+            payload.pop("tactile_intensity_band", None)
+        if self.tactile_expires_at is None:
+            payload.pop("tactile_expires_at", None)
+        return payload

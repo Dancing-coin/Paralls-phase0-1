@@ -1,3 +1,5 @@
+import pytest
+
 from app.models.candidate_percept import CandidatePerceptEvent
 from app.models.raw_fact import RawFactEvent
 from app.services.candidate_percept_service import compile_candidate_percepts
@@ -186,6 +188,9 @@ def test_compile_tactile_fact_to_candidate_percept() -> None:
         zone_id="zone_focus",
         source={"layer": "L1", "system": "godot.raw_fact_emitter", "actor_id": "char_c"},
         targets={"actor_id": "char_a"},
+        world={"state_after": "light"},
+        clock_domain="godot_ticks",
+        ttl_ms=1500,
         observability={"auditory": False, "visual": False},
     )
 
@@ -194,3 +199,45 @@ def test_compile_tactile_fact_to_candidate_percept() -> None:
     assert len(compiled) == 1
     assert compiled[0].percept_channel == "tactile"
     assert compiled[0].target_actor_id == "char_a"
+    assert compiled[0].source_actor_id == "char_c"
+    assert compiled[0].tactile_intensity_band == "light"
+    assert compiled[0].tactile_expires_at == 1805
+    assert compiled[0].clock_domain == "godot_ticks"
+
+
+def test_tactile_fact_keeps_unrecognized_intensity_unknown_without_inventing_expiry() -> None:
+    event = RawFactEvent(
+        fact_family="tactile_fact",
+        fact_type="contact_started",
+        relation_type="surface_contact",
+        producer_ts=306,
+        room_id="room_demo",
+        scene_id="scene_demo",
+        zone_id="zone_focus",
+        source={"layer": "L1", "system": "godot.raw_fact_emitter", "actor_id": "char_c"},
+        targets={"object_id": "obj_letter"},
+        world={"state_after": "strong"},
+    )
+
+    candidate, = compile_candidate_percepts(event)
+
+    assert candidate.tactile_intensity_band == "unknown"
+    assert candidate.tactile_expires_at is None
+
+
+def test_tactile_fact_rejects_negative_ttl() -> None:
+    event = RawFactEvent(
+        fact_family="tactile_fact",
+        fact_type="contact_started",
+        relation_type="surface_contact",
+        producer_ts=1000,
+        room_id="room_demo",
+        scene_id="scene_demo",
+        zone_id="zone_focus",
+        source={"layer": "L1", "system": "godot.raw_fact_emitter", "actor_id": "char_c"},
+        targets={"object_id": "obj_letter"},
+        ttl_ms=-1,
+    )
+
+    with pytest.raises(ValueError, match="tactile_ttl_invalid"):
+        compile_candidate_percepts(event)

@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field
 from app.character_agent.models.local_coordination import LocalCoordinationSignal
 
@@ -10,6 +12,8 @@ class CandidatePerceptEvent(BaseModel):
     source_fact_family: str
     source_fact_type: str
     producer_ts: int
+    tactile_intensity_band: Literal["light", "unknown"] | None = None
+    tactile_expires_at: int | None = Field(default=None, ge=0)
     capture_root_id: str = ""
     capture_id: str = ""
     clock_domain: str = ""

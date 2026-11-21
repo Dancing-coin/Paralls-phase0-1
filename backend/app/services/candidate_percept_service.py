@@ -114,6 +114,14 @@ def compile_candidate_percepts(event: RawFactEvent) -> list[CandidatePerceptEven
         ]
 
     if event.fact_family in {"olfactory_fact", "thermal_fact", "tactile_fact"}:
+        tactile_intensity_band = None
+        tactile_expires_at = None
+        if event.fact_family == "tactile_fact":
+            if event.ttl_ms is not None and event.ttl_ms < 0:
+                raise ValueError("tactile_ttl_invalid")
+            tactile_intensity_band = "light" if event.world.state_after == "light" else "unknown"
+            if event.ttl_ms is not None:
+                tactile_expires_at = event.producer_ts + event.ttl_ms
         percept_channel = {
             "olfactory_fact": "olfactory",
             "thermal_fact": "thermal",
@@ -125,6 +133,8 @@ def compile_candidate_percepts(event: RawFactEvent) -> list[CandidatePerceptEven
                 source_fact_family=event.fact_family,
                 source_fact_type=event.fact_type,
                 producer_ts=event.producer_ts,
+                tactile_intensity_band=tactile_intensity_band,
+                tactile_expires_at=tactile_expires_at,
                 capture_root_id=event.capture_root_id,
                 capture_id=event.capture_id,
                 clock_domain=event.clock_domain,

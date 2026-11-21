@@ -8,7 +8,11 @@ def filter_candidate_for_actor(
     actor_id: str,
     context: dict[str, object] | None = None,
 ) -> CharacterPerceivedEvent | None:
-    if candidate.percept_channel == "visual":
+    if candidate.percept_channel == "tactile":
+        tactile_actor_id = candidate.target_actor_id or candidate.source_actor_id
+        if tactile_actor_id != actor_id:
+            return None
+    elif candidate.percept_channel == "visual":
         if candidate.source_actor_id and candidate.source_actor_id != actor_id:
             return None
     elif candidate.target_actor_id != "" and candidate.target_actor_id != actor_id:
@@ -38,6 +42,8 @@ def filter_candidate_for_actor(
         actor_id=actor_id,
         percept_channel=candidate.percept_channel,
         producer_ts=candidate.producer_ts,
+        tactile_intensity_band=candidate.tactile_intensity_band,
+        tactile_expires_at=candidate.tactile_expires_at,
         capture_root_id=candidate.capture_root_id,
         capture_id=candidate.capture_id,
         clock_domain=candidate.clock_domain,

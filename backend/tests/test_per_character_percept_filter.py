@@ -288,3 +288,80 @@ def test_filter_accepts_olfactory_candidate_and_preserves_environment_target() -
     assert perceived.percept_channel == "olfactory"
     assert perceived.target_environment_id == "env_lamp"
     assert perceived.perceived_summary == "olfactory_fact/odor_state_changed"
+
+
+def test_filter_preserves_tactile_intensity_and_expiry_on_the_recipient_percept() -> None:
+    candidate = CandidatePerceptEvent(
+        percept_channel="tactile",
+        source_fact_family="tactile_fact",
+        source_fact_type="contact_started",
+        producer_ts=702,
+        clock_domain="godot_ticks",
+        room_id="room_demo",
+        scene_id="scene_demo",
+        zone_id="zone_focus",
+        source_actor_id="char_c",
+        target_actor_id="char_a",
+        tactile_intensity_band="light",
+        tactile_expires_at=1202,
+    )
+
+    perceived = filter_candidate_for_actor(candidate, actor_id="char_a")
+
+    assert perceived is not None
+    assert perceived.actor_id == "char_a"
+    assert perceived.tactile_intensity_band == "light"
+    assert perceived.tactile_expires_at == 1202
+    assert perceived.clock_domain == "godot_ticks"
+
+
+def test_tactile_without_actor_target_is_private_to_its_source_actor() -> None:
+    candidate = CandidatePerceptEvent(
+        percept_channel="tactile",
+        source_fact_family="tactile_fact",
+        source_fact_type="contact_started",
+        producer_ts=705,
+        room_id="room_demo",
+        scene_id="scene_demo",
+        zone_id="zone_focus",
+        source_actor_id="char_c",
+        target_object_id="obj_letter",
+    )
+
+    assert filter_candidate_for_actor(candidate, actor_id="char_c") is not None
+    assert filter_candidate_for_actor(candidate, actor_id="char_a") is None
+
+
+def test_character_perceived_event_serialization_keeps_legacy_shape_and_roundtrips_tactile_fields() -> None:
+    legacy = CharacterPerceivedEvent(
+        actor_id="char_a",
+        percept_channel="visual",
+        producer_ts=703,
+        room_id="room_demo",
+        scene_id="scene_demo",
+        zone_id="zone_focus",
+        perceived_summary="char_c is looking at char_a",
+        source_candidate_event_id="cand:703",
+    )
+    tactile = CharacterPerceivedEvent(
+        actor_id="char_a",
+        percept_channel="tactile",
+        producer_ts=704,
+        room_id="room_demo",
+        scene_id="scene_demo",
+        zone_id="zone_focus",
+        perceived_summary="contact received",
+        source_candidate_event_id="cand:704",
+        tactile_intensity_band="light",
+        tactile_expires_at=1204,
+    )
+
+    legacy_payload = legacy.model_dump(mode="json")
+    tactile_payload = tactile.model_dump(mode="json")
+    restored = CharacterPerceivedEvent.model_validate(tactile_payload)
+
+    assert "tactile_intensity_band" not in legacy_payload
+    assert "tactile_expires_at" not in legacy_payload
+    assert restored.tactile_intensity_band == "light"
+    assert restored.tactile_expires_at == 1204
+    assert restored.model_dump(mode="json") == tactile_payload

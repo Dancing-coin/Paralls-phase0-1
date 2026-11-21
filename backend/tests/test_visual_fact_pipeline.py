@@ -507,6 +507,8 @@ def test_raw_tactile_fact_for_char_a_updates_character_perceived_input_path() ->
                 "fact_type": "contact_started",
                 "relation_type": "contact_started",
                 "producer_ts": 604,
+                "clock_domain": "godot_ticks",
+                "monotonic_tick": 604,
                 "room_id": "room_demo",
                 "scene_id": "scene_demo",
                 "zone_id": "zone_focus",
@@ -522,11 +524,12 @@ def test_raw_tactile_fact_for_char_a_updates_character_perceived_input_path() ->
                     "object_id": "",
                     "environment_id": "",
                 },
-                "world": {},
+                "world": {"state_after": "light"},
                 "observability": {"visual": False, "auditory": False, "occluded": False},
                 "acoustics": {},
                 "effect_kind": "pulse",
                 "subject_key": "",
+                "ttl_ms": 1500,
                 "causation_id": "tact:604",
                 "correlation_id": "tact:604",
             },
@@ -537,6 +540,36 @@ def test_raw_tactile_fact_for_char_a_updates_character_perceived_input_path() ->
 
     assert perceived is not None
     assert perceived.percept_channel == "tactile"
+    assert perceived.tactile_intensity_band == "light"
+    assert perceived.tactile_expires_at == 2104
+
+    private_percept = main.character_agent_runtime._external_percept_snapshots["char_a"][-1]
+    assert private_percept.actor_id == "char_a"
+    assert private_percept.intensity_band == "light"
+    assert private_percept.knowability == "known"
+    assert private_percept.clock_domain == "godot_ticks"
+    assert private_percept.expires_at == 2104
+    assert private_percept.freshness == "current"
+
+    from app.character_agent.models.private_percept_projection import project_tactile_percept_for_player
+
+    projection = project_tactile_percept_for_player(
+        private_percept, viewer_actor_id="char_a", now=2103, clock_domain="godot_ticks",
+    )
+    assert projection is not None
+    assert projection.model_dump(mode="json") == {
+        "intensity_band": "light",
+        "knowability": "known",
+    }
+    assert project_tactile_percept_for_player(
+        private_percept, viewer_actor_id="char_a", now=2104, clock_domain="godot_ticks",
+    ) is None
+
+    admission = main.character_agent_runtime._session_store.read_receipt(
+        "char_a", kind="cognition_turn_admission", key=perceived.source_candidate_event_id,
+    )
+    assert admission["payload"]["tactile_intensity_band"] == "light"
+    assert admission["payload"]["tactile_expires_at"] == 2104
 
 
 def test_interact_world_result_updates_self_body_perceived_input_path() -> None:

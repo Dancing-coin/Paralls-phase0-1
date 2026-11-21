@@ -91,6 +91,7 @@ from app.character_agent.models.turn_context import CharacterTurnContext
 from app.character_agent.models.embodied_episode import CandidateActionObservation, EmbodiedEpisodeRecord
 from app.character_agent.models.self_state_snapshot import SelfStateSnapshot
 from app.character_agent.models.external_percept_snapshot import ExternalPerceptSnapshot
+from app.character_agent.models.private_percept_projection import TactilePerceptForPlayerProjection
 from app.character_agent.mind.self_state_normalizer import SelfStateNormalizer
 from app.models.behavior_turn import CharacterTurnStageEvent
 from app.character_agent.services.character_turn_coordinator import CharacterTurnCoordinator
@@ -3821,18 +3822,42 @@ class CharacterAgentRuntime:
         subject_ref = event.subject_ref or event.target_ref or event.target_actor_id or event.target_object_id or event.target_environment_id
         if subject_ref:
             percepts = self._external_percept_snapshots.setdefault(event.actor_id, [])
-            percepts.append(ExternalPerceptSnapshot(
-                actor_id=event.actor_id,
-                subject_ref=subject_ref,
-                source=event.source_candidate_event_id,
-                captured_at=event.producer_ts,
-                producer_ts=event.producer_ts,
-                revision=event.source_candidate_event_id,
-                freshness="unknown",
-                visibility="actor_private",
-                uncertainty="unknown",
-                summary=event.perceived_summary,
-            ))
+            if (event.percept_channel == "tactile"
+                    and event.tactile_intensity_band is not None
+                    and event.tactile_expires_at is not None
+                    and event.tactile_expires_at > event.producer_ts
+                    and event.clock_domain):
+                known = event.tactile_intensity_band != "unknown"
+                percept = TactilePerceptForPlayerProjection(
+                    actor_id=event.actor_id,
+                    subject_ref=subject_ref,
+                    source=event.source_candidate_event_id,
+                    captured_at=event.producer_ts,
+                    producer_ts=event.producer_ts,
+                    revision=event.source_candidate_event_id,
+                    freshness="current",
+                    visibility="actor_private",
+                    uncertainty="known" if known else "unknown",
+                    summary=event.perceived_summary,
+                    intensity_band=event.tactile_intensity_band,
+                    knowability="known" if known else "unknown",
+                    clock_domain=event.clock_domain,
+                    expires_at=event.tactile_expires_at,
+                )
+            else:
+                percept = ExternalPerceptSnapshot(
+                    actor_id=event.actor_id,
+                    subject_ref=subject_ref,
+                    source=event.source_candidate_event_id,
+                    captured_at=event.producer_ts,
+                    producer_ts=event.producer_ts,
+                    revision=event.source_candidate_event_id,
+                    freshness="unknown",
+                    visibility="actor_private",
+                    uncertainty="unknown",
+                    summary=event.perceived_summary,
+                )
+            percepts.append(percept)
             self._external_percept_snapshots[event.actor_id] = percepts[-8:]
         inbox = self._mind_event_inbox.setdefault(event.actor_id, [])
         inbox.append({
