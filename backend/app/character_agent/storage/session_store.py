@@ -253,6 +253,78 @@ class CharacterAgentSessionStore:
             self._append_entry(entry)
             return entry
 
+    def commit_speech_playback_receipt(
+        self,
+        *,
+        actor_id: str,
+        response_event_id: str,
+        receipt: dict[str, object],
+    ) -> dict[str, object]:
+        """Append one ordered playback receipt with its idempotency record."""
+        if (type(actor_id) is not str or not actor_id
+                or type(response_event_id) is not str or not response_event_id
+                or not isinstance(receipt, dict)):
+            raise ValueError("speech_playback_receipt_invalid")
+        receipt = json.loads(self._json(receipt))
+        speech_ref = receipt.get("speech_ref")
+        receiver_actor_id = receipt.get("receiver_actor_id")
+        stage = receipt.get("stage")
+        if not all(isinstance(value, str) and value for value in
+                   (speech_ref, receiver_actor_id, stage)):
+            raise ValueError("speech_playback_receipt_invalid")
+        key = f"{speech_ref}:{receiver_actor_id}:{stage}"
+        terminal_stages = ("playback_completed", "playback_interrupted")
+
+        with self.transaction():
+            response_event = self.read_event(actor_id, event_id=response_event_id)
+            if response_event is None or response_event["event_type"] != "character_agent_dialogue_response":
+                raise ValueError("speech_playback_response_unavailable")
+
+            previous = self.read_receipt(actor_id, kind="speech_playback", key=key)
+            if previous is not None:
+                if previous != receipt:
+                    raise ValueError("speech_playback_receipt_conflict")
+                event = self.read_committed_event_for_receipt(
+                    actor_id, kind="speech_playback", key=key,
+                )
+                if (event is None or event["event_type"] != "character_agent_speech_playback_receipt"
+                        or event["payload"] != receipt):
+                    raise ValueError("speech_playback_receipt_event_invalid")
+                return event
+
+            started_key = f"{speech_ref}:{receiver_actor_id}:playback_started"
+            completed_key = f"{speech_ref}:{receiver_actor_id}:playback_completed"
+            interrupted_key = f"{speech_ref}:{receiver_actor_id}:playback_interrupted"
+            started = self.read_receipt(actor_id, kind="speech_playback", key=started_key)
+            completed = self.read_receipt(actor_id, kind="speech_playback", key=completed_key)
+            interrupted = self.read_receipt(actor_id, kind="speech_playback", key=interrupted_key)
+            if stage == "playback_started":
+                if completed is not None or interrupted is not None:
+                    raise ValueError("speech_playback_transition_invalid")
+            elif stage in terminal_stages:
+                other_terminal = interrupted if stage == "playback_completed" else completed
+                if started is None or other_terminal is not None:
+                    raise ValueError("speech_playback_transition_invalid")
+            else:
+                raise ValueError("speech_playback_receipt_invalid")
+
+            event = self._make_event(
+                actor_id,
+                "character_agent_speech_playback_receipt",
+                int(receipt["producer_ts"]),
+                receipt,
+                self.event_count(actor_id) + 1,
+            )
+            self._append_entry(event)
+            self.save_receipt(
+                actor_id,
+                kind="speech_playback",
+                key=key,
+                receipt=receipt,
+                event_id=str(event["event_id"]),
+            )
+            return event
+
     def _append_entry(self, entry: dict) -> None:
         """调用方持有原 session transaction；阶段提交与普通 append 共用事实写入。"""
         actor_id = entry['actor_id']

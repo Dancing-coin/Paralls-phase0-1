@@ -87,6 +87,7 @@ from app.character_agent.execution.l4_adapter import CharacterAgentL4Adapter
 from app.character_agent.execution.l4_executor import CharacterAgentL4Executor
 from app.character_agent.models.character_execution import CharacterExecutionContract
 from app.character_agent.models.speech_lease import SpeechLease
+from app.character_agent.models.speech_lifecycle import SpeechPlaybackReceipt
 from app.character_agent.models.turn_context import CharacterTurnContext
 from app.character_agent.models.embodied_episode import CandidateActionObservation, EmbodiedEpisodeRecord
 from app.character_agent.models.self_state_snapshot import SelfStateSnapshot
@@ -5441,6 +5442,51 @@ class CharacterAgentRuntime:
             producer_ts=producer_ts,
             snapshot=self._get_snapshot_for_observatory(actor_id, producer_ts),
         )
+
+    def record_speech_playback_receipt(
+        self,
+        receipt: SpeechPlaybackReceipt | dict[str, object],
+    ) -> dict[str, object]:
+        receipt = (
+            receipt if isinstance(receipt, SpeechPlaybackReceipt)
+            else SpeechPlaybackReceipt.model_validate(receipt)
+        )
+        response_events = self._session_store.read_events_page(
+            receipt.speaker_actor_id,
+            event_types=("character_agent_dialogue_response",),
+            limit=max(self._session_store.event_count(receipt.speaker_actor_id), 1),
+        )
+        response_event = next((
+            event for event in response_events
+            if event["payload"].get("idempotency_key") == receipt.speech_ref
+            or event["payload"].get("request_id") == receipt.speech_ref
+            or (isinstance(event["payload"].get("expression_delivery_plan"), dict)
+                and event["payload"]["expression_delivery_plan"].get("action_ref") == receipt.speech_ref)
+        ), None)
+        if response_event is None:
+            raise ValueError("speech_playback_response_unavailable")
+
+        response = response_event["payload"]
+        if (response.get("actor_id") != receipt.speaker_actor_id
+                or not isinstance(response.get("audio"), dict)):
+            raise ValueError("speech_playback_response_unavailable")
+        delivery_plan = response.get("expression_delivery_plan")
+        receivers = delivery_plan.get("receivers") if isinstance(delivery_plan, dict) else None
+        admitted_receivers = {
+            str(item.get("actor_id", ""))
+            for item in receivers if isinstance(item, dict)
+        } if isinstance(receivers, list) else set()
+        if receipt.receiver_actor_id not in admitted_receivers:
+            raise ValueError("speech_playback_receiver_not_admitted")
+
+        self._finish_session_projections(receipt.speaker_actor_id)
+        event = self._session_store.commit_speech_playback_receipt(
+            actor_id=receipt.speaker_actor_id,
+            response_event_id=str(response_event["event_id"]),
+            receipt=receipt.model_dump(mode="json"),
+        )
+        self._project_session_event(event)
+        return event
 
     def _record_reasoning_request(
         self,
