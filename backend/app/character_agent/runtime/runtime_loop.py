@@ -4350,14 +4350,13 @@ class CharacterAgentRuntime:
                     else None
                 ),
             )
-            event = store.append_event(
+            self._append_session_event(
                 actor_id=decision.actor_id,
                 event_type="character_agent_suggestion_lifecycle",
                 producer_ts=now_server_epoch_s,
                 expected_revision=store.event_count(decision.actor_id),
                 payload={"receipt": receipt.model_dump(mode="json", exclude_none=True)},
             )
-        self._project_session_event(event)
         return receipt
 
     @staticmethod

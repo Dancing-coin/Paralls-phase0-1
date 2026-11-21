@@ -48,17 +48,17 @@ def test_l4_execution_plan_includes_composite_action_proposal_without_changing_e
     plan = CharacterAgentL4Executor().build_execution_plan(
         snapshot=_snapshot(),
         interpretation=_interpretation(),
-        decision=_decision(),
+        decision=_decision().model_copy(update={"selected_intent": "approach"}),
     )
 
     proposal = plan["composite_action_proposal"]
 
     assert proposal["actor_id"] == "char_a"
-    assert proposal["source_intent"] == "share_info"
-    assert proposal["action_id"] == "share_info"
+    assert proposal["source_intent"] == "approach"
+    assert proposal["action_id"] == "approach"
     assert proposal["target_refs"] == {"actor": "char_b"}
     assert "action_request_bundle" in plan
-    assert plan["action_request_bundle"]["requested_actions"][0]["request_type"] == "share_info"
+    assert plan["action_request_bundle"]["requested_actions"][0]["request_type"] == "approach"
 
 
 def test_l4_maps_only_bounded_intents_to_existing_skill_actions() -> None:

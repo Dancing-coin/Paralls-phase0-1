@@ -330,7 +330,7 @@ def test_handle_envelope_raw_visual_fact_matches_legacy_visual_fact_runtime_mess
     assert raw_messages[0]["payload"]["route"] == "authority_visual_fact"
     # Each new runtime has random event IDs, so its digests cannot be compared across runtimes.
     def normalize_runtime_digests(value: object) -> dict[str, int]:
-        counts = {"candidate_digest": 0, "frame_digest": 0}
+        counts = {"candidate_digest": 0, "frame_digest": 0, "suggestion_ref": 0, "turn_id": 0}
         if isinstance(value, dict):
             for key, item in value.items():
                 if key == "candidate_digest":
@@ -342,6 +342,16 @@ def test_handle_envelope_raw_visual_fact_matches_legacy_visual_fact_runtime_mess
                     assert isinstance(item, str)
                     assert re.fullmatch(r"[0-9a-f]{64}", item)
                     value[key] = "<runtime-digest>"
+                    counts[key] += 1
+                elif key == "suggestion_ref":
+                    assert isinstance(item, str)
+                    assert re.fullmatch(r"suggestion:[0-9a-f]{64}", item)
+                    value[key] = "<runtime-suggestion-ref>"
+                    counts[key] += 1
+                elif key == "turn_id":
+                    assert isinstance(item, str)
+                    assert item.startswith("turn:")
+                    value[key] = "<runtime-turn-id>"
                     counts[key] += 1
                 else:
                     nested_counts = normalize_runtime_digests(item)
@@ -358,6 +368,8 @@ def test_handle_envelope_raw_visual_fact_matches_legacy_visual_fact_runtime_mess
         counts = normalize_runtime_digests(messages)
         assert counts["candidate_digest"] >= 2
         assert counts["frame_digest"] >= 2
+        assert counts["suggestion_ref"] >= 1
+        assert counts["turn_id"] >= 1
     assert legacy_messages[1:] == raw_messages[1:]
 
 
