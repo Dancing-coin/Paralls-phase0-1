@@ -152,10 +152,11 @@ def test_agent_speak_private_content_transfers_without_stub_regeneration(monkeyp
         request_type="speak_private",
         content="Keep this between us.",
     ))
-    response = next(message for message in messages if message["message_type"] == "dialogue_response")
 
-    assert response["payload"]["content"] == "Keep this between us."
-    assert response["payload"]["tone"] == "neutral"
+    assert messages[0]["message_type"] == "ack"
+    assert messages[0]["payload"]["accepted"] is False
+    assert messages[0]["payload"]["error_code"] == "speech_lease_required"
+    assert not any(message["message_type"] == "dialogue_response" for message in messages)
 
 
 def test_agent_speak_private_does_not_invent_recipient_hearing(monkeypatch) -> None:

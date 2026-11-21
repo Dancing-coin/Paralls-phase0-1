@@ -9,6 +9,7 @@ from app.character_agent.models.memory_record_bundle import CharacterMemoryRecor
 from app.character_agent.models.working_memory_state import CharacterWorkingMemoryState
 from app.character_agent.planning.l3_planner import CharacterAgentL3Service
 from app.character_agent.reasoning.l2_reasoner import CharacterAgentL2Service
+from app.character_agent.storage.session_store import CharacterAgentSessionStore
 from app.models.character_perceived import CharacterPerceivedEvent
 from app.models.character_agent_runtime import (
     CharacterIntentDecision,
@@ -151,6 +152,80 @@ def test_l4_execution_boundary_rejects_result_after_commitment_revision_changes(
 
     assert plan["execution_status"] == "stale_commitment_revision"
     assert runtime.get_session_timeline("char_b") == []
+
+
+def test_missing_speech_lease_does_not_reject_independent_action(tmp_path, monkeypatch):
+    runtime = CharacterAgentRuntime(session_store=CharacterAgentSessionStore(tmp_path))
+    local_gateway = _LocalGateway()
+    runtime._l2 = CharacterAgentL2Service(gateway=local_gateway, profile_registry=runtime._profile_registry)
+    runtime._l3 = CharacterAgentL3Service(gateway=local_gateway)
+    turn = runtime._turn_coordinator.begin_or_replay(
+        actor_id="char_b", source_event_ref="event:action-and-speech", producer_ts=100,
+        causation_id="cause:action-and-speech", correlation_id="corr:action-and-speech",
+        input_revision_vector={"l1": 100}, memory_revision_vector={"memory": 0},
+        policy_revision="policy:character-runtime:v1", snapshot_revision=100,
+        branch_id="branch:main",
+    )
+    for stage in ("context", "interpretation", "goal", "intent"):
+        turn = runtime._turn_coordinator.append_stage(
+            context=turn, stage=stage, producer_ts=100, payload={"stage": stage},
+        )
+
+    snapshot = CharacterPrivateWorldSnapshot(
+        actor_id="char_b", room_id="room_demo", scene_id="scene_demo", zone_id="zone_focus",
+        producer_ts=100, updated_at=100,
+    )
+    interpretation = CharacterInterpretation(
+        actor_id="char_b", interpreted_summary="move and tell", interpretation_type="social_signal",
+        salience_score=0.8, ambiguity_level="low", risk_level="low", opportunity_level="medium",
+        attention_target="char_c",
+    )
+    decision = CharacterIntentDecision(
+        actor_id="char_b", selected_intent="approach", target_refs=["char_c"],
+        persona_passed=True, logic_passed=True, gain_loss_passed=True, rationale="approach while speaking",
+    )
+    build_plan = runtime._build_execution_plan
+
+    def build_plan_with_independent_speech(*args, **kwargs):
+        plan = build_plan(*args, **kwargs)
+        plan["speech_channel"].update({
+            "utterance_request": "I am moving to the door.",
+            "utterance_template_id": "speech:test",
+        })
+        plan["presentation_plan"]["speech_state"].update({
+            "active_command_type": "speak_public",
+            "utterance_request": "I am moving to the door.",
+            "utterance_template_id": "speech:test",
+        })
+        plan["action_request_bundle"]["requested_actions"].append({
+            "request_type": "speak_public",
+            "actor_id": "char_b",
+            "target_actor_id": "",
+            "content": "I am moving to the door.",
+        })
+        return plan
+
+    monkeypatch.setattr(runtime, "_build_execution_plan", build_plan_with_independent_speech)
+    plan = runtime._record_execution_plan(
+        "char_b", 100, snapshot, interpretation, decision, turn_context=turn,
+    )
+
+    assert plan["execution_contract"]["semantic_intent_id"] == "approach"
+    assert plan["action_request_bundle"]["requested_actions"] == [{
+        "request_type": "approach", "actor_id": "char_b", "target_actor_id": "char_c",
+    }]
+    assert plan["speech_channel"]["utterance_request"] == ""
+    assert plan["speech_channel"]["rejection_reason_code"] == "speech_lease_required"
+    assert plan["execution_contract"]["speech_lease"] is None
+    assert plan["execution_contract"]["allowed_realization_hints"]["presentation"][
+        "speech_state"
+    ]["utterance_request"] == ""
+    execution_receipts = [
+        event for event in runtime._session_store.list_events("char_b")
+        if event["event_type"] == "character_agent_execution_request"
+    ]
+    assert len(execution_receipts) == 1
+    assert execution_receipts[0]["payload"]["semantic_intent_id"] == "approach"
 
 
 def test_l3_host_evidence_admission_reaches_l4_execution_boundary():
@@ -1046,7 +1121,9 @@ def test_character_agent_runtime_feeds_previous_goal_portfolio_back_into_next_mo
     )
 
     runtime.ingest_character_perceived_event(first_event)
-    runtime.ingest_character_perceived_event(second_event)
+    commands = runtime.ingest_character_perceived_event(second_event)
+
+    assert not any(command.command_type == "speak" for command in commands)
 
     goal_state = runtime.get_goal_state("char_a")
 

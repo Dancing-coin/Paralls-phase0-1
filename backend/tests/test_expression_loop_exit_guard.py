@@ -151,7 +151,7 @@ def test_legacy_rejection_has_no_success_ack_or_dialogue_response(monkeypatch):
     }))
     assert len(messages) == 1 and messages[0]["message_type"] == "ack"
     assert messages[0]["payload"]["accepted"] is False
-    assert messages[0]["payload"]["error_code"] == "forbidden_marker:owner_route"
+    assert messages[0]["payload"]["error_code"] == "speech_lease_required"
     assert not tts.calls
 
 

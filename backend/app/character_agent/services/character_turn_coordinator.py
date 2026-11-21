@@ -8,7 +8,7 @@ from typing import Any, Callable
 from app.character_agent.models.turn_context import CharacterTurnContext
 from app.character_agent.models.mind_frame import CharacterMindFrame
 from app.character_agent.storage.session_store import CharacterAgentSessionStore
-from app.models.behavior_turn import BehaviorTurnStage, CharacterTurnStageEvent
+from app.models.behavior_turn import BehaviorTurnOutcome, BehaviorTurnStage, CharacterTurnStageEvent
 
 
 class CharacterTurnCoordinator:
@@ -72,6 +72,7 @@ class CharacterTurnCoordinator:
         stage: BehaviorTurnStage,
         payload: Mapping[str, object],
         producer_ts: int,
+        outcome: BehaviorTurnOutcome = "recorded",
     ) -> CharacterTurnContext:
         canonical_payload = self._canonical_payload(payload)
         digest = self._payload_digest(canonical_payload)
@@ -82,6 +83,7 @@ class CharacterTurnCoordinator:
             stage_ref=stage_ref,
             idempotency_key=idempotency_key,
             producer_ts=producer_ts,
+            outcome=outcome,
             payload=canonical_payload,
         )
         existing = context.stage_events.get(stage)
@@ -103,6 +105,56 @@ class CharacterTurnCoordinator:
         if self._project_event is not None:
             self._project_event(stored)
         return advanced
+
+    def reject_execution(
+        self,
+        *,
+        context: CharacterTurnContext,
+        producer_ts: int,
+        reason: str,
+    ) -> CharacterTurnContext:
+        if not reason.strip():
+            raise ValueError("character_turn_rejection_reason_required")
+        with self._session_store.transaction():
+            current = self._load_context(context.actor_id, context.turn_id) or context
+            if current.lifecycle == "rejected":
+                transition = current.lifecycle_transitions[-1]
+                if transition.payload.get("reason") != reason:
+                    raise ValueError("character_turn_rejection_replay_conflict")
+                return current
+            if current.lifecycle != "running":
+                raise ValueError("character_turn_execution_rejection_invalid_lifecycle")
+
+            rejected_stage = self.append_stage(
+                context=current,
+                stage="execution",
+                producer_ts=producer_ts,
+                outcome="rejected",
+                payload={"rejection_reason": reason},
+            )
+            rejected = rejected_stage.transition(
+                "rejected",
+                transition_ref=f"execution-rejected:{context.turn_id}",
+                idempotency_key=f"execution-rejected:{context.turn_id}:{reason}",
+                producer_ts=producer_ts,
+                payload={"reason": reason},
+            )
+            stored = self._session_store.append_event(
+                actor_id=context.actor_id,
+                event_type="character_turn_lifecycle_transition",
+                producer_ts=producer_ts,
+                expected_revision=self._session_store.event_count(context.actor_id),
+                payload={
+                    "turn_id": context.turn_id,
+                    "transition": self._json_data(
+                        rejected.lifecycle_transitions[-1].model_dump(warnings=False)
+                    ),
+                    "reason": reason,
+                },
+            )
+            if self._project_event is not None:
+                self._project_event(stored)
+        return rejected
 
     def mark_awaiting_settlement(
         self,
@@ -138,6 +190,7 @@ class CharacterTurnCoordinator:
     ) -> CharacterTurnContext | None:
         context: CharacterTurnContext | None = None
         stage_entries: list[dict[str, object]] = []
+        transition_entries: list[dict[str, object]] = []
         for entry in self._session_store.list_events(actor_id):
             payload = entry.get("payload")
             if not isinstance(payload, dict) or payload.get("turn_id") != turn_id:
@@ -153,6 +206,8 @@ class CharacterTurnCoordinator:
                 context = parsed
             elif event_type == "character_turn_stage_recorded":
                 stage_entries.append(entry)
+            elif event_type == "character_turn_lifecycle_transition":
+                transition_entries.append(entry)
         if context is None:
             return None
         for entry in stage_entries:
@@ -176,6 +231,19 @@ class CharacterTurnCoordinator:
             if rebuilt != stage_event:
                 raise ValueError("character_turn_stage_conflict")
             context = updated
+        for entry in transition_entries:
+            payload = entry["payload"]
+            assert isinstance(payload, dict)
+            raw_transition = payload.get("transition")
+            if not isinstance(raw_transition, dict):
+                raise ValueError("character_turn_transition_invalid")
+            context = context.transition(
+                str(raw_transition["to_lifecycle"]),
+                transition_ref=str(raw_transition["transition_ref"]),
+                idempotency_key=str(raw_transition["idempotency_key"]),
+                producer_ts=int(raw_transition["producer_ts"]),
+                payload=self._json_data(raw_transition.get("payload", {})),
+            )
         return context
 
     @staticmethod

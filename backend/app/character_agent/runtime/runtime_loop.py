@@ -6259,11 +6259,57 @@ class CharacterAgentRuntime:
         }:
             return plan
         if turn_context is not None and not plan.get("recovery_required"):
+            speech_channel = plan.get("speech_channel", {})
+            speech_channel = speech_channel if isinstance(speech_channel, dict) else {}
+            speech_lease = self._speech_lease_for_turn(actor_id, decision, turn_context)
+            if speech_channel.get("utterance_request") and speech_lease is None:
+                reason = "speech_lease_required"
+                speech_channel.update({
+                    "utterance_request": "",
+                    "utterance_template_id": "",
+                    "rejection_reason_code": reason,
+                })
+                presentation = plan.get("presentation_plan", {})
+                if isinstance(presentation, dict):
+                    speech_state = presentation.get("speech_state", {})
+                    if isinstance(speech_state, dict):
+                        speech_state.update({
+                            "active_command_type": "",
+                            "utterance_request": "",
+                            "utterance_template_id": "",
+                        })
+                action_bundle = plan.get("action_request_bundle", {})
+                if isinstance(action_bundle, dict):
+                    requested_actions = action_bundle.get("requested_actions", [])
+                    if isinstance(requested_actions, list):
+                        action_bundle["requested_actions"] = [
+                            action for action in requested_actions
+                            if not (
+                                isinstance(action, dict)
+                                and action.get("request_type") in {
+                                    "speak_public", "speak_private", "share_info", "withhold",
+                                }
+                            )
+                        ]
+                remaining_actions = (
+                    action_bundle.get("requested_actions", [])
+                    if isinstance(action_bundle, dict) else []
+                )
+                if not isinstance(remaining_actions, list) or not remaining_actions:
+                    plan["execution_status"] = "rejected"
+                    plan["execution_rejection_reason"] = reason
+                    self._turn_coordinator.reject_execution(
+                        context=turn_context, producer_ts=producer_ts, reason=reason,
+                    )
+                    self._persist_graph_continuity(
+                        actor_id=actor_id, producer_ts=producer_ts, force_checkpoint=True,
+                    )
+                    return plan
             execution_contract = self._l4_executor.build_execution_contract(
                 snapshot=snapshot, interpretation=interpretation, decision=decision,
                 turn_context=turn_context,
                 now_monotonic=monotonic(),
-                speech_lease=self._speech_lease_for_turn(actor_id, decision, turn_context),
+                speech_lease=speech_lease,
             )
             realization_metadata = self._l4.realization_metadata_from_execution_plan(plan)
             dumped_contract = execution_contract.model_dump(mode="json")
@@ -7511,6 +7557,24 @@ class CharacterAgentRuntime:
                     continue
                 if context.actor_id == actor_id:
                     contexts[context.turn_id] = context
+                continue
+            if entry.get("event_type") == "character_turn_lifecycle_transition":
+                turn_id = payload.get("turn_id")
+                raw_transition = payload.get("transition")
+                context = contexts.get(turn_id) if isinstance(turn_id, str) else None
+                if context is None or not isinstance(raw_transition, dict):
+                    raise ValueError("character_turn_transition_invalid")
+                try:
+                    context = context.transition(
+                        str(raw_transition["to_lifecycle"]),
+                        transition_ref=str(raw_transition["transition_ref"]),
+                        idempotency_key=str(raw_transition["idempotency_key"]),
+                        producer_ts=int(raw_transition["producer_ts"]),
+                        payload=self._snapshot_json_data(raw_transition.get("payload", {})),
+                    )
+                except (KeyError, TypeError, ValueError) as exc:
+                    raise ValueError("character_turn_transition_invalid") from exc
+                contexts[context.turn_id] = context
                 continue
             if entry.get("event_type") != "character_turn_stage_recorded":
                 continue

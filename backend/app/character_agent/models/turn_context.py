@@ -33,6 +33,7 @@ _TERMINAL_LIFECYCLE_TRANSITIONS: frozenset[
     tuple[CharacterTurnLifecycle, CharacterTurnLifecycle]
 ] = frozenset({
     ("awaiting_settlement", "recovery_required"),
+    ("awaiting_settlement", "rejected"),
     ("settled", "rejected"),
     ("recovery_required", "abandoned"),
     ("prepared", "failed"),

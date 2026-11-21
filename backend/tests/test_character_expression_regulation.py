@@ -5,7 +5,19 @@ from pydantic import ValidationError
 
 from app.character_agent.execution.l4_executor import CharacterAgentL4Executor
 from app.character_agent.models.expression_regulation import ExpressionRegulationFrame, DeviationEpisode
+from app.character_agent.models.speech_lease import SpeechLease
 from test_character_execution_contract import _snapshot, _interpretation, _decision, _turn
+
+
+def _lease(decision, turn):
+    return SpeechLease(
+        request_id=f"execution:{turn.turn_id}",
+        actor_id=decision.actor_id,
+        target_actor_id=None,
+        expires_at_monotonic=20.0,
+        activation_token="expression-test",
+        audience_scope="public",
+    )
 
 
 def test_existing_l4_builds_five_channel_frame_without_guessing_policy():
@@ -13,8 +25,10 @@ def test_existing_l4_builds_five_channel_frame_without_guessing_policy():
     decision = _decision()
     snapshot = _snapshot()
     before = deepcopy(snapshot.model_dump())
+    turn = _turn()
     contract = executor.build_execution_contract(snapshot=snapshot, interpretation=_interpretation(),
-                                                  decision=decision, turn_context=_turn())
+        decision=decision, turn_context=turn, now_monotonic=10.0,
+        speech_lease=_lease(decision, turn))
     frame = contract.allowed_realization_hints["expression_regulation"]
     assert frame["intent"] == decision.selected_intent
     controls = dict(frame["channel_control"])
@@ -59,8 +73,10 @@ def test_l4_keeps_explicit_observed_deviation_advisory_and_preserves_intent():
                                            leakage_channels=("body",))
     episode = DeviationEpisode(onset=10, peak=12, duration=5, recovery=15,
                                channels=("body",), source_refs=("event:observed",))
+    turn = _turn()
     contract = executor.build_execution_contract(snapshot=_snapshot(), interpretation=_interpretation(),
-        decision=decision, turn_context=_turn(), expression_regulation=regulation, deviation_episode=episode)
+        decision=decision, turn_context=turn, expression_regulation=regulation,
+        deviation_episode=episode, now_monotonic=10.0, speech_lease=_lease(decision, turn))
     assert contract.semantic_intent_id == decision.selected_intent
     assert contract.allowed_realization_hints["deviation_episode"]["recovery"] == 15
     assert dict(contract.allowed_realization_hints["expression_regulation"]["channel_control"])["speech"] == .9

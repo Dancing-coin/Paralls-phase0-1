@@ -24,7 +24,8 @@ def make_audio(channels=1):
 def payload():
     return {"player_id": "p1", "room_id": "room_demo", "actor_id": "char_c",
             "target_actor_id": "char_a", "intent_type": "dialogue_audio_submit",
-            "producer_ts": 123, "audio_base64": make_audio(), "audio_format": "wav",
+            "producer_ts": 123, "request_id": "audio-request-123",
+            "audio_base64": make_audio(), "audio_format": "wav",
             "sample_rate_hz": 16000, "language_hint": "zh-CN"}
 
 
