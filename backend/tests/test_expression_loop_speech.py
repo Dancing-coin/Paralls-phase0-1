@@ -33,7 +33,6 @@ def test_targetless_speak_public_builds_action_without_changing_execution_contra
     [
         ("speak_public", {}),
         ("speak_private", {}),
-        ("share_info", {"fact": "信使已经抵达"}),
         ("withhold", {"topic": "粮秣调度"}),
     ],
 )
@@ -57,7 +56,7 @@ def test_each_communication_intent_composes_a_template_utterance(intent, facts):
     [
         ("speak_public", [], "speak_public_neutral"),
         ("speak_private", ["char_a"], "speak_private_neutral"),
-        ("share_info", ["char_a"], "share_info_generic"),
+        ("share_info", ["char_a"], ""),
         ("withhold", ["char_a"], "withhold_generic"),
     ],
 )
@@ -83,6 +82,12 @@ def test_execution_actions_use_composed_utterance_for_each_communication_intent(
     )
 
     actions = plan["action_request_bundle"]["requested_actions"]
+    if intent == "share_info":
+        assert actions == []
+        assert plan["speech_channel"]["utterance_request"] == ""
+        assert plan["speech_channel"]["rejection_reason_code"] == "required_facts_unavailable"
+        return
+
     assert len(actions) == 1
     assert actions[0]["content"] == plan["presentation_plan"]["speech_state"]["utterance_request"]
     assert actions[0]["content"] != interpretation.interpreted_summary
@@ -106,12 +111,16 @@ def test_mixed_snapshot_change_entries_are_not_verbalized_as_facts(intent, chang
         snapshot=snapshot, interpretation=_interpretation(), decision=decision,
     )
 
-    action = plan["action_request_bundle"]["requested_actions"][0]
-    assert plan["speech_channel"]["utterance_template_id"] == f"{intent}_generic"
-    assert change not in action["content"]
+    actions = plan["action_request_bundle"]["requested_actions"]
+    if intent == "share_info":
+        assert actions == []
+        assert plan["speech_channel"]["rejection_reason_code"] == "required_facts_unavailable"
+    else:
+        assert len(actions) == 1
+        assert change not in actions[0]["content"]
 
 
-def test_composer_uses_same_intent_generic_template_when_fact_is_missing():
+def test_composer_suppresses_share_info_without_source_backed_content():
     from app.character_agent.expression.utterance_composer import compose_utterance
 
     result = compose_utterance(intent="share_info", target="char_b", perceived_facts={})
@@ -119,10 +128,11 @@ def test_composer_uses_same_intent_generic_template_when_fact_is_missing():
         intent="share_info", target="char_b", perceived_facts={"fact": "fallback"}
     )
 
-    assert result.template_id == "share_info_generic"
-    assert result.utterance == "我有一件事需要告诉你。"
+    assert result.template_id is None
+    assert result.utterance is None
+    assert result.reason_code == "required_facts_unavailable"
     assert unsafe.utterance is None
-    assert unsafe.reason_code == "forbidden_marker:fallback"
+    assert unsafe.reason_code == "source_evidence_unavailable"
 
 
 def test_targeted_intent_is_rejected_without_frozen_target():
@@ -152,7 +162,7 @@ def test_composer_rejects_when_only_fact_specific_template_is_available(tmp_path
         """contract: utterance_templates.v1
 templates:
   - template_id: share_info_fact
-    intent: share_info
+    intent: speak_public
     language: zh
     body: '我确认了{fact}。'
     required_facts: [fact]
@@ -350,13 +360,12 @@ def test_template_rejects_undeclared_or_nonliteral_fact_formatting(tmp_path, mon
     monkeypatch.setattr(composer, "UTTERANCE_TEMPLATE_PATH", path)
 
     with pytest.raises(ValueError, match="fact"):
-        composer.compose_utterance(intent="share_info", target="char_a", perceived_facts={"fact": "现有消息"})
+        composer.compose_utterance(intent="speak_public", perceived_facts={"fact": "现有消息"})
 
 
 @pytest.mark.parametrize("intent, expected", [
     ("speak_public", "各位，请听我说。"),
     ("speak_private", "我有件事想单独和你谈谈。"),
-    ("share_info", "我有一件事需要告诉你。"),
     ("withhold", "这件事我暂时不能告诉你。"),
 ])
 def test_contract_egress_delivers_composer_text_to_tts(intent, expected, monkeypatch):

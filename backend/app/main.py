@@ -2004,7 +2004,6 @@ def _reset_runtime_state(*, restore_gameplay: bool = False) -> None:
     )
     character_expression_delivery = CharacterExpressionDelivery(
         runtime=character_agent_runtime, catalog=communication_targets,
-        perceived_input=character_perceived_input_service,
     )
     character_object_execution = CharacterObjectExecution(
         runtime=character_agent_runtime, owner=esm_service, source=embodied_spatial_source,
@@ -5854,6 +5853,14 @@ def _handle_envelope(
                     route="character_agent_execution_legacy",
                     error=ValueError("legacy action_request_bundle has no requested actions"),
                 )]
+            if any(
+                str(action.get("request_type", "") or "") == "share_info"
+                for action in requested_actions
+            ):
+                return [_speech_rejection_ack(
+                    UtteranceRejected("source_evidence_unavailable"),
+                    source_type=envelope.message_type,
+                )]
             execution_contract = SimpleNamespace(
                 actor_id=actor_id,
                 producer_ts=producer_ts,
@@ -7633,7 +7640,6 @@ def _handle_character_agent_speech_action(
     tone = str(action.get("tone", "") or "neutral")
     room_id = str(action.get("room_id", "") or "room_demo")
     ensure_safe_utterance(content, actor_id=speaking_actor_id, policy="template")
-    audio = character_service.tts.synthesize(speaking_actor_id, content)
     response = DialogueResponse(
         actor_id=speaking_actor_id,
         room_id=room_id,
@@ -7653,7 +7659,7 @@ def _handle_character_agent_speech_action(
         content=content,
         tone=tone,
         tts_required=True,
-        audio=audio,
+        audio=None,
         request_id=(
             f"{execution_contract.idempotency_key}:0"
             if execution_contract is not None
@@ -7683,14 +7689,18 @@ def _handle_character_agent_speech_action(
         action_ref=action_ref,
         limit=settings.character_speech_receiver_limit,
     )
-    if not delivery_plan.replayed:
-        character_agent_runtime.record_dialogue_response(
-            actor_id=response.actor_id,
-            producer_ts=int(response.producer_ts or 0),
-            payload={**response.model_dump(),
-                     "expression_delivery_plan": delivery_plan.as_record()},
+    if delivery_plan.replayed:
+        return character_expression_delivery.get_replayed_response(response)
+
+    response = response.model_copy(update={
+        "audio": character_service.tts.synthesize(speaking_actor_id, content),
+    })
+    character_agent_runtime.record_dialogue_response(
+        actor_id=response.actor_id,
+        producer_ts=int(response.producer_ts or 0),
+        payload={**response.model_dump(),
+                 "expression_delivery_plan": delivery_plan.as_record()},
         )
-    character_expression_delivery.deliver(response, plan=delivery_plan)
     return response
 
 

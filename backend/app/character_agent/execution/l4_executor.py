@@ -4,6 +4,7 @@ from app.models.character_agent_runtime import (
 )
 from app.character_agent.models.private_world_snapshot import CharacterPrivateWorldSnapshot
 from app.character_agent.models.character_execution import CharacterExecutionContract
+from app.character_agent.models.speech_content import ShareInfoContentProposal
 from app.character_agent.models.expression_regulation import DeviationEpisode, ExpressionRegulationFrame
 from app.character_agent.models.turn_context import CharacterTurnContext
 from app.character_agent.expression.utterance_composer import compose_utterance
@@ -188,6 +189,10 @@ class CharacterAgentL4Executor:
         action_settlement_result: ActionSettlementResult | None = None,
         expression_regulation: ExpressionRegulationFrame | None = None,
         deviation_episode: DeviationEpisode | None = None,
+        share_info_proposal: ShareInfoContentProposal | dict[str, object] | None = None,
+        available_source_refs: set[str] | frozenset[str] = frozenset(),
+        available_recipient_relevance_refs: set[str] | frozenset[str] = frozenset(),
+        now_monotonic: float | None = None,
     ) -> CharacterExecutionContract:
         """Build the sole production-shaped L4 output for a canonical turn.
 
@@ -209,6 +214,11 @@ class CharacterAgentL4Executor:
             snapshot=snapshot,
             interpretation=interpretation,
             decision=decision,
+            share_info_proposal=share_info_proposal,
+            available_source_refs=available_source_refs,
+            available_recipient_relevance_refs=available_recipient_relevance_refs,
+            now_monotonic=now_monotonic,
+            revision_pins=turn_context.input_revision_vector,
         )
         action_bundle = plan.get("action_request_bundle", {})
         requested_actions = (
@@ -389,6 +399,11 @@ class CharacterAgentL4Executor:
         snapshot: CharacterPrivateWorldSnapshot,
         interpretation: CharacterInterpretation,
         decision: CharacterIntentDecision,
+        share_info_proposal: ShareInfoContentProposal | dict[str, object] | None = None,
+        available_source_refs: set[str] | frozenset[str] = frozenset(),
+        available_recipient_relevance_refs: set[str] | frozenset[str] = frozenset(),
+        now_monotonic: float | None = None,
+        revision_pins: dict[str, int] | None = None,
     ) -> dict[str, object]:
         target = interpretation.attention_target or (snapshot.attention_targets[0] if snapshot.attention_targets else "")
         speech_intents = {"speak_public", "speak_private", "share_info", "withhold"}
@@ -396,13 +411,17 @@ class CharacterAgentL4Executor:
         speech_template_id = ""
         speech_rejection_reason = ""
         if decision.selected_intent in speech_intents:
-            # recent_world_changes mixes fact refs and runtime event markers;
-            # without a verbalized fact projection, use the generic template.
             composition = compose_utterance(
                 intent=decision.selected_intent,
                 target=(decision.target_refs[0] if decision.target_refs else None),
                 perceived_facts={},
                 expression_style={"register": "neutral"},
+                share_info_proposal=share_info_proposal,
+                actor_id=decision.actor_id,
+                now_monotonic=now_monotonic,
+                available_source_refs=available_source_refs,
+                available_recipient_relevance_refs=available_recipient_relevance_refs,
+                current_revision_pins=revision_pins,
             )
             speech_utterance = composition.utterance or ""
             speech_template_id = composition.template_id or ""

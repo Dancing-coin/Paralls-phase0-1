@@ -154,14 +154,7 @@ def test_runtime_execution_plan_attaches_advisory_skill_shadow_without_rewriting
         _execution_decision(),
     )
 
-    expected_requested_actions = [
-        {
-            "request_type": "share_info",
-            "actor_id": "char_a",
-            "target_actor_id": "char_b",
-            "content": "我有一件事需要告诉你。",
-        }
-    ]
+    expected_requested_actions = []
     payload = _latest_execution_payload(runtime)
     skill_evaluation_result = payload["skill_evaluation_result"]
 
@@ -225,14 +218,7 @@ def test_runtime_execution_plan_can_attach_advisory_primitive_plan_for_bound_sha
     skill_evaluation_result = payload["skill_evaluation_result"]
     primitive_action_plan = payload["primitive_action_plan"]
 
-    assert plan["action_request_bundle"]["requested_actions"] == [
-        {
-            "request_type": "share_info",
-            "actor_id": "char_a",
-            "target_actor_id": "char_b",
-            "content": "我有一件事需要告诉你。",
-        }
-    ]
+    assert plan["action_request_bundle"]["requested_actions"] == []
     assert skill_evaluation_result["selected_path"]["binding_id"] == "mediation_to_share_info"
     assert skill_evaluation_result["selected_path"]["action_id"] == "share_info"
     assert SkillEvaluationResult(**skill_evaluation_result)

@@ -1,24 +1,14 @@
-"""Record qualified listeners' private auditory evidence after successful speech.
+"""Freeze the audience eligible to receive a character speech response.
 
-This is character-side delivery, not information/world-truth settlement. It uses
-the existing private percept recorder without starting recursive cognition.
+Audio synthesis does not prove playback or listener perception. Those facts
+must enter through the engine's auditory perception path.
 """
 from dataclasses import dataclass, asdict
 import logging
 
 from app.character_agent.execution.communication_target_catalog import InformationAudience
 from app.character_agent.expression.information_eligibility import InformationEligibility
-from app.models.character_perceived import CharacterPerceivedEvent
-
-
 logger = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True)
-class ExpressionDelivery:
-    receiver_percept_present: tuple[str, ...]
-    audience: InformationAudience
-    replayed: bool = False
 
 
 @dataclass(frozen=True)
@@ -58,8 +48,8 @@ class PreparedExpressionDelivery:
 
 
 class CharacterExpressionDelivery:
-    def __init__(self, *, runtime, catalog, perceived_input):
-        self.runtime, self.catalog, self.perceived_input = runtime, catalog, perceived_input
+    def __init__(self, *, runtime, catalog):
+        self.runtime, self.catalog = runtime, catalog
 
     def prepare(self, response, *, intent: str, action_ref: str, limit: int) -> PreparedExpressionDelivery:
         snapshot = self.runtime.get_private_snapshot(response.actor_id)
@@ -89,8 +79,8 @@ class CharacterExpressionDelivery:
                 zone_id=str(raw["zone_id"]), receivers=receivers, audience=audience,
                 replayed=True)
 
-        if snapshot is None or response.audio is None:
-            logger.info("expression_delivery actor=%s reason=speaker_context_or_audio_unknown",
+        if snapshot is None:
+            logger.info("expression_delivery actor=%s reason=speaker_context_unknown",
                         response.actor_id)
             return self._empty_plan(response, action_ref, intent)
         audience = self.catalog.resolve_receivers(snapshot, intent=intent,
@@ -110,43 +100,13 @@ class CharacterExpressionDelivery:
             scene_id=snapshot.scene_id, zone_id=snapshot.zone_id,
             receivers=planned, audience=audience)
 
-    def deliver(self, response, *, plan: PreparedExpressionDelivery) -> ExpressionDelivery:
-        if response.audio is None:
-            return ExpressionDelivery((), plan.audience, replayed=plan.replayed)
-        delivered = []
-        for planned in plan.receivers:
-            receiver = planned.actor_id
-            if not self.runtime.supports_actor(receiver):
-                logger.info("expression_delivery actor=%s receiver=%s reason=receiver_not_registered",
-                            response.actor_id, receiver)
-                continue
-            event_ref = f"{plan.action_ref}:percept:{receiver}"
-            event = CharacterPerceivedEvent(
-                actor_id=receiver, percept_channel="auditory", producer_ts=response.producer_ts,
-                room_id=plan.room_id, scene_id=plan.scene_id, zone_id=plan.zone_id,
-                perceived_summary=f'{response.actor_id}对你说："{response.content}"',
-                source_candidate_event_id=event_ref, source_actor_id=response.actor_id,
-                target_actor_id=receiver, subject_ref=response.actor_id, target_ref=receiver,
-                source_ref_lineage=[plan.action_ref, *planned.lineage],
-                clarity_score=1.0, certainty_score=1.0)
-            previous = [row["payload"] for row in self.runtime.get_session_timeline(receiver)
-                if row["event_type"] == "character_perceived_event"
-                and row["payload"].get("source_candidate_event_id") == event_ref]
-            if previous:
-                expected = {"summary": event.perceived_summary, "source_actor_id": event.source_actor_id,
-                    "target_actor_id": receiver, "room_id": event.room_id, "scene_id": event.scene_id,
-                    "zone_id": event.zone_id}
-                if any(any(old.get(key) != value for key, value in expected.items()) for old in previous):
-                    raise ValueError("speech_percept_idempotency_conflict")
-            else:
-                self.runtime.record_character_perceived_event_without_cognition(event)
-            latest = self.perceived_input.get_latest(receiver)
-            if (latest is None
-                    or latest.source_candidate_event_id == event.source_candidate_event_id
-                    or latest.producer_ts < event.producer_ts):
-                self.perceived_input.apply_character_perceived_event(event)
-            delivered.append(receiver)
-        return ExpressionDelivery(tuple(delivered), plan.audience, replayed=plan.replayed)
+    def get_replayed_response(self, response):
+        previous = self._recorded_response(response)
+        if previous is None:
+            raise ValueError("speech_response_replay_missing")
+        payload = dict(previous["payload"])
+        payload.pop("expression_delivery_plan", None)
+        return type(response).model_validate(payload)
 
     def _empty_plan(self, response, action_ref: str, intent: str,
                     *, replayed: bool = False) -> PreparedExpressionDelivery:

@@ -184,7 +184,7 @@ def test_l4_executor_emits_action_request_bundle_for_private_speech() -> None:
     assert plan["action_request_bundle"]["requested_actions"][0]["content"] != interpretation.interpreted_summary
 
 
-def test_l4_executor_emits_action_request_bundle_for_share_info() -> None:
+def test_l4_suppresses_share_info_without_a_source_backed_content_proposal() -> None:
     executor = CharacterAgentL4Executor()
     decision = CharacterIntentDecision(
         actor_id="char_b",
@@ -222,11 +222,9 @@ def test_l4_executor_emits_action_request_bundle_for_share_info() -> None:
         decision=decision,
     )
 
-    assert plan["action_request_bundle"]["requested_actions"]
-    assert plan["action_request_bundle"]["requested_actions"][0]["request_type"] == "share_info"
-    assert plan["action_request_bundle"]["requested_actions"][0]["target_actor_id"] == "char_a"
-    assert plan["action_request_bundle"]["requested_actions"][0]["content"] == "我有一件事需要告诉你。"
-    assert plan["action_request_bundle"]["requested_actions"][0]["content"] != interpretation.interpreted_summary
+    assert plan["action_request_bundle"]["requested_actions"] == []
+    assert plan["speech_channel"]["utterance_request"] == ""
+    assert plan["speech_channel"]["rejection_reason_code"] == "required_facts_unavailable"
 
 
 def test_l4_executor_emits_action_request_bundle_for_withhold() -> None:
@@ -770,7 +768,7 @@ def test_character_agent_execution_message_routes_private_speech_through_charact
     assert any(message["message_type"] == "dialogue_response" for message in messages)
 
 
-def test_character_agent_execution_message_routes_share_info_through_character_service() -> None:
+def test_character_agent_execution_rejects_legacy_share_info_without_source_evidence() -> None:
     reset_runtime_state()
     messages = _handle_envelope(
         Envelope(
@@ -792,9 +790,9 @@ def test_character_agent_execution_message_routes_share_info_through_character_s
     )
 
     assert messages[0]["message_type"] == "ack"
-    assert messages[0]["payload"]["route"] == "character_service"
-    assert any(message["message_type"] == "character_agent_dialogue_request" for message in messages)
-    assert any(message["message_type"] == "dialogue_response" for message in messages)
+    assert messages[0]["payload"]["accepted"] is False
+    assert messages[0]["payload"]["error_code"] == "source_evidence_unavailable"
+    assert not any(message["message_type"] == "dialogue_response" for message in messages)
 
 
 def test_character_agent_execution_message_routes_withhold_through_character_service() -> None:

@@ -6,7 +6,9 @@ from pathlib import Path
 import string
 
 import yaml
+from pydantic import ValidationError
 
+from app.character_agent.models.speech_content import ShareInfoContentProposal
 from app.character_agent.expression.utterance_safety import (
     utterance_rejection_reason,
 )
@@ -21,6 +23,13 @@ UTTERANCE_TEMPLATE_PATH = (
 _TEMPLATE_FIELDS = {
     "template_id", "intent", "language", "body", "required_facts", "status"
 }
+_GENERIC_SHARE_INFO_CONTENT = frozenset({
+    "我有一件事要告诉你",
+    "我有一件事需要告诉你",
+    "我有件事要告诉你",
+    "我有件事想告诉你",
+    "小心点",
+})
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,10 +82,63 @@ def compose_utterance(
     target: str | None = None,
     perceived_facts: Mapping[str, object] | None = None,
     expression_style: Mapping[str, object] | None = None,
+    share_info_proposal: ShareInfoContentProposal | Mapping[str, object] | None = None,
+    actor_id: str | None = None,
+    now_monotonic: float | None = None,
+    available_source_refs: set[str] | frozenset[str] = frozenset(),
+    available_recipient_relevance_refs: set[str] | frozenset[str] = frozenset(),
+    current_revision_pins: Mapping[str, int] | None = None,
 ) -> UtteranceComposition:
     facts = perceived_facts or {}
     if intent in {"speak_private", "share_info", "withhold"} and not target:
         return UtteranceComposition(None, None, "target_unavailable")
+    if intent == "share_info":
+        if share_info_proposal is None:
+            has_unstructured_content = bool(facts)
+            reason = "source_evidence_unavailable" if has_unstructured_content else "required_facts_unavailable"
+            return UtteranceComposition(None, None, reason)
+        try:
+            proposal = (
+                share_info_proposal
+                if isinstance(share_info_proposal, ShareInfoContentProposal)
+                else ShareInfoContentProposal.model_validate(share_info_proposal)
+            )
+        except ValidationError:
+            return UtteranceComposition(None, None, "share_info_proposal_invalid")
+        if actor_id is None or now_monotonic is None or current_revision_pins is None:
+            return UtteranceComposition(None, None, "share_info_validation_context_unavailable")
+        rejection = proposal.validate_for(
+            actor_id=actor_id,
+            target_actor_id=target,
+            now_monotonic=now_monotonic,
+            available_source_refs=available_source_refs,
+            available_recipient_relevance_refs=available_recipient_relevance_refs,
+            current_revision_pins=current_revision_pins,
+        )
+        if rejection:
+            return UtteranceComposition(None, None, rejection)
+        proposal_text = proposal.text.strip().strip(" \t\r\n。！？.!?").casefold()
+        if proposal_text in _GENERIC_SHARE_INFO_CONTENT:
+            return UtteranceComposition(None, None, "share_info_content_not_specific")
+        prefix = {
+            "perceived_fact": "我观察到",
+            "committed_memory": "我记得",
+            "inference": "我怀疑",
+        }[proposal.claim_kind]
+        template = next(
+            (item for item in _load_templates()
+             if item["template_id"] == "share_info_source_backed"),
+            None,
+        )
+        if template is None:
+            return UtteranceComposition(None, None, "no_template_for_intent")
+        values = {"prefix": prefix, "fact": proposal.text.strip()}
+        utterance = str(template["body"]).format_map(values)
+        rejection = utterance_rejection_reason(utterance)
+        if rejection:
+            return UtteranceComposition(None, None, rejection)
+        return UtteranceComposition(utterance, str(template["template_id"]))
+
     templates = [item for item in _load_templates() if item["intent"] == intent]
     if not templates:
         return UtteranceComposition(None, None, "no_template_for_intent")
