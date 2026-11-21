@@ -1,6 +1,7 @@
 """Data-only slow proposal contract; admission and goal writes remain owner work."""
 from __future__ import annotations
 
+import json
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -101,6 +102,35 @@ def validate_proposal_output(output: dict[str, object], allowed_refs: list[str])
 def validate_proposal_request(request: dict[str, object]) -> GoalProposalContext | None:
     contract = request.get("output_contract")
     if contract is None:
+        return None
+    if contract == "deep_cognition:v1":
+        from app.character_agent.models.deep_cognition import (
+            DEEP_COGNITION_CONTRACT,
+            DeepCognitionJob,
+            DeepModelConfiguration,
+        )
+
+        if contract != DEEP_COGNITION_CONTRACT or request.get("task_kind") != "l3_planning":
+            raise ValueError("unsupported character output contract")
+        route = request.get("route")
+        context = request.get("context")
+        if (not isinstance(route, dict) or not isinstance(context, dict)
+                or route.get("provider_kind") not in GENERATIVE_PROVIDERS):
+            raise ValueError("deep cognition requires an explicit generative provider")
+        try:
+            job = DeepCognitionJob.model_validate_json(json.dumps(context.get("job")))
+            role = context.get("model_role")
+            config = DeepModelConfiguration.model_validate_json(json.dumps(context.get("model_configuration")))
+        except (TypeError, ValueError):
+            raise ValueError("deep cognition request contract is invalid") from None
+        expected_config = job.ordinary_model if role == "ordinary" else job.deep_model if role == "deep" else None
+        if (expected_config is None or config != expected_config or config.role != role
+                or route.get("provider_kind") != config.provider_kind):
+            raise ValueError("deep cognition model role or provider mismatch")
+        if not config.model_ref or not config.reasoning_effort:
+            raise ValueError("deep cognition model configuration is unknown")
+        if context.get("actor_id") != job.actor_id:
+            raise ValueError("deep cognition actor mismatch")
         return None
     if contract != GOAL_PROPOSAL_CONTRACT or request.get("task_kind") != "l3_planning":
         raise ValueError("unsupported character output contract")

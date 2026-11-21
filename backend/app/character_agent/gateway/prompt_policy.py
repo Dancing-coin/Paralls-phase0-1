@@ -5,6 +5,7 @@ import json
 from app.character_agent.models.cognition_delta import CharacterDynamicStateDelta
 from app.character_agent.models.goal_runtime import CharacterGoalPortfolioEntry
 from app.character_agent.models.goal_runtime import CharacterActiveGoalFrame
+from app.character_agent.models.deep_cognition import DeepCognitionTurnResult
 
 
 class CharacterPromptPolicy:
@@ -26,6 +27,37 @@ class CharacterPromptPolicy:
             ),
             "user_instruction": json.dumps(context, ensure_ascii=False, allow_nan=False, separators=(",", ":")),
             "required_output_keys": ["active_goal_frame", "evidence_refs"],
+            "response_format": "json_object",
+        }
+
+    def build_deep_cognition_prompt(self, context: dict[str, object]) -> dict[str, object]:
+        role = str(context.get("model_role", "") or "")
+        instruction = (
+            "Analyze only the frozen job context and supplied round history. "
+            "Return a partial result with registered read-only tool calls when more evidence is needed. "
+            "Never start another Deep job, write character state, emit a command, or claim execution. "
+            "Every evidence reference must come from the frozen job source refs."
+        )
+        if role == "ordinary":
+            instruction += " This is the ordinary-model collaboration round and must remain partial."
+        else:
+            instruction += (
+                " This is the Deep round. Compare hypotheses, interpret affect, needs, beliefs, "
+                "relationships and higher-order beliefs, reassess goals and strategy, and return "
+                "a typed proposal with unexecuted action proposals."
+            )
+        required_keys = [
+            "job_id", "actor_id", "round_id", "model_role", "status", "analysis_summary", "tool_calls",
+            "proposal",
+        ]
+        return {
+            "task_kind": "l3_planning",
+            "system_instruction": (
+                instruction + " Output schema: "
+                + json.dumps(DeepCognitionTurnResult.model_json_schema(), separators=(",", ":"))
+            ),
+            "user_instruction": json.dumps(context, ensure_ascii=False, allow_nan=False, separators=(",", ":")),
+            "required_output_keys": required_keys,
             "response_format": "json_object",
         }
 

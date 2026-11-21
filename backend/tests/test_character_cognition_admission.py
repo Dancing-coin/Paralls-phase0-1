@@ -1,4 +1,6 @@
 """Character 子入站使用原 session archive，不能以进程内队列冒充持久交付。"""
+import json
+
 import pytest
 
 from app.character_agent.storage.session_store import CharacterAgentSessionStore
@@ -241,6 +243,125 @@ def test_goal_proposal_can_enter_durable_provider_pending_and_reopen_exactly(tmp
             request_json=request_json, now=102.) == pending
     finally:
         store.close()
+
+
+def test_deep_goal_progress_can_advance_one_frozen_round_and_replay_after_reopen(tmp_path):
+    path = tmp_path / 'deep-goal.sqlite3'
+    store, admissions = service(path)
+    trigger = store.append_event('char_a', 'goal_trigger_source', 42, {
+        'source_ref': 'outcome:1', 'goal_proposal_trigger': {
+            'eligible': True, 'trigger_kind': 'phase_change', 'frame_digest': 'frame:1',
+            'goal_revision': 2,
+        },
+    })
+    entry = admissions.admit(**{**request(), 'source_kind': 'goal_proposal_trigger',
+        'payload': {'trigger_kind': 'phase_change', 'trigger_source_ref': trigger['event_id'],
+            'evidence_refs': [trigger['event_id']], 'source_contract': {
+                'trigger_kind': 'phase_change', 'frame_digest': 'frame:1', 'goal_revision': 2,
+            }}})
+    initial_frame = {
+        'actor_id': 'char_a', 'child_key': entry.child_key, 'stage': 'goal_proposal',
+        'deep_workflow': {'job': {'job_id': 'deep:1'}, 'model_calls': 0, 'round_history': []},
+    }
+    first_request = '{"output_contract":"deep_cognition:v1","context":{"job":{"job_id":"deep:1"},"model_role":"ordinary","round_id":"deep:1:round:0"}}'
+    first = admissions.advance_progress(key=entry.child_key, expected_revision=0,
+        stage='goal_proposal', status='provider_pending', frame=initial_frame,
+        request_json=first_request, now=101.)
+    next_frame = {
+        **initial_frame,
+        'deep_workflow': {
+            'job': {'job_id': 'deep:1'}, 'model_calls': 1,
+            'round_history': [{'model_role': 'ordinary', 'analysis_summary': 'partial'}],
+        },
+    }
+    second_request = '{"output_contract":"deep_cognition:v1","context":{"job":{"job_id":"deep:1"},"model_role":"deep","round_id":"deep:1:round:1"}}'
+    second = admissions.advance_progress(key=entry.child_key, expected_revision=first.revision,
+        stage='goal_proposal', status='provider_pending', frame=next_frame,
+        request_json=second_request, now=102.)
+    store.close()
+
+    store, admissions = service(path)
+    try:
+        assert admissions.read_progress(entry.child_key) == second
+        assert admissions.advance_progress(key=entry.child_key, expected_revision=first.revision,
+            stage='goal_proposal', status='provider_pending', frame=next_frame,
+            request_json=second_request, now=103.) == second
+        with pytest.raises(ValueError, match='cognition_progress_conflict'):
+            admissions.advance_progress(key=entry.child_key, expected_revision=first.revision,
+                stage='goal_proposal', status='provider_pending', frame=next_frame,
+                request_json=first_request, now=103.)
+    finally:
+        store.close()
+
+
+def test_deep_goal_progress_can_finish_a_frozen_model_round(tmp_path):
+    store, admissions = service(tmp_path / 'deep-goal-final-round.sqlite3')
+    trigger = store.append_event('char_a', 'goal_trigger_source', 42, {
+        'source_ref': 'outcome:1', 'goal_proposal_trigger': {
+            'eligible': True, 'trigger_kind': 'phase_change', 'frame_digest': 'frame:1',
+            'goal_revision': 2,
+        },
+    })
+    entry = admissions.admit(**{**request(), 'source_kind': 'goal_proposal_trigger',
+        'payload': {'trigger_kind': 'phase_change', 'trigger_source_ref': trigger['event_id'],
+            'evidence_refs': [trigger['event_id']], 'source_contract': {
+                'trigger_kind': 'phase_change', 'frame_digest': 'frame:1', 'goal_revision': 2,
+            }}})
+    first_evidence = {
+        'role': 'ordinary', 'requested_provider_kind': 'openai_compatible',
+        'requested_model_ref': 'shared-model', 'requested_reasoning_effort': 'low',
+        'call_provider_kind': 'openai_compatible', 'submitted_model_ref': 'shared-model',
+        'transport_succeeded': True, 'usage_output_tokens': 42,
+    }
+    final_evidence = {
+        **first_evidence, 'role': 'deep', 'requested_reasoning_effort': 'high',
+    }
+    initial_frame = {
+        'actor_id': 'char_a', 'child_key': entry.child_key, 'stage': 'goal_proposal',
+        'deep_workflow': {'job': {'job_id': 'deep:1'}, 'model_calls': 0, 'round_history': []},
+    }
+    first_request = json.dumps({'output_contract': 'deep_cognition:v1', 'context': {
+        'job': {'job_id': 'deep:1'}, 'model_role': 'ordinary', 'round_id': 'deep:1:round:0',
+    }})
+    first = admissions.advance_progress(key=entry.child_key, expected_revision=0,
+        stage='goal_proposal', status='provider_pending', frame=initial_frame,
+        request_json=first_request, now=101.)
+    ordinary_round = {
+        'round_id': 'deep:1:round:0', 'model_role': 'ordinary',
+        'analysis_summary': 'Compare the evidence.', 'tool_call_ids': [],
+        'tool_results': [], 'model_evidence': first_evidence,
+    }
+    next_frame = {
+        **initial_frame,
+        'deep_workflow': {'job': {'job_id': 'deep:1'}, 'model_calls': 1,
+            'round_history': [ordinary_round]},
+    }
+    second_request = json.dumps({'output_contract': 'deep_cognition:v1', 'context': {
+        'job': {'job_id': 'deep:1'}, 'model_role': 'deep', 'round_id': 'deep:1:round:1',
+    }})
+    pending = admissions.advance_progress(key=entry.child_key, expected_revision=first.revision,
+        stage='goal_proposal', status='provider_pending', frame=next_frame,
+        request_json=second_request, now=102.)
+    final_round = {
+        'round_id': 'deep:1:round:1', 'model_role': 'deep',
+        'analysis_summary': 'Reassess the goal.', 'tool_call_ids': [],
+        'tool_results': [], 'model_evidence': final_evidence,
+    }
+    final_frame = {
+        **initial_frame,
+        'deep_workflow': {'job': {'job_id': 'deep:1'}, 'model_calls': 2,
+            'round_history': [ordinary_round, final_round]},
+    }
+    completion = {'deep_proposal': {'proposal_id': 'proposal:1'}, 'model_evidence': final_evidence}
+
+    result = admissions.advance_progress(key=entry.child_key, expected_revision=pending.revision,
+        stage='goal_proposal', status='result_ready', frame=final_frame,
+        completion=completion, request_json=second_request, now=103.)
+
+    assert result.status == 'result_ready'
+    assert result.frame['deep_workflow']['model_calls'] == 2
+    assert result.completion == completion
+    store.close()
 
 
 def test_goal_trigger_rejects_uncommitted_caller_supplied_source_without_writes(tmp_path):

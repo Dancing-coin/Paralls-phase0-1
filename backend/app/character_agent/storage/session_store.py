@@ -738,6 +738,7 @@ class CharacterAgentSessionStore:
         self, *, actor_id: str, key: str, expected_revision: int,
         events: list[dict], before: dict, after: dict,
         progress: dict, expected_progress_revision: int,
+        proposal_evidence: dict | None = None,
     ) -> dict:
         """Atomically commit a Character goal proposal and its terminal child state.
 
@@ -751,7 +752,11 @@ class CharacterAgentSessionStore:
             raise ValueError('cognition_goal_terminal_progress_invalid')
         if not isinstance(events, list):
             raise ValueError('cognition_stage_invalid')
-        if any(not isinstance(event, dict) or event.get('event_type') != 'goal_state_event' for event in events):
+        allowed_event_types = {
+            'goal_state_event', 'character_interpretation_event', 'knowledge_belief_event',
+            'social_cognition_event', 'higher_order_belief_event', 'dynamic_state_event',
+        }
+        if any(not isinstance(event, dict) or event.get('event_type') not in allowed_event_types for event in events):
             raise ValueError('cognition_goal_event_invalid')
         if not isinstance(before, dict) or not isinstance(after, dict):
             raise ValueError('cognition_stage_invalid')
@@ -768,8 +773,13 @@ class CharacterAgentSessionStore:
             raise ValueError('cognition_goal_terminal_progress_invalid')
         if progress['status'] != 'completed' and events:
             raise ValueError('cognition_goal_terminal_events_invalid')
-        if progress['status'] == 'completed' and len(events) != 1:
+        if (progress['status'] == 'completed'
+                and sum(event['event_type'] == 'goal_state_event' for event in events) != 1):
             raise ValueError('cognition_goal_terminal_events_invalid')
+        if proposal_evidence is not None:
+            if progress['status'] != 'completed' or not isinstance(proposal_evidence, dict):
+                raise ValueError('cognition_goal_proposal_evidence_invalid')
+            proposal_evidence = json.loads(self._json(proposal_evidence))
         if not isinstance(progress.get('progress_digest'), str) or not progress['progress_digest']:
             raise ValueError('cognition_goal_terminal_progress_invalid')
         terminal = {
@@ -797,6 +807,9 @@ class CharacterAgentSessionStore:
                 saved_progress = self.read_cognition_progress(key, revision=progress['revision'])
                 if saved_progress != progress:
                     raise ValueError('cognition_goal_progress_missing_or_conflicting')
+                if proposal_evidence is not None and self.read_receipt(
+                        actor_id, kind='cognition_deep_proposal', key=key) != proposal_evidence:
+                    raise ValueError('cognition_goal_proposal_evidence_conflict')
                 return {'terminal': existing, 'progress': saved_progress}
             head = self._connection.execute(
                 'SELECT actor_id,stage_revision,pending FROM character_session_cognition_heads WHERE child_key=?',
@@ -810,6 +823,10 @@ class CharacterAgentSessionStore:
                 self._append_entry(event)
             self.save_receipt(actor_id, kind='cognition_stage', key=key, receipt=stage_receipt)
             self.save_receipt(actor_id, kind='cognition_goal_terminal', key=key, receipt=terminal)
+            if proposal_evidence is not None:
+                self.save_receipt(
+                    actor_id, kind='cognition_deep_proposal', key=key, receipt=proposal_evidence,
+                )
             self.save_receipt(actor_id, kind='cognition_progress', key=f'{key}/progress:{progress["revision"]}', receipt=progress)
             if stage_receipt['events']:
                 state = self.read_runtime_state(actor_id)

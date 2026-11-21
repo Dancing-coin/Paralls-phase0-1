@@ -62,6 +62,63 @@ def test_goal_acceptance_commits_event_terminal_receipt_and_progress_atomically(
         store.close()
 
 
+def test_deep_goal_acceptance_commits_cognition_and_goal_events_with_proposal_receipt(tmp_path):
+    store = _store(tmp_path)
+    try:
+        _admit(store)
+        events = [
+            {"event_type": "knowledge_belief_event", "producer_ts": 20,
+             "payload": {"proposition_key": "route:blocked", "state": "suspected"}},
+            {"event_type": "character_interpretation_event", "producer_ts": 20,
+             "payload": {"interpreted_summary": "The route may be blocked."}},
+            {"event_type": "goal_state_event", "producer_ts": 20,
+             "payload": {"primary_goal": "open"}},
+        ]
+        evidence = {"proposal": {"proposal_id": "deep-proposal:1"},
+            "round_history": [{"model_role": "ordinary"}, {"model_role": "deep"}]}
+        result = store.commit_cognition_goal_proposal(
+            actor_id="char_a", key="child:1", expected_revision=0,
+            events=events, before={"primary_goal": "wait"}, after={"primary_goal": "open"},
+            progress=_progress(), expected_progress_revision=0, proposal_evidence=evidence,
+        )
+
+        assert [row["event_type"] for row in store.list_events("char_a")] == [
+            "knowledge_belief_event", "character_interpretation_event", "goal_state_event",
+        ]
+        assert store.read_receipt("char_a", kind="cognition_deep_proposal", key="child:1") == evidence
+        assert result["progress"]["status"] == "completed"
+    finally:
+        store.close()
+
+
+def test_deep_proposal_receipt_failure_rolls_back_all_cognition_and_goal_writes(tmp_path):
+    store = _store(tmp_path)
+    try:
+        _admit(store)
+        store._connection.execute(
+            "CREATE TRIGGER reject_deep_proposal BEFORE INSERT ON character_session_receipts "
+            "WHEN NEW.kind='cognition_deep_proposal' BEGIN SELECT RAISE(ABORT, 'proposal_failure'); END"
+        )
+        events = [
+            {"event_type": "character_interpretation_event", "producer_ts": 20,
+             "payload": {"interpreted_summary": "The route may be blocked."}},
+            {"event_type": "goal_state_event", "producer_ts": 20,
+             "payload": {"primary_goal": "open"}},
+        ]
+        with pytest.raises(Exception, match="proposal_failure"):
+            store.commit_cognition_goal_proposal(
+                actor_id="char_a", key="child:1", expected_revision=0,
+                events=events, before={"primary_goal": "wait"}, after={"primary_goal": "open"},
+                progress=_progress(), expected_progress_revision=0,
+                proposal_evidence={"proposal": {"proposal_id": "deep-proposal:1"}},
+            )
+        assert store.list_events("char_a") == []
+        assert store.read_receipt("char_a", kind="cognition_goal_terminal", key="child:1") is None
+        assert store.read_cognition_progress("child:1") is None
+    finally:
+        store.close()
+
+
 def test_goal_acceptance_rolls_back_event_receipt_and_progress_together(tmp_path):
     store = _store(tmp_path)
     try:

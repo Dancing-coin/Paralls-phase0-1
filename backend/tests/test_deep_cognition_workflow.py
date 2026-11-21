@@ -1,0 +1,343 @@
+import hashlib
+import json
+
+import pytest
+
+from app.character_agent.models.deep_cognition import (
+    DeepCognitionBudget,
+    DeepCognitionJob,
+    DeepCognitionProposal,
+    DeepCognitionTurnResult,
+    DeepModelConfiguration,
+    DeepReadOnlyToolCall,
+)
+from app.character_agent.gateway.model_gateway import CharacterModelGateway
+from app.character_agent.gateway.model_provider import CharacterModelProvider
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(
+        value, sort_keys=True, separators=(",", ":"), allow_nan=False,
+    ).encode()).hexdigest()
+
+
+def model_config(role, *, model_ref="model-a", effort="standard"):
+    return DeepModelConfiguration(
+        role=role,
+        provider_kind="deepseek",
+        model_ref=model_ref,
+        reasoning_effort=effort,
+    )
+
+
+def job_payload():
+    read_set = {"timeline": "timeline-r4", "goal": "goal-r2"}
+    return dict(
+        job_id="deep-job-1",
+        actor_id="actor-a",
+        source_refs=("event-1", "event-2"),
+        target_question="Reassess the current goal after repeated failure.",
+        frozen_context_json=json.dumps({
+            "actor_id": "actor-a",
+            "evidence_refs": ["event-1", "event-2"],
+            "evidence": ["event-1", "event-2"],
+        }),
+        base_read_set=read_set,
+        read_set_digest=digest(read_set),
+        allowed_tools=("read_frozen_evidence", "read_frozen_goal_history"),
+        budget=DeepCognitionBudget(max_model_calls=3, max_tool_calls=2, max_output_tokens=1200),
+        ordinary_model=model_config("ordinary"),
+        deep_model=model_config("deep", effort="deep"),
+        created_at=10.0,
+        expires_at=20.0,
+    )
+
+
+def test_deep_job_rejects_a_read_set_that_does_not_match_the_frozen_digest():
+    payload = job_payload()
+    payload["base_read_set"]["goal"] = "goal-r3"
+
+    with pytest.raises(ValueError, match="read_set_digest"):
+        DeepCognitionJob.model_validate(payload)
+
+
+def test_deep_job_rejects_an_invalid_expiry_interval():
+    payload = job_payload()
+    payload["created_at"] = 20.0
+
+    with pytest.raises(ValueError, match="deep_job_interval_invalid"):
+        DeepCognitionJob.model_validate(payload)
+
+
+def test_ordinary_and_deep_roles_remain_distinct_for_shared_and_separate_models():
+    job = DeepCognitionJob.model_validate(job_payload())
+
+    assert (job.ordinary_model.model_ref, job.deep_model.model_ref) == ("model-a", "model-a")
+    assert job.ordinary_model.reasoning_effort != job.deep_model.reasoning_effort
+    separate = job.model_copy(update={
+        "deep_model": model_config("deep", model_ref="model-b", effort="deep"),
+    })
+    assert separate.ordinary_model.model_ref != separate.deep_model.model_ref
+    assert separate.ordinary_model.role == "ordinary"
+    assert separate.deep_model.role == "deep"
+
+
+def test_gateway_freezes_each_logical_model_role_and_its_effort():
+    payload = job_payload()
+    payload["ordinary_model"] = model_config("ordinary", effort="low").model_dump()
+    payload["deep_model"] = model_config("deep", effort="high").model_dump()
+    payload["ordinary_model"]["provider_kind"] = "openai_compatible"
+    payload["deep_model"]["provider_kind"] = "openai_compatible"
+    job = DeepCognitionJob.model_validate(payload)
+
+    request = CharacterModelGateway().prepare_deep_cognition_request(
+        job, model_role="deep", round_history=(),
+    )
+    frozen = CharacterModelGateway._restore_prepared_request(
+        CharacterModelGateway.freeze_prepared_request(request),
+    )
+
+    assert frozen["context"]["model_role"] == "deep"
+    assert frozen["context"]["model_configuration"]["reasoning_effort"] == "high"
+    assert frozen["context"]["model_configuration"]["model_ref"] == "model-a"
+
+
+def test_gateway_uses_remaining_output_budget_after_prior_model_rounds():
+    job = DeepCognitionJob.model_validate(job_payload())
+    request = CharacterModelGateway().prepare_deep_cognition_request(
+        job,
+        model_role="deep",
+        round_history=(
+            {"model_evidence": {"usage_output_tokens": 700}},
+        ),
+    )
+
+    assert request["policy"]["max_tokens"] == 500
+
+
+def test_model_call_evidence_keeps_unreported_model_and_effort_unknown():
+    from app.character_agent.models.deep_cognition import DeepModelCallEvidence
+
+    evidence = DeepModelCallEvidence(
+        role="deep",
+        requested_provider_kind="openai_compatible",
+        requested_model_ref="pinned-model",
+        requested_reasoning_effort="high",
+        call_provider_kind="openai_compatible",
+        submitted_model_ref="pinned-model",
+        transport_succeeded=True,
+        usage_output_tokens=410,
+    )
+
+    assert evidence.usage_output_tokens == 410
+    assert evidence.actual_model_ref is None
+    assert evidence.actual_reasoning_effort is None
+
+
+def test_deep_job_rejects_recursive_delegation_and_unregistered_tools():
+    payload = job_payload()
+    payload["allowed_tools"] = ("start_deep_job",)
+
+    with pytest.raises(ValueError, match="tool_not_registered"):
+        DeepCognitionJob.model_validate(payload)
+
+    with pytest.raises(ValueError, match="tool_not_allowed"):
+        DeepReadOnlyToolCall(
+            call_id="tool-call-1",
+            tool_id="read_frozen_evidence",
+            arguments={"evidence_ref": "event-1"},
+        ).validate_for(())
+
+
+def test_deep_proposal_keeps_full_interpretation_goal_and_composite_action_evidence():
+    job = DeepCognitionJob.model_validate(job_payload())
+    proposal = DeepCognitionProposal.model_validate_json(json.dumps({
+        "proposal_id": "deep-proposal-1",
+        "job_id": job.job_id,
+        "actor_id": job.actor_id,
+        "source_refs": ["event-1", "event-2"],
+        "base_read_set": job.base_read_set,
+        "read_set_digest": job.read_set_digest,
+        "evidence_refs": ["event-1", "event-2"],
+        "hypothesis_comparison": [{
+            "hypothesis": "The current route is blocked.",
+            "supporting_evidence_refs": ["event-1"],
+            "contradicting_evidence_refs": ["event-2"],
+            "disposition": "retain",
+        }],
+        "interpretation": {
+            "actor_id": "actor-a",
+            "interpreted_summary": "The route may be blocked.",
+            "interpretation_type": "environmental_change",
+            "salience_score": 0.8,
+            "ambiguity_level": "medium",
+            "risk_level": "medium",
+            "opportunity_level": "low",
+            "belief_deltas": [{
+                "proposition_key": "route:blocked",
+                "proposition": "The route may be blocked.",
+                "state": "suspected",
+                "confidence": 0.7,
+            }],
+            "social_deltas": [],
+            "higher_order_deltas": [],
+            "dynamic_state_delta": {},
+            "goal_hints": [],
+        },
+        "active_goal_frame": {
+            "primary_goal": "find another route",
+            "goal_portfolio": [],
+            "dominant_goal_id": "",
+            "preserved_goal_ids": [],
+            "suppressed_goal_ids": [],
+        },
+        "strategy_reassessment": "Use the eastern path and preserve the original rescue goal.",
+        "action_proposals": [{
+            "proposal_id": "action-proposal-1",
+            "semantic_action": "move_then_guard",
+            "capability_refs": ["capability:move", "capability:guard"],
+            "step_refs": ["capability:move", "capability:guard"],
+            "evidence_refs": ["event-1"],
+        }],
+    }))
+
+    assert proposal.interpretation.belief_deltas[0].proposition_key == "route:blocked"
+    assert proposal.action_proposals[0].proposal_id == "action-proposal-1"
+
+
+def test_deep_proposal_rejects_evidence_outside_its_frozen_job():
+    job = DeepCognitionJob.model_validate(job_payload())
+    payload = {
+        "job_id": job.job_id,
+        "actor_id": job.actor_id,
+        "source_refs": ["event-1", "event-2"],
+        "base_read_set": job.base_read_set,
+        "read_set_digest": job.read_set_digest,
+        "evidence_refs": ["hidden-event"],
+        "hypothesis_comparison": [],
+        "interpretation": {},
+        "active_goal_frame": {},
+        "action_proposals": [],
+    }
+
+    with pytest.raises(ValueError, match="evidence_refs"):
+        DeepCognitionProposal.model_validate(payload)
+
+
+def test_deep_round_only_allows_final_proposals_from_the_deep_role():
+    job = DeepCognitionJob.model_validate(job_payload())
+    partial = DeepCognitionTurnResult.model_validate_json(json.dumps({
+        "job_id": job.job_id,
+        "actor_id": job.actor_id,
+        "round_id": "deep-job-1:round:0",
+        "model_role": "ordinary",
+        "status": "partial",
+        "analysis_summary": "The failed route may be blocked.",
+    }))
+    assert partial.status == "partial"
+
+    with pytest.raises(ValueError, match="deep_final_role_required"):
+        DeepCognitionTurnResult.model_validate_json(json.dumps({
+            "job_id": job.job_id,
+            "actor_id": job.actor_id,
+            "round_id": "deep-job-1:round:0",
+            "model_role": "ordinary",
+            "status": "final",
+            "analysis_summary": "The route is blocked.",
+            "tool_calls": [],
+        }))
+
+
+def test_deep_round_rejects_duplicate_tool_call_ids():
+    job = DeepCognitionJob.model_validate(job_payload())
+    with pytest.raises(ValueError, match="deep_tool_call_id_duplicate"):
+        DeepCognitionTurnResult.model_validate({
+            "job_id": job.job_id,
+            "actor_id": job.actor_id,
+            "round_id": f"{job.job_id}:round:0",
+            "model_role": "ordinary",
+            "status": "partial",
+            "analysis_summary": "Read the frozen evidence.",
+            "tool_calls": (
+                {"call_id": "same-call", "tool_id": "read_frozen_evidence", "arguments": {"evidence_ref": "event-1"}},
+                {"call_id": "same-call", "tool_id": "read_frozen_evidence", "arguments": {"evidence_ref": "event-2"}},
+            ),
+        }).validate_for(job)
+
+
+def test_provider_uses_the_frozen_model_and_requested_reasoning_effort():
+    provider = CharacterModelProvider(
+        provider_kind="openai_compatible",
+        endpoint_url="https://models.example/v1",
+        api_key="test-key",
+        model_name="default-model",
+    )
+    request = {
+        "task_kind": "l3_planning",
+        "output_contract": "deep_cognition:v1",
+        "route": {"provider_kind": "openai_compatible", "route_mode": "deep_cognition"},
+        "context": {
+            "model_configuration": {
+                "role": "deep",
+                "provider_kind": "openai_compatible",
+                "model_ref": "pinned-model",
+                "reasoning_effort": "high",
+            },
+        },
+        "prompt": {"required_output_keys": [], "system_instruction": "", "user_instruction": ""},
+        "policy": {"max_tokens": 64},
+    }
+
+    body = provider._build_deepseek_request(request)
+
+    assert body["model"] == "pinned-model"
+    assert body["reasoning_effort"] == "high"
+
+
+def test_gateway_keeps_provider_reported_usage_separate_from_model_output(monkeypatch):
+    payload = job_payload()
+    payload["ordinary_model"] = model_config("ordinary", effort="low").model_dump()
+    payload["deep_model"] = model_config("deep", effort="high").model_dump()
+    payload["ordinary_model"]["provider_kind"] = "openai_compatible"
+    payload["deep_model"]["provider_kind"] = "openai_compatible"
+    job = DeepCognitionJob.model_validate(payload)
+    turn = {
+        "job_id": job.job_id,
+        "actor_id": job.actor_id,
+        "round_id": "deep-job-1:round:0",
+        "model_role": "ordinary",
+        "status": "partial",
+        "analysis_summary": "Compare the latest route evidence.",
+    }
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        @staticmethod
+        def read():
+            return json.dumps({
+                "model": "provider-reported-model",
+                "usage": {"completion_tokens": 73},
+                "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(turn)}}],
+            }).encode()
+
+    monkeypatch.setattr("app.character_agent.gateway.model_provider.urlopen", lambda *_args, **_kwargs: Response())
+    provider = CharacterModelProvider(
+        provider_kind="openai_compatible",
+        endpoint_url="https://models.example/v1",
+        api_key="test-key",
+        model_name="default-model",
+    )
+    gateway = CharacterModelGateway(provider=provider)
+    request = gateway.prepare_deep_cognition_request(job, model_role="ordinary", round_history=())
+
+    result = gateway.complete_prepared_request(gateway.freeze_prepared_request(request))
+
+    evidence = result["model_evidence"]
+    assert evidence["usage_output_tokens"] == 73
+    assert evidence["actual_model_ref"] == "provider-reported-model"
+    assert evidence["actual_reasoning_effort"] is None

@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 from dataclasses import replace, dataclass
+from threading import local
 from urllib.parse import urlparse
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -10,6 +11,7 @@ from urllib.request import Request, urlopen
 from app.config import settings
 from app.character_agent.gateway.laya_provider import LayaSystemOneProvider
 from app.character_agent.gateway.goal_proposal import validate_proposal_request
+from app.character_agent.models.deep_cognition import DEEP_COGNITION_CONTRACT, DeepModelConfiguration
 
 
 _DEFAULT_ENDPOINTS = {
@@ -37,6 +39,8 @@ class CharacterModelCallEvidence:
     transport_succeeded: bool
     fallback_used: bool
     error_type: str | None = None
+    actual_model_ref: str | None = None
+    usage_output_tokens: int | None = None
 
 
 class CharacterModelProvider:
@@ -59,13 +63,14 @@ class CharacterModelProvider:
             if timeout_seconds is not None
             else float(settings.character_model_timeout_seconds)
         )
-        self._last_call_evidence: CharacterModelCallEvidence | None = None
+        self._evidence_local = local()
 
     @property
     def last_call_evidence(self) -> CharacterModelCallEvidence | None:
-        if self._last_call_evidence is None:
+        evidence = getattr(self._evidence_local, "value", None)
+        if evidence is None:
             return None
-        return replace(self._last_call_evidence)
+        return replace(evidence)
 
     def complete(self, request: dict[str, object]) -> dict[str, object]:
         validate_proposal_request(request)
@@ -75,6 +80,8 @@ class CharacterModelProvider:
         provider_kind = self._provider_kind
         if isinstance(route, dict):
             provider_kind = str(route.get("provider_kind", provider_kind) or provider_kind)
+        if request.get("output_contract") == DEEP_COGNITION_CONTRACT and provider_kind != self._provider_kind:
+            raise ValueError("deep cognition provider configuration mismatch")
         require_online = settings.character_model_require_online or os.getenv("CHARACTER_MODEL_REQUIRE_ONLINE", "").strip() == "1"
         if provider_kind == "local":
             if require_online:
@@ -278,14 +285,22 @@ class CharacterModelProvider:
         provider_kind: str,
         request: dict[str, object],
     ) -> dict[str, object]:
+        self._evidence_local.provider_response = {}
         try:
             output = self._complete_via_deepseek(request)
+            provider_response = getattr(self._evidence_local, "provider_response", {})
             self._record_evidence(
                 task_kind=task_kind,
                 provider_kind=provider_kind,
                 transport_attempted=True,
                 transport_succeeded=True,
                 fallback_used=False,
+                model_name=(
+                    self._request_model_configuration(request)[0]
+                    if request.get("output_contract") == DEEP_COGNITION_CONTRACT else None
+                ),
+                actual_model_ref=provider_response.get("actual_model_ref"),
+                usage_output_tokens=provider_response.get("usage_output_tokens"),
             )
             if request.get("output_contract") is not None:
                 return output
@@ -298,6 +313,10 @@ class CharacterModelProvider:
                 transport_succeeded=False,
                 fallback_used=False,
                 error_type=exc.__class__.__name__,
+                model_name=(
+                    self._request_model_configuration(request)[0]
+                    if request.get("output_contract") == DEEP_COGNITION_CONTRACT else None
+                ),
             )
             raise
 
@@ -371,6 +390,22 @@ class CharacterModelProvider:
         req = Request(self._deepseek_chat_completions_url(), data=body, headers=headers, method="POST")
         with urlopen(req, timeout=self._timeout_seconds) as response:
             payload = json.loads(response.read().decode("utf-8"))
+        provider_response = payload if isinstance(payload, dict) else {}
+        usage = provider_response.get("usage")
+        usage_output_tokens = None
+        if isinstance(usage, dict):
+            raw_tokens = usage.get("completion_tokens", usage.get("output_tokens"))
+            if type(raw_tokens) is int and raw_tokens >= 0:
+                usage_output_tokens = raw_tokens
+        actual_model_ref = provider_response.get("model")
+        self._evidence_local.provider_response = {
+            "actual_model_ref": (
+                actual_model_ref.strip()
+                if isinstance(actual_model_ref, str) and actual_model_ref.strip()
+                else None
+            ),
+            "usage_output_tokens": usage_output_tokens,
+        }
         return self._normalize_deepseek_response(payload)
 
     def _deepseek_chat_completions_url(self) -> str:
@@ -386,8 +421,9 @@ class CharacterModelProvider:
         if not isinstance(policy, dict):
             policy = {}
         required_output_keys = prompt.get("required_output_keys", [])
+        model_ref, reasoning_effort = self._request_model_configuration(request)
         payload = {
-            "model": self._model_name,
+            "model": model_ref,
             "messages": [
                 {
                     "role": "system",
@@ -405,9 +441,32 @@ class CharacterModelProvider:
             "temperature": float(policy.get("temperature", 0.1) or 0.1),
             "max_tokens": self._max_output_tokens(request, default=800),
         }
+        if reasoning_effort is not None:
+            payload["reasoning_effort"] = reasoning_effort
         if self._provider_kind == "deepseek":
             payload["thinking"] = {"type": "disabled"}
         return payload
+
+    def _request_model_configuration(self, request: dict[str, object]) -> tuple[str, str | None]:
+        if request.get("output_contract") != DEEP_COGNITION_CONTRACT:
+            return self._model_name, None
+        context = request.get("context")
+        configuration = context.get("model_configuration") if isinstance(context, dict) else None
+        try:
+            model = DeepModelConfiguration.model_validate_json(json.dumps(configuration))
+        except (TypeError, ValueError):
+            raise ValueError("deep cognition model configuration invalid") from None
+        route = request.get("route")
+        provider_kind = route.get("provider_kind") if isinstance(route, dict) else None
+        if provider_kind != model.provider_kind or model.provider_kind != self._provider_kind:
+            raise ValueError("deep cognition provider configuration mismatch")
+        if not model.model_ref or not model.reasoning_effort:
+            raise ValueError("deep cognition model configuration is unknown")
+        if model.provider_kind != "openai_compatible":
+            raise ValueError("deep cognition provider does not support explicit reasoning effort")
+        if model.reasoning_effort not in {"low", "medium", "high"}:
+            raise ValueError("deep cognition reasoning effort is unsupported")
+        return model.model_ref, model.reasoning_effort
 
     def _normalize_deepseek_response(self, payload: object) -> dict[str, object]:
         if not isinstance(payload, dict):
@@ -798,8 +857,10 @@ class CharacterModelProvider:
         error_type: str | None = None,
         endpoint_url: str | None = None,
         model_name: str | None = None,
+        actual_model_ref: str | None = None,
+        usage_output_tokens: int | None = None,
     ) -> None:
-        self._last_call_evidence = CharacterModelCallEvidence(
+        self._evidence_local.value = CharacterModelCallEvidence(
             task_kind=task_kind,
             provider_kind=provider_kind,
             model_name=self._model_name if model_name is None else model_name,
@@ -808,6 +869,8 @@ class CharacterModelProvider:
             transport_succeeded=transport_succeeded,
             fallback_used=fallback_used,
             error_type=error_type,
+            actual_model_ref=actual_model_ref,
+            usage_output_tokens=usage_output_tokens,
         )
 
 

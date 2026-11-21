@@ -265,3 +265,224 @@ asyncio.run(run())
         env=child_environment(), capture_output=True, text=True, encoding="utf-8", timeout=35,
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_production_deep_proposal_commits_cognition_goal_and_receipt_atomically(tmp_path):
+    (tmp_path / "roster.json").write_text(
+        json.dumps({"actor_ids": ["char_a", "char_b", "char_c", *[f"resident_{i:05d}" for i in range(97)]]}),
+        encoding="utf-8",
+    )
+    code = r'''
+import asyncio, hashlib, json, sys, time
+from contextlib import ExitStack
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path.cwd() / "backend" / "tests"))
+from scripts.verification.population_mixed_backend import configure
+from test_character_agent_activation_handoff import active_dialogue_decision
+from test_cognition_completion_revision import source_args
+from app.character_agent.gateway.model_provider import CharacterModelCallEvidence
+from app.character_agent.models.deep_cognition import (
+    DeepCognitionBudget, DeepCognitionJob, DeepModelConfiguration,
+)
+from app.character_agent.storage.session_store import CharacterAgentSessionStore
+from app.models.character_perceived import CharacterPerceivedEvent
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+
+class DeepProvider:
+    def __init__(self):
+        self._evidence = None
+        self.roles = []
+
+    @property
+    def last_call_evidence(self):
+        return self._evidence
+
+    def complete(self, request):
+        job = request["context"]["job"]
+        role = request["context"]["model_role"]
+        self.roles.append(role)
+        config = request["context"]["model_configuration"]
+        self._evidence = CharacterModelCallEvidence(
+            task_kind="l3_planning", provider_kind="openai_compatible",
+            model_name=config["model_ref"], endpoint_host="test-provider",
+            transport_attempted=True, transport_succeeded=True, fallback_used=False,
+            actual_model_ref=config["model_ref"], usage_output_tokens=24,
+        )
+        round_id = request["context"]["round_id"]
+        if role == "ordinary":
+            return {
+                "job_id": job["job_id"], "actor_id": job["actor_id"],
+                "round_id": round_id, "model_role": role, "status": "partial",
+                "analysis_summary": "Compare the committed trigger against its frozen source.",
+                "tool_calls": [{
+                    "call_id": "read-trigger", "tool_id": "read_frozen_evidence",
+                    "arguments": {"evidence_ref": job["source_refs"][0]},
+                }],
+            }
+        actor_id = job["actor_id"]
+        evidence_ref = job["source_refs"][0]
+        proposal = {
+            "proposal_id": "deep-proposal:production",
+            "job_id": job["job_id"], "actor_id": actor_id,
+            "source_refs": job["source_refs"], "base_read_set": job["base_read_set"],
+            "read_set_digest": job["read_set_digest"], "evidence_refs": [evidence_ref],
+            "hypothesis_comparison": [{
+                "hypothesis": "Repeated failure indicates a persistent constraint.",
+                "supporting_evidence_refs": [evidence_ref], "disposition": "retain",
+            }],
+            "subjective_assessments": [{
+                "domain": "belief", "interpretation": "The current route may remain blocked.",
+                "confidence": 0.7, "evidence_refs": [evidence_ref],
+            }],
+            "interpretation": {
+                "actor_id": actor_id, "interpreted_summary": "The route may remain blocked.",
+                "interpretation_type": "environmental_change", "salience_score": 0.7,
+                "ambiguity_level": "medium", "risk_level": "medium", "opportunity_level": "low",
+                "belief_deltas": [{"proposition_key": "route:persistent_block", "state": "suspected", "confidence": 0.7}],
+                "social_deltas": [], "higher_order_deltas": [], "dynamic_state_delta": {},
+                "goal_hints": [], "reasoning_trace_summary": "Compared repeated outcomes with the frozen trigger.",
+                "cognition_status": "model", "fallback_mode": None,
+            },
+            "active_goal_frame": {"primary_goal": "find a viable route"},
+            "strategy_reassessment": "Preserve the destination and seek a different route.",
+            "action_proposals": [{
+                "proposal_id": "action:route-change", "semantic_action": "move_to_alternate_route",
+                "capability_refs": ["capability:move"], "evidence_refs": [evidence_ref],
+            }],
+        }
+        return {
+            "job_id": job["job_id"], "actor_id": actor_id,
+            "round_id": round_id, "model_role": role, "status": "final",
+            "analysis_summary": "The goal remains valid but the blocked route should change.",
+            "proposal": proposal,
+        }
+
+async def run():
+    with ExitStack() as stack:
+        main, _, _ = configure(Path(sys.argv[1]), stack, mode="one_x", provider_mode="local_probe")
+        stack.enter_context(patch.object(main, "start_population_runtime", lambda: None))
+        async with main.component_app.router.lifespan_context(main.component_app):
+            provider = DeepProvider()
+            rt = main.character_agent_runtime
+            rt._l3._gateway._router.resolve_route = lambda route_override=None: {
+                "route_mode": "online_default", "provider_kind": "openai_compatible"
+            }
+            rt._l3._gateway._provider = provider
+            admissions = main._character_cognition_driver.coordinator.admissions
+            original_admit = admissions.admit
+            goal_event_counts = []
+
+            def admit_with_deep_job(*, payload, **kwargs):
+                context = payload["context"]
+                goal_event_counts.append(sum(
+                    event["event_type"] == "goal_state_event"
+                    for event in rt._session_store.list_events(kwargs["actor_id"])
+                ))
+                read_set = dict(rt._capture_cognition_pin(kwargs["actor_id"]))
+                refs = tuple(dict.fromkeys(context["evidence_refs"]))
+                frozen_context = {
+                    "actor_id": kwargs["actor_id"], "evidence_refs": list(refs),
+                    "evidence_by_ref": {context["trigger_source_ref"]: rt._session_store.read_event(
+                        kwargs["actor_id"], event_id=context["trigger_source_ref"])["payload"]},
+                    "goal_state_history": context["goal_state_history"],
+                }
+                job = DeepCognitionJob(
+                    job_id="deep-job:production", actor_id=kwargs["actor_id"], source_refs=refs,
+                    target_question="Reassess the route and goal after repeated failure.",
+                    frozen_context_json=json.dumps(frozen_context), base_read_set=read_set,
+                    read_set_digest=digest(read_set),
+                    allowed_tools=("read_frozen_evidence", "read_frozen_goal_history"),
+                    budget=DeepCognitionBudget(max_model_calls=3, max_tool_calls=2, max_output_tokens=1000),
+                    ordinary_model=DeepModelConfiguration(
+                        role="ordinary", provider_kind="openai_compatible",
+                        model_ref="shared-model", reasoning_effort="low"),
+                    deep_model=DeepModelConfiguration(
+                        role="deep", provider_kind="openai_compatible",
+                        model_ref="shared-model", reasoning_effort="high"),
+                    created_at=kwargs["now"], expires_at=kwargs["expires_at"],
+                )
+                return original_admit(
+                    **{**kwargs, "payload": {**payload, "deep_cognition_job": job.model_dump(mode="json")}}
+                )
+
+            admissions.admit = admit_with_deep_job
+
+            def prepare():
+                payload = source_args(rt, "ingest_siming_output")["payload"].model_dump(mode="json")
+                rt._l1.apply_siming_output(rt._plan_siming_entry(payload)["normalized_payload"])
+                rt.set_background_mode("char_a", "active")
+                rt._refresh_weak_supervision_state(actor_id="char_a", producer_ts=0, reason_summary="private snapshot ready")
+                rt.ingest_character_perceived_event(CharacterPerceivedEvent(
+                    actor_id="char_a", percept_channel="visual", producer_ts=100,
+                    room_id="room_demo", scene_id="scene_demo", zone_id="zone_focus",
+                    perceived_summary="a failed task is visible", source_candidate_event_id="percept:100",
+                    clarity_score=1.0, certainty_score=1.0,
+                ))
+                activation = rt.activate_actor(
+                    "char_a", active_dialogue_decision(), producer_ts=100,
+                )
+                assert activation.committed
+                for index in range(3):
+                    rt.record_settlement_result(actor_id="char_a", producer_ts=101 + index, payload={
+                        "result_id": f"failure:{index}", "result_type": "constraint_state_result",
+                        "settlement_status": "rejected", "action_profile": "open",
+                        "constraint_summary": "blocked", "causation_id": f"cause:{index}",
+                        "correlation_id": f"cause:{index}",
+                    })
+                source = next(event for event in rt._session_store.list_events("char_a")
+                    if event["event_type"] == "character_goal_proposal_trigger")
+                return source
+
+            source = await asyncio.wrap_future(main.runtime_execution.submit(prepare))
+            key = admissions.key_for(source_event_id=source["event_id"], actor_id="char_a",
+                delivery_id="goal-proposal:" + source["event_id"])
+            deadline = time.monotonic() + 12
+            terminal = None
+            while time.monotonic() < deadline:
+                def read_terminal():
+                    progress = admissions.read_progress(key)
+                    entry = admissions.read(key)
+                    receipt = admissions.store.read_receipt("char_a", kind="cognition_goal_terminal", key=key)
+                    recent = [event["event_type"] for event in rt._session_store.list_events("char_a")[-8:]]
+                    return entry is not None, progress, receipt, recent
+                has_admission, progress, terminal, recent = await asyncio.wrap_future(main.runtime_execution.submit(read_terminal))
+                if terminal is not None:
+                    break
+                await asyncio.sleep(0.02)
+            assert terminal is not None, (has_admission, provider.roles, recent)
+            assert progress.status == "completed", (progress.status, progress.reason)
+            assert provider.roles == ["ordinary", "deep"]
+            event_types = await asyncio.wrap_future(main.runtime_execution.submit(
+                lambda: [event["event_type"] for event in rt._session_store.list_events("char_a")]
+            ))
+            assert "knowledge_belief_event" in event_types
+            assert "character_interpretation_event" in event_types
+            assert event_types.count("goal_state_event") == goal_event_counts[0] + 1
+            stored = await asyncio.wrap_future(main.runtime_execution.submit(lambda: (
+                rt._session_store._database_path,
+                rt._session_store.read_receipt("char_a", kind="cognition_deep_proposal", key=key),
+                rt._session_store.event_count("char_a"),
+            )))
+            database_path, proposal_receipt, event_count = stored
+            assert proposal_receipt["deep_proposal"]["proposal_id"] == "deep-proposal:production"
+            reopened = CharacterAgentSessionStore(database_path=database_path)
+            try:
+                assert reopened.read_receipt("char_a", kind="cognition_goal_terminal", key=key) == terminal
+                assert reopened.read_receipt("char_a", kind="cognition_deep_proposal", key=key) == proposal_receipt
+                assert reopened.event_count("char_a") == event_count
+                assert reopened.read_cognition_progress(key)["status"] == "completed"
+            finally:
+                reopened.close()
+
+asyncio.run(run())
+'''
+    result = subprocess.run(
+        [sys.executable, "-c", code, str(tmp_path)],
+        cwd=Path(__file__).resolve().parents[2],
+        env=child_environment(), capture_output=True, text=True, encoding="utf-8", timeout=40,
+    )
+    assert result.returncode == 0, result.stderr[-2500:]

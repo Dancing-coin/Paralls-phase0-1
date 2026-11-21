@@ -4635,8 +4635,6 @@ class CharacterAgentRuntime:
             payload=stored_payload,
         )
         self._project_session_event(stored)
-        self._maybe_emit_slow_goal_trigger(actor_id=actor_id, producer_ts=producer_ts,
-            payload=stored_payload, source_event=stored)
         target = str(payload.get("target_object_id", "") or payload.get("target_actor_id", "") or "")
         self._update_memory_scene_knowledge(stored)
         if (payload.get("result_type") == "action_resolution_result" and payload.get("resolution_status") == "accepted"
@@ -4676,6 +4674,8 @@ class CharacterAgentRuntime:
                 evaluation=evaluation,
                 timeline=behavior_timeline,
             )
+        self._maybe_emit_slow_goal_trigger(actor_id=actor_id, producer_ts=producer_ts,
+            payload=stored_payload, source_event=stored)
         outcome_summary = str(stored_payload.get("constraint_summary", "") or stored_payload.get("change_summary", "") or stored_payload.get("stable_state_summary", "") or stored_payload.get("result_type", "") or "")
         self._set_observatory_context(actor_id, "latest_outcome_summary", outcome_summary)
         self._queue_observatory_stage_event(

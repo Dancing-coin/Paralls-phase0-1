@@ -51,6 +51,35 @@ class CharacterCognitionCoordinator:
         gateway = getattr(self.runtime._l3, '_gateway', None)
         if gateway is None:
             raise ValueError('cognition_goal_proposal_gateway_missing')
+        deep_job_payload = entry.payload.get('deep_cognition_job')
+        if deep_job_payload is not None:
+            from app.character_agent.models.deep_cognition import DeepCognitionJob
+
+            job = DeepCognitionJob.model_validate_json(json.dumps(deep_job_payload))
+            actor_pin = dict(self.runtime._capture_cognition_pin(entry.actor_id))
+            if (job.actor_id != entry.actor_id or tuple(job.source_refs) != tuple(context.evidence_refs)
+                    or job.base_read_set != actor_pin or job.created_at > now
+                    or now >= job.expires_at or job.expires_at > min(entry.expires_at, context.expires_at)
+                    or job.cancel_generation != 0):
+                raise ValueError('deep_cognition_job_stale')
+            request = gateway.prepare_deep_cognition_request(
+                job, model_role='ordinary', round_history=(),
+            )
+            request_json = gateway.freeze_prepared_request(request).decode('utf-8')
+            frame = dict(actor_id=entry.actor_id, stage='goal_proposal', source_kind=entry.source_kind,
+                producer_ts=entry.producer_ts, source_pins=entry.source_pins,
+                request_id=context.request_id, trigger_kind=context.trigger_kind,
+                trigger_source_ref=context.trigger_source_ref,
+                turn_id=context.frame.turn_id,
+                capability_envelope=context.capability_envelope.model_dump(mode='json'),
+                cognition_policy=context.cognition_policy.model_dump(mode='json'),
+                envelope_digest=context.capability_envelope.envelope_digest,
+                policy_digest=context.cognition_policy.policy_digest,
+                actor_pin=[list(pair) for pair in sorted(actor_pin.items())],
+                deep_workflow=dict(job=job.model_dump(mode='json'), model_calls=0,
+                    tool_calls=0, round_history=[]))
+            return self.admissions.advance_progress(key=key, expected_revision=0, stage='goal_proposal',
+                status='provider_pending', frame=frame, request_json=request_json, now=now)
         request = gateway.prepare_run_request(
             task_kind='l3_planning', context=context.model_dump(mode='json'),
             route_override='online_default', output_contract='goal_proposal:v1')
@@ -106,12 +135,180 @@ class CharacterCognitionCoordinator:
             raise ValueError('cognition_goal_proposal_provider_not_pending')
         self._validate_provider_pin(entry.actor_id, progress.frame)
         from app.character_agent.gateway.goal_proposal import GoalProposalContext, validate_proposal_output
-        context = GoalProposalContext.model_validate(json.loads(progress.request_json)['context'])
+        context = GoalProposalContext.model_validate(entry.payload.get('context'))
         self._validate_goal_proposal_source(entry, context, now=now)
+        if progress.frame.get('deep_workflow') is not None:
+            from app.character_agent.models.deep_cognition import DeepCognitionJob
+
+            job = DeepCognitionJob.model_validate_json(
+                json.dumps(progress.frame['deep_workflow']['job']),
+            )
+            if now >= job.expires_at:
+                return self.terminate_goal_proposal(
+                    key, activation=activation, now=now,
+                    status='failed', reason='deep_cognition_job_expired',
+                )
+            return self._accept_deep_cognition_round(
+                entry, progress, activation=activation, now=now, context=context, output=output,
+            )
         validated = validate_proposal_output(output, context.evidence_refs)
         return self.admissions.advance_progress(key=key, expected_revision=progress.revision,
             stage='goal_proposal', status='result_ready', frame=progress.frame,
             completion={'output': validated}, request_json=progress.request_json, now=now)
+
+    def _accept_deep_cognition_round(self, entry, progress, *, activation, now, context, output):
+        from app.character_agent.gateway.model_gateway import CharacterModelGateway
+        from app.character_agent.models.deep_cognition import (
+            DeepCognitionJob,
+            DeepCognitionTurnResult,
+            DeepModelCallEvidence,
+        )
+
+        if set(output) != {'turn', 'model_evidence'}:
+            raise ValueError('deep_cognition_provider_result_invalid')
+        workflow = dict(progress.frame['deep_workflow'])
+        job = DeepCognitionJob.model_validate_json(json.dumps(workflow['job']))
+        turn = DeepCognitionTurnResult.model_validate_json(json.dumps(output['turn']))
+        evidence = DeepModelCallEvidence.model_validate_json(json.dumps(output['model_evidence']))
+        turn.validate_for(job)
+        role_config = job.ordinary_model if turn.model_role == 'ordinary' else job.deep_model
+        request = json.loads(progress.request_json)
+        if (request.get('context', {}).get('model_role') != turn.model_role
+                or request.get('context', {}).get('round_id') != turn.round_id
+                or evidence.role != turn.model_role
+                or evidence.requested_provider_kind != role_config.provider_kind
+                or evidence.requested_model_ref != role_config.model_ref
+                or evidence.requested_reasoning_effort != role_config.reasoning_effort
+                or evidence.call_provider_kind != role_config.provider_kind
+                or evidence.submitted_model_ref != role_config.model_ref
+                or not evidence.transport_succeeded):
+            raise ValueError('deep_cognition_model_evidence_mismatch')
+        model_calls = int(workflow['model_calls']) + 1
+        if model_calls > job.budget.max_model_calls:
+            raise ValueError('deep_cognition_model_budget_exceeded')
+        previous_history = list(workflow['round_history'])
+        prior_output_tokens = 0
+        for item in previous_history:
+            prior_evidence = item.get('model_evidence')
+            tokens = prior_evidence.get('usage_output_tokens') if isinstance(prior_evidence, dict) else None
+            if type(tokens) is not int or tokens < 0:
+                raise ValueError('deep_cognition_output_usage_history_invalid')
+            prior_output_tokens += tokens
+        history_call_ids = {
+            call_id
+            for item in previous_history
+            for call_id in item.get('tool_call_ids', [])
+        }
+        tool_calls = list(turn.tool_calls)
+        round_record = dict(
+            model_role=turn.model_role,
+            analysis_summary=turn.analysis_summary,
+            tool_call_ids=[call.call_id for call in tool_calls],
+            tool_results=[],
+            model_evidence=evidence.model_dump(mode='json'),
+        )
+        history = [*previous_history, round_record]
+        workflow.update(model_calls=model_calls, round_history=history)
+        frame = dict(progress.frame, deep_workflow=workflow)
+
+        def finish_partial(reason):
+            partial = dict(
+                source_refs=list(job.source_refs),
+                round_id=turn.round_id,
+                model_role=turn.model_role,
+                analysis_summary=turn.analysis_summary,
+            )
+            saved = self.admissions.advance_progress(
+                key=entry.child_key, expected_revision=progress.revision,
+                stage='goal_proposal', status='result_ready', frame=frame,
+                completion={'partial': partial, 'model_evidence': evidence.model_dump(mode='json')},
+                request_json=progress.request_json, now=now,
+            )
+            return self.terminate_goal_proposal(
+                entry.child_key, activation=activation, now=now,
+                status='failed', reason=reason,
+            ) if saved is not None else saved
+
+        usage_output_tokens = evidence.usage_output_tokens
+        requested_output_tokens = request.get('policy', {}).get('max_tokens')
+        if usage_output_tokens is None:
+            return finish_partial('deep_cognition_output_usage_unavailable')
+        total_output_tokens = prior_output_tokens + usage_output_tokens
+        if (type(requested_output_tokens) is not int
+                or usage_output_tokens > requested_output_tokens
+                or total_output_tokens > job.budget.max_output_tokens):
+            return finish_partial('deep_cognition_output_budget_exhausted')
+
+        if workflow['tool_calls'] + len(tool_calls) > job.budget.max_tool_calls:
+            return finish_partial('deep_cognition_tool_budget_exhausted')
+        if history_call_ids.intersection(call.call_id for call in tool_calls):
+            raise ValueError('deep_cognition_tool_call_reused')
+        tool_results = self._read_deep_tools(job, tool_calls)
+        history[-1] = dict(round_record, tool_results=tool_results)
+        workflow.update(
+            tool_calls=workflow['tool_calls'] + len(tool_calls),
+            round_history=history,
+        )
+        frame = dict(progress.frame, deep_workflow=workflow)
+        if turn.status == 'final':
+            return self.admissions.advance_progress(
+                key=entry.child_key, expected_revision=progress.revision,
+                stage='goal_proposal', status='result_ready', frame=frame,
+                completion={
+                    'deep_proposal': turn.proposal.model_dump(mode='json'),
+                    'model_evidence': evidence.model_dump(mode='json'),
+                }, request_json=progress.request_json, now=now,
+            )
+        next_role = 'deep' if turn.model_role == 'ordinary' or tool_calls else None
+        if next_role is None or model_calls >= job.budget.max_model_calls:
+            partial = self.admissions.advance_progress(
+                key=entry.child_key, expected_revision=progress.revision,
+                stage='goal_proposal', status='result_ready', frame=frame,
+                completion={
+                    'partial': turn.model_dump(mode='json'),
+                    'model_evidence': evidence.model_dump(mode='json'),
+                }, request_json=progress.request_json, now=now,
+            )
+            return self.terminate_goal_proposal(
+                entry.child_key, activation=activation, now=now,
+                status='failed', reason='deep_cognition_partial_budget_exhausted',
+            ) if partial is not None else partial
+        gateway = getattr(self.runtime._l3, '_gateway', None)
+        if not isinstance(gateway, CharacterModelGateway):
+            raise ValueError('deep_cognition_gateway_missing')
+        next_request = gateway.prepare_deep_cognition_request(
+            job, model_role=next_role, round_history=tuple(history),
+        )
+        request_json = gateway.freeze_prepared_request(next_request).decode('utf-8')
+        return self.admissions.advance_progress(
+            key=entry.child_key, expected_revision=progress.revision,
+            stage='goal_proposal', status='provider_pending', frame=frame,
+            request_json=request_json, now=now,
+        )
+
+    @staticmethod
+    def _read_deep_tools(job, tool_calls):
+        context = json.loads(job.frozen_context_json)
+        evidence_by_ref = context.get('evidence_by_ref', {})
+        results = []
+        for call in tool_calls:
+            call.validate_for(job.allowed_tools)
+            if call.tool_id == 'read_frozen_evidence':
+                if set(call.arguments) != {'evidence_ref'}:
+                    raise ValueError('deep_cognition_tool_arguments_invalid')
+                evidence_ref = call.arguments['evidence_ref']
+                if evidence_ref not in job.source_refs or evidence_ref not in evidence_by_ref:
+                    raise ValueError('deep_cognition_tool_evidence_unavailable')
+                results.append(dict(call_id=call.call_id, tool_id=call.tool_id,
+                    evidence_refs=[evidence_ref], result=evidence_by_ref[evidence_ref]))
+            elif call.tool_id == 'read_frozen_goal_history':
+                if call.arguments:
+                    raise ValueError('deep_cognition_tool_arguments_invalid')
+                if 'goal_state_history' not in context:
+                    raise ValueError('deep_cognition_tool_evidence_unavailable')
+                results.append(dict(call_id=call.call_id, tool_id=call.tool_id,
+                    evidence_refs=[], result=context['goal_state_history']))
+        return results
 
     def accept_goal_proposal(self, key, *, activation, now):
         """Accept one frozen slow result through the original Character goal owner."""
@@ -135,10 +332,26 @@ class CharacterCognitionCoordinator:
             raise ValueError('cognition_goal_proposal_result_not_ready')
         self._validate_provider_pin(entry.actor_id, progress.frame)
         if not progress.request_json or not progress.completion or 'output' not in progress.completion:
-            raise ValueError('cognition_goal_proposal_completion_invalid')
+            if not progress.request_json or not progress.completion or 'deep_proposal' not in progress.completion:
+                raise ValueError('cognition_goal_proposal_completion_invalid')
         from app.character_agent.gateway.goal_proposal import GoalProposalContext
-        context = GoalProposalContext.model_validate(json.loads(progress.request_json)['context'])
+        context = GoalProposalContext.model_validate(entry.payload.get('context'))
         self._validate_goal_proposal_source(entry, context, now=now)
+        if 'deep_proposal' in progress.completion:
+            from app.character_agent.models.deep_cognition import DeepCognitionJob
+
+            job = DeepCognitionJob.model_validate_json(
+                json.dumps(progress.frame['deep_workflow']['job']),
+            )
+            if now >= job.expires_at:
+                return self.terminate_goal_proposal(
+                    key, activation=activation, now=now,
+                    status='stale', reason='deep_cognition_job_expired_before_commit',
+                )
+            return self._commit_deep_goal_proposal(
+                entry, progress, activation=activation, now=now, context=context,
+            )
+        context = GoalProposalContext.model_validate(json.loads(progress.request_json)['context'])
         planned = self.runtime._plan_goal_proposal_event(context, progress.completion['output'])
         before = dict(progress.frame)
         after = dict(progress.frame, stage='goal_proposal', goal_event=planned)
@@ -158,6 +371,71 @@ class CharacterCognitionCoordinator:
             events=[event], before=before, after=after,
             progress=terminal_progress.model_dump(mode='json'),
             expected_progress_revision=progress.revision)
+        self.runtime._finish_session_projections(entry.actor_id)
+        self.runtime._install_recovery_state(entry.actor_id)
+        return result
+
+    def _commit_deep_goal_proposal(self, entry, progress, *, activation, now, context):
+        from app.character_agent.models.cognition_proposal import CognitionProposal
+        from app.character_agent.models.deep_cognition import DeepCognitionJob, DeepCognitionProposal
+        from app.models.character_agent_runtime import CharacterInterpretation
+
+        workflow = progress.frame.get('deep_workflow')
+        if not isinstance(workflow, dict):
+            raise ValueError('deep_cognition_workflow_missing')
+        job = DeepCognitionJob.model_validate_json(json.dumps(workflow.get('job')))
+        proposal = DeepCognitionProposal.model_validate_json(
+            json.dumps(progress.completion['deep_proposal']),
+        ).validate_for(job)
+        interpretation = CharacterInterpretation.model_validate(
+            proposal.interpretation.model_dump(mode='json'),
+        )
+        if interpretation.cognition_status != 'model':
+            raise ValueError('deep_cognition_interpretation_not_model_output')
+        events = self.runtime._plan_cognition_update(
+            actor_id=entry.actor_id, producer_ts=entry.producer_ts, interpretation=interpretation,
+        )
+        events.append(self.runtime._plan_interpretation_event(entry.producer_ts, interpretation))
+        goal_output = {
+            'active_goal_frame': proposal.active_goal_frame.model_dump(mode='json'),
+            'evidence_refs': list(proposal.evidence_refs),
+        }
+        planned_goal = self.runtime._plan_goal_proposal_event(context, goal_output)
+        events.append(dict(event_type='goal_state_event', producer_ts=entry.producer_ts, payload=planned_goal))
+        cognition_proposal = CognitionProposal(
+            proposal_id=proposal.proposal_id, actor_id=proposal.actor_id,
+            source_refs=job.source_refs, producer='deep_model', task_class='deep_reasoning',
+            model_ref=None, base_read_set=job.base_read_set,
+            read_set_digest=job.read_set_digest, created_at=job.created_at,
+            expires_at=job.expires_at, cancel_generation=job.cancel_generation,
+            interpretation=interpretation.model_dump(mode='json'),
+        )
+        proposal_evidence = {
+            'proposal': cognition_proposal.model_dump(mode='json'),
+            'deep_proposal': proposal.model_dump(mode='json'),
+            'round_history': workflow['round_history'],
+        }
+        before = dict(progress.frame)
+        after = dict(progress.frame, goal_event=planned_goal,
+            deep_cognition_proposal=proposal.model_dump(mode='json'))
+        expected_revision = self.admissions.store.event_count(entry.actor_id)
+        terminal_progress = CharacterCognitionProgress(
+            child_key=entry.child_key, actor_id=entry.actor_id, input_digest=entry.input_digest,
+            revision=progress.revision + 1, stage='goal_proposal', status='completed',
+            frame=after, plan=dict(expected_revision=expected_revision, events=events,
+                before=before, after=after), completion=progress.completion,
+            request_json=progress.request_json, reason='', progress_digest='',
+        )
+        terminal_progress = terminal_progress.model_copy(update={
+            'progress_digest': _digest(terminal_progress.model_dump(mode='json', exclude={'progress_digest'})),
+        })
+        result = self.admissions.store.commit_cognition_goal_proposal(
+            actor_id=entry.actor_id, key=entry.child_key, expected_revision=expected_revision,
+            events=events, before=before, after=after,
+            progress=terminal_progress.model_dump(mode='json'),
+            expected_progress_revision=progress.revision,
+            proposal_evidence=proposal_evidence,
+        )
         self.runtime._finish_session_projections(entry.actor_id)
         self.runtime._install_recovery_state(entry.actor_id)
         return result

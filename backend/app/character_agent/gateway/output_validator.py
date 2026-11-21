@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import json
 from typing import Any, cast
 
 from app.character_agent.models.cognition_delta import (
@@ -13,6 +14,11 @@ from app.character_agent.models.goal_runtime import CharacterActiveGoalFrame
 from app.character_agent.models.goal_runtime import CharacterGoalHint
 from app.character_agent.models.goal_runtime import CharacterGoalPortfolioEntry
 from app.character_agent.gateway.goal_proposal import GOAL_PROPOSAL_CONTRACT, validate_proposal_output
+from app.character_agent.models.deep_cognition import (
+    DEEP_COGNITION_CONTRACT,
+    DeepCognitionJob,
+    DeepCognitionTurnResult,
+)
 
 
 class CharacterStructuredOutputValidator:
@@ -44,10 +50,22 @@ class CharacterStructuredOutputValidator:
         expected_candidate_digest: str | None = None,
         output_contract: str | None = None,
         allowed_evidence_refs: list[str] | None = None,
+        request_context: dict[str, object] | None = None,
     ) -> dict[str, object]:
         if not isinstance(output, dict):
             raise ValueError("structured model output must be a dictionary")
         if output_contract is not None:
+            if output_contract == DEEP_COGNITION_CONTRACT and task_kind == "l3_planning":
+                if not isinstance(request_context, dict):
+                    raise ValueError("deep cognition validation requires its frozen request context")
+                job = DeepCognitionJob.model_validate_json(json.dumps(request_context.get("job")))
+                result = DeepCognitionTurnResult.model_validate_json(json.dumps(output, allow_nan=False))
+                result.validate_for(job)
+                if (result.model_role != request_context.get("model_role")
+                        or result.round_id != request_context.get("round_id")
+                        or list(job.source_refs) != list(allowed_evidence_refs or [])):
+                    raise ValueError("deep cognition result does not match its frozen request")
+                return result.model_dump(mode="json")
             if output_contract != GOAL_PROPOSAL_CONTRACT or task_kind != "l3_planning":
                 raise ValueError("unsupported character output contract")
             return validate_proposal_output(output, allowed_evidence_refs or [])

@@ -10,6 +10,11 @@ from app.character_agent.gateway.model_router import CharacterModelRouter
 from app.character_agent.gateway.output_validator import CharacterStructuredOutputValidator
 from app.character_agent.gateway.prompt_policy import CharacterPromptPolicy
 from app.character_agent.gateway.goal_proposal import validate_proposal_request
+from app.character_agent.models.deep_cognition import (
+    DEEP_COGNITION_CONTRACT,
+    DeepCognitionJob,
+    DeepModelCallEvidence,
+)
 
 
 class CharacterModelGateway:
@@ -39,6 +44,9 @@ class CharacterModelGateway:
         output_contract: str | None = None,
     ) -> dict[str, object]:
         if output_contract is not None:
+            if output_contract == DEEP_COGNITION_CONTRACT:
+                job = DeepCognitionJob.model_validate_json(json.dumps(context.get("job")))
+                return self._prepare_deep_cognition_request(job, context)
             request = {
                 "task_kind": task_kind, "output_contract": output_contract,
                 "route": self._router.resolve_route(route_override), "context": context,
@@ -95,6 +103,60 @@ class CharacterModelGateway:
             ),
             "policy": self._prompt_policy.build_policy(task_kind=task_kind, route=route),
         }
+
+    def prepare_deep_cognition_request(
+        self,
+        job: DeepCognitionJob,
+        *,
+        model_role: str,
+        round_history: tuple[dict[str, object], ...],
+    ) -> dict[str, object]:
+        context = json.loads(job.frozen_context_json)
+        context.update({
+            "actor_id": job.actor_id,
+            "evidence_refs": list(job.source_refs),
+            "job": job.model_dump(mode="json"),
+            "round_id": f"{job.job_id}:round:{len(round_history)}",
+            "model_role": model_role,
+            "round_history": list(round_history),
+        })
+        return self._prepare_deep_cognition_request(job, context)
+
+    def _prepare_deep_cognition_request(
+        self, job: DeepCognitionJob, context: dict[str, object],
+    ) -> dict[str, object]:
+        role = context.get("model_role")
+        round_history = context.get("round_history", [])
+        if not isinstance(round_history, list):
+            raise ValueError("deep cognition round history is invalid")
+        configuration = job.ordinary_model if role == "ordinary" else job.deep_model if role == "deep" else None
+        if configuration is None:
+            raise ValueError("deep cognition model role is required")
+        context["model_configuration"] = configuration.model_dump(mode="json")
+        route = {"route_mode": "deep_cognition", "provider_kind": configuration.provider_kind}
+        request = {
+            "task_kind": "l3_planning",
+            "output_contract": DEEP_COGNITION_CONTRACT,
+            "route": route,
+            "context": context,
+            "prompt": self._prompt_policy.build_deep_cognition_prompt(context),
+            "policy": self._prompt_policy.build_policy(task_kind="l3_planning", route=route),
+        }
+        used_output_tokens = 0
+        for round_item in round_history:
+            evidence = round_item.get("model_evidence")
+            tokens = evidence.get("usage_output_tokens") if isinstance(evidence, dict) else None
+            if type(tokens) is not int or tokens < 0:
+                raise ValueError("deep cognition output usage unavailable")
+            used_output_tokens += tokens
+        remaining_output_tokens = job.budget.max_output_tokens - used_output_tokens
+        if remaining_output_tokens <= 0:
+            raise ValueError("deep cognition output budget exhausted")
+        request["policy"]["max_tokens"] = min(
+            int(request["policy"]["max_tokens"]), remaining_output_tokens,
+        )
+        validate_proposal_request(request)
+        return request
 
     @staticmethod
     def freeze_prepared_request(request: dict[str, object]) -> bytes:
@@ -155,7 +217,7 @@ class CharacterModelGateway:
             for item in frozen_candidates
             if isinstance(item, dict) and str(item.get("wire_label", "") or "")
         ] if isinstance(frozen_candidates, list) and frozen_candidates else None
-        return self._validator.validate(
+        validated = self._validator.validate(
             task_kind=task_kind,
             output=output,
             cognition_policy=cognition_policy if isinstance(cognition_policy, dict) else None,
@@ -166,7 +228,26 @@ class CharacterModelGateway:
             ),
             output_contract=request.get("output_contract"),
             allowed_evidence_refs=context.get("evidence_refs", []),
+            request_context=context,
         )
+        if request.get("output_contract") != DEEP_COGNITION_CONTRACT:
+            return validated
+        evidence = self._provider.last_call_evidence
+        if (evidence is None or not evidence.transport_succeeded or evidence.fallback_used):
+            raise ValueError("deep cognition provider evidence unavailable")
+        configuration = context["model_configuration"]
+        call_evidence = DeepModelCallEvidence(
+            role=context["model_role"],
+            requested_provider_kind=configuration["provider_kind"],
+            requested_model_ref=configuration["model_ref"],
+            requested_reasoning_effort=configuration["reasoning_effort"],
+            call_provider_kind=evidence.provider_kind,
+            submitted_model_ref=evidence.model_name,
+            transport_succeeded=evidence.transport_succeeded,
+            actual_model_ref=evidence.actual_model_ref,
+            usage_output_tokens=evidence.usage_output_tokens,
+        )
+        return {"turn": validated, "model_evidence": call_evidence.model_dump(mode="json")}
 
     def run_task(
         self,

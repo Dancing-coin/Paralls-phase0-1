@@ -186,10 +186,14 @@ class CharacterCognitionAdmissionService:
         if entry is None:
             raise ValueError('cognition_admission_missing')
         previous = self.read_progress(key, revision=expected_revision) if expected_revision else None
+        deep_round_advance = self._is_deep_round_advance(
+            previous, stage=stage, status=status, frame=frame,
+            completion=completion, request_json=request_json,
+        )
         if previous is not None and previous.stage == stage:
-            if request_json is None:
+            if request_json is None and not deep_round_advance:
                 request_json = previous.request_json
-            if request_json != previous.request_json:
+            if request_json != previous.request_json and not deep_round_advance:
                 raise ValueError('cognition_progress_request_conflict')
             if previous.completion is not None and completion is not None and completion != previous.completion:
                 raise ValueError('cognition_progress_completion_conflict')
@@ -225,6 +229,8 @@ class CharacterCognitionAdmissionService:
                 allowed = (stage == current.stage and bool(reason) and frame == current.frame
                     and plan == current.plan
                     and current.status in {'provider_pending', 'result_ready', 'commit_started'})
+            elif deep_round_advance:
+                allowed = True
             elif stage == current.stage:
                 allowed = (current.status, status) in {
                     ('provider_pending', 'result_ready'), ('result_ready', 'commit_started'),
@@ -250,6 +256,74 @@ class CharacterCognitionAdmissionService:
         self._validate_progress_frames(progress, entry)
         self.store.save_cognition_progress(progress.model_dump(mode='json'), expected_revision=expected_revision)
         return self.read_progress(key)
+
+    @staticmethod
+    def _is_deep_round_advance(previous, *, stage, status, frame, completion, request_json) -> bool:
+        if (previous is None or previous.stage != 'goal_proposal'
+                or previous.status != 'provider_pending' or stage != 'goal_proposal'
+                or status not in {'provider_pending', 'result_ready'}
+                or not isinstance(request_json, str)):
+            return False
+        old_workflow = previous.frame.get('deep_workflow')
+        new_workflow = frame.get('deep_workflow') if isinstance(frame, dict) else None
+        if not isinstance(old_workflow, dict) or not isinstance(new_workflow, dict):
+            return False
+        old_history = old_workflow.get('round_history')
+        new_history = new_workflow.get('round_history')
+        if (new_workflow.get('job') != old_workflow.get('job')
+                or type(old_workflow.get('model_calls')) is not int
+                or new_workflow.get('model_calls') != old_workflow['model_calls'] + 1
+                or not isinstance(old_history, list) or not isinstance(new_history, list)
+                or len(new_history) != len(old_history) + 1):
+            return False
+        old_frame = dict(previous.frame)
+        new_frame = dict(frame)
+        old_frame.pop('deep_workflow', None)
+        new_frame.pop('deep_workflow', None)
+        if old_frame != new_frame:
+            return False
+        try:
+            request = json.loads(request_json)
+            old_request = json.loads(previous.request_json) if previous.request_json else {}
+        except (TypeError, ValueError):
+            return False
+        context = request.get('context') if isinstance(request, dict) else None
+        old_context = old_request.get('context') if isinstance(old_request, dict) else None
+        if (request.get('output_contract') != 'deep_cognition:v1'
+                or old_request.get('output_contract') != 'deep_cognition:v1'
+                or not isinstance(context, dict) or not isinstance(old_context, dict)):
+            return False
+        job_id = old_context.get('job', {}).get('job_id')
+        current_role = old_context.get('model_role')
+        last_round = new_history[-1]
+        if (not isinstance(job_id, str) or not job_id
+                or context.get('job', {}).get('job_id') != job_id
+                or current_role not in {'ordinary', 'deep'}
+                or not isinstance(last_round, dict)
+                or last_round.get('model_role') != current_role):
+            return False
+        if status == 'provider_pending':
+            return (
+                isinstance(context.get('model_role'), str)
+                and context.get('model_role') in {'ordinary', 'deep'}
+                and context.get('round_id') == f'{job_id}:round:{len(new_history)}'
+                and completion is None
+            )
+        if request_json != previous.request_json or not isinstance(completion, dict):
+            return False
+        evidence = completion.get('model_evidence')
+        if (not isinstance(evidence, dict)
+                or evidence != last_round.get('model_evidence')):
+            return False
+        if set(completion) == {'deep_proposal', 'model_evidence'}:
+            return current_role == 'deep'
+        partial = completion.get('partial')
+        return (
+            set(completion) == {'partial', 'model_evidence'}
+            and isinstance(partial, dict)
+            and partial.get('round_id') == old_context.get('round_id')
+            and partial.get('model_role') == current_role
+        )
 
     def read_delivery(self, *, dispatch_event, delivery_input, effect_key, expires_at):
         self._owner()

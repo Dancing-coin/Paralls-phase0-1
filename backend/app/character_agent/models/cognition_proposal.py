@@ -17,8 +17,8 @@ class CognitionProposal(BaseModel):
     proposal_id: str
     actor_id: str
     source_refs: tuple[str, ...]
-    producer: Literal["l2_reasoner"]
-    task_class: Literal["l2_full"]
+    producer: Literal["l2_reasoner", "deep_model"]
+    task_class: Literal["l2_full", "deep_reasoning"]
     model_ref: str | None = None
     base_read_set: dict[str, str]
     read_set_digest: str
