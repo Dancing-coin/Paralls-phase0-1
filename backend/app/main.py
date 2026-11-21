@@ -5886,6 +5886,16 @@ def _handle_envelope(
                     UtteranceRejected("source_evidence_unavailable"),
                     source_type=envelope.message_type,
                 )]
+            if any(
+                str(action.get("request_type", "") or "") in {
+                    "speak_public", "speak_private", "withhold",
+                }
+                for action in requested_actions
+            ):
+                return [_speech_rejection_ack(
+                    UtteranceRejected("speech_lease_required"),
+                    source_type=envelope.message_type,
+                )]
             execution_contract = SimpleNamespace(
                 actor_id=actor_id,
                 producer_ts=producer_ts,
@@ -6106,12 +6116,6 @@ def _handle_envelope(
                 execution_contract.causation_id = execution_contract.idempotency_key
                 execution_contract.correlation_id = execution_contract.idempotency_key
             if str(action.get("request_type", "") or "") in {"speak_public", "speak_private", "share_info", "withhold"}:
-                if is_legacy_bundle:
-                    character_agent_runtime.record_execution_request(
-                        actor_id=actor_id,
-                        producer_ts=execution_contract.producer_ts,
-                        payload=action,
-                    )
                 try:
                     response = _handle_character_agent_speech_action(
                         actor_id=actor_id,
@@ -7717,9 +7721,39 @@ def _handle_character_agent_speech_action(
     if delivery_plan.replayed:
         return character_expression_delivery.get_replayed_response(response)
 
-    response = response.model_copy(update={
-        "audio": character_service.tts.synthesize(speaking_actor_id, content),
-    })
+    speech_lease = execution_contract.speech_lease if execution_contract is not None else None
+    if speech_lease is None:
+        raise UtteranceRejected("speech_lease_required")
+    if execution_contract is None or request_type != execution_contract.semantic_intent_id:
+        raise UtteranceRejected("speech_lease_identity_mismatch")
+    presentation = execution_contract.allowed_realization_hints.get("presentation", {})
+    speech_state = presentation.get("speech_state", {}) if isinstance(presentation, Mapping) else {}
+    expected_content = (
+        str(speech_state.get("utterance_request", "") or "")
+        if isinstance(speech_state, Mapping) else ""
+    )
+    if content != expected_content:
+        raise UtteranceRejected("speech_content_contract_mismatch")
+    audience_scope = "public" if request_type == "speak_public" else "target"
+    lease_target_actor_id = None if audience_scope == "public" else target_actor_id.removeprefix("character:")
+
+    def validate_speech_lease() -> None:
+        if not speech_lease.permits(
+            now_monotonic=monotonic(),
+            actor_id=speaking_actor_id,
+            target_actor_id=lease_target_actor_id,
+            request_id=execution_contract.idempotency_key,
+            audience_scope=audience_scope,
+        ):
+            raise UtteranceRejected("speech_lease_expired")
+        if not character_agent_runtime.speech_lease_is_current(speech_lease):
+            raise UtteranceRejected("speech_lease_activation_invalid")
+
+    validate_speech_lease()
+
+    audio = character_service.tts.synthesize(speaking_actor_id, content)
+    validate_speech_lease()
+    response = response.model_copy(update={"audio": audio})
     character_agent_runtime.record_dialogue_response(
         actor_id=response.actor_id,
         producer_ts=int(response.producer_ts or 0),

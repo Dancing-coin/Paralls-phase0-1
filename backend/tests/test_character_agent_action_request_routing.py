@@ -714,8 +714,26 @@ def test_backend_maps_execution_plan_break_contact_requests_to_action_request_en
 
 
 
-def test_character_agent_execution_message_routes_public_speech_through_character_service() -> None:
+@pytest.mark.parametrize(
+    ("request_type", "content"),
+    [
+        ("speak_public", "Look at the letter."),
+        ("speak_private", "Keep this between us."),
+        ("withhold", "I should not say more."),
+    ],
+)
+def test_legacy_speech_without_l4_lease_is_rejected_without_writes(
+    request_type: str, content: str, monkeypatch
+) -> None:
+    import app.main as main
+
     reset_runtime_state()
+    tts_calls = []
+    monkeypatch.setattr(
+        main.character_service.tts,
+        "synthesize",
+        lambda actor_id, text: tts_calls.append((actor_id, text)),
+    )
     messages = _handle_envelope(
         Envelope(
             message_type="character_agent_execution",
@@ -724,10 +742,10 @@ def test_character_agent_execution_message_routes_public_speech_through_characte
                 "action_request_bundle": {
                     "requested_actions": [
                         {
-                            "request_type": "speak_public",
+                            "request_type": request_type,
                             "actor_id": "char_b",
                             "target_actor_id": "char_a",
-                            "content": "Look at the letter.",
+                            "content": content,
                         }
                     ]
                 },
@@ -736,39 +754,16 @@ def test_character_agent_execution_message_routes_public_speech_through_characte
     )
 
     assert messages[0]["message_type"] == "ack"
-    assert messages[0]["payload"]["route"] == "character_service"
-    assert any(message["message_type"] == "character_agent_dialogue_request" for message in messages)
-    assert any(message["message_type"] == "dialogue_response" for message in messages)
-
-
-def test_character_agent_execution_message_routes_private_speech_through_character_service() -> None:
-    reset_runtime_state()
-    messages = _handle_envelope(
-        Envelope(
-            message_type="character_agent_execution",
-            payload={
-                "actor_id": "char_b",
-                "action_request_bundle": {
-                    "requested_actions": [
-                        {
-                            "request_type": "speak_private",
-                            "actor_id": "char_b",
-                            "target_actor_id": "char_a",
-                            "content": "Keep this between us.",
-                        }
-                    ]
-                },
-            },
-        )
-    )
-
-    assert messages[0]["message_type"] == "ack"
-    assert messages[0]["payload"]["route"] == "character_service"
-    assert any(message["message_type"] == "character_agent_dialogue_request" for message in messages)
-    assert any(message["message_type"] == "dialogue_response" for message in messages)
+    assert messages[0]["payload"]["accepted"] is False
+    assert messages[0]["payload"]["error_code"] == "speech_lease_required"
+    assert not any(message["message_type"] == "dialogue_response" for message in messages)
+    assert tts_calls == []
+    assert main.character_agent_runtime.get_session_timeline("char_b") == []
 
 
 def test_character_agent_execution_rejects_legacy_share_info_without_source_evidence() -> None:
+    import app.main as main
+
     reset_runtime_state()
     messages = _handle_envelope(
         Envelope(
@@ -793,33 +788,7 @@ def test_character_agent_execution_rejects_legacy_share_info_without_source_evid
     assert messages[0]["payload"]["accepted"] is False
     assert messages[0]["payload"]["error_code"] == "source_evidence_unavailable"
     assert not any(message["message_type"] == "dialogue_response" for message in messages)
-
-
-def test_character_agent_execution_message_routes_withhold_through_character_service() -> None:
-    reset_runtime_state()
-    messages = _handle_envelope(
-        Envelope(
-            message_type="character_agent_execution",
-            payload={
-                "actor_id": "char_b",
-                "action_request_bundle": {
-                    "requested_actions": [
-                        {
-                            "request_type": "withhold",
-                            "actor_id": "char_b",
-                            "target_actor_id": "char_a",
-                            "content": "I should not say more.",
-                        }
-                    ]
-                },
-            },
-        )
-    )
-
-    assert messages[0]["message_type"] == "ack"
-    assert messages[0]["payload"]["route"] == "character_service"
-    assert any(message["message_type"] == "character_agent_dialogue_request" for message in messages)
-    assert any(message["message_type"] == "dialogue_response" for message in messages)
+    assert main.character_agent_runtime.get_session_timeline("char_b") == []
 
 
 def test_character_agent_execution_message_routes_interact_request_through_esm() -> None:
@@ -943,130 +912,6 @@ def test_agent_originated_settlement_is_written_into_episodic_memory() -> None:
 
     assert bundle["episodic_memories"]
     assert bundle["episodic_memories"][-1]["summary"] == "interaction accepted"
-
-
-def test_public_speech_request_and_dialogue_response_are_written_back_to_runtime_timeline() -> None:
-    import app.main as main
-
-    reset_runtime_state()
-    _handle_envelope(
-        Envelope(
-            message_type="character_agent_execution",
-            payload={
-                "actor_id": "char_b",
-                "action_request_bundle": {
-                    "requested_actions": [
-                        {
-                            "request_type": "speak_public",
-                            "actor_id": "char_b",
-                            "target_actor_id": "char_a",
-                            "content": "Look at the letter.",
-                        }
-                    ]
-                },
-            },
-        )
-    )
-
-    timeline = main.character_agent_runtime.get_session_timeline("char_b")
-    bundle = main.character_agent_runtime.get_memory_bundle("char_b")
-
-    event_types = [entry["event_type"] for entry in timeline]
-    assert "character_agent_execution_request" in event_types
-    assert "character_agent_dialogue_response" in event_types
-    assert any(entry["event_type"] == "character_agent_execution_request" for entry in bundle["working_memory"])
-    assert any(entry["event_type"] == "character_agent_dialogue_response" for entry in bundle["working_memory"])
-
-
-def test_public_speech_response_is_written_into_episodic_memory() -> None:
-    import app.main as main
-
-    reset_runtime_state()
-    _handle_envelope(
-        Envelope(
-            message_type="character_agent_execution",
-            payload={
-                "actor_id": "char_b",
-                "action_request_bundle": {
-                    "requested_actions": [
-                        {
-                            "request_type": "speak_public",
-                            "actor_id": "char_b",
-                            "target_actor_id": "char_a",
-                            "content": "Look at the letter.",
-                        }
-                    ]
-                },
-            },
-        )
-    )
-
-    bundle = main.character_agent_runtime.get_memory_bundle("char_b")
-
-    assert bundle["episodic_memories"]
-    assert bundle["episodic_memories"][-1]["summary"].startswith("dialogue_response:")
-
-
-def test_withhold_request_and_dialogue_response_are_written_back_to_runtime_timeline() -> None:
-    import app.main as main
-
-    reset_runtime_state()
-    _handle_envelope(
-        Envelope(
-            message_type="character_agent_execution",
-            payload={
-                "actor_id": "char_b",
-                "action_request_bundle": {
-                    "requested_actions": [
-                        {
-                            "request_type": "withhold",
-                            "actor_id": "char_b",
-                            "target_actor_id": "char_a",
-                            "content": "I should not say more.",
-                        }
-                    ]
-                },
-            },
-        )
-    )
-
-    timeline = main.character_agent_runtime.get_session_timeline("char_b")
-    bundle = main.character_agent_runtime.get_memory_bundle("char_b")
-
-    event_types = [entry["event_type"] for entry in timeline]
-    assert "character_agent_execution_request" in event_types
-    assert "character_agent_dialogue_response" in event_types
-    assert any(entry["event_type"] == "character_agent_execution_request" for entry in bundle["working_memory"])
-    assert any(entry["event_type"] == "character_agent_dialogue_response" for entry in bundle["working_memory"])
-
-
-def test_withhold_response_is_written_into_episodic_memory() -> None:
-    import app.main as main
-
-    reset_runtime_state()
-    _handle_envelope(
-        Envelope(
-            message_type="character_agent_execution",
-            payload={
-                "actor_id": "char_b",
-                "action_request_bundle": {
-                    "requested_actions": [
-                        {
-                            "request_type": "withhold",
-                            "actor_id": "char_b",
-                            "target_actor_id": "char_a",
-                            "content": "I should not say more.",
-                        }
-                    ]
-                },
-            },
-        )
-    )
-
-    bundle = main.character_agent_runtime.get_memory_bundle("char_b")
-
-    assert bundle["episodic_memories"]
-    assert bundle["episodic_memories"][-1]["summary"].startswith("dialogue_response:")
 
 
 @pytest.mark.parametrize("request_type", ("approach", "follow_target", "seek_private_distance", "withdraw", "break_contact"))

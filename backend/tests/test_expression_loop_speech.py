@@ -4,7 +4,28 @@ from app.character_agent.execution.l4_executor import CharacterAgentL4Executor
 from test_character_execution_contract import _decision, _interpretation, _snapshot, _turn
 
 
-def test_targetless_speak_public_builds_action_without_changing_execution_contract():
+def _build_active_speech_contract(main, monkeypatch, snapshot, interpretation, decision, turn):
+    from test_model_speech_lifecycle import _begin_active_speaker
+
+    now = [2.0]
+    _begin_active_speaker(main, monkeypatch, now)
+    lease = main.character_agent_runtime._speech_lease_for_turn(
+        decision.actor_id, decision, turn
+    )
+    return CharacterAgentL4Executor().build_execution_contract(
+        snapshot,
+        interpretation,
+        decision,
+        turn,
+        now_monotonic=now[0],
+        speech_lease=lease,
+    )
+
+
+def test_targetless_speak_public_builds_action_without_changing_execution_contract(monkeypatch):
+    import app.main as main
+
+    main.reset_runtime_state()
     snapshot = _snapshot().model_copy(update={"attention_targets": []})
     interpretation = _interpretation().model_copy(update={"attention_target": "char_a"})
     decision = _decision().model_copy(update={
@@ -17,7 +38,9 @@ def test_targetless_speak_public_builds_action_without_changing_execution_contra
     plan = executor.build_execution_plan(
         snapshot=snapshot, interpretation=interpretation, decision=decision
     )
-    contract = executor.build_execution_contract(snapshot, interpretation, decision, _turn())
+    contract = _build_active_speech_contract(
+        main, monkeypatch, snapshot, interpretation, decision, _turn()
+    )
 
     actions = plan["action_request_bundle"]["requested_actions"]
     assert len(actions) == 1
@@ -211,6 +234,7 @@ def test_tts_path_receives_composed_content_instead_of_continuity_summary(monkey
         "semantic_action_id": "action:speak.public",
         "target_refs": [],
     })
+    turn = _turn()
     plan = CharacterAgentL4Executor().build_execution_plan(
         snapshot=snapshot, interpretation=interpretation, decision=decision
     )
@@ -219,8 +243,12 @@ def test_tts_path_receives_composed_content_instead_of_continuity_summary(monkey
     monkeypatch.setattr(main.character_service.tts, "synthesize", lambda actor, text: calls.append(text) or None)
     monkeypatch.setattr(main.character_agent_runtime, "record_dialogue_response", lambda **_: None)
 
+    contract = _build_active_speech_contract(
+        main, monkeypatch, snapshot, interpretation, decision, turn
+    )
+    action = main._semantic_action_from_execution_contract(contract)
     response = main._handle_character_agent_speech_action(
-        actor_id="char_b", action=action, producer_ts=10
+        actor_id="char_b", action=action, producer_ts=10, execution_contract=contract
     )
 
     assert calls == [action["content"]]
@@ -378,7 +406,9 @@ def test_contract_egress_delivers_composer_text_to_tts(intent, expected, monkeyp
     interpretation = _interpretation().model_copy(update={
         "interpreted_summary": "model cognition unavailable; continuity floor active",
     })
-    contract = CharacterAgentL4Executor().build_execution_contract(_snapshot(), interpretation, decision, _turn())
+    contract = _build_active_speech_contract(
+        main, monkeypatch, _snapshot(), interpretation, decision, _turn()
+    )
     calls = []
     monkeypatch.setattr(main.character_service.tts, "synthesize", lambda actor, text: calls.append(text) or None)
     main.character_agent_runtime.record_execution_request(

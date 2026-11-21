@@ -1,4 +1,5 @@
 import warnings
+from dataclasses import asdict
 
 import pytest
 from pydantic import ValidationError
@@ -15,6 +16,7 @@ from app.models.character_agent_runtime import (
 from app.character_agent.models.character_execution import (
     CharacterExecutionContract,
 )
+from app.character_agent.models.speech_lease import SpeechLease
 
 
 def _turn() -> CharacterTurnContext:
@@ -29,6 +31,21 @@ def _turn() -> CharacterTurnContext:
         policy_revision="policy:char_b:1",
         snapshot_revision=5,
         branch_id="branch:main",
+    )
+
+
+def _speech_lease(
+    target_actor_id: str | None = "char_a",
+    activation_token: str | None = None,
+    audience_scope: str = "target",
+) -> SpeechLease:
+    return SpeechLease(
+        request_id="execution:turn:char_b:event:perception:1",
+        actor_id="char_b",
+        target_actor_id=target_actor_id,
+        expires_at_monotonic=100.0,
+        activation_token=activation_token,
+        audience_scope=audience_scope,
     )
 
 
@@ -120,8 +137,11 @@ def test_execution_contract_requires_turn_and_rejects_body_or_world_writes() -> 
 
 def test_execution_contract_is_immutable_and_pins_turn_identity() -> None:
     turn = _turn()
+    decision = _decision().model_copy(update={"target_refs": ["char_a"]})
     contract = CharacterAgentL4Executor().build_execution_contract(
-        _snapshot(), _interpretation(), _decision(), turn
+        _snapshot(), _interpretation(), decision, turn,
+        now_monotonic=10.0,
+        speech_lease=_speech_lease(None, audience_scope="public"),
     )
 
     assert contract.turn_id == turn.turn_id
@@ -149,8 +169,11 @@ def test_legacy_command_translates_once_without_creating_second_request() -> Non
 
 
 def test_executor_contract_keeps_realization_hints_advisory() -> None:
+    decision = _decision().model_copy(update={"target_refs": ["char_a"]})
     contract = CharacterAgentL4Executor().build_execution_contract(
-        _snapshot(), _interpretation(), _decision(), _turn()
+        _snapshot(), _interpretation(), decision, _turn(),
+        now_monotonic=10.0,
+        speech_lease=_speech_lease(None, audience_scope="public"),
     )
 
     assert contract.allowed_realization_hints
@@ -162,12 +185,15 @@ def test_executor_contract_keeps_realization_hints_advisory() -> None:
 def test_executor_contract_preserves_frozen_action_and_target_choice() -> None:
     decision = _decision().model_copy(
         update={
+            "selected_intent": "speak_private",
             "semantic_action_id": "action:speak.private",
             "target_refs": ["char_c"],
         }
     )
     contract = CharacterAgentL4Executor().build_execution_contract(
-        _snapshot(), _interpretation(), decision, _turn()
+        _snapshot(), _interpretation(), decision, _turn(),
+        now_monotonic=10.0,
+        speech_lease=_speech_lease("char_c"),
     )
 
     assert contract.semantic_action_id == "action:speak.private"
@@ -281,10 +307,21 @@ def test_execution_ingress_rejects_non_contract_body_authority_payload() -> None
 
 
 
-def test_contract_pins_reach_social_dialogue_settlement() -> None:
+def test_contract_pins_reach_social_dialogue_settlement(monkeypatch) -> None:
     import app.main as main
+    from app.character_agent.runtime import runtime_loop
+    from test_character_agent_activation_handoff import active_dialogue_decision
 
     main.reset_runtime_state()
+    monkeypatch.setattr(main, "monotonic", lambda: 10.0)
+    monkeypatch.setattr(runtime_loop, "monotonic", lambda: 10.0)
+    handle, receipt = main.character_agent_runtime.begin_actor_activation(
+        "char_b",
+        active_dialogue_decision().model_copy(update={"actor_id": "char_b"}),
+        producer_ts=10,
+        deadline_monotonic=100.0,
+    )
+    assert handle is not None and receipt.committed
     contract = _valid_contract(
         semantic_intent_id="speak_public",
         semantic_action_id="speak_public",
@@ -294,6 +331,9 @@ def test_contract_pins_reach_social_dialogue_settlement() -> None:
             "utterance_request": "各位，请听我说。",
             "utterance_template_id": "speak_public_neutral",
         }}},
+        speech_lease=asdict(_speech_lease(
+            None, activation_token=handle.token, audience_scope="public"
+        )),
         expected_observation={
             "requested_action": "speak_public",
             "summary": "Internal summary must not be spoken.",
@@ -326,6 +366,15 @@ def test_contract_pins_reach_social_dialogue_settlement() -> None:
     assert response["expected_snapshot_revision"] == contract[
         "expected_snapshot_revision"
     ]
+    timeline = main.character_agent_runtime.get_session_timeline("char_b")
+    memory = main.character_agent_runtime.get_memory_bundle("char_b")
+    assert "character_agent_dialogue_response" in [
+        row["event_type"] for row in timeline
+    ]
+    assert memory["episodic_memories"][-1]["summary"].startswith(
+        "dialogue_response:"
+    )
+    main.character_agent_runtime.finish_actor_activation(handle, reason="completed")
 
 
 def test_social_spatial_contract_fails_closed_without_registered_owner() -> None:

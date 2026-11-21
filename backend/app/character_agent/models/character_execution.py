@@ -24,6 +24,8 @@ from pydantic import (
     model_validator,
 )
 
+from app.character_agent.models.speech_lease import SpeechLease
+
 
 # These names are rejected recursively, including when an adapter accidentally
 # nests a forbidden payload under an observation or realization hint.  Keeping
@@ -150,6 +152,7 @@ class CharacterExecutionContract(BaseModel):
         min_length=1,
         validation_alias=AliasChoices("semantic_action_id", "action_id", "action"),
     )
+    speech_lease: SpeechLease | None = None
     source_id: str = Field(default="character_agent_l4", min_length=1)
     # Commitment policy is semantic metadata owned by the registered action
     # contract. It is never a body command and is deliberately kept alongside
@@ -313,6 +316,27 @@ class CharacterExecutionContract(BaseModel):
             object.__setattr__(self, "target_ref", self.target_refs[0])
         if self.semantic_intent_id == "" or self.semantic_action_id == "":
             raise ValueError("semantic intent and action are required")
+        presentation = self.allowed_realization_hints.get("presentation", {})
+        speech_state = presentation.get("speech_state", {}) if isinstance(presentation, Mapping) else {}
+        utterance = speech_state.get("utterance_request", "") if isinstance(speech_state, Mapping) else ""
+        if utterance:
+            if self.speech_lease is None:
+                raise ValueError("speech_lease_required")
+            audience_scope = "public" if self.semantic_intent_id == "speak_public" else "target"
+            target_actor_id = (
+                None if audience_scope == "public"
+                else self.target_refs[0].removeprefix("character:") if len(self.target_refs) == 1
+                else ""
+            )
+            if (
+                self.speech_lease.actor_id != self.actor_id
+                or self.speech_lease.target_actor_id != target_actor_id
+                or self.speech_lease.request_id != self.idempotency_key
+                or self.speech_lease.audience_scope != audience_scope
+            ):
+                raise ValueError("speech_lease_identity_mismatch")
+        elif self.speech_lease is not None:
+            raise ValueError("speech_lease_without_utterance")
         allowed_namespaces = {
             "goal", "intent", "evidence", "capability", "affordance", "constraint",
             "state", "status", "action", "phase", "occupy", "event", "authority",

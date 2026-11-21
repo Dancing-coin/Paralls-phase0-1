@@ -4,6 +4,7 @@ from app.models.character_agent_runtime import (
 )
 from app.character_agent.models.private_world_snapshot import CharacterPrivateWorldSnapshot
 from app.character_agent.models.character_execution import CharacterExecutionContract
+from app.character_agent.models.speech_lease import SpeechLease
 from app.character_agent.models.speech_content import ShareInfoContentProposal
 from app.character_agent.models.expression_regulation import DeviationEpisode, ExpressionRegulationFrame
 from app.character_agent.models.turn_context import CharacterTurnContext
@@ -193,6 +194,7 @@ class CharacterAgentL4Executor:
         available_source_refs: set[str] | frozenset[str] = frozenset(),
         available_recipient_relevance_refs: set[str] | frozenset[str] = frozenset(),
         now_monotonic: float | None = None,
+        speech_lease: SpeechLease | None = None,
     ) -> CharacterExecutionContract:
         """Build the sole production-shaped L4 output for a canonical turn.
 
@@ -220,6 +222,29 @@ class CharacterAgentL4Executor:
             now_monotonic=now_monotonic,
             revision_pins=turn_context.input_revision_vector,
         )
+        speech_channel = plan.get("speech_channel", {})
+        utterance_request = (
+            str(speech_channel.get("utterance_request", "") or "")
+            if isinstance(speech_channel, dict) else ""
+        )
+        admitted_speech_lease = None
+        if utterance_request:
+            audience_scope = "public" if decision.selected_intent == "speak_public" else "target"
+            target_actor_id = None if audience_scope == "public" else turn_context.actor_id
+            if audience_scope == "target" and len(decision.target_refs) == 1:
+                target_actor_id = decision.target_refs[0].removeprefix("character:")
+            request_id = f"execution:{turn_context.turn_id}"
+            if speech_lease is None or now_monotonic is None:
+                raise ValueError("speech_lease_required")
+            if not speech_lease.permits(
+                now_monotonic=now_monotonic,
+                actor_id=decision.actor_id,
+                target_actor_id=target_actor_id,
+                request_id=request_id,
+                audience_scope=audience_scope,
+            ):
+                raise ValueError("speech_lease_invalid")
+            admitted_speech_lease = speech_lease
         action_bundle = plan.get("action_request_bundle", {})
         requested_actions = (
             action_bundle.get("requested_actions", [])
@@ -331,6 +356,7 @@ class CharacterAgentL4Executor:
                 or semantic_proposal.semantic_action_id
                 or expected_observation["semantic_action_id"]
             ),
+            speech_lease=admitted_speech_lease,
             source_id=semantic_proposal.source_id,
             intent_tags=tuple(semantic_proposal.intent_tags),
             context_tags=tuple(semantic_proposal.context_tags),

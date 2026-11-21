@@ -84,6 +84,7 @@ from app.character_agent.gateway.memory_recall import MissingRequiredMemoryEvide
 from app.character_agent.execution.l4_adapter import CharacterAgentL4Adapter
 from app.character_agent.execution.l4_executor import CharacterAgentL4Executor
 from app.character_agent.models.character_execution import CharacterExecutionContract
+from app.character_agent.models.speech_lease import SpeechLease
 from app.character_agent.models.turn_context import CharacterTurnContext
 from app.character_agent.models.embodied_episode import CandidateActionObservation, EmbodiedEpisodeRecord
 from app.character_agent.models.self_state_snapshot import SelfStateSnapshot
@@ -5962,6 +5963,39 @@ class CharacterAgentRuntime:
         self._attach_skill_behavior_guardrail(actor_id=actor_id, plan=plan)
         return plan
 
+    def _speech_lease_for_turn(self, actor_id, decision, turn_context):
+        if decision.selected_intent not in {"speak_public", "speak_private", "share_info", "withhold"}:
+            return None
+        handle = self._activation_handles.get(actor_id)
+        if handle is None:
+            return None
+        audience_scope = "public" if decision.selected_intent == "speak_public" else "target"
+        if audience_scope == "public":
+            target_actor_id = None
+        elif len(decision.target_refs) == 1:
+            target_actor_id = decision.target_refs[0].removeprefix("character:")
+        else:
+            return None
+        return SpeechLease(
+            request_id=f"execution:{turn_context.turn_id}",
+            actor_id=actor_id,
+            target_actor_id=target_actor_id,
+            expires_at_monotonic=handle.deadline_monotonic,
+            activation_token=handle.token,
+            audience_scope=audience_scope,
+        )
+
+    def speech_lease_is_current(self, lease: SpeechLease) -> bool:
+        self._assert_cognition_owner()
+        handle = self._activation_handles.get(lease.actor_id)
+        return bool(
+            handle is not None
+            and lease.activation_token is not None
+            and handle.token == lease.activation_token
+            and handle.deadline_monotonic == lease.expires_at_monotonic
+            and monotonic() < handle.deadline_monotonic
+        )
+
     def _durable_cognition_turn_context(self, frame: dict[str, object]) -> CharacterTurnContext:
         """Prepare canonical identity before durable model work."""
         payload = frame.get("normalized_payload", {})
@@ -6037,6 +6071,8 @@ class CharacterAgentRuntime:
         contract = self._l4_executor.build_execution_contract(
             snapshot=snapshot, interpretation=interpretation, decision=decision,
             turn_context=turn_context,
+            now_monotonic=monotonic(),
+            speech_lease=self._speech_lease_for_turn(actor_id, decision, turn_context),
         )
         realization_metadata = self._l4.realization_metadata_from_execution_plan(plan)
         dumped_contract = contract.model_dump(mode='json')
@@ -6073,6 +6109,8 @@ class CharacterAgentRuntime:
             execution_contract = self._l4_executor.build_execution_contract(
                 snapshot=snapshot, interpretation=interpretation, decision=decision,
                 turn_context=turn_context,
+                now_monotonic=monotonic(),
+                speech_lease=self._speech_lease_for_turn(actor_id, decision, turn_context),
             )
             realization_metadata = self._l4.realization_metadata_from_execution_plan(plan)
             dumped_contract = execution_contract.model_dump(mode="json")

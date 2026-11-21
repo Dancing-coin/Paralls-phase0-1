@@ -1,13 +1,18 @@
 """Catch missing auditory delivery, text/audio divergence, and receiver-policy bypass."""
 import importlib.util
+from time import monotonic
 
 import pytest
 
+from app.character_agent.execution.l4_executor import CharacterAgentL4Executor
+from app.character_agent.models.speech_content import ShareInfoContentProposal
+from app.character_agent.models.turn_context import CharacterTurnContext
 from app.config import Settings
 from app.services.tts_service import TTSService
 from app.models.character_perceived import CharacterPerceivedEvent
 from test_character_social_target_catalog import social_catalog  # noqa: F401
 from test_expression_loop_p3_catalog import catalog_for, relation
+from test_character_execution_contract import _decision, _interpretation
 
 
 class CapturingStubTTS:
@@ -30,8 +35,16 @@ def setup_delivery(fixture, monkeypatch, records=()):
     _, snapshot, *_ = fixture
     runtime._l1.apply_character_perceived_event(CharacterPerceivedEvent(
         actor_id="char_a",room_id="r",scene_id="s",zone_id="z",producer_ts=10,
-        percept_channel="visual",perceived_summary="another character",
+        percept_channel="visual",perceived_summary="char_b is visible nearby",
         target_actor_id="char_b",source_candidate_event_id="percept:private:a:10"))
+    from test_character_agent_activation_handoff import active_dialogue_decision
+    handle, receipt = runtime.begin_actor_activation(
+        "char_a",
+        active_dialogue_decision().model_copy(update={"actor_id": "char_a"}),
+        producer_ts=10,
+        deadline_monotonic=monotonic() + 60.0,
+    )
+    assert handle is not None and receipt.committed
     service = module.CharacterExpressionDelivery(runtime=runtime, catalog=catalog_for(fixture, records))
     monkeypatch.setattr(main, "character_expression_delivery", service, raising=False)
     tts = CapturingStubTTS()
@@ -39,10 +52,70 @@ def setup_delivery(fixture, monkeypatch, records=()):
     return main, tts, service
 
 
-def speak(main, intent="share_info", text="我有一件事需要告诉你。", target="char_b", ts=10):
-    return main._handle_character_agent_speech_action(actor_id="char_a", producer_ts=ts,
-        action={"request_type":intent,"actor_id":"char_a","target_actor_id":target,
-                "content":text,"room_id":"r"})
+def speak(main, intent="share_info", text="附近还有一名角色", target="char_b", ts=10):
+    runtime = main.character_agent_runtime
+    now = monotonic()
+    turn = CharacterTurnContext.begin(
+        actor_id="char_a",
+        source_event_ref=f"event:speech:{ts}",
+        producer_ts=ts,
+        causation_id=f"speech:{ts}",
+        correlation_id=f"speech:{ts}",
+        input_revision_vector={"session:char_a": 3},
+        memory_revision_vector={"memory:char_a": 4},
+        policy_revision="policy:char_a:1",
+        snapshot_revision=5,
+        branch_id="branch:main",
+    )
+    decision = _decision().model_copy(update={
+        "actor_id": "char_a",
+        "selected_intent": intent,
+        "semantic_action_id": f"action:{intent}",
+        "target_refs": [] if intent == "speak_public" else [target],
+    })
+    snapshot = runtime.get_private_snapshot("char_a")
+    interpretation = _interpretation().model_copy(update={"actor_id": "char_a"})
+    proposal = None
+    available_source_refs = set()
+    available_recipient_relevance_refs = set()
+    if intent == "share_info":
+        proposal = ShareInfoContentProposal(
+            proposal_id=f"speech:{ts}",
+            actor_id="char_a",
+            target_actor_id=target,
+            producer="ordinary_model",
+            task_ref=f"dialogue_generation:{ts}",
+            model_ref=None,
+            text=text,
+            claim_kind="perceived_fact",
+            source_refs=("percept:private:a:10",),
+            recipient_relevance_refs=("goal:char_b:exit",),
+            revision_pins=({"revision_ref": "session:char_a", "revision": 3},),
+            created_at_monotonic=now,
+            expires_at_monotonic=now + 30.0,
+        )
+        available_source_refs = {"percept:private:a:10"}
+        available_recipient_relevance_refs = {"goal:char_b:exit"}
+    lease = runtime._speech_lease_for_turn("char_a", decision, turn)
+    contract = CharacterAgentL4Executor().build_execution_contract(
+        snapshot,
+        interpretation,
+        decision,
+        turn,
+        share_info_proposal=proposal,
+        available_source_refs=available_source_refs,
+        available_recipient_relevance_refs=available_recipient_relevance_refs,
+        now_monotonic=now,
+        speech_lease=lease,
+    )
+    action = main._semantic_action_from_execution_contract(contract)
+    action["room_id"] = "r"
+    return main._handle_character_agent_speech_action(
+        actor_id="char_a",
+        producer_ts=ts,
+        action=action,
+        execution_contract=contract,
+    )
 
 
 def response_record(main):
@@ -53,14 +126,14 @@ def response_record(main):
 
 
 @pytest.mark.parametrize(("intent", "text", "target"), [
-    ("share_info","我有一件事需要告诉你。","char_b"),
+    ("share_info","我观察到附近还有一名角色。","char_b"),
     ("speak_private","我有件事想单独和你谈谈。","char_b"),
     ("withhold","这件事我暂时不能告诉你。","char_b"),
     ("speak_public","各位，请听我说。",""),
 ])
 def test_stub_audio_freezes_audience_without_claiming_perception(social_catalog, monkeypatch, intent, text, target):
     main, tts, _ = setup_delivery(social_catalog, monkeypatch)
-    response = speak(main,intent,text,target)
+    response = speak(main,intent, target=target)
     assert response.audio.contract == "tts_audio.v1" and response.audio.mode == "stub"
     assert tts.calls == [("char_a",text)]
     record = response_record(main)
@@ -76,10 +149,10 @@ def test_stub_audio_freezes_audience_without_claiming_perception(social_catalog,
 def test_tts_synthesis_does_not_claim_receiver_perception(social_catalog, monkeypatch):
     main, tts, _ = setup_delivery(social_catalog, monkeypatch)
 
-    response = speak(main, intent="speak_private", text="信使已经抵达。")
+    response = speak(main, intent="speak_private")
 
     assert response.audio.contract == "tts_audio.v1"
-    assert tts.calls == [("char_a", "信使已经抵达。")]
+    assert tts.calls == [("char_a", "我有件事想单独和你谈谈。")]
     assert main.character_perceived_input_service.get_latest("char_b") is None
     assert not [
         event for event in main.character_agent_runtime.get_session_timeline("char_b")
@@ -131,7 +204,7 @@ def test_duplicate_speech_action_reuses_the_synthesized_response(social_catalog,
     main, tts, _ = setup_delivery(social_catalog,monkeypatch)
     speak(main)
     speak(main)
-    assert tts.calls == [("char_a", "我有一件事需要告诉你。")]
+    assert tts.calls == [("char_a", "我观察到附近还有一名角色。")]
 
 
 def test_same_action_retry_keeps_original_percept_when_visual_evidence_advances(social_catalog, monkeypatch):
@@ -142,7 +215,7 @@ def test_same_action_retry_keeps_original_percept_when_visual_evidence_advances(
     snapshot.visible_target_sources["char_b"] = ["visual:a:b:later"]
     speak(main)
     assert response_record(main)["expression_delivery_plan"] == original_plan
-    assert tts.calls == [("char_a", "我有一件事需要告诉你。")]
+    assert tts.calls == [("char_a", "我观察到附近还有一名角色。")]
     assert main.character_perceived_input_service.get_latest("char_b") is None
 
 
@@ -151,7 +224,7 @@ def test_same_action_cannot_rewrite_the_recorded_spoken_text(social_catalog, mon
     speak(main)
     with pytest.raises(ValueError,match="speech_percept_idempotency_conflict"):
         speak(main,text="我们稍后再谈。")
-    assert tts.calls == [("char_a", "我有一件事需要告诉你。")]
+    assert tts.calls == [("char_a", "我观察到附近还有一名角色。")]
 
 
 def test_public_replay_does_not_add_receiver_who_qualifies_after_first_delivery(social_catalog, monkeypatch):
@@ -162,13 +235,13 @@ def test_public_replay_does_not_add_receiver_who_qualifies_after_first_delivery(
     catalog._scopes["char_c"] = original.model_copy(update={"scene_revision": 2})
     delivery.catalog = catalog
 
-    speak(main, intent="speak_public", text="各位，请听我说。", target="")
+    speak(main, intent="speak_public", target="")
     initial_receivers = [item["actor_id"] for item in response_record(main)["expression_delivery_plan"]["receivers"]]
     assert "char_b" in initial_receivers
     assert "char_c" not in initial_receivers
 
     catalog._scopes["char_c"] = original
-    speak(main, intent="speak_public", text="各位，请听我说。", target="")
+    speak(main, intent="speak_public", target="")
 
     replay_receivers = [item["actor_id"] for item in response_record(main)["expression_delivery_plan"]["receivers"]]
     assert replay_receivers == initial_receivers
@@ -186,7 +259,7 @@ def test_public_replay_keeps_empty_first_audience_empty(social_catalog, monkeypa
     catalog._scopes["char_c"] = original["char_c"].model_copy(update={"scene_revision": 2})
     delivery.catalog = catalog
 
-    speak(main, intent="speak_public", text="各位，请听我说。", target="")
+    speak(main, intent="speak_public", target="")
     assert response_record(main)["expression_delivery_plan"]["receivers"] == []
     assert main.character_perceived_input_service.get_latest("char_b") is None
     assert main.character_perceived_input_service.get_latest("char_c") is None
@@ -221,7 +294,7 @@ def test_production_cap_records_truncation_and_does_not_deliver_extra_percept(so
     delivery.catalog, *_ = make_audience(["char_a","char_c","char_b"])
     monkeypatch.setattr(main.settings,"character_speech_receiver_limit",1)
     caplog.set_level("INFO",logger="app.services.character_expression_delivery")
-    speak(main,intent="speak_public",text="各位，请听我说。",target="")
+    speak(main,intent="speak_public",target="")
     plan = response_record(main)["expression_delivery_plan"]
     assert [item["actor_id"] for item in plan["receivers"]] == ["char_b"]
     assert plan["truncated"] == ["char_c"]
