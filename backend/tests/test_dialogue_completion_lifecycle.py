@@ -90,6 +90,15 @@ def test_cognition_cancel_hook_finishes_outer_lease_without_waiting_for_provider
     assert response_count() == 0 and releases() == 1
 
 
+def test_dialogue_request_identity_separates_same_tick_inputs_and_preserves_retry_identity():
+    first = main._dialogue_submit_to_character_perceived_event(event('turn-1'))
+    retry = main._dialogue_submit_to_character_perceived_event(event('turn-1'))
+    second = main._dialogue_submit_to_character_perceived_event(event('turn-2'))
+
+    assert first.source_candidate_event_id == retry.source_candidate_event_id
+    assert first.source_candidate_event_id != second.source_candidate_event_id
+
+
 def test_dialogue_lease_covers_cognition_fallback_and_tts_until_final_writeback():
     owner = coordinator()
     advance = begin(owner)

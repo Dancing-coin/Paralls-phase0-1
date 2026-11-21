@@ -7830,7 +7830,13 @@ def _is_agent_dialogue_target(actor_id: str) -> bool:
 
 
 def _dialogue_submit_to_character_perceived_event(event: DialogueSubmit) -> CharacterPerceivedEvent:
-    source_event_id = f"dialogue_submit:{event.producer_ts}:{event.actor_id}:{event.target_actor_id}"
+    if event.request_id:
+        source_event_id = (
+            f"dialogue_submit:{event.room_id}:{event.actor_id}:"
+            f"{event.target_actor_id}:{event.request_id}"
+        )
+    else:
+        source_event_id = f"dialogue_submit:{event.producer_ts}:{event.actor_id}:{event.target_actor_id}"
     return CharacterPerceivedEvent(
         actor_id=event.target_actor_id,
         percept_channel="auditory",
