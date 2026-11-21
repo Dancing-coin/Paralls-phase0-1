@@ -699,6 +699,145 @@ class CharacterCognitionCoordinator:
         if dict(self.runtime._capture_cognition_pin(actor_id, policy_id=frame.get('policy_id', ''))) != dict(frame['actor_pin']):
             raise ValueError('cognition_provider_stale_pin')
 
+    def revalidate_suggestion_acceptance(self, *, decision, packet, now_monotonic):
+        from app.character_agent.models.private_world_snapshot import CharacterPrivateWorldSnapshot
+        from app.character_agent.models.turn_context import CharacterTurnContext
+        from app.models.character_agent_runtime import (
+            CharacterInterpretation,
+            CharacterIntentDecision,
+            CharacterSuggestionDecision,
+            CharacterSuggestionPacket,
+        )
+
+        decision = CharacterSuggestionDecision.model_validate(decision)
+        packet = CharacterSuggestionPacket.model_validate(packet)
+        if (decision.decision != 'accepted' or decision.actor_id != packet.actor_id
+                or decision.suggestion_ref != packet.suggestion_ref
+                or decision.candidate_id != packet.candidate_id):
+            raise ValueError('suggestion_revalidation_identity_mismatch')
+        key = packet.source_cognition_task_ref
+        if not key:
+            return {'valid': False, 'reason': 'suggestion_cognition_source_missing'}
+        progress = self.admissions.read_progress(key)
+        if (progress is None or progress.actor_id != packet.actor_id
+                or progress.stage != 'suggestion' or progress.status != 'completed'):
+            return {'valid': False, 'reason': 'suggestion_cognition_progress_unavailable'}
+        persisted_packet = progress.frame.get('suggestion')
+        if not isinstance(persisted_packet, dict) or CharacterSuggestionPacket.model_validate(
+                persisted_packet) != packet:
+            return {'valid': False, 'reason': 'suggestion_cognition_packet_mismatch'}
+        packet_event = self.admissions.store.read_committed_event_for_receipt(
+            packet.actor_id,
+            kind='character_suggestion_pending',
+            key=packet.suggestion_ref,
+        )
+        if (packet_event is None or packet_event.get('event_type') != 'character_agent_suggestion_packet'
+                or CharacterSuggestionPacket.model_validate(packet_event.get('payload')) != packet):
+            return {'valid': False, 'reason': 'suggestion_cognition_source_missing'}
+        if not isinstance(progress.completion, dict) or not isinstance(progress.completion.get('output'), dict):
+            return {'valid': False, 'reason': 'suggestion_l3_output_missing'}
+
+        prepared = self.runtime._cognition_frame_value(progress.frame, 'l3_prepared')
+        if not isinstance(prepared, dict):
+            return {'valid': False, 'reason': 'suggestion_l3_prepared_missing'}
+        from app.character_agent.planning.l3_planner import PreparedCharacterIntentPlan
+
+        original_prepared = PreparedCharacterIntentPlan.from_json_value(prepared)
+        try:
+            original_plan = self.runtime._l3.plan_intent_completion(
+                original_prepared, progress.completion['output'],
+            )
+            original_decision = self.runtime._l3.decision_from_plan(
+                original_plan, interpretation=original_prepared.interpretation,
+            )
+        except ValueError as error:
+            return {'valid': False, 'reason': str(error)}
+        if (original_prepared.candidate_digest != packet.candidate_digest
+                or original_decision.candidate_id != packet.candidate_id
+                or original_decision.candidate_digest != packet.candidate_digest
+                or original_decision.candidate_revision_pins != packet.candidate_revision_pins):
+            return {'valid': False, 'reason': 'suggestion_l3_candidate_mismatch'}
+
+        expected_actor_pin = dict(progress.frame.get('actor_pin', []))
+        current_actor_pin = dict(self.runtime._capture_cognition_pin(
+            packet.actor_id, policy_id=str(progress.frame.get('policy_id', '') or ''),
+        ))
+        if current_actor_pin != expected_actor_pin:
+            return {'valid': False, 'reason': 'suggestion_revision_stale'}
+
+        current_prepared, _ = self.runtime._freeze_suggestion_request(packet.actor_id, progress.frame)
+        try:
+            current_plan = self.runtime._l3.plan_intent_completion(
+                current_prepared, progress.completion['output'],
+            )
+            current_decision = self.runtime._l3.decision_from_plan(
+                current_plan, interpretation=current_prepared.interpretation,
+            )
+        except ValueError as error:
+            return {'valid': False, 'reason': str(error)}
+        if (current_prepared.candidate_digest != packet.candidate_digest
+                or current_decision.candidate_id != packet.candidate_id
+                or current_decision.candidate_digest != packet.candidate_digest
+                or current_decision.candidate_revision_pins != packet.candidate_revision_pins):
+            return {'valid': False, 'reason': 'suggestion_l3_candidate_stale'}
+
+        frozen_context = self.runtime._cognition_frame_value(progress.frame, 'context')
+        raw_turn_context = frozen_context.get('turn_context') if isinstance(frozen_context, dict) else None
+        turn_context = (
+            CharacterTurnContext.model_validate(raw_turn_context)
+            if isinstance(raw_turn_context, dict)
+            else self.runtime._durable_cognition_turn_context(progress.frame)
+        )
+        snapshot = CharacterPrivateWorldSnapshot.model_validate(current_prepared.snapshot)
+        execution_plan = self.runtime._build_execution_plan(
+            packet.actor_id,
+            snapshot,
+            CharacterInterpretation.model_validate(progress.frame['interpretation']),
+            current_decision,
+            causation_id=turn_context.causation_id,
+            correlation_id=turn_context.correlation_id,
+            producer_ts=packet.producer_ts,
+            turn_context=turn_context,
+        )
+        if execution_plan.get('execution_status') in {
+            'admission_rejected', 'stale_commitment_revision', 'recovery_required',
+        }:
+            return {'valid': False, 'reason': str(execution_plan['execution_status'])}
+        try:
+            contract = self.runtime._l4_executor.build_execution_contract(
+                snapshot=snapshot,
+                interpretation=CharacterInterpretation.model_validate(progress.frame['interpretation']),
+                decision=current_decision,
+                turn_context=turn_context,
+                now_monotonic=now_monotonic,
+                speech_lease=self.runtime._speech_lease_for_turn(packet.actor_id, current_decision, turn_context),
+            )
+        except ValueError as error:
+            return {'valid': False, 'reason': str(error)}
+        realization_metadata = self.runtime._l4.realization_metadata_from_execution_plan(execution_plan)
+        contract_payload = contract.model_dump(mode='json')
+        allowed_hints = dict(contract_payload['allowed_realization_hints'])
+        allowed_hints['skill'] = realization_metadata
+        from app.character_agent.models.character_execution import CharacterExecutionContract
+
+        contract = CharacterExecutionContract.model_validate({
+            **contract_payload,
+            'allowed_realization_hints': allowed_hints,
+        })
+        if dict(self.runtime._capture_cognition_pin(
+                packet.actor_id, policy_id=str(progress.frame.get('policy_id', '') or ''),
+        )) != expected_actor_pin:
+            return {'valid': False, 'reason': 'suggestion_revision_stale'}
+        return {
+            'valid': True,
+            'l3_revalidated': True,
+            'l4_revalidated': True,
+            'candidate_id': current_decision.candidate_id,
+            'candidate_digest': current_decision.candidate_digest,
+            'candidate_revision_pins': dict(current_decision.candidate_revision_pins),
+            'execution_contract_digest': 'sha256:' + self.runtime._cognition_digest(contract),
+        }
+
     def cancel(self, key, *, activation, now, reason):
         entry = self._entry(key, activation, now)
         progress = self.admissions.read_progress(key)

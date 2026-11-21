@@ -473,6 +473,84 @@ def test_assisted_persists_third_model_request_and_original_suggestion(tmp_path,
     assert rt.get_session_timeline('char_a')[-1]['payload'] == completed.frame['suggestion']
     rt.close()
 
+@pytest.mark.parametrize('stale_actor_pin', [False, True])
+def test_suggestion_acceptance_revalidates_original_l3_and_l4_without_executing(
+        tmp_path, monkeypatch, stale_actor_pin):
+    from types import SimpleNamespace
+
+    from app import main
+    from app.models.character_agent_runtime import CharacterSuggestionPacket
+    from app.services.websocket_session_auth_service import WebSocketConnectionContext
+    from app.ws_protocol import Envelope
+
+    rt, admissions, coordinator, child, handle = setup(tmp_path)
+    rt.set_control_mode('char_a', 'player_priority_assisted')
+    coordinator.begin_entry(child.child_key, activation=handle, now=110.)
+    coordinator.resume_entry(child.child_key, activation=handle, now=111.)
+    for stage in ('l2', 'l3'):
+        pending = getattr(coordinator, 'prepare_'+stage)(child.child_key, activation=handle, now=112.)
+        output = rt._l2._gateway.complete_prepared_request(pending.request_json.encode())
+        if stage == 'l3':
+            output['planning_status'] = 'model'
+        getattr(coordinator, 'accept_'+stage)(child.child_key, activation=handle, now=113., output=output)
+        getattr(coordinator, 'freeze_'+stage)(child.child_key, activation=handle, now=114.)
+        getattr(coordinator, 'resume_'+stage)(child.child_key, activation=handle, now=115.)
+
+    pending = coordinator.prepare_suggestion(child.child_key, activation=handle, now=116.)
+    output = rt._l3._gateway.complete_prepared_request(pending.request_json.encode())
+    coordinator.accept_suggestion(child.child_key, activation=handle, now=117., output=output)
+    original_suggestion_from_plan = rt._suggestion_from_plan
+
+    def suggestion_with_explicit_test_expiry(*args, **kwargs):
+        packet = original_suggestion_from_plan(*args, **kwargs)
+        return packet.model_copy(update={'expires_at_server_epoch_s': 200})
+
+    monkeypatch.setattr(rt, '_suggestion_from_plan', suggestion_with_explicit_test_expiry)
+    coordinator.freeze_suggestion(child.child_key, activation=handle, now=118.)
+    completed = coordinator.resume_suggestion(child.child_key, activation=handle, now=119.)
+    packet = CharacterSuggestionPacket.model_validate(completed.frame['suggestion'])
+    monkeypatch.setattr(main, 'character_agent_runtime', rt, raising=False)
+    monkeypatch.setattr(
+        main, '_character_cognition_driver', SimpleNamespace(coordinator=coordinator), raising=False,
+    )
+    if stale_actor_pin:
+        rt.set_background_mode('char_a', 'off')
+    before = rt.get_session_timeline('char_a')
+
+    response = main._handle_envelope(
+        Envelope(message_type='character_agent_suggestion_decision', payload={
+            'actor_id': 'char_a',
+            'suggestion_ref': packet.suggestion_ref,
+            'decision': 'accepted',
+            'request_id': 'request:accept-1',
+            'candidate_id': packet.candidate_id,
+        }),
+        connection_context=WebSocketConnectionContext(
+            remote_host='127.0.0.1', observed_at=150, connection_ref='direct_handler',
+        ),
+    )
+
+    receipt = response[0]['payload']['receipt']
+    assert response[0]['payload']['recorded'] is True, response[0]['payload']
+    if stale_actor_pin:
+        assert receipt['status'] == 'superseded'
+        assert receipt['reason'] == 'suggestion_revision_stale'
+    else:
+        assert receipt['status'] == 'accepted'
+        assert receipt['l3_revalidated'] is True
+        assert receipt['l4_revalidated'] is True
+        assert receipt['revalidated_candidate_digest'] == packet.candidate_digest
+        assert receipt['revalidated_candidate_revision_pins'] == packet.candidate_revision_pins
+        assert receipt['execution_contract_digest']
+    timeline = rt.get_session_timeline('char_a')
+    assert len(timeline) == len(before) + 1
+    assert timeline[-1]['event_type'] == 'character_agent_suggestion_lifecycle'
+    assert not any(row['event_type'] in {
+        'character_agent_execution_request', 'dynamic_state_event', 'character_agent_dialogue_response',
+    } for row in timeline[len(before):])
+    assert admissions.read_progress(child.child_key).status == 'completed'
+    rt.close()
+
 def test_auto_execution_plan_matches_original_without_writes(tmp_path):
     from app.models.character_agent_runtime import CharacterInterpretation
     from app.models.character_agent_runtime import CharacterIntentDecision

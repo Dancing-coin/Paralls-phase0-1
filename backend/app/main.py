@@ -4909,14 +4909,20 @@ def _handle_envelope(
                 "recorded": False,
                 "error_code": "character_agent_runtime_unavailable",
             })]
-        revalidator = getattr(suggestion_runtime, "revalidate_suggestion_acceptance", None)
+        cognition_driver = globals().get("_character_cognition_driver")
+        cognition_coordinator = getattr(cognition_driver, "coordinator", None)
+        if getattr(cognition_coordinator, "runtime", None) is not suggestion_runtime:
+            cognition_coordinator = None
         try:
             receipt = suggestion_runtime.resolve_suggestion_decision(
                 decision,
                 now_server_epoch_s=connection_context.observed_at,
                 acceptance_revalidator=(
-                    (lambda packet: revalidator(decision=decision, packet=packet))
-                    if callable(revalidator) else None
+                    (lambda packet: cognition_coordinator.revalidate_suggestion_acceptance(
+                        decision=decision, packet=packet, now_monotonic=monotonic(),
+                    ))
+                    if callable(getattr(cognition_coordinator, "revalidate_suggestion_acceptance", None))
+                    else None
                 ),
             )
         except (ValueError, RuntimeError) as error:
