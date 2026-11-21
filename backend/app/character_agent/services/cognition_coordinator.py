@@ -491,6 +491,19 @@ class CharacterCognitionCoordinator:
         if not isinstance(workflow, dict):
             raise ValueError('deep_cognition_workflow_missing')
         job = DeepCognitionJob.model_validate_json(json.dumps(workflow.get('job')))
+        round_history = workflow.get('round_history')
+        if not isinstance(round_history, list) or not round_history:
+            raise ValueError('deep_cognition_final_model_evidence_missing')
+        final_round = round_history[-1]
+        if not isinstance(final_round, dict) or final_round.get('model_role') != 'deep':
+            raise ValueError('deep_cognition_final_model_evidence_missing')
+        from app.character_agent.models.deep_cognition import DeepModelCallEvidence
+
+        final_model_evidence = DeepModelCallEvidence.model_validate_json(
+            json.dumps(final_round.get('model_evidence')),
+        )
+        if final_model_evidence.role != 'deep':
+            raise ValueError('deep_cognition_final_model_evidence_missing')
         proposal = DeepCognitionProposal.model_validate_json(
             json.dumps(progress.completion['deep_proposal']),
         ).validate_for(job)
@@ -512,7 +525,7 @@ class CharacterCognitionCoordinator:
         cognition_proposal = CognitionProposal(
             proposal_id=proposal.proposal_id, actor_id=proposal.actor_id,
             source_refs=job.source_refs, producer='deep_model', task_class='deep_reasoning',
-            model_ref=None, base_read_set=job.base_read_set,
+            model_ref=final_model_evidence.actual_model_ref, base_read_set=job.base_read_set,
             read_set_digest=job.read_set_digest, created_at=job.created_at,
             expires_at=job.expires_at, cancel_generation=job.cancel_generation,
             interpretation=interpretation.model_dump(mode='json'),
@@ -520,7 +533,7 @@ class CharacterCognitionCoordinator:
         proposal_evidence = {
             'proposal': cognition_proposal.model_dump(mode='json'),
             'deep_proposal': proposal.model_dump(mode='json'),
-            'round_history': workflow['round_history'],
+            'round_history': round_history,
         }
         before = dict(progress.frame)
         after = dict(progress.frame, goal_event=planned_goal,

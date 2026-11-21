@@ -482,6 +482,8 @@ async def run():
             )))
             database_path, proposal_receipt, event_count = stored
             assert proposal_receipt["deep_proposal"]["proposal_id"] == "deep-proposal:production"
+            assert proposal_receipt["proposal"]["model_ref"] == "shared-model"
+            assert proposal_receipt["round_history"][-1]["model_evidence"]["actual_model_ref"] == "shared-model"
             reservation = await asyncio.wrap_future(main.runtime_execution.submit(
                 lambda: attention_owner.read_reservation("char_a", "deep-job:production")
             ))
