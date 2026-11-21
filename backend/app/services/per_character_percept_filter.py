@@ -1,3 +1,6 @@
+import hashlib
+import json
+
 from app.models.candidate_percept import CandidatePerceptEvent
 from app.models.character_perceived import CharacterPerceivedEvent
 
@@ -36,6 +39,34 @@ def filter_candidate_for_actor(
 
     clarity_score = 1.0
     certainty_score = 1.0 if distance_m <= 3.0 else 0.6
+    stable_source_identity = [
+        candidate.capture_root_id,
+        candidate.capture_id,
+        candidate.clock_domain,
+        candidate.monotonic_tick,
+        candidate.source_frame_index,
+        candidate.wall_clock_ts,
+        candidate.sample_ref_id,
+        candidate.world_anchor_id,
+        candidate.subject_ref,
+        candidate.target_ref,
+        candidate.source_ref_lineage,
+        candidate.room_id,
+        candidate.scene_id,
+        candidate.zone_id,
+        candidate.source_actor_id,
+        candidate.source_object_id,
+        candidate.source_environment_id,
+        candidate.target_actor_id,
+        candidate.target_object_id,
+        candidate.target_environment_id,
+        candidate.causation_id,
+        candidate.correlation_id,
+    ]
+    source_identity_suffix = ""
+    if any(value not in ("", None, []) for value in stable_source_identity):
+        identity_json = json.dumps(stable_source_identity, separators=(",", ":"))
+        source_identity_suffix = ":" + hashlib.sha256(identity_json.encode("utf-8")).hexdigest()
 
     return CharacterPerceivedEvent(
         coordination_signal=signal,
@@ -59,7 +90,10 @@ def filter_candidate_for_actor(
         scene_id=candidate.scene_id,
         zone_id=candidate.zone_id,
         perceived_summary=f"{candidate.source_fact_family}/{candidate.source_fact_type}",
-        source_candidate_event_id=f"{candidate.source_fact_family}:{candidate.producer_ts}:{actor_id}",
+        source_candidate_event_id=(
+            f"{candidate.source_fact_family}:{candidate.source_fact_type}:"
+            f"{candidate.producer_ts}:{actor_id}{source_identity_suffix}"
+        ),
         source_actor_id=candidate.source_actor_id,
         target_actor_id=candidate.target_actor_id,
         target_object_id=candidate.target_object_id,

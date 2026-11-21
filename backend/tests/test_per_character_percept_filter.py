@@ -58,6 +58,60 @@ def test_filter_candidate_for_matching_actor_returns_character_perceived_event()
     assert perceived.certainty_score == 1.0
 
 
+def test_source_identity_distinguishes_fact_types_at_the_same_tick() -> None:
+    common = {
+        "percept_channel": "spatial",
+        "source_fact_family": "spatial_access_fact",
+        "producer_ts": 102,
+        "room_id": "room_demo",
+        "scene_id": "scene_demo",
+        "zone_id": "zone_focus",
+        "source_actor_id": "char_b",
+        "target_object_id": "obj_letter",
+        "target_ref": "obj_letter",
+        "sample_ref_id": "sample:letter",
+        "subject_ref": "character:char_b",
+    }
+    unreachable = CandidatePerceptEvent(
+        **common, source_fact_type="target_unreachable",
+    )
+    affordance_changed = CandidatePerceptEvent(
+        **common, source_fact_type="interaction_affordance_changed",
+    )
+    other_target = CandidatePerceptEvent(
+        **{
+            **common,
+            "target_object_id": "obj_door",
+            "target_ref": "obj_door",
+        },
+        source_fact_type="target_unreachable",
+    )
+    other_sample = CandidatePerceptEvent(
+        **{**common, "sample_ref_id": "sample:other"},
+        source_fact_type="target_unreachable",
+    )
+    other_subject = CandidatePerceptEvent(
+        **{**common, "subject_ref": "character:char_c"},
+        source_fact_type="target_unreachable",
+    )
+
+    first = filter_candidate_for_actor(unreachable, actor_id="char_b")
+    second = filter_candidate_for_actor(affordance_changed, actor_id="char_b")
+    third = filter_candidate_for_actor(other_target, actor_id="char_b")
+    fourth = filter_candidate_for_actor(other_sample, actor_id="char_b")
+    fifth = filter_candidate_for_actor(other_subject, actor_id="char_b")
+    replay = filter_candidate_for_actor(unreachable, actor_id="char_b")
+
+    assert all(event is not None for event in (first, second, third, fourth, fifth, replay))
+    assert first is not None and second is not None and third is not None
+    assert fourth is not None and fifth is not None and replay is not None
+    assert first.source_candidate_event_id != second.source_candidate_event_id
+    assert first.source_candidate_event_id != third.source_candidate_event_id
+    assert first.source_candidate_event_id != fourth.source_candidate_event_id
+    assert first.source_candidate_event_id != fifth.source_candidate_event_id
+    assert first.source_candidate_event_id == replay.source_candidate_event_id
+
+
 def test_filter_candidate_for_non_matching_actor_returns_none() -> None:
     candidate = CandidatePerceptEvent(
         percept_channel="visual",
