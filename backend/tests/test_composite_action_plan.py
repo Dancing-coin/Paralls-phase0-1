@@ -1,0 +1,339 @@
+import pytest
+
+from app.character_agent.models.action_capability import (
+    ActionCapabilityProjection,
+    CompositeActionPlan,
+    CompositeActionStep,
+    cancel_composite_action_plan,
+    resolve_composite_action_fallback,
+    validate_composite_action_plan,
+    validate_composite_step_start,
+)
+
+
+def _projection():
+    return ActionCapabilityProjection.model_validate({
+        "actor_id": "char_a",
+        "runtime_id": "godot-session:1",
+        "revision": "capabilities:7",
+        "expires_at": 100,
+        "max_composite_steps": 3,
+        "composition_operators": ["then", "parallel"],
+        "capabilities": [
+            {
+                "capability_ref": "capability:move",
+                "semantic_action_id": "action:move",
+                "action_family": "movement",
+                "version": "1",
+                "capability_revision": "capabilities:7",
+                "activation_mode": "active",
+                "effect_class": "gameplay",
+                "trigger_conditions": [],
+                "state_conditions": [],
+                "target_refs": ["actor:char_b"],
+                "availability": "available",
+                "availability_reason": "",
+                "realization_status": "ready",
+                "realization_ref": "binding:move:1",
+                "claims": ["locomotion"],
+                "parameters": {
+                    "speed": {
+                        "value_type": "number",
+                        "required": True,
+                        "unit": "m/s",
+                        "minimum": 0.0,
+                        "maximum": 2.0,
+                    },
+                },
+            },
+            {
+                "capability_ref": "capability:guard",
+                "semantic_action_id": "action:guard",
+                "action_family": "defense",
+                "version": "1",
+                "capability_revision": "capabilities:7",
+                "activation_mode": "active",
+                "effect_class": "gameplay",
+                "trigger_conditions": [],
+                "state_conditions": [],
+                "target_refs": ["actor:char_a"],
+                "availability": "available",
+                "availability_reason": "",
+                "realization_status": "ready",
+                "realization_ref": "binding:guard:1",
+                "claims": ["upper_body"],
+                "parameters": {},
+            },
+        ],
+    })
+
+
+def _plan(*, edges=None, speed=1.0):
+    return CompositeActionPlan.model_validate({
+        "plan_id": "plan:1",
+        "actor_id": "char_a",
+        "capability_revision": "capabilities:7",
+        "expires_at": 90,
+        "cancellable_until": 80,
+        "cancel_generation": 0,
+        "steps": [
+            {
+                "step_id": "move",
+                "capability_ref": "capability:move",
+                "capability_revision": "capabilities:7",
+                "target_refs": ["actor:char_b"],
+                "parameters": {"speed": speed},
+            },
+            {
+                "step_id": "guard",
+                "capability_ref": "capability:guard",
+                "capability_revision": "capabilities:7",
+                "target_refs": ["actor:char_a"],
+                "parameters": {},
+                "fallback_step_id": "move",
+            },
+        ],
+        "edges": edges if edges is not None else [
+            {"source_step_id": "move", "target_step_id": "guard", "operator": "then"},
+        ],
+    })
+
+
+def test_composite_action_allows_registered_sequential_capabilities():
+    result = validate_composite_action_plan(
+        _plan(), _projection(), now=20, cancellation_generation=0,
+    )
+
+    assert result.accepted is True
+    assert result.errors == ()
+
+
+def test_frozen_capability_and_plan_parameters_cannot_be_mutated_after_validation():
+    capability = _projection().capabilities[0]
+    step = _plan().steps[0]
+
+    with pytest.raises(TypeError):
+        capability.parameters["speed"] = capability.parameters["speed"]
+    with pytest.raises(TypeError):
+        step.parameters["speed"] = step.parameters["speed"]
+
+
+def test_nested_plan_parameters_are_frozen_and_serialize_as_json():
+    step = CompositeActionStep.model_validate({
+        "step_id": "move",
+        "capability_ref": "capability:move",
+        "capability_revision": "capabilities:7",
+        "parameters": {"route": {"nodes": ["start", "goal"]}},
+    })
+
+    with pytest.raises(TypeError):
+        step.parameters["route"]["nodes"] = ("changed",)
+    with pytest.raises(AttributeError):
+        step.parameters["route"]["nodes"].append("changed")
+    assert step.model_dump(mode="json")["parameters"] == {
+        "route": {"nodes": ["start", "goal"]},
+    }
+
+
+def test_composite_action_rejects_parameters_outside_the_capability_range():
+    result = validate_composite_action_plan(
+        _plan(speed=2.5), _projection(), now=20, cancellation_generation=0,
+    )
+
+    assert result.accepted is False
+    assert "action_parameter_out_of_range:move:speed" in result.errors
+
+
+def test_parallel_claims_require_compatibility_and_report_runtime_check():
+    plan = _plan(edges=[
+        {"source_step_id": "move", "target_step_id": "guard", "operator": "parallel"},
+    ])
+    result = validate_composite_action_plan(
+        plan, _projection(), now=20, cancellation_generation=0,
+    )
+
+    assert result.accepted is True
+    assert "parallel_claims_require_runtime_check:move:guard" in result.warnings
+
+
+def test_parallel_conflicting_claims_are_rejected():
+    plan = _plan(edges=[
+        {"source_step_id": "move", "target_step_id": "guard", "operator": "parallel"},
+    ])
+    projection = _projection().model_copy(update={
+        "conflicting_claim_pairs": (("locomotion", "upper_body"),),
+    })
+
+    result = validate_composite_action_plan(
+        plan, projection, now=20, cancellation_generation=0,
+    )
+
+    assert "composite_action_parallel_claim_conflict:move:guard" in result.errors
+
+
+def test_unavailable_capability_is_rejected_without_raising_from_parallel_validation():
+    plan = _plan(edges=[
+        {"source_step_id": "move", "target_step_id": "guard", "operator": "parallel"},
+    ]).model_copy(update={
+        "steps": (_plan().steps[0].model_copy(update={"capability_ref": "capability:missing"}), _plan().steps[1]),
+    })
+
+    result = validate_composite_action_plan(
+        plan, _projection(), now=20, cancellation_generation=0,
+    )
+
+    assert result.accepted is False
+    assert "action_capability_missing:move" in result.errors
+
+
+def test_unregistered_operators_and_dependency_cycles_are_rejected():
+    projection = _projection()
+    unregistered = validate_composite_action_plan(
+        _plan(edges=[{"source_step_id": "move", "target_step_id": "guard", "operator": "loop"}]),
+        projection, now=20, cancellation_generation=0,
+    )
+    plan = _plan()
+    cycle_plan = CompositeActionPlan.model_validate({
+        **plan.model_dump(mode="python"),
+        "steps": [
+            *plan.steps,
+            plan.steps[0].model_copy(update={"step_id": "move_again", "fallback_step_id": None}),
+        ],
+        "edges": [
+            {"source_step_id": "move", "target_step_id": "guard", "operator": "then"},
+            {"source_step_id": "guard", "target_step_id": "move_again", "operator": "then"},
+            {"source_step_id": "move_again", "target_step_id": "move", "operator": "then"},
+        ],
+    })
+    cycle = validate_composite_action_plan(
+        cycle_plan, projection, now=20, cancellation_generation=0,
+    )
+
+    assert "composite_action_operator_unregistered:loop" in unregistered.errors
+    assert "composite_action_dependency_cycle" in cycle.errors
+
+
+def test_step_pair_cannot_be_both_sequential_and_parallel():
+    with pytest.raises(ValueError, match="composite_action_edge_conflict"):
+        _plan(edges=[
+            {"source_step_id": "move", "target_step_id": "guard", "operator": "then"},
+            {"source_step_id": "move", "target_step_id": "guard", "operator": "parallel"},
+        ])
+
+
+def test_fallback_cycles_are_rejected_before_execution():
+    plan = _plan().model_copy(update={
+        "steps": (
+            _plan().steps[0].model_copy(update={"fallback_step_id": "guard"}),
+            _plan().steps[1].model_copy(update={"fallback_step_id": "move"}),
+        ),
+    })
+
+    with pytest.raises(ValueError, match="composite_action_fallback_cycle"):
+        CompositeActionPlan.model_validate(plan.model_dump(mode="python"))
+
+
+def test_fallback_must_be_declared_and_available():
+    result = resolve_composite_action_fallback(
+        _plan(), _projection(), failed_step_id="guard", now=20,
+        cancellation_generation=0,
+    )
+
+    assert result.accepted is True
+    assert result.selected_fallback_step_id == "move"
+
+
+def test_fallback_rejects_unmet_step_dependencies():
+    plan_data = _plan().model_dump(mode="python")
+    plan_data["steps"][0]["fallback_step_id"] = "guard"
+    plan_data["steps"][1]["fallback_step_id"] = None
+    plan = CompositeActionPlan.model_validate(plan_data)
+
+    result = resolve_composite_action_fallback(
+        plan, _projection(), failed_step_id="move", now=20,
+        cancellation_generation=0,
+    )
+
+    assert result.accepted is False
+    assert "composite_fallback_dependencies_pending:guard" in result.errors
+
+    source_plan = _plan()
+    setup = source_plan.steps[0].model_copy(update={"step_id": "setup"})
+    primary = source_plan.steps[1].model_copy(update={
+        "step_id": "primary", "fallback_step_id": "safe",
+    })
+    safe = CompositeActionStep(
+        step_id="safe",
+        capability_ref="capability:guard",
+        capability_revision="capabilities:7",
+        target_refs=("actor:char_a",),
+    )
+    valid_plan = CompositeActionPlan.model_validate({
+        **source_plan.model_dump(mode="python"),
+        "steps": [setup, primary, safe],
+        "edges": [
+            {"source_step_id": "setup", "target_step_id": "primary", "operator": "then"},
+            {"source_step_id": "setup", "target_step_id": "safe", "operator": "then"},
+        ],
+    })
+    valid = resolve_composite_action_fallback(
+        valid_plan, _projection(), failed_step_id="primary", now=20,
+        cancellation_generation=0, completed_step_ids=("setup",),
+    )
+
+    assert valid.accepted is True
+    assert valid.selected_fallback_step_id == "safe"
+
+
+def test_cancellation_increments_only_inside_the_declared_window():
+    cancelled = cancel_composite_action_plan(
+        _plan(), now=40, cancellation_generation=0,
+    )
+
+    assert cancelled.cancel_generation == 1
+
+
+def test_expired_and_cancelled_plans_cannot_start_steps():
+    plan = _plan()
+    projection = _projection()
+    expired = validate_composite_action_plan(
+        plan, projection, now=90, cancellation_generation=0,
+    )
+    cancelled = validate_composite_action_plan(
+        plan, projection, now=20, cancellation_generation=1,
+    )
+
+    assert "composite_action_expired" in expired.errors
+    assert "composite_action_cancelled" in cancelled.errors
+
+
+def test_cancellation_is_rejected_after_expiry_or_cancel_window():
+    plan = _plan()
+
+    with pytest.raises(ValueError, match="composite_action_cancel_window_closed"):
+        cancel_composite_action_plan(plan, now=80, cancellation_generation=0)
+    with pytest.raises(ValueError, match="composite_action_expired"):
+        cancel_composite_action_plan(plan, now=90, cancellation_generation=0)
+
+
+def test_step_start_rechecks_revision_dependencies_and_cancellation():
+    plan = _plan()
+    projection = _projection()
+
+    waiting = validate_composite_step_start(
+        plan, projection, step_id="guard", completed_step_ids=(),
+        now=20, cancellation_generation=0,
+    )
+    cancelled = validate_composite_step_start(
+        plan, projection, step_id="move", completed_step_ids=(),
+        now=20, cancellation_generation=1,
+    )
+    stale_projection = projection.model_copy(update={"revision": "capabilities:8"})
+    stale = validate_composite_step_start(
+        plan, stale_projection, step_id="move", completed_step_ids=(),
+        now=20, cancellation_generation=0,
+    )
+
+    assert "composite_step_dependencies_pending:guard" in waiting.errors
+    assert "composite_action_cancelled" in cancelled.errors
+    assert "composite_action_capability_revision_stale" in stale.errors
