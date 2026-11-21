@@ -939,6 +939,7 @@ class CharacterCognitionCoordinator:
                 producer_ts=entry.producer_ts,
                 interpretation=CharacterInterpretation.model_validate(progress.frame['interpretation']),
                 decision=CharacterIntentDecision.model_validate(progress.frame['decision'])).model_dump(mode='json', exclude_none=True)
+            packet['source_cognition_task_ref'] = key
             frame = dict(progress.frame, stage='suggestion')
             revision = self.admissions.store.event_count(entry.actor_id)
             own = dict(timeline=self.runtime._cognition_digest(revision+1))
@@ -970,6 +971,7 @@ class CharacterCognitionCoordinator:
             raise ValueError('cognition_suggestion_result_not_ready')
         self._validate_provider_pin(entry.actor_id, progress.frame)
         packet = self.runtime._plan_suggestion_effects(progress.frame, progress.completion['output'])
+        packet['source_cognition_task_ref'] = key
         revision = self.admissions.store.event_count(entry.actor_id)
         own = dict(timeline=self.runtime._cognition_digest(revision+1),
             policy_consumed=self.runtime._cognition_digest(bool(progress.frame.get('policy_id'))))

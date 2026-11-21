@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.character_agent.models.decision_context import LayaEvidence
 
 from app.character_agent.models.cognition_delta import (
@@ -141,6 +141,15 @@ class CharacterSuggestionPacket(BaseModel):
     producer_ts: int
     causation_id: str
     correlation_id: str
+    suggestion_ref: str = ""
+    source_cognition_task_ref: str | None = None
+    expires_at_server_epoch_s: int | None = Field(default=None, ge=0)
+    candidate_id: str | None = None
+    candidate_digest: str | None = None
+    candidate_revision_pins: dict[str, object] = Field(default_factory=dict)
+    owner_route: str = ""
+    admission_status: Literal["admit", "admit_limited", "preserve_commitment", "reject"] | None = None
+    admission_contract_ref: str | None = None
     recommended_intents: list[str] = Field(default_factory=list)
     risk_notes: list[str] = Field(default_factory=list)
     primary_goal: str = ""
@@ -162,6 +171,46 @@ class CharacterSuggestionPacket(BaseModel):
     reasoning_trace_summary: str = ""
     planning_status: Literal["model", "continuity_floor"] = "model"
     fallback_mode: str | None = None
+
+
+class CharacterSuggestionDecision(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    actor_id: str = Field(min_length=1)
+    suggestion_ref: str = Field(min_length=1)
+    decision: Literal["accepted", "rejected"]
+    request_id: str = Field(min_length=1)
+    candidate_id: str | None = Field(default=None, min_length=1)
+
+    @model_validator(mode="after")
+    def validate_candidate(self) -> "CharacterSuggestionDecision":
+        if self.decision == "accepted" and self.candidate_id is None:
+            raise ValueError("suggestion_candidate_required")
+        if self.decision == "rejected" and self.candidate_id is not None:
+            raise ValueError("suggestion_candidate_for_rejection_forbidden")
+        return self
+
+
+class CharacterSuggestionLifecycleReceipt(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    schema_version: Literal[1] = 1
+    actor_id: str = Field(min_length=1)
+    suggestion_ref: str = Field(min_length=1)
+    status: Literal["pending", "accepted", "rejected", "expired", "superseded"]
+    packet_digest: str = Field(min_length=1)
+    created_producer_ts: int = Field(ge=0)
+    expires_at_server_epoch_s: int | None = Field(default=None, ge=0)
+    source_cognition_task_ref: str | None = None
+    request_id: str | None = None
+    accepted_candidate_id: str | None = None
+    decided_at_server_epoch_s: int | None = Field(default=None, ge=0)
+    reason: str = ""
+    l3_revalidated: bool = False
+    l4_revalidated: bool = False
+    revalidated_candidate_digest: str | None = None
+    revalidated_candidate_revision_pins: dict[str, object] | None = None
+    execution_contract_digest: str | None = None
 
 
 class CharacterGoalCommand(BaseModel):

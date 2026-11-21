@@ -54,6 +54,7 @@ from app.models.character_perceived import CharacterPerceivedEvent
 from app.models.environment_request import EnvironmentRequest
 from app.models.character_agent_runtime import CharacterGoalCommand
 from app.models.character_agent_runtime import CharacterSuggestionPacket
+from app.models.character_agent_runtime import CharacterSuggestionDecision
 from app.character_agent.models.character_execution import CharacterExecutionContract
 from app.contracts.l1.action_request import ActionRequest
 from app.models.player_input import DialogueAudioSubmit, DialogueSubmit, FocusTargetChange, InteractIntent, MoveIntent, PickupIntent, RetrieveIntent, StowIntent
@@ -4870,6 +4871,63 @@ def _handle_envelope(
 ) -> list[dict[str, object]]:
     global unified_character_action_settlement_service
     connection_context = connection_context or WebSocketConnectionContext.direct_handler_compatibility()
+    if envelope.message_type == "character_agent_suggestion_decision":
+        try:
+            decision = CharacterSuggestionDecision.model_validate(envelope.payload)
+        except ValidationError as error:
+            return [_as_error_ack(
+                source_type=envelope.message_type,
+                route="character_agent_suggestion_decision",
+                error=error,
+            )]
+        if connection_context.connection_ref != "direct_handler":
+            binding = connection_context.binding
+            if binding is None:
+                return [_as_error_ack(
+                    source_type=envelope.message_type,
+                    route="character_agent_suggestion_decision_session",
+                    error=ValueError("suggestion_session_required"),
+                )]
+            current_binding = websocket_session_auth_service.resolve_binding(binding.session_ref)
+            if (current_binding != binding or binding.binding_state != "bound_active"
+                    or (binding.lease_expires_at is not None
+                        and binding.lease_expires_at <= connection_context.observed_at)):
+                return [_as_error_ack(
+                    source_type=envelope.message_type,
+                    route="character_agent_suggestion_decision_session",
+                    error=ValueError("suggestion_session_stale"),
+                )]
+            if f"character:{decision.actor_id}" not in binding.allowed_actor_refs:
+                return [_as_error_ack(
+                    source_type=envelope.message_type,
+                    route="character_agent_suggestion_decision_session",
+                    error=ValueError("suggestion_actor_scope_denied"),
+                )]
+        suggestion_runtime = globals().get("character_agent_runtime")
+        if suggestion_runtime is None:
+            return [_as_envelope("character_agent_suggestion_decision_result", {
+                "recorded": False,
+                "error_code": "character_agent_runtime_unavailable",
+            })]
+        revalidator = getattr(suggestion_runtime, "revalidate_suggestion_acceptance", None)
+        try:
+            receipt = suggestion_runtime.resolve_suggestion_decision(
+                decision,
+                now_server_epoch_s=connection_context.observed_at,
+                acceptance_revalidator=(
+                    (lambda packet: revalidator(decision=decision, packet=packet))
+                    if callable(revalidator) else None
+                ),
+            )
+        except (ValueError, RuntimeError) as error:
+            return [_as_envelope("character_agent_suggestion_decision_result", {
+                "recorded": False,
+                "error_code": str(error),
+            })]
+        return [_as_envelope("character_agent_suggestion_decision_result", {
+            "recorded": True,
+            "receipt": receipt.model_dump(mode="json", exclude_none=True),
+        })]
     if envelope.message_type == "economy_random_command":
         try:
             command = EconomyRandomCommand.model_validate(envelope.payload)

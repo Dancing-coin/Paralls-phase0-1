@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from copy import deepcopy
+import hashlib
+import json
 
 from app.character_agent.models.background_agenda import CharacterBackgroundAgendaState
 from app.character_agent.models.goal_runtime import CharacterGoalStateRecord
@@ -169,6 +171,46 @@ def session_event_facts(
     actor_id, payload = str(event["actor_id"]), event["payload"]
     receipts: list[tuple[str, str, dict[str, object]]] = []
     candidates: list[dict[str, object]] = []
+    if event["event_type"] == "character_agent_suggestion_packet":
+        from app.models.character_agent_runtime import (
+            CharacterSuggestionLifecycleReceipt,
+            CharacterSuggestionPacket,
+        )
+
+        packet = CharacterSuggestionPacket.model_validate(payload)
+        if packet.actor_id != actor_id:
+            raise ValueError("character_suggestion_actor_mismatch")
+        if packet.suggestion_ref:
+            packet_json = json.dumps(
+                payload, ensure_ascii=False, sort_keys=True,
+                separators=(",", ":"), allow_nan=False,
+            )
+            receipt = CharacterSuggestionLifecycleReceipt(
+                actor_id=actor_id,
+                suggestion_ref=packet.suggestion_ref,
+                status="pending",
+                packet_digest=hashlib.sha256(packet_json.encode("utf-8")).hexdigest(),
+                created_producer_ts=int(event["producer_ts"]),
+                expires_at_server_epoch_s=packet.expires_at_server_epoch_s,
+                source_cognition_task_ref=packet.source_cognition_task_ref,
+            )
+            receipts.append((
+                "character_suggestion_pending",
+                packet.suggestion_ref,
+                receipt.model_dump(mode="json", exclude_none=True),
+            ))
+    if event["event_type"] == "character_agent_suggestion_lifecycle":
+        from app.models.character_agent_runtime import CharacterSuggestionLifecycleReceipt
+
+        raw_receipt = payload.get("receipt")
+        receipt = CharacterSuggestionLifecycleReceipt.model_validate(raw_receipt)
+        if receipt.actor_id != actor_id or receipt.status == "pending":
+            raise ValueError("character_suggestion_lifecycle_receipt_invalid")
+        receipts.append((
+            "character_suggestion_terminal",
+            receipt.suggestion_ref,
+            receipt.model_dump(mode="json", exclude_none=True),
+        ))
     if event["event_type"] == "character_simulation_seed_event" and isinstance(payload.get("continuity_commit"), dict):
         commit = payload["continuity_commit"]
         key = commit.get("idempotency_key")

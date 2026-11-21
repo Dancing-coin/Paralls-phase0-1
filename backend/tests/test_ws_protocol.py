@@ -463,6 +463,10 @@ def test_player_priority_assisted_actor_gets_suggestion_without_auto_execution()
     assert suggestions
     assert suggestions[0]["payload"]["actor_id"] == "char_c"
     assert suggestions[0]["payload"]["control_mode"] == "player_priority_assisted"
+    assert suggestions[0]["payload"]["suggestion_ref"].startswith("suggestion:")
+    assert suggestions[0]["payload"]["candidate_id"]
+    assert suggestions[0]["payload"]["candidate_digest"]
+    assert isinstance(suggestions[0]["payload"]["candidate_revision_pins"], dict)
     assert "mid_term_strategy" in suggestions[0]["payload"]
     assert "transition_kind" in suggestions[0]["payload"]
     assert "transition_reason_tags" in suggestions[0]["payload"]

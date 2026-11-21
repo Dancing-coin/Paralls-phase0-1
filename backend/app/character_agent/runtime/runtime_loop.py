@@ -71,6 +71,8 @@ from app.models.character_agent_runtime import CHARACTER_ACTOR_AUTONOMY_MODES
 from app.models.character_agent_runtime import SHARED_CHARACTER_COMMANDS
 from app.models.character_agent_runtime import CharacterInterpretation
 from app.models.character_agent_runtime import CharacterIntentDecision
+from app.models.character_agent_runtime import CharacterSuggestionDecision
+from app.models.character_agent_runtime import CharacterSuggestionLifecycleReceipt
 from app.models.character_agent_runtime import CharacterSuggestionPacket
 from app.models.character_perceived import CharacterPerceivedEvent
 from app.models.self_body_perceived import SelfBodyPerceivedEvent
@@ -4213,6 +4215,132 @@ class CharacterAgentRuntime:
         self._pending_suggestions = [packet for packet in self._pending_suggestions if packet.actor_id != actor_id]
         return matched
 
+    def resolve_suggestion_decision(
+        self,
+        decision: CharacterSuggestionDecision | dict[str, object],
+        *,
+        now_server_epoch_s: int,
+        acceptance_revalidator=None,
+    ) -> CharacterSuggestionLifecycleReceipt:
+        self._assert_cognition_owner()
+        decision = CharacterSuggestionDecision.model_validate(decision)
+        if type(now_server_epoch_s) is not int or now_server_epoch_s < 0:
+            raise ValueError("suggestion_server_time_invalid")
+
+        store = self._session_store
+        with store.transaction():
+            terminal = store.read_receipt(
+                decision.actor_id,
+                kind="character_suggestion_terminal",
+                key=decision.suggestion_ref,
+            )
+            if terminal is not None:
+                previous = CharacterSuggestionLifecycleReceipt.model_validate(terminal)
+                if previous.status in {decision.decision, "expired", "superseded"}:
+                    return previous
+                raise ValueError("suggestion_terminal_conflict")
+
+            pending = store.read_receipt(
+                decision.actor_id,
+                kind="character_suggestion_pending",
+                key=decision.suggestion_ref,
+            )
+            if pending is None:
+                raise ValueError("suggestion_not_found")
+            pending_receipt = CharacterSuggestionLifecycleReceipt.model_validate(pending)
+            packet_event = store.read_committed_event_for_receipt(
+                decision.actor_id,
+                kind="character_suggestion_pending",
+                key=decision.suggestion_ref,
+            )
+            if packet_event is None or packet_event.get("event_type") != "character_agent_suggestion_packet":
+                raise ValueError("suggestion_source_missing")
+            packet = CharacterSuggestionPacket.model_validate(packet_event["payload"])
+            if (packet.actor_id != decision.actor_id or packet.suggestion_ref != decision.suggestion_ref
+                    or self._suggestion_packet_digest(packet_event["payload"]) != pending_receipt.packet_digest):
+                raise ValueError("suggestion_source_conflict")
+
+            latest = store.last_event(decision.actor_id, event_type="character_agent_suggestion_packet")
+            revalidation: dict[str, object] = {}
+            contract_digest = None
+            if latest is None or latest.get("payload", {}).get("suggestion_ref") != decision.suggestion_ref:
+                status, reason = "superseded", "newer_suggestion_exists"
+            elif (packet.expires_at_server_epoch_s is not None
+                    and now_server_epoch_s >= packet.expires_at_server_epoch_s):
+                status, reason = "expired", "suggestion_expired"
+            elif decision.decision == "rejected":
+                status, reason = "rejected", "player_rejected"
+            else:
+                if packet.expires_at_server_epoch_s is None:
+                    raise ValueError("suggestion_expiry_unconfigured")
+                if decision.candidate_id != packet.candidate_id:
+                    raise ValueError("suggestion_candidate_mismatch")
+                if acceptance_revalidator is None:
+                    raise ValueError("suggestion_revalidation_unavailable")
+                revalidation = acceptance_revalidator(packet)
+                if not isinstance(revalidation, dict):
+                    raise ValueError("suggestion_revalidation_invalid")
+                contract_digest = revalidation.get("execution_contract_digest")
+                candidate_proof_matches = bool(
+                    packet.candidate_digest
+                    and packet.candidate_revision_pins
+                    and revalidation.get("candidate_digest") == packet.candidate_digest
+                    and revalidation.get("candidate_revision_pins") == packet.candidate_revision_pins
+                )
+                if (revalidation.get("valid") is True
+                        and revalidation.get("l3_revalidated") is True
+                        and revalidation.get("l4_revalidated") is True
+                        and revalidation.get("candidate_id") == packet.candidate_id
+                        and candidate_proof_matches
+                        and isinstance(contract_digest, str) and contract_digest):
+                    status, reason = "accepted", ""
+                else:
+                    status = "superseded"
+                    reason = str(revalidation.get("reason", "suggestion_revalidation_failed")
+                                 or "suggestion_revalidation_failed")
+
+            receipt = CharacterSuggestionLifecycleReceipt(
+                actor_id=decision.actor_id,
+                suggestion_ref=decision.suggestion_ref,
+                status=status,
+                packet_digest=pending_receipt.packet_digest,
+                created_producer_ts=pending_receipt.created_producer_ts,
+                expires_at_server_epoch_s=pending_receipt.expires_at_server_epoch_s,
+                source_cognition_task_ref=pending_receipt.source_cognition_task_ref,
+                request_id=decision.request_id,
+                accepted_candidate_id=(decision.candidate_id if status == "accepted" else None),
+                decided_at_server_epoch_s=now_server_epoch_s,
+                reason=reason,
+                l3_revalidated=revalidation.get("l3_revalidated") is True,
+                l4_revalidated=revalidation.get("l4_revalidated") is True,
+                revalidated_candidate_digest=(
+                    packet.candidate_digest if status == "accepted" else None
+                ),
+                revalidated_candidate_revision_pins=(
+                    dict(packet.candidate_revision_pins) if status == "accepted" else None
+                ),
+                execution_contract_digest=(
+                    str(contract_digest)
+                    if status == "accepted" and isinstance(contract_digest, str) and contract_digest
+                    else None
+                ),
+            )
+            event = store.append_event(
+                actor_id=decision.actor_id,
+                event_type="character_agent_suggestion_lifecycle",
+                producer_ts=now_server_epoch_s,
+                expected_revision=store.event_count(decision.actor_id),
+                payload={"receipt": receipt.model_dump(mode="json", exclude_none=True)},
+            )
+        self._project_session_event(event)
+        return receipt
+
+    @staticmethod
+    def _suggestion_packet_digest(payload: object) -> str:
+        encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True,
+            separators=(",", ":"), allow_nan=False)
+        return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
     def drain_observatory_messages(self, actor_id: str | None = None) -> list[dict[str, object]]:
         if actor_id is None:
             messages = self._pending_observatory_messages
@@ -6388,8 +6516,33 @@ class CharacterAgentRuntime:
         packet["correlation_id"] = f"character_suggestion:{producer_ts}:{actor_id}"
         packet["transition_kind"] = str(latest_goal_state.get("transition_kind", "") or "")
         packet["transition_reason_tags"] = list(latest_goal_state.get("transition_reason_tags", [])) if isinstance(latest_goal_state.get("transition_reason_tags", []), list) else []
-        suggestion_packet = CharacterSuggestionPacket(**packet)
-        return suggestion_packet
+        decision = self._l3.decision_from_plan(plan, interpretation=interpretation)
+        return self._bind_suggestion_decision(packet, decision)
+
+    @staticmethod
+    def _bind_suggestion_decision(
+        packet: dict[str, object] | CharacterSuggestionPacket,
+        decision: CharacterIntentDecision,
+        *,
+        source_cognition_task_ref: str | None = None,
+    ) -> CharacterSuggestionPacket:
+        payload = packet.model_dump(mode="json") if isinstance(packet, CharacterSuggestionPacket) else dict(packet)
+        payload.update({
+            "candidate_id": decision.candidate_id,
+            "candidate_digest": decision.candidate_digest,
+            "candidate_revision_pins": dict(decision.candidate_revision_pins),
+            "owner_route": decision.owner_route,
+            "admission_status": decision.admission_status,
+            "admission_contract_ref": decision.admission_contract_ref,
+            "source_cognition_task_ref": source_cognition_task_ref,
+        })
+        identity = json.dumps(
+            [payload.get("actor_id"), payload.get("causation_id"), payload.get("correlation_id"),
+             decision.candidate_id, decision.candidate_digest],
+            ensure_ascii=False, separators=(",", ":"), allow_nan=False,
+        )
+        payload["suggestion_ref"] = "suggestion:" + hashlib.sha256(identity.encode("utf-8")).hexdigest()
+        return CharacterSuggestionPacket.model_validate(payload)
 
     def _planner_suggestion_packet(
         self,
@@ -6479,7 +6632,7 @@ class CharacterAgentRuntime:
             planning_status="continuity_floor",
             fallback_mode="continuity_floor",
         )
-        return suggestion_packet
+        return self._bind_suggestion_decision(suggestion_packet, decision)
 
     def _continuity_floor_suggestion_packet(
         self,
