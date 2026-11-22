@@ -106,6 +106,18 @@ def test_dialogue_lease_covers_cognition_fallback_and_tts_until_final_writeback(
     while advance.status == 'pending':
         assert main.activation_lock_is_active('char_a')
         assert response_count() == 0
+        if advance.job.stage in {'dialogue_generation', 'tts'}:
+            lease = advance.job.speech_lease
+            handle = owner._pending[advance.job.ticket_id].handle
+            assert lease is not None
+            assert lease.expires_at_monotonic == handle.deadline_monotonic
+            assert lease.permits(
+                now_monotonic=monotonic(),
+                actor_id=lease.actor_id,
+                target_actor_id=lease.target_actor_id,
+                request_id=lease.request_id,
+            )
+            assert owner.runtime.activation_is_current(handle.lock_ref, handle.token)
         stages.append(advance.job.stage)
         advance, _ = complete(owner, advance)
     assert stages[-2:] == ['dialogue_generation', 'tts']

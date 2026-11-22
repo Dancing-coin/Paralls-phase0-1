@@ -15,7 +15,7 @@ import math
 import os
 from pathlib import Path
 from threading import RLock, get_ident
-from typing import Callable
+from typing import Callable, Literal
 from collections.abc import Mapping
 
 from app.character_agent.logic.affect_engine import AffectEngine
@@ -6189,9 +6189,29 @@ class CharacterAgentRuntime:
             target_actor_id = decision.target_refs[0].removeprefix("character:")
         else:
             return None
-        return SpeechLease(
+        return self.speech_lease_for_activation(
+            handle,
             request_id=f"execution:{turn_context.turn_id}",
-            actor_id=actor_id,
+            target_actor_id=target_actor_id,
+            audience_scope=audience_scope,
+        )
+
+    def speech_lease_for_activation(
+        self,
+        handle: ActivationHandle,
+        *,
+        request_id: str,
+        target_actor_id: str | None,
+        audience_scope: Literal["target", "public"] = "target",
+    ) -> SpeechLease | None:
+        self._assert_cognition_owner()
+        if self._activation_handles.get(handle.actor_id) != handle or not self.activation_is_current(
+            handle.lock_ref, handle.token,
+        ):
+            return None
+        return SpeechLease(
+            request_id=request_id,
+            actor_id=handle.actor_id,
             target_actor_id=target_actor_id,
             expires_at_monotonic=handle.deadline_monotonic,
             activation_token=handle.token,

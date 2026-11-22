@@ -58,6 +58,9 @@ def test_agent_fallback_pins_both_participants_but_not_unrelated_actor(stage, ch
     advance = begin_agent(owner)
     while advance.job.stage != stage:
         advance, _ = complete(owner, advance)
+    assert advance.job.speech_lease is not None
+    assert advance.job.speech_lease.actor_id == 'char_b'
+    assert advance.job.speech_lease.target_actor_id == 'char_a'
     payload = run_dialogue_provider(advance.job, advance.provider, Event(), lambda _: None)
     owner.runtime.set_background_mode(changed_actor, 'active')
     result = owner.advance(advance.job, payload)
