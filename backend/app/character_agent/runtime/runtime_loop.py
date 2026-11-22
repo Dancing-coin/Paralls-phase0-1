@@ -6203,15 +6203,19 @@ class CharacterAgentRuntime:
         request_id: str,
         target_actor_id: str | None,
         audience_scope: Literal["target", "public"] = "target",
+        actor_id: str | None = None,
     ) -> SpeechLease | None:
         self._assert_cognition_owner()
         if self._activation_handles.get(handle.actor_id) != handle or not self.activation_is_current(
             handle.lock_ref, handle.token,
         ):
             return None
+        speaker_actor_id = actor_id or handle.actor_id
+        if speaker_actor_id != handle.actor_id and target_actor_id != handle.actor_id:
+            return None
         return SpeechLease(
             request_id=request_id,
-            actor_id=handle.actor_id,
+            actor_id=speaker_actor_id,
             target_actor_id=target_actor_id,
             expires_at_monotonic=handle.deadline_monotonic,
             activation_token=handle.token,
@@ -6220,13 +6224,13 @@ class CharacterAgentRuntime:
 
     def speech_lease_is_current(self, lease: SpeechLease) -> bool:
         self._assert_cognition_owner()
-        handle = self._activation_handles.get(lease.actor_id)
-        return bool(
-            handle is not None
-            and lease.activation_token is not None
-            and handle.token == lease.activation_token
+        return any(
+            handle.token == lease.activation_token
             and handle.deadline_monotonic == lease.expires_at_monotonic
             and monotonic() < handle.deadline_monotonic
+            and self.activation_is_current(handle.lock_ref, handle.token)
+            for handle in self._activation_handles.values()
+            if lease.activation_token is not None
         )
 
     def _durable_cognition_turn_context(self, frame: dict[str, object]) -> CharacterTurnContext:

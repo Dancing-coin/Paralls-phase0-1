@@ -61,6 +61,9 @@ def test_agent_fallback_pins_both_participants_but_not_unrelated_actor(stage, ch
     assert advance.job.speech_lease is not None
     assert advance.job.speech_lease.actor_id == 'char_b'
     assert advance.job.speech_lease.target_actor_id == 'char_a'
+    handle = owner._pending[advance.job.ticket_id].handle
+    assert advance.job.speech_lease.activation_token == handle.token
+    assert owner.runtime.speech_lease_is_current(advance.job.speech_lease)
     payload = run_dialogue_provider(advance.job, advance.provider, Event(), lambda _: None)
     owner.runtime.set_background_mode(changed_actor, 'active')
     result = owner.advance(advance.job, payload)

@@ -146,11 +146,11 @@ class DialogueCoordinator:
                        turn.event.actor_id if turn.event.player_id == 'character_agent' else turn.event.target_actor_id)
             target = (turn.response.target_actor_id if turn.response is not None else
                       turn.event.target_actor_id if turn.event.player_id == 'character_agent' else turn.event.actor_id)
-            lease = SpeechLease(
+            lease = self.runtime.speech_lease_for_activation(
+                turn.handle,
                 request_id=turn.event.request_id,
-                actor_id=speaker,
                 target_actor_id=target,
-                expires_at_monotonic=turn.speech_deadline_monotonic,
+                actor_id=speaker,
             )
         if cognition_job is not None:
             for pending, attempt in turn.cognition_jobs.values():
