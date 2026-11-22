@@ -56,6 +56,7 @@ from app.models.character_agent_runtime import CharacterGoalCommand
 from app.models.character_agent_runtime import CharacterSuggestionPacket
 from app.models.character_agent_runtime import CharacterSuggestionDecision
 from app.character_agent.models.character_execution import CharacterExecutionContract
+from app.character_agent.models.speech_lifecycle import SpeechPlaybackReceipt
 from app.contracts.l1.action_request import ActionRequest
 from app.models.player_input import DialogueAudioSubmit, DialogueSubmit, FocusTargetChange, InteractIntent, MoveIntent, PickupIntent, RetrieveIntent, StowIntent
 from app.services.asr_service import ASRProviderError, ASRService, validate_audio
@@ -4892,6 +4893,59 @@ def _handle_envelope(
 ) -> list[dict[str, object]]:
     global unified_character_action_settlement_service
     connection_context = connection_context or WebSocketConnectionContext.direct_handler_compatibility()
+    if envelope.message_type == "character_agent_speech_playback_receipt":
+        try:
+            receipt = SpeechPlaybackReceipt.model_validate(envelope.payload)
+        except ValidationError as error:
+            return [_as_error_ack(
+                source_type=envelope.message_type,
+                route="speech_playback_receipt",
+                error=error,
+            )]
+        if connection_context.connection_ref != "direct_handler":
+            binding = connection_context.binding
+            if binding is None:
+                return [_as_error_ack(
+                    source_type=envelope.message_type,
+                    route="speech_playback_receipt_session",
+                    error=ValueError("websocket_session_required"),
+                )]
+            current_binding = websocket_session_auth_service.resolve_binding(binding.session_ref)
+            if (current_binding != binding or binding.binding_state != "bound_active"
+                    or binding.lease_expires_at <= connection_context.observed_at):
+                return [_as_error_ack(
+                    source_type=envelope.message_type,
+                    route="speech_playback_receipt_session",
+                    error=ValueError("websocket_session_stale"),
+                )]
+            required_actors = {
+                f"character:{receipt.speaker_actor_id}",
+                f"character:{receipt.receiver_actor_id}",
+            }
+            if not required_actors.issubset(binding.allowed_actor_refs):
+                return [_as_error_ack(
+                    source_type=envelope.message_type,
+                    route="speech_playback_receipt_session",
+                    error=ValueError("speech_playback_actor_scope_denied"),
+                )]
+        speech_runtime = globals().get("character_agent_runtime")
+        if speech_runtime is None:
+            return [_as_envelope("character_agent_speech_playback_receipt_result", {
+                "recorded": False,
+                "error_code": "character_agent_runtime_unavailable",
+            })]
+        try:
+            event = speech_runtime.record_speech_playback_receipt(receipt)
+        except (ValueError, RuntimeError) as error:
+            return [_as_envelope("character_agent_speech_playback_receipt_result", {
+                "recorded": False,
+                "error_code": str(error),
+            })]
+        return [_as_envelope("character_agent_speech_playback_receipt_result", {
+            "recorded": True,
+            "receipt_ref": event["event_id"],
+            "replayed": bool(event.get("replayed", False)),
+        })]
     if envelope.message_type == "character_agent_suggestion_decision":
         try:
             decision = CharacterSuggestionDecision.model_validate(envelope.payload)

@@ -44,6 +44,102 @@ def _receipt(stage, *, receipt_id="engine-receipt-1", receiver_actor_id="char_a"
     }
 
 
+def test_playback_receipt_route_requires_session_and_both_actor_scopes(tmp_path, monkeypatch):
+    from app import main
+    from app.services.websocket_session_auth_service import (
+        WebSocketConnectionContext,
+        WebSocketSessionAuthService,
+        WebSocketSessionBinding,
+    )
+
+    runtime = CharacterAgentRuntime(storage_root=tmp_path)
+    runtime.record_dialogue_response(
+        actor_id="char_b", producer_ts=10, payload=_response_payload(),
+    )
+    monkeypatch.setattr(main, "character_agent_runtime", runtime, raising=False)
+    envelope = main.Envelope(
+        message_type="character_agent_speech_playback_receipt",
+        payload=_receipt("playback_started"),
+    )
+    timeline = runtime.get_session_timeline("char_b")
+
+    unbound = main._handle_envelope(
+        envelope,
+        connection_context=WebSocketConnectionContext(
+            remote_host="127.0.0.1", observed_at=20, connection_ref="conn",
+        ),
+    )
+    assert unbound[0]["payload"]["error_message"] == "websocket_session_required"
+    assert runtime.get_session_timeline("char_b") == timeline
+
+    binding = WebSocketSessionBinding(
+        session_ref="session:receipt",
+        principal_ref="principal:receipt",
+        allowed_actor_refs=("character:char_b",),
+        lease_expires_at=30,
+    )
+    monkeypatch.setattr(
+        main,
+        "websocket_session_auth_service",
+        WebSocketSessionAuthService(),
+        raising=False,
+    )
+    monkeypatch.setattr(
+        main.websocket_session_auth_service,
+        "resolve_binding",
+        lambda session_ref: binding if session_ref == binding.session_ref else None,
+    )
+    denied = main._handle_envelope(
+        envelope,
+        connection_context=WebSocketConnectionContext(
+            remote_host="127.0.0.1", observed_at=20, connection_ref="conn",
+            binding=binding,
+        ),
+    )
+    assert denied[0]["payload"]["error_message"] == "speech_playback_actor_scope_denied"
+    assert runtime.get_session_timeline("char_b") == timeline
+
+    expired_binding = binding.model_copy(update={
+        "allowed_actor_refs": ("character:char_a", "character:char_b"),
+    })
+    monkeypatch.setattr(
+        main.websocket_session_auth_service,
+        "resolve_binding",
+        lambda session_ref: expired_binding if session_ref == expired_binding.session_ref else None,
+    )
+    expired = main._handle_envelope(
+        envelope,
+        connection_context=WebSocketConnectionContext(
+            remote_host="127.0.0.1", observed_at=30, connection_ref="conn",
+            binding=expired_binding,
+        ),
+    )
+    assert expired[0]["payload"]["error_message"] == "websocket_session_stale"
+    assert runtime.get_session_timeline("char_b") == timeline
+
+    admitted_binding = binding.model_copy(update={
+        "allowed_actor_refs": ("character:char_a", "character:char_b"),
+    })
+    monkeypatch.setattr(
+        main.websocket_session_auth_service,
+        "resolve_binding",
+        lambda session_ref: admitted_binding if session_ref == admitted_binding.session_ref else None,
+    )
+    admitted = main._handle_envelope(
+        envelope,
+        connection_context=WebSocketConnectionContext(
+            remote_host="127.0.0.1", observed_at=20, connection_ref="conn",
+            binding=admitted_binding,
+        ),
+    )
+    assert admitted[0]["payload"]["recorded"] is True
+    assert runtime.get_session_timeline("char_b")[-1]["event_type"] == (
+        "character_agent_speech_playback_receipt"
+    )
+
+    runtime.close()
+
+
 def test_playback_receipts_are_ordered_idempotent_and_persistent_without_claiming_perception(tmp_path):
     runtime = CharacterAgentRuntime(storage_root=tmp_path)
     runtime.record_dialogue_response(
