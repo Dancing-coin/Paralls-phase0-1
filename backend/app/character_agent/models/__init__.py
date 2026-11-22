@@ -1,5 +1,6 @@
 from app.character_agent.models.cognition_update import CharacterCognitionUpdate
 from app.character_agent.models.decision_context import CandidateAdmissionEvidence, DecisionContext
+from app.character_agent.models.cognition_proposal import CognitionProposal
 from app.character_agent.models.dynamic_state import CharacterDynamicState
 from app.character_agent.models.event_memory import CharacterEventMemoryRecord
 from app.character_agent.models.goal_runtime import (
@@ -48,6 +49,7 @@ __all__ = [
     "CharacterActiveGoalFrame",
     "CharacterCognitionUpdate",
     "CandidateAdmissionEvidence",
+    "CognitionProposal",
     "DecisionContext",
     "CharacterDynamicState",
     "CharacterExecutionContract",
