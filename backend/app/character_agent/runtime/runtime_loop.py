@@ -538,29 +538,25 @@ class CharacterAgentRuntime:
             parallel_decision=parallel_decision,
             activation_lock_ref=activation_lock_ref,
         )
-        try:
-            self._session_store.save_receipt(
-                event.actor_id, kind="cognition_turn_admission", key=source_ref,
-                receipt=admission.model_dump(mode="json"),
-            )
-        except ValueError as error:
-            if str(error) != "character_session_receipt_conflict":
-                raise
+        with self._session_store.transaction():
             existing = self._session_store.read_receipt(
                 event.actor_id, kind="cognition_turn_admission", key=source_ref,
             )
             if existing is None:
-                raise
-            saved_admission = CognitionInputAdmission.model_validate(existing)
-            if (saved_admission.actor_id != event.actor_id
-                    or saved_admission.source_ref != source_ref
-                    or saved_admission.turn_id != turn_id
-                    or saved_admission.payload != event.model_dump(mode="json")
-                    or saved_admission.parallel_decision != parallel_decision
-                    or saved_admission.activation_lock_ref != activation_lock_ref):
-                raise ValueError("cognition_input_admission_conflict") from error
-            return saved_admission, False
-        return admission, True
+                self._session_store.save_receipt(
+                    event.actor_id, kind="cognition_turn_admission", key=source_ref,
+                    receipt=admission.model_dump(mode="json"),
+                )
+                return admission, True
+        saved_admission = CognitionInputAdmission.model_validate(existing)
+        if (saved_admission.actor_id != event.actor_id
+                or saved_admission.source_ref != source_ref
+                or saved_admission.turn_id != turn_id
+                or saved_admission.payload != admission.payload
+                or saved_admission.parallel_decision != parallel_decision
+                or saved_admission.activation_lock_ref != activation_lock_ref):
+            raise ValueError("cognition_input_admission_conflict")
+        return saved_admission, False
 
     def pending_cognition_input_admissions(self):
         self._assert_cognition_owner()
@@ -870,8 +866,6 @@ class CharacterAgentRuntime:
 
     def _prepare_parallel_decision_job(self, turn: PendingCognitionTurn):
         context = turn.parallel_context
-        if not isinstance(context, dict) or context.get("previous_interpretation") is None:
-            return None
         turn.parallel_steps = self._parallel_decision_steps(context)
         request = next(turn.parallel_steps)
         turn.parallel_stage = 1
@@ -934,6 +928,21 @@ class CharacterAgentRuntime:
         interpretation = frozen["previous_interpretation"]
         actor_id = event.actor_id
         producer_ts = event.producer_ts
+        interpretation_payload = (
+            interpretation.model_dump(mode="json") if interpretation is not None else None
+        )
+        if interpretation is None:
+            interpretation = CharacterInterpretation(
+                actor_id=actor_id,
+                interpreted_summary="",
+                interpretation_type="unknown",
+                salience_score=0.0,
+                ambiguity_level="unknown",
+                risk_level="unknown",
+                opportunity_level="unknown",
+                cognition_status="continuity_floor",
+                fallback_mode="interpretation_unavailable",
+            )
         turn = self._begin_canonical_turn(
             actor_id=actor_id,
             source_event_ref=f"decision:{event.source_candidate_event_id}",
@@ -947,15 +956,17 @@ class CharacterAgentRuntime:
                 "shared_turn_id": source_turn.turn_id,
                 "shared_context_digest": self._cognition_digest({
                     "source": event.model_dump(mode="json"),
-                    "interpretation": interpretation.model_dump(mode="json"),
+                    "interpretation": interpretation_payload,
                     "interpretation_ref": frozen["previous_interpretation_ref"],
                     "input_received_monotonic_ns": frozen["input_received_monotonic_ns"],
                 })})
         turn = self._turn_coordinator.append_stage(
             context=turn, stage="interpretation", producer_ts=producer_ts,
             payload={"interpretation_ref": frozen["previous_interpretation_ref"],
-                "interpretation_source": "previously_committed",
-                "interpretation": interpretation.model_dump(mode="json")})
+                "interpretation_source": (
+                    "previously_committed" if interpretation_payload is not None else "unavailable"
+                ),
+                "interpretation": interpretation_payload})
         memory_record_bundle = frozen["memory_record_bundle"]
         working_memory_state = frozen["working_memory_state"]
         effective_profile = frozen["effective_profile"]
@@ -1390,7 +1401,7 @@ class CharacterAgentRuntime:
             snapshot=snapshot,
             memory_bundle=memory_record_bundle,
         )
-        if slow_only and parallel_context.get("previous_interpretation") is not None:
+        if slow_only:
             return []
         decision = yield from self._select_intent_with_continuity_floor(
             actor_id=event.actor_id,

@@ -2379,6 +2379,8 @@ class CharacterAgentL3Service:
             dynamic_state_delta=interpretation.dynamic_state_delta,
             goal_hints=normalized_goal_hints,
             reasoning_trace_summary=interpretation.reasoning_trace_summary,
+            cognition_status=interpretation.cognition_status,
+            fallback_mode=interpretation.fallback_mode,
         )
 
     def _belief_delta_model(self, value: object) -> CharacterBeliefDelta:

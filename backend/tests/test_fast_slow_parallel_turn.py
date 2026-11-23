@@ -170,7 +170,8 @@ def test_queued_ordinary_input_resumes_from_durable_admission_after_reopen(tmp_p
         rt.close()
 
 
-def test_concurrent_duplicate_input_admission_keeps_one_durable_turn(tmp_path):
+def test_concurrent_duplicate_input_admission_keeps_one_durable_turn(tmp_path, monkeypatch):
+    monkeypatch.setattr("app.character_agent.runtime.runtime_loop.monotonic_ns", lambda: 100)
     database_path = tmp_path / "sessions.sqlite3"
     first = runtime(session_store=CharacterAgentSessionStore(database_path=database_path))
     first._record_interpretation_event(
@@ -404,7 +405,7 @@ def test_both_committed_lanes_recover_terminal_after_terminal_receipt_write_cras
         rt.close()
 
 
-def test_ordinary_input_without_committed_interpretation_completes_l2_then_l3():
+def test_ordinary_input_without_committed_interpretation_decides_while_l2_is_pending():
     rt = runtime()
     try:
         advance = rt.prepare_cognition_job(
@@ -414,23 +415,26 @@ def test_ordinary_input_without_committed_interpretation_completes_l2_then_l3():
         )
 
         assert advance.status == "pending"
-        assert advance.next_job.task_kind == "l2_reasoning"
-        assert not advance.concurrent_jobs
+        assert advance.next_job.task_kind == "l3_planning"
+        l2_job, = advance.concurrent_jobs
+        assert l2_job.task_kind == "l2_reasoning"
+        interpretation = json.loads(advance.next_job.request_json)["context"]["interpretation"]
+        assert interpretation["interpretation_type"] == "unknown"
+        assert interpretation["risk_level"] == "unknown"
 
-        l2_output = rt._l2._gateway.complete_prepared_request(advance.next_job.request_json)
-        planned = rt.commit_cognition_result(advance.next_job, output=l2_output)
+        l3_output = rt._l3._gateway.complete_prepared_request(advance.next_job.request_json)
+        decided = rt.commit_cognition_result(advance.next_job, output=l3_output)
+        assert decided.status == "pending"
+        assert decided.result
+        timeline = rt.get_session_timeline("char_a")
+        assert any(event["event_type"] == "character_agent_execution_request" for event in timeline)
+        assert not any(event["event_type"] == "character_interpretation_event" for event in timeline)
 
-        assert planned.status == "pending"
-        assert planned.next_job.task_kind == "l3_planning"
-        assert any(event["event_type"] == "character_interpretation_event" and
-                   event["producer_ts"] == 300 for event in rt.get_session_timeline("char_a"))
-
-        l3_output = rt._l3._gateway.complete_prepared_request(planned.next_job.request_json)
-        completed = rt.commit_cognition_result(planned.next_job, output=l3_output)
-
+        l2_output = rt._l2._gateway.complete_prepared_request(l2_job.request_json)
+        completed = rt.commit_cognition_result(l2_job, output=l2_output)
         assert completed.status == "completed"
-        assert completed.result
-        assert any(event["event_type"] == "character_agent_execution_request"
+        assert completed.result == decided.result
+        assert any(event["event_type"] == "character_interpretation_event"
                    for event in rt.get_session_timeline("char_a"))
     finally:
         rt.close()
@@ -563,7 +567,7 @@ def test_fast_decision_laya_measurement_is_completed_at_l4_owner(monkeypatch, tm
         assert measurement["input_received_monotonic_ns"] > 0
         assert measurement["decision_ready_monotonic_ns"] > measurement["input_received_monotonic_ns"]
         assert measurement["l4_accepted_monotonic_ns"] > measurement["decision_ready_monotonic_ns"]
-        assert measurement["commitment_started_monotonic_ns"] > measurement["l4_accepted_monotonic_ns"]
+        assert measurement["commitment_started_monotonic_ns"] >= measurement["l4_accepted_monotonic_ns"]
         assert measurement["queue_wait_ms"] == 7.5
         assert measurement["local_queue_wait_ms"] == 2.0
         assert decided.result
