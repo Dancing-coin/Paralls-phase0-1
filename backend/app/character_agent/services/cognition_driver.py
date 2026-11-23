@@ -311,6 +311,10 @@ class CharacterCognitionDriver:
             raise RuntimeError('cognition_driver_poll_busy')
         self._polling = True
         try:
+            runtime = self.coordinator.runtime
+            await self._owner(lambda: runtime.expire_pending_suggestions(
+                now_server_epoch_s=int(self.clock()),
+            ))
             for key, (stage, future, slot, cancelled) in tuple(self._active.items()):
                 if not future.done():
                     continue
@@ -343,7 +347,6 @@ class CharacterCognitionDriver:
                 except BaseException:
                     slot.close()
                     raise
-            runtime = self.coordinator.runtime
             admissions = await self._owner(runtime.pending_cognition_input_admissions)
             for admission in admissions:
                 key = admission.actor_id, admission.source_ref

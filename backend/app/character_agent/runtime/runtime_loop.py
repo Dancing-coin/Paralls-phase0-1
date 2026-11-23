@@ -4261,6 +4261,12 @@ class CharacterAgentRuntime:
         self._pending_suggestions = [packet for packet in self._pending_suggestions if packet.actor_id != actor_id]
         return matched
 
+    def _discard_pending_suggestion(self, actor_id: str, suggestion_ref: str) -> None:
+        self._pending_suggestions = [
+            packet for packet in self._pending_suggestions
+            if (packet.actor_id, packet.suggestion_ref) != (actor_id, suggestion_ref)
+        ]
+
     def resolve_suggestion_decision(
         self,
         decision: CharacterSuggestionDecision | dict[str, object],
@@ -4272,48 +4278,96 @@ class CharacterAgentRuntime:
         decision = CharacterSuggestionDecision.model_validate(decision)
         if type(now_server_epoch_s) is not int or now_server_epoch_s < 0:
             raise ValueError("suggestion_server_time_invalid")
+        receipt, _ = self._resolve_suggestion_lifecycle(
+            actor_id=decision.actor_id,
+            suggestion_ref=decision.suggestion_ref,
+            now_server_epoch_s=now_server_epoch_s,
+            decision=decision,
+            acceptance_revalidator=acceptance_revalidator,
+        )
+        if receipt.status != "pending":
+            self._discard_pending_suggestion(decision.actor_id, decision.suggestion_ref)
+        return receipt
 
+    def expire_pending_suggestions(
+        self,
+        *,
+        now_server_epoch_s: int,
+    ) -> tuple[CharacterSuggestionLifecycleReceipt, ...]:
+        self._assert_cognition_owner()
+        if type(now_server_epoch_s) is not int or now_server_epoch_s < 0:
+            raise ValueError("suggestion_server_time_invalid")
+        expired = []
+        for actor_id, suggestion_ref in self._session_store.list_expired_suggestion_receipts(
+            now_server_epoch_s,
+        ):
+            receipt, committed = self._resolve_suggestion_lifecycle(
+                actor_id=actor_id,
+                suggestion_ref=suggestion_ref,
+                now_server_epoch_s=now_server_epoch_s,
+                decision=None,
+                acceptance_revalidator=None,
+            )
+            if receipt.status != "pending":
+                self._discard_pending_suggestion(actor_id, suggestion_ref)
+            if committed and receipt.status == "expired":
+                expired.append(receipt)
+        return tuple(expired)
+
+    def _resolve_suggestion_lifecycle(
+        self,
+        *,
+        actor_id: str,
+        suggestion_ref: str,
+        now_server_epoch_s: int,
+        decision: CharacterSuggestionDecision | None,
+        acceptance_revalidator,
+    ) -> tuple[CharacterSuggestionLifecycleReceipt, bool]:
         store = self._session_store
         with store.transaction():
             terminal = store.read_receipt(
-                decision.actor_id,
+                actor_id,
                 kind="character_suggestion_terminal",
-                key=decision.suggestion_ref,
+                key=suggestion_ref,
             )
             if terminal is not None:
                 previous = CharacterSuggestionLifecycleReceipt.model_validate(terminal)
+                if decision is None:
+                    return previous, False
                 if previous.status in {decision.decision, "expired", "superseded"}:
-                    return previous
+                    return previous, False
                 raise ValueError("suggestion_terminal_conflict")
 
             pending = store.read_receipt(
-                decision.actor_id,
+                actor_id,
                 kind="character_suggestion_pending",
-                key=decision.suggestion_ref,
+                key=suggestion_ref,
             )
             if pending is None:
                 raise ValueError("suggestion_not_found")
             pending_receipt = CharacterSuggestionLifecycleReceipt.model_validate(pending)
             packet_event = store.read_committed_event_for_receipt(
-                decision.actor_id,
+                actor_id,
                 kind="character_suggestion_pending",
-                key=decision.suggestion_ref,
+                key=suggestion_ref,
             )
             if packet_event is None or packet_event.get("event_type") != "character_agent_suggestion_packet":
                 raise ValueError("suggestion_source_missing")
             packet = CharacterSuggestionPacket.model_validate(packet_event["payload"])
-            if (packet.actor_id != decision.actor_id or packet.suggestion_ref != decision.suggestion_ref
+            if (packet.actor_id != actor_id or packet.suggestion_ref != suggestion_ref
                     or self._suggestion_packet_digest(packet_event["payload"]) != pending_receipt.packet_digest):
                 raise ValueError("suggestion_source_conflict")
 
-            latest = store.last_event(decision.actor_id, event_type="character_agent_suggestion_packet")
+            latest = store.last_event(actor_id, event_type="character_agent_suggestion_packet")
             revalidation: dict[str, object] = {}
             contract_digest = None
-            if latest is None or latest.get("payload", {}).get("suggestion_ref") != decision.suggestion_ref:
+            if latest is None or latest.get("payload", {}).get("suggestion_ref") != suggestion_ref:
                 status, reason = "superseded", "newer_suggestion_exists"
             elif (packet.expires_at_server_epoch_s is not None
                     and now_server_epoch_s >= packet.expires_at_server_epoch_s):
                 status, reason = "expired", "suggestion_expired"
+            elif decision is None:
+                return pending_receipt, False
             elif decision.decision == "rejected":
                 status, reason = "rejected", "player_rejected"
             else:
@@ -4346,15 +4400,19 @@ class CharacterAgentRuntime:
                                  or "suggestion_revalidation_failed")
 
             receipt = CharacterSuggestionLifecycleReceipt(
-                actor_id=decision.actor_id,
-                suggestion_ref=decision.suggestion_ref,
+                actor_id=actor_id,
+                suggestion_ref=suggestion_ref,
                 status=status,
                 packet_digest=pending_receipt.packet_digest,
                 created_producer_ts=pending_receipt.created_producer_ts,
                 expires_at_server_epoch_s=pending_receipt.expires_at_server_epoch_s,
                 source_cognition_task_ref=pending_receipt.source_cognition_task_ref,
-                request_id=decision.request_id,
-                accepted_candidate_id=(decision.candidate_id if status == "accepted" else None),
+                request_id=decision.request_id if decision is not None else None,
+                accepted_candidate_id=(
+                    decision.candidate_id
+                    if decision is not None and status == "accepted"
+                    else None
+                ),
                 decided_at_server_epoch_s=now_server_epoch_s,
                 reason=reason,
                 l3_revalidated=revalidation.get("l3_revalidated") is True,
@@ -4372,13 +4430,13 @@ class CharacterAgentRuntime:
                 ),
             )
             self._append_session_event(
-                actor_id=decision.actor_id,
+                actor_id=actor_id,
                 event_type="character_agent_suggestion_lifecycle",
                 producer_ts=now_server_epoch_s,
-                expected_revision=store.event_count(decision.actor_id),
+                expected_revision=store.event_count(actor_id),
                 payload={"receipt": receipt.model_dump(mode="json", exclude_none=True)},
             )
-        return receipt
+        return receipt, True
 
     @staticmethod
     def _suggestion_packet_digest(payload: object) -> str:

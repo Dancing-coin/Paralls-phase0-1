@@ -105,6 +105,8 @@ class CharacterAgentSessionStore:
                             self._connection.execute("UPDATE character_session_metadata SET value='3' WHERE key='recovery_version'")
                     if {row[1] for row in self._connection.execute('PRAGMA table_info(character_session_memory_summary)')} != memory_summary.COLUMNS:
                         raise ValueError('character_session_recovery_schema_unsupported')
+                    with self.transaction():
+                        self._ensure_suggestion_expiry_index(self._connection)
                     self._recovery_enabled = True
                 if self._migration_marker is not None and str(database_path) != ':memory:':
                     temporary = self._migration_marker.with_suffix(f'.{uuid4().hex}.tmp')
@@ -217,6 +219,16 @@ class CharacterAgentSessionStore:
     def _create_events_table(db: sqlite3.Connection) -> None:
         db.execute("CREATE TABLE character_session_events (actor_id TEXT NOT NULL, event_index INTEGER NOT NULL CHECK(event_index>0), event_id TEXT NOT NULL, event_type TEXT NOT NULL, payload_json TEXT NOT NULL, PRIMARY KEY(actor_id,event_index), UNIQUE(actor_id,event_id))")
         db.execute("CREATE INDEX character_session_event_types ON character_session_events(actor_id,event_type,event_index)")
+
+    @staticmethod
+    def _ensure_suggestion_expiry_index(db: sqlite3.Connection) -> None:
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS character_session_pending_suggestion_expiry "
+            "ON character_session_receipts("
+            "CASE WHEN json_valid(receipt_json) THEN "
+            "CAST(json_extract(receipt_json,'$.expires_at_server_epoch_s') AS INTEGER) END,"
+            "actor_id,receipt_key) WHERE kind='character_suggestion_pending'"
+        )
 
     @staticmethod
     def _insert_event(db: sqlite3.Connection, entry: dict[str, object]) -> None:
@@ -464,6 +476,7 @@ class CharacterAgentSessionStore:
             if db is not None:
                 db.execute("CREATE TABLE character_session_recovery (actor_id TEXT PRIMARY KEY, state_json TEXT NOT NULL)")
                 db.execute("CREATE TABLE character_session_receipts (actor_id TEXT NOT NULL, kind TEXT NOT NULL, receipt_key TEXT NOT NULL, receipt_json TEXT NOT NULL, event_id TEXT, PRIMARY KEY(actor_id,kind,receipt_key))")
+                self._ensure_suggestion_expiry_index(db)
                 db.execute("CREATE TABLE character_session_candidates (actor_id TEXT NOT NULL, candidate_id TEXT NOT NULL, dedup_key TEXT NOT NULL, payload_json TEXT NOT NULL, PRIMARY KEY(actor_id,candidate_id))")
                 db.execute("CREATE INDEX character_session_candidate_dedup ON character_session_candidates(actor_id,dedup_key)")
                 db.execute("CREATE TABLE character_session_projection_cursors (actor_id TEXT NOT NULL, kind TEXT NOT NULL, event_index INTEGER NOT NULL, PRIMARY KEY(actor_id,kind))")
@@ -951,6 +964,31 @@ class CharacterAgentSessionStore:
         if self._connection is None:
             return {key:deepcopy(value[0]) for (actor,k,key),value in self._receipts.items() if (actor,k)==(actor_id,kind)}
         return {row[0]:json.loads(row[1]) for row in self._connection.execute("SELECT receipt_key,receipt_json FROM character_session_receipts WHERE actor_id=? AND kind=?",(actor_id,kind))}
+
+    def list_expired_suggestion_receipts(self, now_server_epoch_s: int) -> tuple[tuple[str, str], ...]:
+        expiry = (
+            "CASE WHEN json_valid(receipt_json) THEN "
+            "CAST(json_extract(receipt_json,'$.expires_at_server_epoch_s') AS INTEGER) END"
+        )
+        with self._lock:
+            self._check_open()
+            if self._connection is None:
+                due = [
+                    (int(receipt["expires_at_server_epoch_s"]), actor_id, key)
+                    for (actor_id, kind, key), (receipt, _) in self._receipts.items()
+                    if kind == "character_suggestion_pending"
+                    and receipt.get("status") == "pending"
+                    and type(receipt.get("expires_at_server_epoch_s")) is int
+                    and receipt["expires_at_server_epoch_s"] <= now_server_epoch_s
+                ]
+                return tuple((actor_id, key) for _, actor_id, key in sorted(due))
+            rows = self._connection.execute(
+                f"SELECT actor_id,receipt_key FROM character_session_receipts "
+                f"WHERE kind='character_suggestion_pending' AND {expiry}<=? "
+                f"ORDER BY {expiry},actor_id,receipt_key",
+                (now_server_epoch_s,),
+            )
+            return tuple((row[0], row[1]) for row in rows)
 
     def list_candidates(self, actor_id: str) -> list[dict]:
         self._check_open()

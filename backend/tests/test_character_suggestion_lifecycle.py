@@ -1,5 +1,7 @@
+import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -7,6 +9,9 @@ from app.character_agent.runtime.runtime_loop import CharacterAgentRuntime
 from app.character_agent.storage.session_store import CharacterAgentSessionStore
 from app.models.character_agent_runtime import CharacterSuggestionPacket
 from app.services.websocket_session_auth_service import WebSocketConnectionContext, WebSocketSessionBinding
+from app.services.dialogue_continuation import DialogueProviderSlots
+from app.services.runtime_execution import RuntimeExecution
+from app.character_agent.services.cognition_driver import CharacterCognitionDriver
 from app.ws_protocol import Envelope
 from app import main
 
@@ -20,9 +25,11 @@ def _packet(
     *,
     expires_at: int | None = 200,
     candidate_revision_pins: dict[str, object] | None = None,
+    actor_id: str = "char_a",
+    suggestion_ref: str = "suggestion-1",
 ) -> dict[str, object]:
     packet = CharacterSuggestionPacket(
-        actor_id="char_a",
+        actor_id=actor_id,
         control_mode="player_priority_assisted",
         producer_ts=100,
         causation_id="cause:suggestion-1",
@@ -31,7 +38,7 @@ def _packet(
     )
     payload = packet.model_dump(exclude_none=True)
     payload.update({
-        "suggestion_ref": "suggestion-1",
+        "suggestion_ref": suggestion_ref,
         "source_cognition_task_ref": "cognition-job-1",
         "expires_at_server_epoch_s": expires_at,
         "candidate_id": "observe",
@@ -96,6 +103,105 @@ def test_accept_after_expiry_records_expired_without_revalidation_or_action(tmp_
 
     assert replay == receipt
     assert runtime._session_store.event_count("char_a") == before_replay
+
+
+def test_expiry_sweep_commits_only_due_packets_and_replays_after_reopen(tmp_path: Path) -> None:
+    runtime = _runtime(tmp_path)
+    expired_packet = _packet(runtime, expires_at=150)
+    runtime._pending_suggestions.append(CharacterSuggestionPacket.model_validate(expired_packet))
+    _packet(runtime, expires_at=151, actor_id="char_b", suggestion_ref="suggestion-2")
+    _packet(runtime, expires_at=None, actor_id="char_c", suggestion_ref="suggestion-3")
+
+    expired = runtime.expire_pending_suggestions(now_server_epoch_s=150)
+
+    assert [(receipt.actor_id, receipt.suggestion_ref, receipt.status) for receipt in expired] == [
+        ("char_a", "suggestion-1", "expired"),
+    ]
+    assert runtime._session_store.read_receipt(
+        "char_b", kind="character_suggestion_pending", key="suggestion-2",
+    )["status"] == "pending"
+    assert runtime._session_store.read_receipt(
+        "char_c", kind="character_suggestion_pending", key="suggestion-3",
+    )["status"] == "pending"
+    assert [event["event_type"] for event in runtime.get_session_timeline("char_a")].count(
+        "character_agent_suggestion_lifecycle"
+    ) == 1
+    assert runtime.drain_suggestion_packets("char_a") == []
+
+    event_count = runtime._session_store.event_count("char_a")
+    runtime._session_store.close()
+    reopened = _runtime(tmp_path)
+
+    assert reopened.expire_pending_suggestions(now_server_epoch_s=150) == ()
+    assert reopened._session_store.event_count("char_a") == event_count
+    terminal = reopened._session_store.read_receipt(
+        "char_a", kind="character_suggestion_terminal", key="suggestion-1",
+    )
+    assert terminal["status"] == "expired"
+    assert "request_id" not in terminal
+
+
+def test_cognition_driver_sweeps_expired_suggestion_packets(tmp_path: Path) -> None:
+    execution = RuntimeExecution()
+    slots = DialogueProviderSlots()
+    runtime = execution.submit(lambda: _runtime(tmp_path)).result(3)
+    execution.submit(lambda: _packet(runtime, expires_at=150)).result(3)
+    coordinator = SimpleNamespace(
+        runtime=runtime,
+        admissions=SimpleNamespace(list_pending=lambda **_: ()),
+    )
+
+    async def owner_call(command):
+        return await asyncio.wrap_future(execution.submit(command))
+
+    async def poll_once():
+        driver = CharacterCognitionDriver(
+            coordinator=coordinator,
+            owner_call=owner_call,
+            slots=slots,
+            begin_activation=lambda _: None,
+            on_completed=lambda *_: None,
+            clock=lambda: 150,
+        )
+        try:
+            await driver.poll()
+        finally:
+            await driver.close()
+
+    try:
+        asyncio.run(poll_once())
+        terminal = execution.submit(lambda: runtime._session_store.read_receipt(
+            "char_a", kind="character_suggestion_terminal", key="suggestion-1",
+        )).result(3)
+        assert terminal is not None
+        assert terminal["status"] == "expired"
+        assert "request_id" not in terminal
+    finally:
+        slots._executor.shutdown(wait=True)
+        execution.submit(runtime.close).result(3)
+        execution.stop()
+
+
+def test_expiry_sweep_racing_player_decision_commits_one_terminal_receipt(tmp_path: Path) -> None:
+    runtime = _runtime(tmp_path)
+    competing_runtime = _runtime(tmp_path)
+    _packet(runtime, expires_at=150)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        sweep_future = pool.submit(runtime.expire_pending_suggestions, now_server_epoch_s=150)
+        decision_future = pool.submit(
+            competing_runtime.resolve_suggestion_decision,
+            _decision(),
+            now_server_epoch_s=150,
+        )
+        swept = sweep_future.result()
+        decided = decision_future.result()
+
+    assert decided.status == "expired"
+    assert len(swept) in {0, 1}
+    assert [event["event_type"] for event in runtime.get_session_timeline("char_a")].count(
+        "character_agent_suggestion_lifecycle"
+    ) == 1
 
 
 def test_accept_without_an_owner_expiry_policy_is_zero_write(tmp_path: Path) -> None:
