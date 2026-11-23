@@ -466,6 +466,8 @@ def resolve_composite_action_fallback(
         known_steps = set(steps)
         if not set(completed_step_ids).issubset(known_steps):
             errors.append("composite_step_completion_unknown")
+        if fallback_id in completed_step_ids:
+            errors.append(f"composite_fallback_already_completed:{fallback_id}")
         dependencies = {
             edge.source_step_id
             for edge in plan.edges

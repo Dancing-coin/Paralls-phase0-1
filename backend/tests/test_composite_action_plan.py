@@ -267,6 +267,16 @@ def test_fallback_must_be_declared_and_available():
     assert result.selected_fallback_step_id == "move"
 
 
+def test_fallback_cannot_repeat_an_already_completed_step():
+    result = resolve_composite_action_fallback(
+        _plan(), _projection(), failed_step_id="guard", now=20,
+        cancellation_generation=0, completed_step_ids=("move",),
+    )
+
+    assert result.accepted is False
+    assert "composite_fallback_already_completed:move" in result.errors
+
+
 def test_fallback_rejects_unmet_step_dependencies():
     plan_data = _plan().model_dump(mode="python")
     plan_data["steps"][0]["fallback_step_id"] = "guard"
