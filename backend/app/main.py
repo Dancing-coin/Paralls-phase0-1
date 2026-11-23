@@ -1565,6 +1565,7 @@ def _assemble_runtime_state(runtime_settings: Settings, cleanup: ExitStack) -> R
         state_group_registry=state_group_registry,
         behavior_turn_recorder=BehaviorTurnRecorder(heavenly_graph),
         behavior_turn_scope_resolver=actor_private_scope,
+        suggestion_ttl_seconds=runtime_settings.character_suggestion_ttl_seconds,
     )
     llm_provider = build_siming_llm_provider(runtime_settings)
     population_owner = None

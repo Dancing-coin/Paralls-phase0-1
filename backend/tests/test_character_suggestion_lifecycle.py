@@ -7,6 +7,7 @@ import pytest
 
 from app.character_agent.runtime.runtime_loop import CharacterAgentRuntime
 from app.character_agent.storage.session_store import CharacterAgentSessionStore
+from app.config import Settings
 from app.models.character_agent_runtime import CharacterSuggestionPacket
 from app.services.websocket_session_auth_service import WebSocketConnectionContext, WebSocketSessionBinding
 from app.services.dialogue_continuation import DialogueProviderSlots
@@ -14,10 +15,37 @@ from app.services.runtime_execution import RuntimeExecution
 from app.character_agent.services.cognition_driver import CharacterCognitionDriver
 from app.ws_protocol import Envelope
 from app import main
+from test_cognition_completion_revision import perceived
 
 
 def _runtime(tmp_path: Path) -> CharacterAgentRuntime:
     return CharacterAgentRuntime(session_store=CharacterAgentSessionStore(tmp_path))
+
+
+def test_configured_suggestion_deadline_is_persisted_on_the_actual_turn(tmp_path, monkeypatch):
+    graph_path = tmp_path / "runtime.sqlite3"
+    settings = Settings(heavenly_graph_path=str(graph_path), character_suggestion_ttl_seconds=15)
+    monkeypatch.setattr("app.character_agent.runtime.runtime_loop.time", lambda: 1000.0)
+    state = main.build_runtime_state(settings)
+    rt = state.character_agent_runtime
+    try:
+        rt.set_control_mode("char_a", "player_priority_assisted")
+        rt.ingest_character_perceived_event(perceived(ts=300))
+        (packet,) = rt.drain_suggestion_packets("char_a")
+        assert packet.expires_at_server_epoch_s == 1015
+    finally:
+        state.close()
+
+    restored = CharacterAgentRuntime(session_store=CharacterAgentSessionStore(database_path=graph_path))
+    try:
+        assert restored.expire_pending_suggestions(now_server_epoch_s=1014) == ()
+        (receipt,) = restored.expire_pending_suggestions(now_server_epoch_s=1015)
+        assert receipt.suggestion_ref == packet.suggestion_ref
+        assert receipt.expires_at_server_epoch_s == 1015
+        assert receipt.status == "expired"
+        assert restored.expire_pending_suggestions(now_server_epoch_s=1030) == ()
+    finally:
+        restored.close()
 
 
 def _packet(

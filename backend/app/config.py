@@ -100,6 +100,7 @@ class Settings(BaseModel):
     character_model_model: str | None = None
     character_model_timeout_seconds: float = Field(default=20.0, gt=0)
     character_model_require_online: bool = False
+    character_suggestion_ttl_seconds: int | None = Field(default=None, gt=0, strict=True)
     character_communication_candidate_reservation: int = Field(default=1, ge=0, le=2)
     character_speech_receiver_limit: int = Field(default=4, ge=1, le=8)
     siming_llm_mode: Literal["disabled", "http"] = "disabled"
@@ -329,6 +330,10 @@ settings = Settings(
     character_model_model=_env_optional("CHARACTER_MODEL_MODEL"),
     character_model_timeout_seconds=float(_env_value("CHARACTER_MODEL_TIMEOUT_SECONDS", "20.0") or "20.0"),
     character_model_require_online=_env_value("CHARACTER_MODEL_REQUIRE_ONLINE", "0") == "1",
+    character_suggestion_ttl_seconds=(
+        int(suggestion_ttl) if (suggestion_ttl := _env_optional("CHARACTER_SUGGESTION_TTL_SECONDS")) is not None
+        else None
+    ),
     character_communication_candidate_reservation=int(_env_value("CHARACTER_COMMUNICATION_CANDIDATE_RESERVATION", "1") or "1"),
     character_speech_receiver_limit=int(_env_value("CHARACTER_SPEECH_RECEIVER_LIMIT", "4") or "4"),
     siming_llm_mode=_env_value("SIMING_LLM_MODE", "disabled") or "disabled",

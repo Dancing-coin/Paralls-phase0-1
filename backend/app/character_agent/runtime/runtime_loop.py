@@ -2,7 +2,7 @@ from copy import deepcopy
 from collections import OrderedDict
 from collections.abc import Generator
 from dataclasses import asdict, dataclass, is_dataclass, replace
-from time import monotonic, monotonic_ns
+from time import monotonic, monotonic_ns, time
 from uuid import uuid4
 from pydantic import BaseModel
 from app.character_agent.runtime.cognition_continuation import (
@@ -171,10 +171,12 @@ class CharacterAgentRuntime:
         memory_known_time_provider: Callable[[str], int | None] | None = None,
         state_group_registry: StateGroupRegistry | None = None,
         target_catalog_resolver: Callable[[CharacterPrivateWorldSnapshot], list[dict[str, object]]] | None = None,
+        suggestion_ttl_seconds: int | None = None,
     ) -> None:
         if (learning_authority is None) != (learning_world_ref is None) or learning_world_ref == "":
             raise ValueError("learning_reader_world_binding_required")
         self._learning_authority = learning_authority
+        self._suggestion_ttl_seconds = suggestion_ttl_seconds
         self._learning_world_ref = learning_world_ref
         if os.getenv("CHARACTER_GRAPH_REQUIRE_CONTINUITY", "").strip() == "1" and continuity_store is None:
             raise ValueError("graph continuity store is required in production continuity mode")
@@ -6789,8 +6791,8 @@ class CharacterAgentRuntime:
         decision = self._l3.decision_from_plan(plan, interpretation=interpretation)
         return self._bind_suggestion_decision(packet, decision)
 
-    @staticmethod
     def _bind_suggestion_decision(
+        self,
         packet: dict[str, object] | CharacterSuggestionPacket,
         decision: CharacterIntentDecision,
         *,
@@ -6806,6 +6808,8 @@ class CharacterAgentRuntime:
             "admission_contract_ref": decision.admission_contract_ref,
             "source_cognition_task_ref": source_cognition_task_ref,
         })
+        if self._suggestion_ttl_seconds is not None:
+            payload["expires_at_server_epoch_s"] = int(time()) + self._suggestion_ttl_seconds
         identity = json.dumps(
             [payload.get("actor_id"), payload.get("causation_id"), payload.get("correlation_id"),
              decision.candidate_id, decision.candidate_digest],
