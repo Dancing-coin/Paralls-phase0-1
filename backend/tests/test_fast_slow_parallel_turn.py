@@ -5,9 +5,52 @@ from time import monotonic_ns
 
 import pytest
 
+from app.character_agent.gateway.laya_provider import LayaSystemOneProvider
+from app.character_agent.gateway.model_gateway import CharacterModelGateway
+from app.character_agent.planning.l3_planner import CharacterAgentL3Service
 from app.character_agent.storage.session_store import CharacterAgentSessionStore
 from app.models.character_agent_runtime import CharacterInterpretation
 from test_cognition_completion_revision import perceived, runtime
+
+
+def test_unadmitted_fast_laya_choice_emits_no_command(monkeypatch, tmp_path):
+    endpoint = "http://127.0.0.1:1"
+    monkeypatch.setenv("CHARACTER_LAYA_ENDPOINT", endpoint)
+    monkeypatch.delenv("CHARACTER_LAYA_INPUT_MAX_LEN", raising=False)
+    provider = LayaSystemOneProvider(
+        endpoint=endpoint,
+        option_tokenizer=lambda text: [0] * len(text.split()),
+        tokenizer_sha256="sha256:test-tokenizer",
+    )
+
+    def choose_observe(payload):
+        assert "observe" in payload["questions"]["choice"]["criteria"]
+        return {"answers": {"choice": {"choice": "observe"}}}
+
+    monkeypatch.setattr(provider, "_post", choose_observe)
+    rt = runtime(session_store=CharacterAgentSessionStore(database_path=tmp_path / "sessions.sqlite3"))
+    rt._l3 = CharacterAgentL3Service(gateway=CharacterModelGateway())
+    try:
+        advance = rt.prepare_cognition_job(
+            source_kind="ingest_character_perceived_event",
+            payload=perceived(ts=300),
+            parallel_decision=True,
+        )
+        job = advance.next_job
+        request = json.loads(job.request_json)
+        assert request["route"]["route_mode"] == "laya_systemone"
+        assert not request["context"]["candidate_mapping"]["observe"]["admission_evidence"]
+        output = provider.complete(request)
+        decided = rt.commit_cognition_result(job, output=output)
+        assert decided.next_job.task_kind == "l2_reasoning"
+        assert decided.result == []
+        timeline = rt.get_session_timeline("char_a")
+        assert not any(event["event_type"] == "character_agent_execution_request" for event in timeline)
+        replay = rt.commit_cognition_result(job, output=output)
+        assert replay.replayed and replay.result == []
+        assert rt.get_session_timeline("char_a") == timeline
+    finally:
+        rt.close()
 
 
 def test_ordinary_input_prepares_current_decision_while_full_l2_is_pending():

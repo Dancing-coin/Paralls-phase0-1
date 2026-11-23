@@ -686,6 +686,8 @@ class CharacterAgentL4Adapter:
         )
 
     def build_commands_from_execution_plan(self, plan: dict[str, object]) -> list[CharacterGoalCommand]:
+        if plan.get("execution_status") in {"admission_rejected", "stale_commitment_revision"}:
+            return []
         plan = self._executor.attach_realization_hints(plan)
         if plan.get("speech_channel", {}).get("rejection_reason_code"):
             return []

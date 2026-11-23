@@ -127,6 +127,7 @@ def test_l4_execution_boundary_rejects_unadmitted_decision_before_writing():
     )
 
     assert plan["execution_status"] == "admission_rejected"
+    assert runtime._l4.build_commands_from_execution_plan(plan) == []
     assert runtime.get_session_timeline("char_b") == []
 
 
@@ -151,6 +152,7 @@ def test_l4_execution_boundary_rejects_result_after_commitment_revision_changes(
     )
 
     assert plan["execution_status"] == "stale_commitment_revision"
+    assert runtime._l4.build_commands_from_execution_plan(plan) == []
     assert runtime.get_session_timeline("char_b") == []
 
 
