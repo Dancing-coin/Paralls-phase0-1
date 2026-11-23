@@ -1,4 +1,4 @@
-fixture_id: four-role-development-v3
+fixture_id: four-role-development-v3-phase1-sources
 status: diagnostic_input_preparation
 provider:
   source_commit: 68804629e8ccd9d616d48a40e87de9fabbeae069
@@ -132,9 +132,9 @@ source_pins:
 - path: assets/characters/profiles/char_c.yaml
   sha256: 018347746a56a34d07fb15ee7f08e7de3f11c22cba2eb2776cd68c50698ede24
 - path: docs/10月分析/角色/13-角色能力图谱、认知包络与动态算力设计.md
-  sha256: ae6b97944750d77728636515adeb938720d4777326f5431750b8fe4b47fc6447
+  sha256: 132528efbc097a4b3ea474eb4cc4e216b17cd74bd51733438cc499d1931a5a9d
 - path: backend/app/character_agent/gateway/laya_provider.py
-  sha256: c2bbab2229395085a757b12785345d114e2db11f7af5645deb1c7d3d79bbb8d9
+  sha256: b8ccee88e4c9edbe462cd8415f905f2bd66d64e9fb7bffe5c34ce5dc0aec1706
 - path: backend/tests/fixtures/character_evaluation/char_d_authored/profile.yaml
   sha256: b2306f2fcfac63398cfd2196790cd506dfef6cf8fb107218ed1415bd8a4aff1e
 - path: backend/tests/fixtures/character_evaluation/char_d_authored/dossier.yaml

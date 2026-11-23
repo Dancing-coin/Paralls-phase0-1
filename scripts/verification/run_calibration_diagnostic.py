@@ -125,6 +125,15 @@ def main() -> int:
     executed: list[dict] = []
     stopped = not preflight_admits_formal_run(before_health, preflight)
     for prepared_record in ([] if stopped else records):
+        if prepared_record.get("preparation_status") == "no_legal_candidates":
+            executed.append({"question_id": prepared_record["question_id"],
+                             "track": prepared_record.get("track"),
+                             "split": prepared_record.get("split"),
+                             "input_valid": False,
+                             "invalid_category": "no_legal_candidates",
+                             "error": "candidate admission produced no legal selection options"})
+            stopped = True
+            break
         request = prepared_record.get("prepared_request")
         if not isinstance(request, dict):
             executed.append({"question_id": prepared_record.get("question_id"), "invalid_category": "request_missing"})

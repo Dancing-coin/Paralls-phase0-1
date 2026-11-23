@@ -1651,7 +1651,7 @@ def test_websocket_focus_target_change_emits_runtime_alignment_messages() -> Non
     assert siming_output["payload"]["target_actor_id"] == "char_a"
 
 
-def test_websocket_character_agent_execution_emits_scheduling_round_trace() -> None:
+def test_websocket_character_agent_execution_requires_a_bound_session() -> None:
     _reset_runtime_state_with_local_character_model()
     client = TestClient(app)
     with client.websocket_connect("/ws") as websocket:
@@ -1660,26 +1660,16 @@ def test_websocket_character_agent_execution_emits_scheduling_round_trace() -> N
                 "message_type": "character_agent_execution",
                 "payload": {
                     "actor_id": "char_b",
-                    "action_request_bundle": {
-                        "requested_actions": [
-                            {
-                                "request_type": "approach",
-                                "actor_id": "char_b",
-                                "target_actor_id": "char_a",
-                            }
-                        ]
-                    },
                 },
             }
         )
 
-        received = [websocket.receive_json() for _ in range(13)]
+        response = websocket.receive_json()
 
-    traces = [message for message in received if message["message_type"] == "scheduling_round_trace"]
-
-    assert traces
-    assert traces[0]["payload"]["round_id"] == 1
-    assert traces[0]["payload"]["lead_actor_id"] == "char_b"
+    assert response["message_type"] == "ack"
+    assert response["payload"]["accepted"] is False
+    assert response["payload"]["route"] == "character_agent_execution_session"
+    assert response["payload"]["error_message"] == "execution_session_required"
 
 
 def test_websocket_interact_intent_emits_scheduling_round_trace_after_character_agent_execution() -> None:

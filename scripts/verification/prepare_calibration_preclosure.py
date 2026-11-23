@@ -113,7 +113,7 @@ def prepare_record(record: dict, provider: LayaSystemOneProvider) -> dict:
     context.update({"max_len": CALIBRATION_MAX_LEN, "head_max_len": CALIBRATION_HEAD_MAX_LEN,
                     "input_budget_required": True})
     request = {"task_kind": "l3_planning", "context": context}
-    wire = provider.build_wire_request(request)
+    wire = provider.build_wire_request(request) if compilation.presented else None
     trace = {
         "facts": "cognition_workspace.event_inbox[0].facts",
         "visible_evidence": "cognition_workspace.event_inbox[0].visible_evidence",
@@ -125,7 +125,8 @@ def prepare_record(record: dict, provider: LayaSystemOneProvider) -> dict:
     return {"question_id": record["question_id"], "scenario_id": record["scenario_id"],
             "trajectory_group": record["trajectory_group"], "track": record["track"],
             "split": record["split"], "frame": frame.model_dump(mode="json"),
-            "prepared_request": request, "wire": wire, "wire_digest": digest(wire),
+            "preparation_status": "ready" if wire is not None else "no_legal_candidates",
+            "prepared_request": request, "wire": wire, "wire_digest": digest(wire) if wire is not None else None,
             "U": compilation.universe, "P": compilation.presented,
             "compiler_diagnostics": compilation.diagnostics,
             "target_aliases": target_aliases,

@@ -18,3 +18,14 @@ Old hashes are the P0 pins from source commit `8af22a6a` (updated in `a6b0d89f`)
 | `char_a` | `9c41753ac79644e8a4a81779b2ff7a9e49f04e28439e5489c052b7fef166ef88` | `650af6f0ad1f020e06b4d21c2c79bfaaf87fdb8dcd9b20290986a1f699a8fba3` |
 | `char_b` | `0b5e176730f74b5b233914339e3d2576bbc4bb692aed3c13c84f25fb9e3936a2` | `7a34b75f3cae7876bb0e1810e8dc3ed5e2d2d6b20b42277165574a7942b3186a` |
 | `char_c` | `d5fda2e6740121704d97223e3bbfedb87d197f5796e7e8b846a88bf584b645ca` | `018347746a56a34d07fb15ee7f08e7de3f11c22cba2eb2776cd68c50698ede24` |
+
+## Phase 1 development diagnostic sources
+
+`four-role-development-v3-phase1-sources` pins the current sources for development-only preparation. The reviewed changes are:
+
+| Source | Previous LF SHA-256 and source commit | New LF SHA-256 and source commit | Basis |
+|---|---|---|---|
+| `docs/10月分析/角色/13-角色能力图谱、认知包络与动态算力设计.md` | `ae6b97944750d77728636515adeb938720d4777326f5431750b8fe4b47fc6447` (`666bbcdd`) | `132528efbc097a4b3ea474eb4cc4e216b17cd74bd51733438cc499d1931a5a9d` (`c7e94dc9`) | Appended typed cognition implementation status. The referenced role sections and authored expectations are unchanged. |
+| `backend/app/character_agent/gateway/laya_provider.py` | `c2bbab2229395085a757b12785345d114e2db11f7af5645deb1c7d3d79bbb8d9` (`b4a57414`) | `b8ccee88e4c9edbe462cd8415f905f2bd66d64e9fb7bffe5c34ce5dc0aec1706` (`25bc89b0`) | Frozen decision-context validation, state projection and measurement changed. Preparation constructs its wire through the current adapter and records its source hash for replay validation. |
+
+The corpus, provisional grading, remote checkpoint identity and all seven other development pins retain their prior versions. This revision covers offline preparation and adapter contracts. Historical calibration and formal evaluation keep their original provenance and gate status.

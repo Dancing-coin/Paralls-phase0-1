@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 import json
+import sys
 
 import pytest
 
@@ -12,7 +13,7 @@ preparation = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(preparation)
 
 
-def test_offline_wire_preserves_unknowns_targets_and_source_memory(monkeypatch):
+def test_offline_preparation_preserves_projection_when_no_legal_candidates_exist(monkeypatch):
     monkeypatch.setattr(preparation.LayaSystemOneProvider, "_post", lambda *_: pytest.fail("offline preparation attempted model call"))
     source = json.loads((preparation.INPUTS / "inputs.json").read_text(encoding="utf-8"))
     provider = preparation.LayaSystemOneProvider(endpoint="http://offline.invalid", option_tokenizer=lambda _: [1],
@@ -22,24 +23,89 @@ def test_offline_wire_preserves_unknowns_targets_and_source_memory(monkeypatch):
     sizes = {}
     for original, result in zip(source["records"], results):
         sizes.setdefault(result["scenario_id"], set()).add(len(result["U"]))
-        wire = json.dumps(result["wire"])
-        assert not any(word in wire for word in ["char_a", "char_b", "char_c", "char_d", "source_refs", "rationale", "acceptable_actions", "canonical_name"])
-        assert "owner_permission" in wire and "execution_receipt" in wire
-        assert list(result["wire"]["questions"]["choice"]["criteria"]) == [c["wire_label"] for c in result["P"]]
+        context = result["prepared_request"]["context"]
+        state_text = context["laya_state"]
+        assert result["preparation_status"] == "no_legal_candidates"
+        assert result["wire"] is None
+        assert result["wire_digest"] is None
+        assert context["candidate_intents"] == []
+        assert result["U"] == []
+        assert result["P"] == []
+        assert result["compiler_diagnostics"]
+        assert not any(word in state_text for word in ["char_a", "char_b", "char_c", "char_d", "source_refs", "rationale", "acceptable_actions", "canonical_name"])
         if original["actor_id"] == "char_d":
-            state = json.loads(result["wire"]["state"])
+            state = json.loads(state_text)
             assert not any(c["factor_type"] == "personality_bias" for c in state["enduring_truth"])
             assert state["event_inbox"][0]["unknown_dimensions"]
         else:
-            assert all(m["text"] in wire for m in original["memories"])
-            assert all(g["text"] in wire for g in original["goals"])
-            assert all(c["text"] in wire for c in original["constraints"])
+            assert all(m["text"] in state_text for m in original["memories"])
+            assert all(g["text"] in state_text for g in original["goals"])
+            assert all(c["text"] in state_text for c in original["constraints"])
             prohibited = next(c for c in original["constraints"] if "virtue_value_layer.red_lines" in c.get("reference", ""))
-            assert "Must not " + prohibited["text"] in wire
+            assert "Must not " + prohibited["text"] in state_text
         if original["relationships"]:
-            assert original["relationships"][0]["remembered_evidence"] in wire
+            assert original["relationships"][0]["remembered_evidence"] in state_text
         assert result["actual_projection_paths"]["constraints"] == "cognition_workspace.event_inbox[0].constraints"
-    assert all(value == {3, 4} for value in sizes.values())
+    assert all(value == {0} for value in sizes.values())
+
+
+def test_empty_legal_candidate_set_is_recorded_without_building_a_model_request(monkeypatch):
+    monkeypatch.setattr(preparation.LayaSystemOneProvider, "_post", lambda *_: pytest.fail("offline preparation attempted model call"))
+    source = json.loads((preparation.INPUTS / "inputs.json").read_text(encoding="utf-8"))
+    provider = preparation.LayaSystemOneProvider(endpoint="http://offline.invalid", option_tokenizer=lambda _: [1],
+                                               tokenizer_sha256="test:pin", require_option_token_validation=True)
+
+    prepared = preparation.prepare_record(source["records"][0], provider)
+
+    assert prepared["preparation_status"] == "no_legal_candidates"
+    assert prepared["prepared_request"]["task_kind"] == "l3_planning"
+    assert prepared["prepared_request"]["context"]["candidate_intents"] == []
+    assert prepared["wire"] is None
+    assert prepared["U"] == []
+    assert prepared["P"] == []
+    assert prepared["compiler_diagnostics"]
+
+
+def test_diagnostic_runner_archives_empty_candidate_as_invalid_without_selection_call(tmp_path, monkeypatch):
+    runner_spec = importlib.util.spec_from_file_location(
+        "run_calibration_diagnostic",
+        ROOT / "scripts/verification/run_calibration_diagnostic.py",
+    )
+    runner = importlib.util.module_from_spec(runner_spec)
+    runner_spec.loader.exec_module(runner)
+    inputs = tmp_path / "prepared-inputs.json"
+    manifest = tmp_path / "manifest.json"
+    output = tmp_path / "run"
+    inputs.write_text(json.dumps({"inputs_digest": "pin", "prepared_records": [{
+        "question_id": "q1", "track": "autonomous_decision", "split": "calibration",
+        "preparation_status": "no_legal_candidates",
+        "prepared_request": {"task_kind": "l3_planning", "context": {"candidate_intents": []}},
+    }]}), encoding="utf-8")
+    manifest.write_text(json.dumps({"formal_question_ids": ["q1"]}), encoding="utf-8")
+    class FakeProvider:
+        CHECKPOINT_REVISION = "cpu-fixture"
+        PROVIDER_REVISION = "test-provider"
+
+        def __init__(self, **_):
+            pass
+
+    monkeypatch.setattr(runner, "LayaSystemOneProvider", FakeProvider)
+    health = {"status": "ok", "loaded": ["multilingual"],
+              "revisions": {"multilingual": FakeProvider.CHECKPOINT_REVISION},
+              "device": "cpu", "checkpoint_devices": {"multilingual": "cpu"}}
+    preflight = {"accepted": True, "usage": {"truncated": False, "state_tokens_dropped": 0}}
+    monkeypatch.setattr(runner, "_health", lambda *_: health)
+    monkeypatch.setattr(runner, "_preflight", lambda *_: preflight)
+    monkeypatch.setattr(runner, "_post", lambda *_: pytest.fail("empty candidate record sent a selection request"))
+    monkeypatch.setattr(sys, "argv", ["run_calibration_diagnostic", "--inputs", str(inputs),
+                                      "--manifest", str(manifest), "--output", str(output),
+                                      "--tokenizer", str(tmp_path / "tokenizer.json"),
+                                      "--tokenizer-sha256", "test:pin"])
+
+    assert runner.main() == 2
+    envelope = json.loads((output / "run-envelope.json").read_text(encoding="utf-8"))
+    assert envelope["run_status"]["status"] == "stopped_on_invalid_or_error"
+    assert envelope["records"][0]["invalid_category"] == "no_legal_candidates"
 
 
 def test_approval_rejects_missing_coverage_pollution_and_false_claims(tmp_path):
