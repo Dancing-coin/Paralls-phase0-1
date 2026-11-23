@@ -247,6 +247,7 @@ def test_all_22_repaired_budgets_equal_fixed_official_usage():
     tokenizer = Path("D:/laya-probe-cache/laya-multilingual/tokenizer/tokenizer.json")
     if not (root / "diagnostic-run-v2/run-envelope.json").exists() or not tokenizer.exists():
         pytest.skip("external official tokenizer or sealed evidence unavailable")
+    pytest.importorskip("tokenizers", reason="optional tokenizers package is required to replay pinned CPU usage")
     envelope = json.loads((root / "diagnostic-run-v2/run-envelope.json").read_text(encoding="utf-8"))
     provider = LayaSystemOneProvider(endpoint="http://offline.invalid", tokenizer_path=str(tokenizer),
         tokenizer_sha256="sha256:609d8f4c067cd3950f88594c5a802616cea245823836ef5848ee4fc40aab5b6f")
