@@ -509,9 +509,19 @@ class CharacterCognitionCoordinator:
         proposal = DeepCognitionProposal.model_validate_json(
             json.dumps(progress.completion['deep_proposal']),
         ).validate_for(job)
-        interpretation = CharacterInterpretation.model_validate(
-            proposal.interpretation.model_dump(mode='json'),
+        interpretation = CharacterInterpretation.model_validate_json(
+            proposal.interpretation.model_dump_json(),
         )
+        if interpretation.share_info_draft is not None:
+            interpretation = interpretation.model_copy(update={
+                'share_info_draft': interpretation.share_info_draft.model_copy(
+                    update={
+                        'producer': 'deep_model',
+                        'frozen_evidence_refs': tuple(dict.fromkeys(job.source_refs)),
+                    },
+                ),
+            })
+            proposal = proposal.model_copy(update={'interpretation': interpretation})
         if interpretation.cognition_status != 'model':
             raise ValueError('deep_cognition_interpretation_not_model_output')
         events = self.runtime._plan_cognition_update(

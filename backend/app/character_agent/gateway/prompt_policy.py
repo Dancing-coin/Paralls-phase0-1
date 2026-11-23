@@ -39,12 +39,20 @@ class CharacterPromptPolicy:
             "Every evidence reference must come from the frozen job source refs."
         )
         if role == "ordinary":
-            instruction += " This is the ordinary-model collaboration round and must remain partial."
+            instruction += (
+                " This is the ordinary-model collaboration round and must remain partial. "
+                "When the frozen evidence supports a specific useful fact or clearly marked inference "
+                "for a recipient, include an optional share_info_draft with text, claim_kind, evidence_refs, "
+                "and recipient_relevance_refs. Cite only evidence_refs from the frozen evidence_refs list "
+                "and recipient_relevance_refs listed for the intended recipient. Omit the draft when no "
+                "specific useful content is supported."
+            )
         else:
             instruction += (
                 " This is the Deep round. Compare hypotheses, interpret affect, needs, beliefs, "
                 "relationships and higher-order beliefs, reassess goals and strategy, and return "
-                "a typed proposal with unexecuted action proposals."
+                "a typed proposal with unexecuted action proposals. The proposal may include an "
+                "optional source-backed share_info_draft under interpretation, using only frozen job evidence."
             )
         required_keys = [
             "job_id", "actor_id", "round_id", "model_role", "status", "analysis_summary", "tool_calls",
@@ -138,7 +146,10 @@ class CharacterPromptPolicy:
             '["interpreted_summary", "interpretation_type", "salience_score", '
             '"ambiguity_level", "risk_level", "opportunity_level", "attention_target", '
             '"inner_prompt_candidate", "belief_deltas", "social_deltas", '
-            '"higher_order_deltas", "dynamic_state_delta", "goal_hints", "reasoning_trace_summary"] and no extra text. '
+            '"higher_order_deltas", "dynamic_state_delta", "goal_hints", "reasoning_trace_summary", '
+            '"share_info_draft"] and no extra text. share_info_draft may be null or an object with '
+            'text, claim_kind, evidence_refs, and recipient_relevance_refs. Include only if the frozen evidence supports a specific '
+            'useful fact or clearly marked inference; otherwise use null. '
             'salience_score must be a JSON number from 0.0 to 1.0. '
             'ambiguity_level, risk_level, and opportunity_level must each be exactly one of "low", "medium", or "high"; do not use "moderate" or numbers. '
             'All confidence, strength, trust, suspicion, intimacy, dependency, and unresolved_tension values must be JSON numbers from 0.0 to 1.0, not words. '
@@ -172,6 +183,8 @@ class CharacterPromptPolicy:
         unresolved_tensions = context.get("unresolved_tensions", {})
         background_agenda_state = context.get("background_agenda_state", {})
         behavior_policy = context.get("behavior_policy", {})
+        evidence_refs = context.get("evidence_refs", [])
+        recipient_relevance_refs = context.get("recipient_relevance_refs", {})
         profile_summary = self._profile_summary(profile if isinstance(profile, dict) else {})
         effective_profile_summary = self._profile_summary(
             effective_profile if isinstance(effective_profile, dict) else {}
@@ -212,6 +225,8 @@ class CharacterPromptPolicy:
             f"unresolved_tensions={unresolved_tension_summary}; "
             f"background_agenda_state={background_agenda_summary}; "
             f"behavior_policy={behavior_policy_summary}; "
+            f"evidence_refs={self._join_list(evidence_refs)}; "
+            f"recipient_relevance_refs={json.dumps(recipient_relevance_refs, ensure_ascii=False, separators=(',', ':'))}; "
             f"event_summary={event_summary}"
         )
 

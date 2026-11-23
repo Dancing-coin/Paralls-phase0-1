@@ -87,6 +87,7 @@ from app.character_agent.execution.l4_adapter import CharacterAgentL4Adapter
 from app.character_agent.execution.l4_executor import CharacterAgentL4Executor
 from app.character_agent.models.character_execution import CharacterExecutionContract
 from app.character_agent.models.speech_lease import SpeechLease
+from app.character_agent.models.speech_content import ShareInfoContentProposal, SpeechRevisionPin
 from app.character_agent.models.speech_lifecycle import SpeechPlaybackReceipt
 from app.character_agent.models.turn_context import CharacterTurnContext
 from app.character_agent.models.embodied_episode import CandidateActionObservation, EmbodiedEpisodeRecord
@@ -6252,7 +6253,8 @@ class CharacterAgentRuntime:
         self._project_session_event(stored)
 
     def _build_execution_plan(self, actor_id, snapshot, interpretation, decision, *, causation_id='', correlation_id='',
-                              producer_ts=0, turn_context: CharacterTurnContext | None = None):
+                              producer_ts=0, turn_context: CharacterTurnContext | None = None,
+                              speech_validation=None, revision_pins=None):
         if decision.admission_status is not None and decision.commitment_revision != self._active_execution_revision(actor_id):
             return {
                 "actor_id": actor_id,
@@ -6268,10 +6270,25 @@ class CharacterAgentRuntime:
             }
         if actor_id in self._recovery_blocked_actor_ids:
             return {"actor_id": actor_id, "execution_status": "recovery_required", "recovery_required": True}
+        if speech_validation is None and turn_context is not None:
+            speech_validation = self._share_info_validation(
+                snapshot, interpretation, decision, turn_context,
+            )
+        speech_validation = speech_validation or {}
+        effective_revision_pins = revision_pins
+        if effective_revision_pins is None and turn_context is not None:
+            effective_revision_pins = turn_context.input_revision_vector
         plan = self._l4_executor.build_execution_plan(
             snapshot=snapshot,
             interpretation=interpretation,
             decision=decision,
+            share_info_proposal=speech_validation.get("proposal"),
+            available_source_refs=speech_validation.get("available_source_refs", set()),
+            available_recipient_relevance_refs=speech_validation.get(
+                "available_recipient_relevance_refs", set(),
+            ),
+            now_monotonic=speech_validation.get("now_monotonic"),
+            revision_pins=effective_revision_pins,
         )
         frames = plan.get("actor_control_frames", [])
         if isinstance(frames, list):
@@ -6312,6 +6329,51 @@ class CharacterAgentRuntime:
             target_actor_id=target_actor_id,
             audience_scope=audience_scope,
         )
+
+    def _share_info_validation(self, snapshot, interpretation, decision, turn_context):
+        now = monotonic()
+        lease = self._speech_lease_for_turn(decision.actor_id, decision, turn_context)
+        target_ref = decision.target_refs[0] if len(decision.target_refs) == 1 else ""
+        target_actor_id = target_ref.removeprefix("character:")
+        visible_sources = set(snapshot.visible_target_sources.get(target_ref, []))
+        visible_sources.update(snapshot.visible_target_sources.get(target_actor_id, []))
+        draft = interpretation.share_info_draft
+        available_sources = {
+            turn_context.source_event_ref,
+            *(draft.frozen_evidence_refs if draft is not None else ()),
+            *snapshot.recent_perception_source_lineage,
+            *(source for refs in snapshot.visible_target_sources.values() for source in refs),
+        }
+        proposal = None
+        if (decision.selected_intent == "share_info" and draft is not None
+                and target_actor_id and lease is not None
+                and now < lease.expires_at_monotonic
+                and turn_context.input_revision_vector):
+            proposal = ShareInfoContentProposal(
+                proposal_id=f"share-info:{turn_context.turn_id}",
+                actor_id=decision.actor_id,
+                target_actor_id=target_actor_id,
+                producer=draft.producer,
+                task_ref=turn_context.turn_id,
+                model_ref=None,
+                text=draft.text,
+                claim_kind=draft.claim_kind,
+                source_refs=draft.evidence_refs,
+                recipient_relevance_refs=draft.recipient_relevance_refs,
+                revision_pins=tuple(
+                    SpeechRevisionPin(revision_ref=ref, revision=revision)
+                    for ref, revision in turn_context.input_revision_vector.items()
+                ),
+                created_at_monotonic=now,
+                expires_at_monotonic=lease.expires_at_monotonic,
+            )
+        return {
+            "proposal": proposal,
+            "available_source_refs": available_sources,
+            "available_recipient_relevance_refs": visible_sources,
+            "now_monotonic": now,
+            "speech_lease": lease,
+        }
 
     def speech_lease_for_activation(
         self,
@@ -6408,16 +6470,21 @@ class CharacterAgentRuntime:
         snapshot = CharacterPrivateWorldSnapshot.model_validate(frame['entry_after']['private_snapshot'])
         interpretation = CharacterInterpretation.model_validate(frame['interpretation'])
         decision = CharacterIntentDecision.model_validate(frame['decision'])
+        turn_context = self._durable_execution_turn_context(frame)
+        speech_validation = self._share_info_validation(
+            snapshot, interpretation, decision, turn_context,
+        )
         plan = self._build_execution_plan(
             actor_id, snapshot, interpretation, decision,
             causation_id=str(payload.get('causation_id', '') or ''),
-            correlation_id=str(payload.get('correlation_id', '') or ''))
+            correlation_id=str(payload.get('correlation_id', '') or ''),
+            speech_validation=speech_validation,
+            revision_pins=turn_context.input_revision_vector)
         if plan.get("execution_status") in {"admission_rejected", "stale_commitment_revision"}:
             return dict(execution_plan=plan, commands=[], events=[])
         # Durable children must use the same canonical contract egress as the
         # direct ingest path.  Keep planning read-only; only the admission
         # coordinator commits the resulting execution event.
-        turn_context = self._durable_execution_turn_context(frame)
         plan['turn_id'] = turn_context.turn_id
         plan['causation_id'] = turn_context.causation_id
         plan['correlation_id'] = turn_context.correlation_id
@@ -6425,8 +6492,13 @@ class CharacterAgentRuntime:
         contract = self._l4_executor.build_execution_contract(
             snapshot=snapshot, interpretation=interpretation, decision=decision,
             turn_context=turn_context,
-            now_monotonic=monotonic(),
-            speech_lease=self._speech_lease_for_turn(actor_id, decision, turn_context),
+            share_info_proposal=speech_validation.get('proposal'),
+            available_source_refs=speech_validation.get('available_source_refs', set()),
+            available_recipient_relevance_refs=speech_validation.get(
+                'available_recipient_relevance_refs', set(),
+            ),
+            now_monotonic=speech_validation.get('now_monotonic', monotonic()),
+            speech_lease=speech_validation.get('speech_lease'),
         )
         realization_metadata = self._l4.realization_metadata_from_execution_plan(plan)
         dumped_contract = contract.model_dump(mode='json')
@@ -6452,9 +6524,14 @@ class CharacterAgentRuntime:
         correlation_id: str = "",
         turn_context: CharacterTurnContext | None = None,
     ) -> dict[str, object]:
+        speech_validation = (
+            self._share_info_validation(snapshot, interpretation, decision, turn_context)
+            if turn_context is not None else {}
+        )
         plan = self._build_execution_plan(actor_id, snapshot, interpretation, decision,
             causation_id=causation_id, correlation_id=correlation_id,
-            producer_ts=producer_ts, turn_context=turn_context)
+            producer_ts=producer_ts, turn_context=turn_context,
+            speech_validation=speech_validation)
         if plan.get("recovery_required") or plan.get("execution_status") in {
             "admission_rejected", "stale_commitment_revision"
         }:
@@ -6462,7 +6539,7 @@ class CharacterAgentRuntime:
         if turn_context is not None and not plan.get("recovery_required"):
             speech_channel = plan.get("speech_channel", {})
             speech_channel = speech_channel if isinstance(speech_channel, dict) else {}
-            speech_lease = self._speech_lease_for_turn(actor_id, decision, turn_context)
+            speech_lease = speech_validation.get("speech_lease")
             if speech_channel.get("utterance_request") and speech_lease is None:
                 reason = "speech_lease_required"
                 speech_channel.update({
@@ -6509,7 +6586,12 @@ class CharacterAgentRuntime:
             execution_contract = self._l4_executor.build_execution_contract(
                 snapshot=snapshot, interpretation=interpretation, decision=decision,
                 turn_context=turn_context,
-                now_monotonic=monotonic(),
+                share_info_proposal=speech_validation.get("proposal"),
+                available_source_refs=speech_validation.get("available_source_refs", set()),
+                available_recipient_relevance_refs=speech_validation.get(
+                    "available_recipient_relevance_refs", set(),
+                ),
+                now_monotonic=speech_validation.get("now_monotonic", monotonic()),
                 speech_lease=speech_lease,
             )
             realization_metadata = self._l4.realization_metadata_from_execution_plan(plan)

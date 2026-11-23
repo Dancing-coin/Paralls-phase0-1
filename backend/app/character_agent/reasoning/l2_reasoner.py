@@ -106,10 +106,20 @@ class CharacterAgentL2Service:
                 supervision_state=context["supervision_state"],
                 unresolved_tensions=context["unresolved_tensions"],
             )
-            refs = dict.fromkeys((*mind_frame.provenance.source_refs, turn_context.source_event_ref))
+            refs = dict.fromkeys((
+                *mind_frame.provenance.source_refs,
+                turn_context.source_event_ref,
+                *snapshot.recent_perception_source_lineage,
+                *(ref for lineage in snapshot.visible_target_sources.values() for ref in lineage),
+            ))
             mind_frame = mind_frame.model_copy(update={"provenance": mind_frame.provenance.model_copy(
                 update={"source_refs": list(refs)})})
-            context["frame"] = mind_frame.bind_to_turn(turn_context)
+            bound_frame = mind_frame.bind_to_turn(turn_context)
+            context["frame"] = bound_frame
+            context["evidence_refs"] = list(bound_frame.provenance.source_refs)
+            context["recipient_relevance_refs"] = {
+                target: list(refs) for target, refs in snapshot.visible_target_sources.items()
+            }
         return self._gateway.prepare_run_request(
             task_kind="l2_reasoning",
             context={**context, **({"frame": frame} if frame is not None else {})},
@@ -195,6 +205,7 @@ class CharacterAgentL2Service:
                 for item in cast(list[object], output.get("goal_hints", []))
                 if isinstance(item, dict) and str(item.get("goal", "") or "")
             ],
+            share_info_draft=output.get("share_info_draft"),
             reasoning_trace_summary=str(output.get("reasoning_trace_summary", "") or "") or None,
             cognition_status=str(output.get("cognition_status", "model") or "model"),
             fallback_mode=str(output.get("fallback_mode", "") or "") or None,

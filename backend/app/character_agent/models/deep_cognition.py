@@ -207,6 +207,13 @@ class DeepCognitionProposal(BaseModel):
         for assessment in self.subjective_assessments:
             if any(ref not in allowed for ref in assessment.evidence_refs):
                 raise ValueError("evidence_refs_outside_frozen_job")
+        if self.interpretation.share_info_draft is not None:
+            draft_refs = (
+                *self.interpretation.share_info_draft.evidence_refs,
+                *self.interpretation.share_info_draft.recipient_relevance_refs,
+            )
+            if any(ref not in allowed for ref in draft_refs):
+                raise ValueError("evidence_refs_outside_frozen_job")
         for action in self.action_proposals:
             if any(ref not in allowed for ref in action.evidence_refs):
                 raise ValueError("evidence_refs_outside_frozen_job")

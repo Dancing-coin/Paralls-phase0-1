@@ -17,6 +17,7 @@ from app.character_agent.models.knowledge_memory import CharacterKnowledgeMemory
 from app.character_agent.models.memory_record_bundle import CharacterMemoryRecordBundle
 from app.character_agent.models.social_memory import CharacterSocialMemoryRecord
 from app.character_agent.models.working_memory_state import CharacterWorkingMemoryState
+from app.character_agent.models.turn_context import CharacterTurnContext
 from app.models.character_agent_runtime import CharacterPrivateWorldSnapshot
 from app.models.character_perceived import CharacterPerceivedEvent
 from app.services.character_agent_l2 import CharacterAgentL2Service
@@ -224,6 +225,50 @@ def test_l2_reasoner_prepares_model_run_request_from_snapshot_memory_and_control
     assert "occupation_role=mediator" in run_request["prompt"]["user_instruction"]
     assert run_request["route"]["route_mode"] == "online_default"
     assert profile_loader.loaded_actor_ids == ["char_a"]
+
+
+def test_l2_frozen_speech_evidence_includes_turn_and_recipient_source_pins():
+    service, _ = _service()
+    event = CharacterPerceivedEvent(
+        actor_id="char_a",
+        percept_channel="auditory",
+        producer_ts=1301,
+        room_id="room_demo",
+        scene_id="scene_demo",
+        zone_id="zone_focus",
+        perceived_summary="auditory_fact/speaker_active",
+        source_candidate_event_id="auditory_fact:1301:char_a",
+        clarity_score=0.82,
+        certainty_score=0.61,
+    )
+    snapshot = _snapshot().model_copy(update={
+        "visible_target_sources": {"char_b": ["goal:char_b:exit"]},
+    })
+    turn = CharacterTurnContext.begin(
+        actor_id="char_a",
+        source_event_ref=event.source_candidate_event_id,
+        producer_ts=1301,
+        causation_id="cause:1301",
+        correlation_id="correlation:1301",
+        input_revision_vector={"l1_input": 1301},
+        memory_revision_vector={"memory": 0},
+        policy_revision="policy:1",
+        snapshot_revision=1301,
+        branch_id="branch:main",
+    )
+
+    request = service.prepare_reasoning_request(
+        snapshot=snapshot,
+        event=event,
+        turn_context=turn,
+    )
+
+    assert {
+        "auditory_fact:1301:char_a", "goal:char_b:exit",
+    }.issubset(request["context"]["evidence_refs"])
+    assert request["context"]["recipient_relevance_refs"] == {
+        "char_b": ["goal:char_b:exit"],
+    }
 
 
 def test_l2_reasoner_prompt_includes_profile_behavioral_fields_for_model_routes() -> None:

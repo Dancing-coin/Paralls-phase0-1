@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from app.character_agent.models.decision_context import LayaEvidence
 
 from app.character_agent.models.cognition_delta import (
@@ -79,6 +79,61 @@ class CharacterPrivateWorldSnapshot(BaseModel):
     updated_at: int
 
 
+class CharacterSpeechContentDraft(BaseModel):
+    """Model-authored content whose evidence is checked by the host before use."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+
+    text: str = Field(min_length=1)
+    claim_kind: Literal["perceived_fact", "committed_memory", "inference"]
+    evidence_refs: tuple[str, ...]
+    recipient_relevance_refs: tuple[str, ...]
+    frozen_evidence_refs: tuple[str, ...] = ()
+    producer: Literal["ordinary_model", "deep_model"] = "ordinary_model"
+
+    @field_validator("evidence_refs", "recipient_relevance_refs", mode="before")
+    @classmethod
+    def tuple_from_json_sequence(cls, value: object) -> object:
+        if isinstance(value, list):
+            return tuple(value)
+        return value
+
+    @field_validator("frozen_evidence_refs", mode="before")
+    @classmethod
+    def tuple_from_frozen_evidence_sequence(cls, value: object) -> object:
+        if isinstance(value, list):
+            return tuple(value)
+        return value
+
+    @field_validator("text")
+    @classmethod
+    def require_nonblank_text(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("speech_draft_text_invalid")
+        return value
+
+    @field_validator("evidence_refs")
+    @classmethod
+    def require_unique_evidence_refs(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        if not value or any(not ref.strip() for ref in value) or len(set(value)) != len(value):
+            raise ValueError("speech_draft_evidence_refs_invalid")
+        return value
+
+    @field_validator("recipient_relevance_refs")
+    @classmethod
+    def require_unique_relevance_refs(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        if not value or any(not ref.strip() for ref in value) or len(set(value)) != len(value):
+            raise ValueError("speech_draft_relevance_refs_invalid")
+        return value
+
+    @field_validator("frozen_evidence_refs")
+    @classmethod
+    def require_unique_frozen_evidence_refs(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        if any(not ref.strip() for ref in value) or len(set(value)) != len(value):
+            raise ValueError("speech_draft_frozen_evidence_refs_invalid")
+        return value
+
+
 class CharacterInterpretation(BaseModel):
     actor_id: str
     interpreted_summary: str
@@ -94,6 +149,7 @@ class CharacterInterpretation(BaseModel):
     higher_order_deltas: list[CharacterHigherOrderDelta] = Field(default_factory=list)
     dynamic_state_delta: CharacterDynamicStateDelta = Field(default_factory=CharacterDynamicStateDelta)
     goal_hints: list[CharacterGoalHint] = Field(default_factory=list)
+    share_info_draft: CharacterSpeechContentDraft | None = None
     reasoning_trace_summary: str | None = None
     cognition_status: Literal["model", "continuity_floor"] = "model"
     fallback_mode: str | None = None

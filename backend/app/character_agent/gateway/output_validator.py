@@ -19,6 +19,7 @@ from app.character_agent.models.deep_cognition import (
     DeepCognitionJob,
     DeepCognitionTurnResult,
 )
+from app.models.character_agent_runtime import CharacterSpeechContentDraft
 
 
 class CharacterStructuredOutputValidator:
@@ -87,7 +88,7 @@ class CharacterStructuredOutputValidator:
                     raise ValueError("l3_planning candidate labels must be unique")
                 normalized["candidate_digest"] = str(expected_candidate_digest or "")
             return self._apply_policy_gate(task_kind=task_kind, output=normalized, policy=cognition_policy)
-        normalized = self._validate_l2_output(output)
+        normalized = self._validate_l2_output(output, allowed_evidence_refs=allowed_evidence_refs)
         return self._apply_policy_gate(task_kind=task_kind, output=normalized, policy=cognition_policy)
 
     def _apply_policy_gate(
@@ -169,9 +170,28 @@ class CharacterStructuredOutputValidator:
             raise ValueError("dialogue_generation tone must not be empty")
         return normalized
 
-    def _validate_l2_output(self, output: dict[str, object]) -> dict[str, object]:
+    def _validate_l2_output(
+        self,
+        output: dict[str, object],
+        *,
+        allowed_evidence_refs: list[str] | None,
+    ) -> dict[str, object]:
         self._require_keys(output, self._L2_REQUIRED_KEYS, task_kind="l2_reasoning")
         normalized = dict(output)
+        raw_speech_draft = normalized.get("share_info_draft")
+        if raw_speech_draft is not None:
+            draft = CharacterSpeechContentDraft.model_validate_json(
+                json.dumps(raw_speech_draft, ensure_ascii=False, allow_nan=False)
+            )
+            draft = draft.model_copy(update={
+                "producer": "ordinary_model",
+                "frozen_evidence_refs": tuple(dict.fromkeys(allowed_evidence_refs or [])),
+            })
+            allowed_refs = set(allowed_evidence_refs or [])
+            if (not set(draft.evidence_refs).issubset(allowed_refs)
+                    or not set(draft.recipient_relevance_refs).issubset(allowed_refs)):
+                raise ValueError("speech_draft_evidence_outside_turn")
+            normalized["share_info_draft"] = draft.model_dump(mode="python")
         normalized["interpreted_summary"] = str(normalized.get("interpreted_summary", "") or "").strip()
         normalized["interpretation_type"] = str(normalized.get("interpretation_type", "") or "").strip()
         if normalized["interpreted_summary"] == "":
