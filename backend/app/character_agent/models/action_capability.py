@@ -202,6 +202,7 @@ class CompositeActionEdge(ActionContractModel):
 class CompositeActionPlan(ActionContractModel):
     plan_id: str = Field(min_length=1)
     actor_id: str = Field(min_length=1)
+    runtime_id: str = Field(min_length=1)
     capability_revision: str = Field(min_length=1)
     expires_at: int = Field(ge=0)
     cancellable_until: int = Field(ge=0)
@@ -345,6 +346,8 @@ def _contract_errors(
     warnings: list[str] = []
     if plan.actor_id != projection.actor_id:
         errors.append("composite_action_actor_mismatch")
+    if plan.runtime_id != projection.runtime_id:
+        errors.append("composite_action_runtime_mismatch")
     if plan.capability_revision != projection.revision:
         errors.append("composite_action_capability_revision_stale")
     if now >= plan.expires_at or now >= projection.expires_at:
@@ -442,6 +445,8 @@ def resolve_composite_action_fallback(
     errors: list[str] = []
     if plan.actor_id != projection.actor_id:
         errors.append("composite_action_actor_mismatch")
+    if plan.runtime_id != projection.runtime_id:
+        errors.append("composite_action_runtime_mismatch")
     if plan.capability_revision != projection.revision:
         errors.append("composite_action_capability_revision_stale")
     if now >= plan.expires_at or now >= projection.expires_at:

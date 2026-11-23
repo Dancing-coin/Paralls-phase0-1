@@ -72,6 +72,7 @@ def _plan(*, edges=None, speed=1.0):
     return CompositeActionPlan.model_validate({
         "plan_id": "plan:1",
         "actor_id": "char_a",
+        "runtime_id": "godot-session:1",
         "capability_revision": "capabilities:7",
         "expires_at": 90,
         "cancellable_until": 80,
@@ -97,6 +98,29 @@ def _plan(*, edges=None, speed=1.0):
             {"source_step_id": "move", "target_step_id": "guard", "operator": "then"},
         ],
     })
+
+
+def test_composite_action_rejects_plan_from_another_runtime():
+    projection = _projection().model_copy(update={"runtime_id": "godot-session:2"})
+
+    result = validate_composite_action_plan(
+        _plan(), projection, now=20, cancellation_generation=0,
+    )
+
+    assert result.accepted is False
+    assert "composite_action_runtime_mismatch" in result.errors
+
+
+def test_composite_fallback_rejects_plan_from_another_runtime():
+    projection = _projection().model_copy(update={"runtime_id": "godot-session:2"})
+
+    result = resolve_composite_action_fallback(
+        _plan(), projection, failed_step_id="guard", now=20,
+        cancellation_generation=0,
+    )
+
+    assert result.accepted is False
+    assert "composite_action_runtime_mismatch" in result.errors
 
 
 def test_composite_action_allows_registered_sequential_capabilities():
