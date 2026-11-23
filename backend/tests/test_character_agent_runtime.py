@@ -156,6 +156,14 @@ def test_l4_execution_boundary_rejects_result_after_commitment_revision_changes(
     assert runtime.get_session_timeline("char_b") == []
 
 
+@pytest.mark.parametrize("execution_status", ["recovery_required", "rejected"])
+def test_l4_command_builder_suppresses_terminal_rejection_statuses(execution_status):
+    runtime = _local_runtime()
+    plan = {"actor_id": "char_b", "execution_status": execution_status}
+
+    assert runtime._l4.build_commands_from_execution_plan(plan) == []
+
+
 def test_missing_speech_lease_does_not_reject_independent_action(tmp_path, monkeypatch):
     runtime = CharacterAgentRuntime(session_store=CharacterAgentSessionStore(tmp_path))
     local_gateway = _LocalGateway()
