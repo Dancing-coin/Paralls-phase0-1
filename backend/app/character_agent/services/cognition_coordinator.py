@@ -352,6 +352,8 @@ class CharacterCognitionCoordinator:
                     'model_evidence': evidence.model_dump(mode='json'),
                 }, request_json=progress.request_json, now=now,
             )
+        if total_output_tokens == job.budget.max_output_tokens:
+            return finish_partial('deep_cognition_output_budget_exhausted')
         next_role = 'deep' if turn.model_role == 'ordinary' or tool_calls else None
         if next_role is None or model_calls >= job.budget.max_model_calls:
             partial = self.admissions.advance_progress(

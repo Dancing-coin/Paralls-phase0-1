@@ -211,7 +211,8 @@ def test_deep_cognition_job_without_attention_admission_is_rejected_before_progr
     assert admissions.progress is None
 
 
-def test_partial_ordinary_round_is_persisted_before_deep_continuation(monkeypatch):
+@pytest.mark.parametrize("output_budget_exhausted", [False, True])
+def test_partial_ordinary_round_is_persisted_before_deep_continuation(monkeypatch, output_budget_exhausted):
     monkeypatch.setattr(settings, 'character_model_provider_kind', 'openai_compatible')
     coordinator, admissions = _coordinator()
     context = GoalProposalContext.model_validate(admissions.entry.payload['context'])
@@ -220,6 +221,13 @@ def test_partial_ordinary_round_is_persisted_before_deep_continuation(monkeypatc
     admissions.entry.payload['deep_cognition_job'] = job.model_dump(mode='json')
     activation = SimpleNamespace(actor_id='char_a', lock_ref='lock', token='token')
     pending = coordinator.prepare_goal_proposal('child:proposal', activation=activation, now=11)
+    requested_tokens = json.loads(pending.request_json)['policy']['max_tokens']
+    if output_budget_exhausted:
+        assert requested_tokens == job.budget.max_output_tokens
+        admissions.store.event_count = lambda _actor_id: 0
+        admissions.store.commit_cognition_goal_proposal = lambda **kwargs: {
+            'terminal': {'outcome': kwargs['progress']['status']}, 'progress': kwargs['progress'],
+        }
     output = {
         'turn': {
             'job_id': job.job_id, 'actor_id': job.actor_id, 'model_role': 'ordinary',
@@ -231,13 +239,23 @@ def test_partial_ordinary_round_is_persisted_before_deep_continuation(monkeypatc
             'role': 'ordinary', 'requested_provider_kind': 'openai_compatible',
             'requested_model_ref': 'shared-model', 'requested_reasoning_effort': 'low',
             'call_provider_kind': 'openai_compatible', 'submitted_model_ref': 'shared-model',
-            'transport_succeeded': True, 'usage_output_tokens': 42,
+            'transport_succeeded': True,
+            'usage_output_tokens': requested_tokens if output_budget_exhausted else 42,
         },
     }
 
     result = coordinator.accept_goal_proposal_result(
         'child:proposal', activation=activation, now=12, output=output,
     )
+
+    if output_budget_exhausted:
+        progress = result['progress']
+        assert progress['status'] == 'failed'
+        assert progress['reason'] == 'deep_cognition_output_budget_exhausted'
+        assert progress['completion']['partial']['analysis_summary'].startswith('Compare')
+        assert progress['frame']['deep_workflow']['model_calls'] == 1
+        assert coordinator.attention_owner.releases[-1][3] == 'failed'
+        return
 
     assert result.status == 'provider_pending'
     assert result.revision == pending.revision + 1
