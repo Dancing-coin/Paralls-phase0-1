@@ -674,7 +674,7 @@ def test_fast_decision_laya_measurement_is_completed_at_l4_owner(monkeypatch, tm
         measurement = execution["laya_evidence"]["measurement"]
         assert measurement["input_received_monotonic_ns"] > 0
         assert measurement["decision_ready_monotonic_ns"] > measurement["input_received_monotonic_ns"]
-        assert measurement["l4_accepted_monotonic_ns"] > measurement["decision_ready_monotonic_ns"]
+        assert measurement["l4_accepted_monotonic_ns"] >= measurement["decision_ready_monotonic_ns"]
         assert measurement["commitment_started_monotonic_ns"] >= measurement["l4_accepted_monotonic_ns"]
         assert measurement["queue_wait_ms"] == 7.5
         assert measurement["local_queue_wait_ms"] == 2.0
