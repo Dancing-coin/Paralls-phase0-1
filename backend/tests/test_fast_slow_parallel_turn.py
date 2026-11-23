@@ -63,6 +63,71 @@ def test_ordinary_input_prepares_current_decision_while_full_l2_is_pending():
         rt.close()
 
 
+@pytest.mark.parametrize("l2_returns_first", [False, True])
+def test_assisted_decision_preserves_both_lane_results(l2_returns_first):
+    rt = runtime()
+    rt.set_control_mode("char_a", "player_priority_assisted")
+    rt._record_interpretation_event(
+        "char_a",
+        100,
+        CharacterInterpretation(
+            actor_id="char_a",
+            interpreted_summary="A trusted person approaches.",
+            interpretation_type="social_signal",
+            salience_score=0.4,
+            ambiguity_level="low",
+            risk_level="low",
+            opportunity_level="medium",
+        ),
+    )
+    try:
+        turn = rt.prepare_cognition_job(
+            source_kind="ingest_character_perceived_event",
+            payload=perceived(ts=300),
+            parallel_decision=True,
+        )
+        decision_job = turn.next_job
+        slow_job, = turn.concurrent_jobs
+        gateway = rt._l3._gateway
+        planned = rt.commit_cognition_result(
+            decision_job, output=gateway.complete_prepared_request(decision_job.request_json),
+        )
+        assert planned.next_job.task_kind == "l3_planning"
+        assert planned.next_job.job_id != decision_job.job_id
+        assert planned.concurrent_jobs == (slow_job,)
+        suggestion_job = planned.next_job
+        slow_output = rt._l2._gateway.complete_prepared_request(slow_job.request_json)
+        if l2_returns_first:
+            deferred = rt.commit_cognition_result(slow_job, output=slow_output)
+            assert deferred.status == "pending"
+            assert deferred.next_job == suggestion_job
+            assert rt._pending_suggestions == []
+        assert not any(event["event_type"] == "character_interpretation_event"
+                       and event["producer_ts"] == 300 for event in rt.get_session_timeline("char_a"))
+
+        suggested = rt.commit_cognition_result(
+            suggestion_job, output=gateway.complete_prepared_request(suggestion_job.request_json),
+        )
+        assert len(rt._pending_suggestions) == 1
+        if not l2_returns_first:
+            assert suggested.status == "pending"
+            assert suggested.next_job == slow_job
+            assert not any(event["event_type"] == "character_interpretation_event"
+                           and event["producer_ts"] == 300 for event in rt.get_session_timeline("char_a"))
+            suggested = rt.commit_cognition_result(slow_job, output=slow_output)
+        assert suggested.status == "completed"
+        timeline = rt.get_session_timeline("char_a")
+        assert sum(event["event_type"] == "character_interpretation_event"
+                   and event["producer_ts"] == 300 for event in timeline) == 1
+        assert sum(event["event_type"] == "character_agent_suggestion_packet"
+                   for event in timeline) == 1
+        assert all(
+            event["event_type"] != "character_agent_execution_request" for event in timeline
+        )
+    finally:
+        rt.close()
+
+
 def test_ordinary_inputs_are_durably_admitted_while_actor_has_pending_work(tmp_path):
     store = CharacterAgentSessionStore(database_path=tmp_path / "sessions.sqlite3")
     rt = runtime(session_store=store)

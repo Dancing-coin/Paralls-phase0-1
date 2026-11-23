@@ -304,6 +304,14 @@ class CharacterAgentSessionStore:
                     raise ValueError("speech_playback_receipt_event_invalid")
                 return event
 
+            audio = response_event["payload"].get("audio")
+            if (not isinstance(audio, dict) or audio.get("mode") != "clip"
+                    or audio.get("status") != "ready"
+                    or audio.get("content_type") != "audio/wav"
+                    or audio.get("encoding") != "base64"
+                    or not audio.get("payload")):
+                raise ValueError("speech_playback_audio_unavailable")
+
             started_key = f"{speech_ref}:{receiver_actor_id}:playback_started"
             completed_key = f"{speech_ref}:{receiver_actor_id}:playback_completed"
             interrupted_key = f"{speech_ref}:{receiver_actor_id}:playback_interrupted"

@@ -23,6 +23,7 @@ def command(contract):
 def test_dialogue_cognition_offers_original_contract_before_next_provider(tmp_path, monkeypatch):
     owner = coordinator()
     with vertical(tmp_path) as (execution, runtime, esm, source, world, sessions, clock, contract):
+        monkeypatch.setattr(owner.runtime, 'revoke_execution_dispatches', runtime.revoke_execution_dispatches)
         monkeypatch.setattr(main, 'character_object_execution', execution)
         monkeypatch.setattr(owner, '_prepare_cognition',
             lambda *_: CognitionAdvance('completed', result=[command(contract)]))
@@ -93,7 +94,8 @@ def test_finishing_slow_cognition_does_not_offer_fast_execution_twice(tmp_path, 
         actor_id='char_a', interpreted_summary='Someone approaches.',
         interpretation_type='social_signal', salience_score=.4,
         ambiguity_level='low', risk_level='low', opportunity_level='medium'))
-    with vertical(tmp_path) as (execution, _, _, _, _, _, _, contract):
+    with vertical(tmp_path) as (execution, runtime, _, _, _, _, _, contract):
+        monkeypatch.setattr(owner.runtime, 'revoke_execution_dispatches', runtime.revoke_execution_dispatches)
         monkeypatch.setattr(main, 'character_object_execution', execution)
         commit = owner.runtime.commit_cognition_result
 
@@ -112,6 +114,80 @@ def test_finishing_slow_cognition_does_not_offer_fast_execution_twice(tmp_path, 
             assert owner.drain_execution_messages(first.job.ticket_id) == []
         finally:
             owner.cancel(first.job.ticket_id, reason='test_complete')
+
+
+def test_cancelled_dialogue_revokes_an_offered_but_uncommitted_execution(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from time import monotonic
+
+    from app.services.dialogue_continuation import DialogueCoordinator
+
+    with vertical(tmp_path) as (execution, runtime, esm, source, world, sessions, clock, contract):
+        handle = SimpleNamespace(actor_id='char_a', lock_ref='lock:char_a', token='activation:char_a')
+        monkeypatch.setattr(runtime, 'activation_is_current', lambda *_: True)
+        monkeypatch.setattr(runtime, 'finish_actor_activation', lambda *_args, **_kwargs:
+            SimpleNamespace(lock_released=True, stop_reason=''))
+
+        def prepare_execution(commands, _actor_id):
+            if not commands:
+                return []
+            execution.offer(contract)
+            return [{'message_type': 'character_agent_execution',
+                     'payload': contract.model_dump(mode='json')}]
+
+        owner = DialogueCoordinator(
+            runtime=runtime,
+            character_service=SimpleNamespace(
+                prepare_dialogue=lambda *_args, **_kwargs: b'{}',
+                dialogue=SimpleNamespace(_gateway=object()),
+            ),
+            auth=SimpleNamespace(resolve_binding=lambda _session_ref: None),
+            begin_activation=lambda _event, _deadline: (handle, None),
+            prepare_cognition=lambda *_args: CognitionAdvance('completed', result=[command(contract)]),
+            speech_content=lambda _commands: '',
+            finish_response=lambda _response: None,
+            prepare_execution=prepare_execution,
+        )
+        monkeypatch.setattr(owner, '_capture_pin', lambda _turn: ())
+        owner.connect('connection:test')
+        request = event().model_copy(update={'room_id': 'r', 'scene_id': 's', 'zone_id': 'z'})
+        advance = owner.begin(
+            request.model_dump_json().encode(),
+            connection_ref='connection:test',
+            deadline_monotonic=monotonic() + 60,
+        )
+        assert advance.status == 'pending'
+        ticket = advance.job.ticket_id
+        assert owner.drain_execution_messages(ticket)[0]['message_type'] == 'character_agent_execution'
+        before = world.get_last_global_sequence()
+        owner.cancel(ticket, reason='cancelled')
+
+        with pytest.raises(ValueError, match='execution_dispatch_revoked'):
+            execution.execute(contract)
+        assert world.get_last_global_sequence() == before
+        assert world.get_transaction(contract.idempotency_key) is None
+
+
+def test_revoked_execution_dispatch_stays_revoked_after_runtime_restart(tmp_path):
+    from app.character_agent.storage.session_store import CharacterAgentSessionStore
+    from app.services.character_agent_runtime import CharacterAgentRuntime
+
+    with vertical(tmp_path) as (execution, runtime, _, _, _, _, clock, contract):
+        execution.offer(contract)
+        runtime.revoke_execution_dispatches(
+            ((contract.actor_id, contract.idempotency_key),),
+            reason='cancelled',
+            producer_ts=contract.producer_ts,
+        )
+
+        recovered = CharacterAgentRuntime(session_store=CharacterAgentSessionStore(
+            database_path=tmp_path / 'sessions.sqlite3'))
+        try:
+            with pytest.raises(ValueError, match='execution_dispatch_revoked'):
+                recovered.verify_execution_dispatch(
+                    contract, process_epoch=execution._epoch, now_ms=clock[0])
+        finally:
+            recovered.close()
 
 
 def test_websocket_dispatch_before_blocked_dialogue_then_original_owner_receipt(tmp_path, monkeypatch):
@@ -173,5 +249,25 @@ def test_websocket_dispatch_before_blocked_dialogue_then_original_owner_receipt(
                     assert world.get_transaction(transaction_id) is not None
                     assert world.get_last_global_sequence() > before
                     assert mutations == [owner_thread]
+                    websocket.send_json({'message_type': 'dialogue_stream_cancel', 'payload': {
+                        'request_id': request.request_id}})
+                    trailing_messages = []
+                    while True:
+                        message = websocket.receive_json()
+                        if (message['message_type'] == 'ack'
+                                and message['payload'].get('route') == 'dialogue_stream_cancel'):
+                            cancel_ack = message
+                            break
+                        trailing_messages.append(message)
+                    assert cancel_ack['payload']['accepted'] is True
+                    assert any(message['message_type'] == 'action_request'
+                               for message in trailing_messages)
+                    stream_end = websocket.receive_json()
+                    assert stream_end['message_type'] == 'dialogue_stream_end'
+                    assert stream_end['payload']['status'] == 'cancelled'
+                    assert world.get_transaction(transaction_id) is not None
+                    sequence_after_commit = world.get_last_global_sequence()
+                    assert execution.execute(contract)[3].transaction_id == transaction_id
+                    assert world.get_last_global_sequence() == sequence_after_commit
                 finally:
                     release.set()

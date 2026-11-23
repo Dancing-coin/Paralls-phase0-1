@@ -23,14 +23,13 @@ async def finish_cognition_wait(*, runtime, advance, owner_call, slots, connecti
     turn_id = advance.next_job.turn_id if advance.next_job else None
     pending_jobs = []
     active_jobs = {}
-    started_job_ids = set()
     queued_at_ns = {}
     cancelled = Event()
 
     def enqueue_jobs(current):
         jobs = tuple(job for job in (current.next_job, *current.concurrent_jobs) if job is not None)
         for job in jobs:
-            if job.job_id not in started_job_ids:
+            if job.job_id not in queued_at_ns:
                 pending_jobs.append(job)
                 queued_at_ns[job.job_id] = monotonic_ns()
 
@@ -64,7 +63,6 @@ async def finish_cognition_wait(*, runtime, advance, owner_call, slots, connecti
                     runner=partial(_complete, queued_at_ns=queued_at_ns[job.job_id]))
                 future = asyncio.wrap_future(worker)
                 active_jobs[future] = (job, slot)
-                started_job_ids.add(job.job_id)
 
             if advance.status != 'pending':
                 break

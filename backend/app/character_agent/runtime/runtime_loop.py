@@ -740,7 +740,7 @@ class CharacterAgentRuntime:
                     advance = self._advance_cognition(turn, output=slow_output, error=slow_error)
                     if advance.status == "completed":
                         advance = CognitionAdvance("completed", result=turn.parallel_result)
-                elif turn.job is not None:
+                elif turn.parallel_done and turn.job is not None:
                     advance = CognitionAdvance("pending", next_job=turn.job, result=turn.parallel_result)
             else:
                 if turn.parallel_decision and not turn.parallel_done:
@@ -916,9 +916,16 @@ class CharacterAgentRuntime:
             return CognitionAdvance("completed", result=done.value)
 
     def _parallel_source_is_current(self, turn: PendingCognitionTurn, job: PreparedCognitionJob):
-        expected = turn.parallel_commit_pin if turn.parallel_done else job.source_revision_vector
+        if turn.parallel_done:
+            expected, policy_id = turn.parallel_commit_pin, turn.parallel_policy_id
+        elif turn.parallel_job is not None:
+            # Each fast stage captures the owner state after the previous fast stage's own writes.
+            expected = turn.parallel_job.source_revision_vector
+            policy_id = turn.parallel_job.policy_id
+        else:
+            expected, policy_id = job.source_revision_vector, job.policy_id
         return expected is not None and self._capture_cognition_pin(
-            job.actor_id, policy_id=turn.parallel_policy_id if turn.parallel_done else job.policy_id
+            job.actor_id, policy_id=policy_id
         ) == expected
 
     def _parallel_decision_steps(self, frozen: dict[str, object]):
@@ -1038,7 +1045,7 @@ class CharacterAgentRuntime:
                 if decision.planning_status == "continuity_floor"
                 else (yield from self._planner_suggestion_packet(
                     actor_id=actor_id, producer_ts=producer_ts, interpretation=interpretation,
-                    working_memory_state=working_memory_state, turn_context=turn,
+                    working_memory_state=working_memory_state, turn_context=source_turn,
                     cognition_contract={key: cognition_contract[key] for key in
                         ("effective_profile", "capability_envelope", "cognition_policy")}))
             )
@@ -2788,11 +2795,45 @@ class CharacterAgentRuntime:
                 producer_ts=contract.producer_ts, payload=payload)
             return deepcopy(payload)
 
+    def revoke_execution_dispatches(self, dispatches, *, reason: str,
+                                    producer_ts: int) -> None:
+        if (not dispatches or not isinstance(reason, str) or not reason.strip()
+                or type(producer_ts) is not int or producer_ts < 0
+                or len(set(dispatches)) != len(dispatches)):
+            raise ValueError("execution_dispatch_revocation_invalid")
+        with self._session_store.transaction():
+            timelines = {actor_id: self.get_session_timeline(actor_id)
+                         for actor_id, _ in dispatches}
+            pending = []
+            for actor_id, execution_key in dispatches:
+                if not actor_id or not execution_key:
+                    raise ValueError("execution_dispatch_revocation_invalid")
+                timeline = timelines[actor_id]
+                offered = any(
+                    event.get("event_type") == "character_agent_execution_dispatch_offered"
+                    and event.get("payload", {}).get("execution_key") == execution_key
+                    for event in timeline
+                )
+                prior = next((event.get("payload", {}) for event in timeline
+                    if event.get("event_type") == "character_agent_execution_dispatch_revoked"
+                    and event.get("payload", {}).get("execution_key") == execution_key), None)
+                if prior is not None:
+                    continue
+                if not offered:
+                    raise ValueError("execution_dispatch_offer_missing")
+                pending.append((actor_id, execution_key))
+            for actor_id, execution_key in pending:
+                self._append_session_event(actor_id=actor_id,
+                    event_type="character_agent_execution_dispatch_revoked",
+                    producer_ts=producer_ts,
+                    payload={"execution_key": execution_key, "reason": reason})
+
     def verify_execution_dispatch(self, contract: CharacterExecutionContract, *,
                                   process_epoch: str, now_ms: int) -> None:
         source = self.verify_recorded_execution_contract(contract)
         latest_key = ""
         offers = []
+        revoked = False
         for event in self.get_session_timeline(contract.actor_id):
             payload = event.get("payload", {})
             if event.get("event_type") == "character_agent_execution_request":
@@ -2802,6 +2843,11 @@ class CharacterAgentRuntime:
             elif (event.get("event_type") == "character_agent_execution_dispatch_offered"
                   and payload.get("execution_key") == contract.idempotency_key):
                 offers.append(payload)
+            elif (event.get("event_type") == "character_agent_execution_dispatch_revoked"
+                  and payload.get("execution_key") == contract.idempotency_key):
+                revoked = True
+        if revoked:
+            raise ValueError("execution_dispatch_revoked")
         if latest_key != contract.idempotency_key or len(offers) != 1:
             raise ValueError("execution_dispatch_missing_or_superseded")
         offer = offers[0]
@@ -7581,8 +7627,8 @@ class CharacterAgentRuntime:
         return event
 
     def _finish_session_projections(self, actor_id: str, *, migration: bool = False) -> None:
-        head = self._session_store.event_count(actor_id)
         cursors = [self._session_store.projection_cursor(actor_id, kind) for kind in ('memory','ask')]
+        head = self._session_store.event_count(actor_id)
         cursor = min(cursors)
         if any(value < 0 or value > head for value in cursors):
             raise ValueError('character_session_projection_rebuild_required')

@@ -61,6 +61,7 @@ class _PendingDialogue:
     context_actor_ids: tuple[str, ...] = ()
     fallback_used: bool = False
     execution_commands_offered: bool = False
+    execution_dispatch_keys: tuple[tuple[str, str], ...] = ()
     cognition_context_json: bytes = b''
     execution_commands_json: bytes = b'[]'
 
@@ -232,6 +233,15 @@ class DialogueCoordinator:
         commands = json.loads(turn.execution_commands_json)
         turn.execution_commands_json = b'[]'
         messages = self._prepare_execution(commands, turn.handle.actor_id)
+        turn.execution_dispatch_keys = tuple(dict.fromkeys(
+            (str(payload.get('actor_id', '') or payload.get('actor_ref', '')).removeprefix('character:'),
+             str(payload.get('idempotency_key', '') or ''))
+            for message in messages
+            if message.get('message_type') == 'character_agent_execution'
+            and isinstance((payload := message.get('payload')), dict)
+            and payload.get('turn_id')
+            and payload.get('idempotency_key')
+        ))
         turn.execution_commands_offered = True
         # Offering the original dispatch lease writes the actor session.
         turn.pin = self._capture_pin(turn)
@@ -325,6 +335,11 @@ class DialogueCoordinator:
         if turn is None:
             return DialogueAdvance('zero_write', reason='dialogue_token_invalid')
         try:
+            if reason != 'completed' and turn.execution_dispatch_keys:
+                self.runtime.revoke_execution_dispatches(
+                    turn.execution_dispatch_keys, reason=reason,
+                    producer_ts=turn.event.producer_ts,
+                )
             if cognition_turn_id is None and turn.cognition_jobs:
                 cognition_turn_id = next(iter(turn.cognition_jobs.values()))[0].turn_id
             if cognition_turn_id is not None:

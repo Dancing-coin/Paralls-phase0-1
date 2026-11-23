@@ -138,7 +138,7 @@ def test_required_online_cognition_failure_retries_exact_frozen_request(monkeypa
 
     assert retry.status == 'pending' and retry.job.stage == 'cognition'
     assert retry.job.request_json == original.request_json and retry.job.token != original.token
-    assert len(owner.runtime.pending_cognition_jobs()) == 1
+    assert len(owner.runtime.pending_cognition_jobs()) == 2
     assert main.activation_lock_is_active('char_a') and releases() == 0
     monkeypatch.delenv('CHARACTER_MODEL_REQUIRE_ONLINE')
     while retry.status == 'pending':

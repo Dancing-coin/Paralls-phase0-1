@@ -101,6 +101,45 @@ def test_fast_decision_is_reported_while_slow_l2_provider_is_still_pending():
     asyncio.run(run())
 
 
+def test_fast_slow_wait_dispatches_each_job_once_with_one_slot_available():
+    async def run():
+        rt = runtime()
+        slots = DialogueProviderSlots()
+        occupied = [slots.acquire() for _ in range(3)]
+        rt._record_interpretation_event(
+            'char_a', 100,
+            CharacterInterpretation(
+                actor_id='char_a', interpreted_summary='A trusted person approaches.',
+                interpretation_type='social_signal', salience_score=0.4,
+                ambiguity_level='low', risk_level='low', opportunity_level='medium',
+            ),
+        )
+
+        async def owner_call(command):
+            return command()
+
+        try:
+            advance = rt.prepare_cognition_job(
+                source_kind='ingest_character_perceived_event', payload=perceived(),
+                parallel_decision=True,
+            )
+            result = await finish_cognition_wait(
+                runtime=rt, advance=advance, owner_call=owner_call, slots=slots,
+                on_decision_ready=lambda _: occupied.pop().close(),
+            )
+            assert result.status == 'completed'
+            assert [json.loads(request)['task_kind'] for request in rt._l2._gateway.requests] == [
+                'l3_planning', 'l2_reasoning',
+            ]
+        finally:
+            for slot in occupied:
+                slot.close()
+            slots._executor.shutdown(wait=True)
+            rt.close()
+
+    asyncio.run(run())
+
+
 def test_local_provider_slot_wait_is_measured_separately():
     async def run():
         rt = runtime()
