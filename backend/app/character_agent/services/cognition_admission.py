@@ -274,7 +274,8 @@ class CharacterCognitionAdmissionService:
                 or type(old_workflow.get('model_calls')) is not int
                 or new_workflow.get('model_calls') != old_workflow['model_calls'] + 1
                 or not isinstance(old_history, list) or not isinstance(new_history, list)
-                or len(new_history) != len(old_history) + 1):
+                or len(new_history) != len(old_history) + 1
+                or new_history[:-1] != old_history):
             return False
         old_frame = dict(previous.frame)
         new_frame = dict(frame)

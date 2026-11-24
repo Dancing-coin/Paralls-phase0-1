@@ -354,6 +354,22 @@ def test_deep_goal_progress_can_finish_a_frozen_model_round(tmp_path):
     }
     completion = {'deep_proposal': {'proposal_id': 'proposal:1'}, 'model_evidence': final_evidence}
 
+    rewritten_round = {
+        **ordinary_round, 'model_evidence': {**first_evidence, 'usage_output_tokens': 0},
+    }
+    rewritten_frame = {
+        **final_frame, 'deep_workflow': {
+            **final_frame['deep_workflow'], 'round_history': [rewritten_round, final_round],
+        },
+    }
+    writes = store._connection.total_changes
+    with pytest.raises(ValueError, match='cognition_progress_transition_invalid'):
+        admissions.advance_progress(key=entry.child_key, expected_revision=pending.revision,
+            stage='goal_proposal', status='result_ready', frame=rewritten_frame,
+            completion=completion, request_json=second_request, now=103.)
+    assert admissions.read_progress(entry.child_key) == pending
+    assert store._connection.total_changes == writes
+
     result = admissions.advance_progress(key=entry.child_key, expected_revision=pending.revision,
         stage='goal_proposal', status='result_ready', frame=final_frame,
         completion=completion, request_json=second_request, now=103.)
