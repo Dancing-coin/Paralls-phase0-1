@@ -12,11 +12,21 @@ from app.config import Settings
 def test_settings_default_to_stub_modes_when_env_is_unset(monkeypatch) -> None:
     monkeypatch.setenv("DIALOGUE_MODE", "")
     monkeypatch.setenv("TTS_MODE", "")
+    monkeypatch.delenv("CHARACTER_SUGGESTION_TTL_SECONDS", raising=False)
 
     reloaded = importlib.reload(config_module)
 
     assert reloaded.settings.dialogue_mode == "stub"
     assert reloaded.settings.tts_mode == "stub"
+    assert reloaded.settings.character_suggestion_ttl_seconds == 30
+
+
+def test_settings_read_suggestion_ttl_override_from_env(monkeypatch) -> None:
+    monkeypatch.setenv("CHARACTER_SUGGESTION_TTL_SECONDS", "45")
+
+    reloaded = importlib.reload(config_module)
+
+    assert reloaded.settings.character_suggestion_ttl_seconds == 45
 
 
 def test_settings_read_dialogue_and_tts_modes_from_env(monkeypatch) -> None:

@@ -48,6 +48,31 @@ def test_configured_suggestion_deadline_is_persisted_on_the_actual_turn(tmp_path
         restored.close()
 
 
+def test_default_suggestion_deadline_uses_reviewable_server_policy(tmp_path, monkeypatch):
+    graph_path = tmp_path / "default-runtime.sqlite3"
+    monkeypatch.setattr("app.character_agent.runtime.runtime_loop.time", lambda: 2000.0)
+    state = main.build_runtime_state(Settings(heavenly_graph_path=str(graph_path)))
+    runtime = state.character_agent_runtime
+    try:
+        runtime.set_control_mode("char_a", "player_priority_assisted")
+        runtime.ingest_character_perceived_event(perceived(ts=301))
+        (packet,) = runtime.drain_suggestion_packets("char_a")
+        assert packet.expires_at_server_epoch_s == 2030
+
+        restored = CharacterAgentRuntime(
+            session_store=CharacterAgentSessionStore(database_path=graph_path),
+        )
+        try:
+            assert restored.expire_pending_suggestions(now_server_epoch_s=2029) == ()
+            (receipt,) = restored.expire_pending_suggestions(now_server_epoch_s=2030)
+            assert receipt.suggestion_ref == packet.suggestion_ref
+            assert receipt.status == "expired"
+        finally:
+            restored.close()
+    finally:
+        state.close()
+
+
 def _packet(
     runtime: CharacterAgentRuntime,
     *,
