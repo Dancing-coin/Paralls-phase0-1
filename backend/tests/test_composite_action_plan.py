@@ -277,6 +277,16 @@ def test_fallback_cannot_repeat_an_already_completed_step():
     assert "composite_fallback_already_completed:move" in result.errors
 
 
+def test_composite_step_cannot_start_again_after_completion():
+    result = validate_composite_step_start(
+        _plan(), _projection(), step_id="move", completed_step_ids=("move",),
+        now=20, cancellation_generation=0,
+    )
+
+    assert result.accepted is False
+    assert "composite_step_already_completed:move" in result.errors
+
+
 def test_fallback_rejects_unmet_step_dependencies():
     plan_data = _plan().model_dump(mode="python")
     plan_data["steps"][0]["fallback_step_id"] = "guard"

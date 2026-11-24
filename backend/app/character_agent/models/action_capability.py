@@ -417,6 +417,8 @@ def validate_composite_step_start(
     steps = {step.step_id for step in plan.steps}
     if step_id not in steps:
         errors.append(f"composite_step_missing:{step_id}")
+    elif step_id in completed_step_ids:
+        errors.append(f"composite_step_already_completed:{step_id}")
     if not set(completed_step_ids).issubset(steps):
         errors.append("composite_step_completion_unknown")
     dependencies = {
