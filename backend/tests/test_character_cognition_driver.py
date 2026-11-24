@@ -16,6 +16,28 @@ from app.gameplay.event_store import GameplayEventStore
 from app.population_continuity.activation import ProfileActivationAuthority
 
 
+def test_provider_slots_reserve_capacity_for_fast_and_deep_lanes():
+    pool = DialogueProviderSlots()
+    slots = []
+    try:
+        fast = [pool.acquire(lane="fast") for _ in range(2)]
+        slots.extend(slot for slot in fast if slot is not None)
+        assert all(fast)
+        assert pool.acquire(lane="fast") is None
+
+        deep = pool.acquire(lane="deep")
+        shared = pool.acquire()
+        slots.extend(slot for slot in (deep, shared) if slot is not None)
+        assert deep is not None
+        assert shared is not None
+
+        assert pool.acquire(lane="deep") is None
+        assert pool.acquire() is None
+    finally:
+        for slot in slots:
+            slot.close()
+
+
 def test_character_driver_reschedules_durable_ordinary_input_after_actor_turn_finishes(tmp_path):
     from app.character_agent.services.cognition_driver import CharacterCognitionDriver
     execution, pool = RuntimeExecution(), DialogueProviderSlots()

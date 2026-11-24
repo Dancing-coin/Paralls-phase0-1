@@ -427,18 +427,34 @@ def run_dialogue_provider(job: PreparedDialogueJob, provider, cancelled, emit) -
 
 
 class DialogueProviderSlots:
-    """四个 turn 预留槽；取消不能把仍在 HTTP 中的线程变成空闲槽。"""
+    """四个 provider 槽，其中 fast 与 deep 有固定预留。"""
     def __init__(self):
         self._slots = BoundedSemaphore(4)
+        self._lane_slots = {
+            "fast": BoundedSemaphore(2),
+            "deep": BoundedSemaphore(1),
+        }
         self._executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix='dialogue-provider')
 
-    def acquire(self):
-        return _ProviderSlot(self) if self._slots.acquire(blocking=False) else None
+    def acquire(self, *, lane="shared"):
+        if lane == "shared":
+            lane_slots = None
+        else:
+            lane_slots = self._lane_slots.get(lane)
+            if lane_slots is None:
+                raise ValueError("dialogue_provider_lane_invalid")
+            if not lane_slots.acquire(blocking=False):
+                return None
+        if not self._slots.acquire(blocking=False):
+            if lane_slots is not None:
+                lane_slots.release()
+            return None
+        return _ProviderSlot(self, lane_slots)
 
 
 class _ProviderSlot:
-    def __init__(self, pool):
-        self.pool = pool
+    def __init__(self, pool, lane_slots):
+        self.pool, self.lane_slots = pool, lane_slots
         self._lock = Lock()
         self._future = None
         self._closed = False
@@ -457,7 +473,13 @@ class _ProviderSlot:
                 return
             self._closed = True
             future = self._future
-        if future is None:
+
+        def release_slots():
             self.pool._slots.release()
+            if self.lane_slots is not None:
+                self.lane_slots.release()
+
+        if future is None:
+            release_slots()
         else:
-            future.add_done_callback(lambda _: self.pool._slots.release())
+            future.add_done_callback(lambda _: release_slots())

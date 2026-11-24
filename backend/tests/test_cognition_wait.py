@@ -168,12 +168,12 @@ def test_local_provider_slot_wait_is_measured_separately():
                 self.waiting = Event()
                 self.release = Event()
 
-            def acquire(self):
+            def acquire(self, *, lane="shared"):
                 self.calls += 1
                 if self.calls >= 2 and not self.release.is_set():
                     self.waiting.set()
                     return None
-                return self.pool.acquire()
+                return self.pool.acquire(lane=lane)
 
         slots = DelayedSecondSlot()
 

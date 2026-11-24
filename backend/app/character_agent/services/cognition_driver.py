@@ -28,6 +28,7 @@ class CharacterCognitionDriver:
         self.begin_activation, self.on_completed, self.clock = begin_activation, on_completed, clock
         self.retry_clock = retry_clock
         self._active, self._handles = {}, {}
+        self._lane_by_key = {}
         self._ordinary_input_tasks = {}
         self._provider_attempts, self._retry_after = {}, {}
         self._cursor = None
@@ -49,12 +50,17 @@ class CharacterCognitionDriver:
 
     def _keys(self):
         entries = self.coordinator.admissions.list_pending(limit=32, cursor=self._cursor)
+        for entry in entries:
+            self._lane_by_key[entry.child_key] = (
+                "deep" if entry.source_kind == "goal_proposal_trigger" else "fast"
+            )
         self._cursor = (entries[-1].admitted_at, entries[-1].child_key) if len(entries) == 32 else None
         return tuple(dict.fromkeys((*self._handles, *(entry.child_key for entry in entries))))
 
     def _release(self, key, reason):
         self._provider_attempts.pop(key, None)
         self._retry_after.pop(key, None)
+        self._lane_by_key.pop(key, None)
         handle = self._handles.get(key)
         if handle is not None:
             receipt = self.coordinator.runtime.finish_actor_activation(handle, reason=reason)
@@ -329,7 +335,7 @@ class CharacterCognitionDriver:
             for key in await self._owner(self._keys):
                 if key in self._active or self._closed:
                     continue
-                slot = self.slots.acquire()
+                slot = self.slots.acquire(lane=self._lane_by_key.get(key, "fast"))
                 if slot is None:
                     break
                 try:
