@@ -8,7 +8,7 @@ from app.character_agent.storage.session_store import CharacterAgentSessionStore
 from test_character_cognition_coordinator import setup
 
 
-def _ready_l2(tmp_path, *, model_ref=None):
+def _ready_l2(tmp_path, *, model_ref=None, output_overrides=None):
     rt, admissions, coordinator, child, handle = setup(tmp_path)
     coordinator.begin_entry(child.child_key, activation=handle, now=110.0)
     coordinator.resume_entry(child.child_key, activation=handle, now=111.0)
@@ -29,6 +29,7 @@ def _ready_l2(tmp_path, *, model_ref=None):
         "goal_hints": [{"goal": "protect_player", "source": "model", "strength": 0.9, "evidence_tags": ["armed_threat"]}],
         "reasoning_trace_summary": "knife observed near player",
     }
+    output.update(output_overrides or {})
     accept_args = {} if model_ref is None else {"model_ref": model_ref}
     coordinator.accept_l2(child.child_key, activation=handle, now=113.0, output=output, **accept_args)
     return rt, admissions, coordinator, child, handle, output
@@ -65,6 +66,36 @@ def test_l2_commit_receipt_contains_complete_frozen_proposal_and_is_idempotent(t
     assert reopened == ready
     assert reopened.frame["cognition_proposal"] == proposal
     assert rt._session_store.event_count("char_a") == before + len(pending.plan["events"])
+    rt.close()
+
+
+def test_l2_speech_draft_carries_host_pinned_model_and_producer_task(tmp_path):
+    rt, admissions, coordinator, child, handle, output = _ready_l2(
+        tmp_path, model_ref="provider-a/model-v3", output_overrides={
+            "share_info_draft": {
+                "text": "The messenger reached the gate.",
+                "claim_kind": "perceived_fact",
+                "evidence_refs": ["event:messenger"],
+                "recipient_relevance_refs": ["goal:char_b:gate"],
+            },
+        },
+    )
+    pending = coordinator.freeze_l2(child.child_key, activation=handle, now=115.0)
+    proposal = pending.plan["after"]["cognition_proposal"]
+    draft = proposal["interpretation"]["share_info_draft"]
+
+    assert pending.plan["after"]["cognition_proposal"]["model_ref"] == "provider-a/model-v3"
+    assert draft["model_ref"] == "provider-a/model-v3"
+    assert draft["producer_task_ref"] == proposal["proposal_id"]
+    database_path = rt._session_store._database_path
+    coordinator.resume_l2(child.child_key, activation=handle, now=116.0)
+    rt.close()
+    rt, _, coordinator, _, handle = setup(tmp_path)
+    reopened = coordinator.resume_l2(child.child_key, activation=handle, now=117.0)
+    reopened_draft = reopened.frame["cognition_proposal"]["interpretation"]["share_info_draft"]
+    assert reopened_draft["model_ref"] == "provider-a/model-v3"
+    assert reopened_draft["producer_task_ref"] == proposal["proposal_id"]
+    assert rt._session_store._database_path == database_path
     rt.close()
 
 

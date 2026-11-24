@@ -90,6 +90,8 @@ class CharacterSpeechContentDraft(BaseModel):
     recipient_relevance_refs: tuple[str, ...]
     frozen_evidence_refs: tuple[str, ...] = ()
     producer: Literal["ordinary_model", "deep_model"] = "ordinary_model"
+    producer_task_ref: str | None = None
+    model_ref: str | None = None
 
     @field_validator("evidence_refs", "recipient_relevance_refs", mode="before")
     @classmethod
@@ -131,6 +133,13 @@ class CharacterSpeechContentDraft(BaseModel):
     def require_unique_frozen_evidence_refs(cls, value: tuple[str, ...]) -> tuple[str, ...]:
         if any(not ref.strip() for ref in value) or len(set(value)) != len(value):
             raise ValueError("speech_draft_frozen_evidence_refs_invalid")
+        return value
+
+    @field_validator("producer_task_ref", "model_ref")
+    @classmethod
+    def validate_producer_evidence_ref(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("speech_draft_producer_evidence_ref_invalid")
         return value
 
 

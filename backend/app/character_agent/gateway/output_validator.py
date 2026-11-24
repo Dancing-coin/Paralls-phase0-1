@@ -186,6 +186,8 @@ class CharacterStructuredOutputValidator:
             draft = draft.model_copy(update={
                 "producer": "ordinary_model",
                 "frozen_evidence_refs": tuple(dict.fromkeys(allowed_evidence_refs or [])),
+                "producer_task_ref": None,
+                "model_ref": None,
             })
             allowed_refs = set(allowed_evidence_refs or [])
             if (not set(draft.evidence_refs).issubset(allowed_refs)

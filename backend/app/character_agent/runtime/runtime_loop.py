@@ -6346,6 +6346,7 @@ class CharacterAgentRuntime:
         }
         proposal = None
         if (decision.selected_intent == "share_info" and draft is not None
+                and draft.producer_task_ref is not None
                 and target_actor_id and lease is not None
                 and now < lease.expires_at_monotonic
                 and turn_context.input_revision_vector):
@@ -6354,8 +6355,8 @@ class CharacterAgentRuntime:
                 actor_id=decision.actor_id,
                 target_actor_id=target_actor_id,
                 producer=draft.producer,
-                task_ref=turn_context.turn_id,
-                model_ref=None,
+                task_ref=draft.producer_task_ref,
+                model_ref=draft.model_ref,
                 text=draft.text,
                 claim_kind=draft.claim_kind,
                 source_refs=draft.evidence_refs,

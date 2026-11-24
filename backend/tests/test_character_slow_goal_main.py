@@ -347,6 +347,11 @@ class DeepProvider:
                 "social_deltas": [], "higher_order_deltas": [], "dynamic_state_delta": {},
                 "goal_hints": [], "reasoning_trace_summary": "Compared repeated outcomes with the frozen trigger.",
                 "cognition_status": "model", "fallback_mode": None,
+                "share_info_draft": {
+                    "text": "The route remains blocked.", "claim_kind": "inference",
+                    "evidence_refs": [evidence_ref],
+                    "recipient_relevance_refs": [evidence_ref],
+                },
             },
             "active_goal_frame": {"primary_goal": "find a viable route"},
             "strategy_reassessment": "Preserve the destination and seek a different route.",
@@ -484,6 +489,10 @@ async def run():
             assert proposal_receipt["deep_proposal"]["proposal_id"] == "deep-proposal:production"
             assert proposal_receipt["proposal"]["model_ref"] == "shared-model"
             assert proposal_receipt["round_history"][-1]["model_evidence"]["actual_model_ref"] == "shared-model"
+            speech_draft = proposal_receipt["proposal"]["interpretation"]["share_info_draft"]
+            assert speech_draft["producer"] == "deep_model"
+            assert speech_draft["producer_task_ref"] == "deep-proposal:production"
+            assert speech_draft["model_ref"] == "shared-model"
             reservation = await asyncio.wrap_future(main.runtime_execution.submit(
                 lambda: attention_owner.read_reservation("char_a", "deep-job:production")
             ))

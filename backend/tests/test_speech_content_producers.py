@@ -86,6 +86,24 @@ def test_ordinary_l2_speech_draft_rejects_evidence_outside_the_turn():
         )
 
 
+def test_ordinary_l2_cannot_author_its_host_model_or_task_refs():
+    output = _l2_output()
+    output["share_info_draft"]["producer_task_ref"] = "model-invented-task"
+    output["share_info_draft"]["model_ref"] = "model-invented-provider/model"
+
+    validated = CharacterStructuredOutputValidator().validate(
+        task_kind="l2_reasoning",
+        output=output,
+        allowed_evidence_refs=["percept:messenger", "goal:char_a:exit"],
+    )
+    draft = CharacterAgentL2Service().map_reasoning_output(
+        actor_id="char_b", output=validated,
+    ).share_info_draft
+
+    assert draft.producer_task_ref is None
+    assert draft.model_ref is None
+
+
 def test_deep_speech_draft_evidence_must_belong_to_the_frozen_job():
     read_set = {"percept:messenger": "r1"}
     proposal = {
@@ -144,6 +162,46 @@ def test_ordinary_speech_draft_reaches_l4_only_with_current_target_evidence(monk
             claim_kind="perceived_fact",
             evidence_refs=("percept:messenger",),
             recipient_relevance_refs=("goal:char_a:exit",),
+            producer_task_ref="cognition:turn:source-l2",
+            model_ref="provider-a/model-v3",
+        ),
+    })
+    monkeypatch.setattr(runtime_loop, "monotonic", lambda: now[0])
+
+    plan = main.character_agent_runtime._build_execution_plan(
+        "char_b", snapshot, interpretation, decision, turn_context=_turn(),
+    )
+    validation = main.character_agent_runtime._share_info_validation(
+        snapshot, interpretation, decision, _turn(),
+    )
+
+    assert plan["speech_channel"]["utterance_request"] == "我观察到信使已经抵达门边。"
+    assert plan["speech_channel"]["rejection_reason_code"] == ""
+    assert validation["proposal"].task_ref == "cognition:turn:source-l2"
+    assert validation["proposal"].model_ref == "provider-a/model-v3"
+
+
+def test_legacy_speech_draft_without_producer_task_is_not_sent(monkeypatch):
+    import app.main as main
+    from app.character_agent.runtime import runtime_loop
+
+    now = [2.0]
+    main.reset_runtime_state()
+    _begin_active_speaker(main, monkeypatch, now)
+    decision = _decision().model_copy(update={
+        "selected_intent": "share_info",
+        "target_refs": ["char_a"],
+    })
+    snapshot = _snapshot().model_copy(update={
+        "visible_target_sources": {"char_a": ["goal:char_a:exit"]},
+        "recent_perception_source_lineage": ["percept:messenger"],
+    })
+    interpretation = _interpretation().model_copy(update={
+        "share_info_draft": CharacterSpeechContentDraft(
+            text="信使已经抵达门边",
+            claim_kind="perceived_fact",
+            evidence_refs=("percept:messenger",),
+            recipient_relevance_refs=("goal:char_a:exit",),
         ),
     })
     monkeypatch.setattr(runtime_loop, "monotonic", lambda: now[0])
@@ -152,8 +210,8 @@ def test_ordinary_speech_draft_reaches_l4_only_with_current_target_evidence(monk
         "char_b", snapshot, interpretation, decision, turn_context=_turn(),
     )
 
-    assert plan["speech_channel"]["utterance_request"] == "我观察到信使已经抵达门边。"
-    assert plan["speech_channel"]["rejection_reason_code"] == ""
+    assert plan["speech_channel"]["utterance_request"] == ""
+    assert plan["speech_channel"]["rejection_reason_code"]
 
 
 def test_speech_draft_with_unavailable_recipient_relevance_is_rejected_at_l4(monkeypatch):
@@ -177,6 +235,7 @@ def test_speech_draft_with_unavailable_recipient_relevance_is_rejected_at_l4(mon
             claim_kind="perceived_fact",
             evidence_refs=("percept:messenger",),
             recipient_relevance_refs=("goal:char:other-goal",),
+            producer_task_ref="cognition:turn:source-l2",
         ),
     })
     monkeypatch.setattr(runtime_loop, "monotonic", lambda: now[0])
@@ -210,6 +269,8 @@ def test_memory_speech_draft_retains_the_l2_frozen_evidence_at_l4(monkeypatch):
             evidence_refs=("memory:promise:north-gate",),
             recipient_relevance_refs=("goal:char_a:exit",),
             frozen_evidence_refs=("memory:promise:north-gate", "goal:char_a:exit"),
+            producer_task_ref="cognition:turn:source-l2",
+            model_ref="provider-a/model-v3",
         ),
     })
     monkeypatch.setattr(runtime_loop, "monotonic", lambda: now[0])

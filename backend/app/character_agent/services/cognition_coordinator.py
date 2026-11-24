@@ -518,6 +518,8 @@ class CharacterCognitionCoordinator:
                     update={
                         'producer': 'deep_model',
                         'frozen_evidence_refs': tuple(dict.fromkeys(job.source_refs)),
+                        'producer_task_ref': proposal.proposal_id,
+                        'model_ref': final_model_evidence.actual_model_ref,
                     },
                 ),
             })
@@ -936,7 +938,17 @@ class CharacterCognitionCoordinator:
         if progress.stage != 'l2' or progress.status != 'result_ready':
             raise ValueError('cognition_l2_result_not_ready')
         self._validate_provider_pin(entry.actor_id, progress.frame)
-        events, interpretation = self.runtime._plan_l2_effects(progress.frame, progress.completion.get('output'),
+        output = progress.completion.get('output')
+        if isinstance(output, dict):
+            output = dict(output)
+            draft = output.get('share_info_draft')
+            if isinstance(draft, dict):
+                output['share_info_draft'] = dict(
+                    draft,
+                    producer_task_ref=f'{key}/l2',
+                    model_ref=progress.completion.get('model_ref'),
+                )
+        events, interpretation = self.runtime._plan_l2_effects(progress.frame, output,
             fallback=progress.completion.get('fallback'))
         read_set = dict(progress.frame['actor_pin'])
         source_refs = [entry.source_event['event_id']]
