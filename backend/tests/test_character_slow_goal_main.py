@@ -288,6 +288,8 @@ from app.character_agent.models.deep_cognition import (
 )
 from app.character_agent.services.attention_ledger import AttentionLedgerOwner, AttentionTestBootstrapPolicy
 from app.character_agent.storage.session_store import CharacterAgentSessionStore
+from app.character_agent.models.turn_context import CharacterTurnContext
+from app.models.character_agent_runtime import CharacterIntentDecision
 from app.models.character_perceived import CharacterPerceivedEvent
 
 def digest(value):
@@ -493,6 +495,60 @@ async def run():
             assert speech_draft["producer"] == "deep_model"
             assert speech_draft["producer_task_ref"] == "deep-proposal:production"
             assert speech_draft["model_ref"] == "shared-model"
+
+            def consume_deep_speech_through_l4():
+                interpretation, interpretation_ref = rt._latest_committed_interpretation("char_a")
+                assert interpretation_ref
+                assert interpretation.share_info_draft.producer == "deep_model"
+                evidence_ref = interpretation.share_info_draft.evidence_refs[0]
+                snapshot = rt._get_snapshot_for_observatory("char_a", 200).model_copy(update={
+                    "visible_target_sources": {
+                        "char_b": [evidence_ref],
+                        "character:char_b": [evidence_ref],
+                    },
+                })
+                decision = CharacterIntentDecision(
+                    actor_id="char_a", selected_intent="share_info", persona_passed=True,
+                    logic_passed=True, gain_loss_passed=True, rationale="Share the retained analysis.",
+                    semantic_action_id="action:speak", target_refs=["character:char_b"],
+                )
+                handle, activation_receipt = rt.begin_actor_activation(
+                    "char_a", active_dialogue_decision(), producer_ts=200,
+                )
+                assert handle is not None, activation_receipt
+                try:
+                    turn_context = CharacterTurnContext.begin(
+                        actor_id="char_a", source_event_ref="speech-after-deep:input",
+                        producer_ts=200, causation_id="speech-after-deep:cause",
+                        correlation_id="speech-after-deep:correlation",
+                        input_revision_vector={"l1_input": 200},
+                        memory_revision_vector={"memory": 0},
+                        policy_revision="policy:test", snapshot_revision=200,
+                    )
+                    validation = rt._share_info_validation(
+                        snapshot, interpretation, decision, turn_context,
+                    )
+                    assert validation["proposal"] is not None, validation
+                    assert validation["proposal"].producer == "deep_model", validation["proposal"]
+                    assert validation["proposal"].task_ref == "deep-proposal:production", validation["proposal"]
+                    assert validation["speech_lease"] is not None, validation
+                    contract = rt._l4_executor.build_execution_contract(
+                        snapshot, interpretation, decision, turn_context,
+                        share_info_proposal=validation["proposal"],
+                        available_source_refs=validation["available_source_refs"],
+                        available_recipient_relevance_refs=validation[
+                            "available_recipient_relevance_refs"
+                        ],
+                        now_monotonic=validation["now_monotonic"],
+                        speech_lease=validation["speech_lease"],
+                    )
+                    speech_state = contract.allowed_realization_hints["presentation"]["speech_state"]
+                    assert speech_state["utterance_request"] == "我怀疑The route remains blocked.。"
+                    assert contract.speech_lease is not None, contract.model_dump(mode="json")
+                finally:
+                    rt.finish_actor_activation(handle, reason="completed")
+
+            await asyncio.wrap_future(main.runtime_execution.submit(consume_deep_speech_through_l4))
             reservation = await asyncio.wrap_future(main.runtime_execution.submit(
                 lambda: attention_owner.read_reservation("char_a", "deep-job:production")
             ))
