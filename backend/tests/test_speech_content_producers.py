@@ -141,7 +141,8 @@ def test_deep_speech_draft_evidence_must_belong_to_the_frozen_job():
         DeepCognitionProposal.model_validate_json(json.dumps(proposal, ensure_ascii=False))
 
 
-def test_ordinary_speech_draft_reaches_l4_only_with_current_target_evidence(monkeypatch):
+@pytest.mark.parametrize("target_ref", ["char_a", "character:char_a"])
+def test_ordinary_speech_draft_reaches_l4_only_with_current_target_evidence(monkeypatch, target_ref):
     import app.main as main
     from app.character_agent.runtime import runtime_loop
 
@@ -150,7 +151,7 @@ def test_ordinary_speech_draft_reaches_l4_only_with_current_target_evidence(monk
     _begin_active_speaker(main, monkeypatch, now)
     decision = _decision().model_copy(update={
         "selected_intent": "share_info",
-        "target_refs": ["char_a"],
+        "target_refs": [target_ref],
     })
     snapshot = _snapshot().model_copy(update={
         "visible_target_sources": {"char_a": ["goal:char_a:exit"]},
@@ -177,6 +178,7 @@ def test_ordinary_speech_draft_reaches_l4_only_with_current_target_evidence(monk
 
     assert plan["speech_channel"]["utterance_request"] == "我观察到信使已经抵达门边。"
     assert plan["speech_channel"]["rejection_reason_code"] == ""
+    assert plan["action_request_bundle"]["requested_actions"][0]["target_actor_id"] == "char_a"
     assert validation["proposal"].task_ref == "cognition:turn:source-l2"
     assert validation["proposal"].model_ref == "provider-a/model-v3"
 

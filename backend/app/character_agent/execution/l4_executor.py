@@ -436,10 +436,12 @@ class CharacterAgentL4Executor:
         speech_utterance = ""
         speech_template_id = ""
         speech_rejection_reason = ""
+        action_target_ref = target
         if decision.selected_intent in speech_intents:
+            speech_target = decision.target_refs[0].removeprefix("character:") if decision.target_refs else None
             composition = compose_utterance(
                 intent=decision.selected_intent,
-                target=(decision.target_refs[0] if decision.target_refs else None),
+                target=speech_target,
                 perceived_facts={},
                 expression_style={"register": "neutral"},
                 share_info_proposal=share_info_proposal,
@@ -452,9 +454,8 @@ class CharacterAgentL4Executor:
             speech_utterance = composition.utterance or ""
             speech_template_id = composition.template_id or ""
             speech_rejection_reason = composition.reason_code or ""
-        action_target_ref = target
-        if decision.selected_intent in {"speak_private", "share_info", "withhold"} and decision.target_refs:
-            action_target_ref = decision.target_refs[0]
+            if decision.selected_intent != "speak_public" and speech_target is not None:
+                action_target_ref = speech_target
         composite_action_proposal = self._composite_action_proposal(
             actor_id=decision.actor_id,
             selected_intent=decision.selected_intent,
