@@ -132,6 +132,44 @@ def test_composite_action_allows_registered_sequential_capabilities():
     assert result.errors == ()
 
 
+def test_composite_action_rejects_passive_capabilities_as_explicit_steps():
+    base_projection = _projection()
+    base_plan = _plan()
+    projection = base_projection.model_copy(update={
+        "capabilities": (
+            *base_projection.capabilities,
+            base_projection.capabilities[0].model_copy(update={
+                "capability_ref": "capability:micro_expression",
+                "semantic_action_id": "action:micro_expression",
+                "action_family": "expression",
+                "activation_mode": "passive",
+                "effect_class": "presentation_only",
+                "trigger_conditions": ("fear_changed",),
+                "target_refs": ("actor:char_a",),
+                "claims": (),
+                "parameters": {},
+            }),
+        ),
+    })
+    plan = base_plan.model_copy(update={
+        "steps": (
+            base_plan.steps[0],
+            base_plan.steps[1].model_copy(update={
+                "capability_ref": "capability:micro_expression",
+                "target_refs": ("actor:char_a",),
+                "parameters": {},
+            }),
+        ),
+    })
+
+    result = validate_composite_action_plan(
+        plan, projection, now=20, cancellation_generation=0,
+    )
+
+    assert result.accepted is False
+    assert "action_capability_passive_not_invocable:guard" in result.errors
+
+
 def test_frozen_capability_and_plan_parameters_cannot_be_mutated_after_validation():
     capability = _projection().capabilities[0]
     step = _plan().steps[0]

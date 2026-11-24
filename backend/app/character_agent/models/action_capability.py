@@ -295,6 +295,8 @@ def _validate_step(step: CompositeActionStep, projection: ActionCapabilityProjec
     errors = []
     if capability.availability != "available" or capability.realization_status != "ready":
         errors.append(f"action_capability_unavailable:{step.step_id}")
+    if capability.activation_mode == "passive":
+        errors.append(f"action_capability_passive_not_invocable:{step.step_id}")
     if (step.capability_revision != projection.revision
             or capability.capability_revision != projection.revision):
         errors.append(f"action_capability_revision_stale:{step.step_id}")
