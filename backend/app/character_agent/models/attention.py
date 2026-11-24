@@ -19,6 +19,29 @@ class CognitiveResourceProfile(BaseModel):
     task_cost_tendencies: dict[str, float | None] | None = None
     experience_evidence_refs: tuple[str, ...] | None = None
 
+    @model_validator(mode="after")
+    def validate_resource_values(self) -> "CognitiveResourceProfile":
+        if not self.actor_id.strip() or not self.revision.strip():
+            raise ValueError("cognitive_resource_profile_invalid")
+        for value in (self.fluid_reasoning, self.attention_capacity, self.base_recovery_rate):
+            if value is not None and (not math.isfinite(value) or value < 0):
+                raise ValueError("cognitive_resource_profile_invalid")
+        if self.attention_capacity == 0 or self.base_recovery_rate == 0:
+            raise ValueError("cognitive_resource_profile_invalid")
+        if self.max_concurrent_tasks is not None and self.max_concurrent_tasks < 1:
+            raise ValueError("cognitive_resource_profile_invalid")
+        if self.base_recovery_rate is not None and not self.recovery_policy_ref:
+            raise ValueError("cognitive_resource_profile_invalid")
+        if self.recovery_policy_ref is not None and not self.recovery_policy_ref.strip():
+            raise ValueError("cognitive_resource_profile_invalid")
+        if self.task_cost_tendencies is not None and any(
+            not task_class.strip()
+            or value is not None and (not math.isfinite(value) or value <= 0)
+            for task_class, value in self.task_cost_tendencies.items()
+        ):
+            raise ValueError("cognitive_resource_profile_invalid")
+        return self
+
 
 class AttentionReservation(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)

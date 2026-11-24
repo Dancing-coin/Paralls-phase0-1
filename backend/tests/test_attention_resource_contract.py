@@ -81,3 +81,18 @@ def test_recovery_modifier_requires_nonempty_identity_fields(field: str) -> None
 
     with pytest.raises(ValueError, match="recovery_rate_modifier_identity_invalid"):
         RecoveryRateModifier(**values)
+
+
+@pytest.mark.parametrize(
+    "values",
+    (
+        {"fluid_reasoning": float("nan")},
+        {"attention_capacity": 0},
+        {"max_concurrent_tasks": 0},
+        {"base_recovery_rate": 1},
+        {"task_cost_tendencies": {"deep_reasoning": float("inf")}},
+    ),
+)
+def test_authored_resource_profile_rejects_invalid_numeric_policy(values: dict) -> None:
+    with pytest.raises(ValueError, match="cognitive_resource_profile_invalid"):
+        CognitiveResourceProfile(actor_id="actor-a", revision="profile-r1", **values)
