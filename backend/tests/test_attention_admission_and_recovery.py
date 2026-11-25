@@ -978,3 +978,52 @@ def test_recovery_serializes_expiry_against_another_connection(tmp_path: Path, m
     finally:
         competing_store.close()
         store.close()
+
+
+def test_attention_snapshot_never_mixes_revision_and_energy_across_connections(tmp_path: Path, monkeypatch) -> None:
+    import sqlite3
+
+    path = tmp_path / "sessions.sqlite3"
+    store = _durable_store(path)
+    competing_store = _durable_store(path)
+    competing_store._connection.execute("PRAGMA busy_timeout=0")
+    policy = dict(policy_revision="policy:v1", capacity=8.0, max_concurrent_tasks=2,
+                  recovery_units_per_minute=1.0)
+    owner = AttentionLedgerOwner(store=store, resource_policy=policy)
+    competing_owner = AttentionLedgerOwner(store=competing_store, resource_policy=policy)
+    list_receipts = store.list_receipts
+    attempted_release = False
+
+    def read_during_release(actor_id, kind):
+        nonlocal attempted_release
+        receipts = list_receipts(actor_id, kind)
+        if kind == "attention_ledger" and not attempted_release:
+            attempted_release = True
+            try:
+                competing_owner.release(
+                    actor_id="actor-a", job_id="job-a", expected_revision=1,
+                    reason="cancelled", now=11,
+                )
+            except sqlite3.OperationalError as exc:
+                assert exc.sqlite_errorcode == sqlite3.SQLITE_BUSY
+        return receipts
+
+    try:
+        owner.admit(
+            actor_id="actor-a", job_id="job-a", source_ref="source:a", task_class="deep_reasoning",
+            profile_revision="profile:v1", policy_revision="policy:v1",
+            priority="normal", effort="standard", now=10, expires_at=20,
+        )
+        before = owner.snapshot("actor-a")
+        monkeypatch.setattr(store, "list_receipts", read_during_release)
+        during = owner.snapshot("actor-a")
+        competing_owner.release(
+            actor_id="actor-a", job_id="job-a", expected_revision=1, reason="cancelled", now=11,
+        )
+        after = owner.snapshot("actor-a")
+        assert before["active_reservation_count"] == 1
+        assert after["active_reservation_count"] == 0
+        assert during in (before, after)
+    finally:
+        competing_store.close()
+        store.close()

@@ -185,8 +185,13 @@ class AttentionLedgerOwner:
 
     def snapshot(self, actor_id: str) -> dict:
         self._validate_identity(actor_id)
+        with self.store.transaction():
+            return self._snapshot(actor_id)
+
+    def _snapshot(self, actor_id: str) -> dict:
+        reservations = self.store.list_receipts(actor_id, _RECEIPT_KIND)
         latest: dict[str, dict] = {}
-        for value in self.store.list_receipts(actor_id, _RECEIPT_KIND).values():
+        for value in reservations.values():
             state = value.get("reservation")
             if not isinstance(state, dict):
                 continue
@@ -194,13 +199,12 @@ class AttentionLedgerOwner:
             if prior is None or state["revision"] > prior["revision"]:
                 latest[state["job_id"]] = state
         active_count = sum(state["status"] in {"admitted", "admitted_test_only", "partial"} for state in latest.values())
-        reservations = self.store.list_receipts(actor_id, _RECEIPT_KIND)
         recovery_ticks = self.store.list_receipts(actor_id, "attention_recovery_tick")
         ambient_receipts = self.store.list_receipts(actor_id, _AMBIENT_LOAD_KIND)
         modifiers = self.store.list_receipts(actor_id, _RECOVERY_MODIFIER_KIND)
         revision = len(reservations) + len(recovery_ticks) + len(ambient_receipts) + len(modifiers)
         ambient = {}
-        for value in self.store.list_receipts(actor_id, _AMBIENT_LOAD_KIND).values():
+        for value in ambient_receipts.values():
             previous = ambient.get(value["load_ref"])
             if previous is None or value["revision"] > previous["revision"]:
                 ambient[value["load_ref"]] = value
