@@ -326,6 +326,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path.cwd() / "backend" / "tests"))
+sys.path.insert(0, str(Path.cwd()))
 from scripts.verification.population_mixed_backend import configure
 from test_character_agent_activation_handoff import active_dialogue_decision
 from test_cognition_completion_revision import source_args
@@ -449,6 +450,8 @@ class DeepProvider:
 async def run():
     scenario = sys.argv[2]
     insufficient_attention = scenario == "insufficient"
+    from app.config import settings as deployment_settings
+    slow_goal_ttl_seconds = deployment_settings.character_slow_goal_ttl_seconds
     with ExitStack() as stack:
         main, _, _ = configure(Path(sys.argv[1]), stack, mode="one_x", provider_mode="local_probe")
         main.settings = main.settings.model_copy(update={
@@ -458,6 +461,7 @@ async def run():
             "character_deep_reasoning_effort": "high",
             "character_deep_max_tool_calls": 4 if scenario == "final_requests_tool" else 3,
             "character_deep_max_model_calls": 3 if scenario == "final_requests_tool" else 2,
+            "character_slow_goal_ttl_seconds": slow_goal_ttl_seconds,
             "character_attention_capacity_units": 2.0 if insufficient_attention else 8.0,
         })
         stack.enter_context(patch.object(main, "start_population_runtime", lambda: None))
@@ -591,7 +595,14 @@ async def run():
                     for event in rt._session_store.list_events("char_a")
                 ))
                 if scenario == "expired_before_dispatch":
-                    main._character_cognition_driver.clock = lambda: time.time() + 121
+                    entry = next(entry for entry in admissions.list_pending()
+                                 if entry.source_event["event_id"] == source["event_id"])
+                    job = entry.payload["deep_cognition_job"]
+                    reservation = attention_owner.read_reservation("char_a", job["job_id"])
+                    ttl = entry.expires_at - entry.admitted_at
+                    assert ttl == 30.0, ttl
+                    assert job["expires_at"] == reservation["expires_at"] == entry.expires_at
+                    main._character_cognition_driver.clock = lambda: time.time() + 31
                 return source, rt._session_store.event_count("char_a")
 
             source, source_event_count = await asyncio.wrap_future(main.runtime_execution.submit(prepare))
@@ -818,9 +829,14 @@ async def run():
 
 asyncio.run(run())
 '''
+    env = child_environment()
+    if scenario == "expired_before_dispatch":
+        env["CHARACTER_SLOW_GOAL_TTL_SECONDS"] = "30"
+    script = tmp_path / "verify_deep_proposal.py"
+    script.write_text(code, encoding="utf-8")
     result = subprocess.run(
-        [sys.executable, "-c", code, str(tmp_path), scenario],
+        [sys.executable, str(script), str(tmp_path), scenario],
         cwd=Path(__file__).resolve().parents[2],
-        env=child_environment(), capture_output=True, text=True, encoding="utf-8", timeout=40,
+        env=env, capture_output=True, text=True, encoding="utf-8", timeout=40,
     )
     assert result.returncode == 0, result.stderr[-2500:]

@@ -804,6 +804,7 @@ def _build_conflict_cognition(world):
                 record.model_dump(mode='json', exclude={'actor_id', 'transition_kind', 'transition_reason_tags'})
             ).model_dump(mode='json')
 
+        admitted_at = time()
         context = {
             'request_id': 'goal-proposal:' + source_event['event_id'],
             'actor_id': actor_id, 'trigger_kind': trigger['trigger_kind'],
@@ -815,7 +816,7 @@ def _build_conflict_cognition(world):
             'capability_envelope': cognition_contract['capability_envelope'],
             'cognition_policy': cognition_contract['cognition_policy'],
             'goal_revision': trigger['goal_revision'],
-            'expires_at': time() + 120.0,
+            'expires_at': admitted_at + settings.character_slow_goal_ttl_seconds,
         }
         pins = goal_proposal_pins(source_event, frame, cognition_contract)
         payload = {'trigger_kind': trigger['trigger_kind'],
@@ -823,7 +824,6 @@ def _build_conflict_cognition(world):
             'evidence_refs': list(dict.fromkeys([source_event['event_id'], *context['evidence_refs']])),
             'source_contract': {key: trigger[key] for key in ('trigger_kind', 'frame_digest', 'goal_revision')},
             'context': context}
-        admitted_at = time()
         source_id = source_event['event_id']
         delivery_id = 'goal-proposal:' + source_id
         key = admissions.key_for(source_event_id=source_id, actor_id=actor_id, delivery_id=delivery_id)
