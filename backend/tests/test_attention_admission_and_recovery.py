@@ -936,3 +936,45 @@ def test_recovery_does_not_turn_an_unused_reservation_into_future_credit(tmp_pat
         assert owner.snapshot("actor-a")["energy"] == 5.0
     finally:
         store.close()
+
+
+
+def test_recovery_serializes_expiry_against_another_connection(tmp_path: Path, monkeypatch) -> None:
+    import sqlite3
+
+    path = tmp_path / "sessions.sqlite3"
+    store = _durable_store(path)
+    competing_store = _durable_store(path)
+    policy = dict(policy_revision="policy:v1", capacity=8.0, max_concurrent_tasks=2,
+                  recovery_units_per_minute=1.0)
+    owner = AttentionLedgerOwner(store=store, resource_policy=policy)
+    competing_owner = AttentionLedgerOwner(store=competing_store, resource_policy=policy)
+    competing_store._connection.execute("PRAGMA busy_timeout=0")
+    release = owner.release
+
+    def release_at_expiry(**request):
+        try:
+            competing_owner.release(
+                actor_id="actor-a", job_id="job-a", expected_revision=1,
+                reason="cancelled", now=19,
+            )
+        except sqlite3.OperationalError as exc:
+            assert exc.sqlite_errorcode == sqlite3.SQLITE_BUSY
+        return release(**request)
+
+    try:
+        owner.admit(
+            actor_id="actor-a", job_id="job-a", source_ref="source:a", task_class="deep_reasoning",
+            profile_revision="profile:v1", policy_revision="policy:v1",
+            priority="normal", effort="standard", now=10, expires_at=20,
+        )
+        monkeypatch.setattr(owner, "release", release_at_expiry)
+
+        snapshot = owner.recover(actor_id="actor-a", now=20)
+
+        assert snapshot["active_reservation_count"] == 0
+        assert competing_owner.read_reservation("actor-a", "job-a")["status"] == "expired"
+        assert competing_owner.recover(actor_id="actor-a", now=20) == snapshot
+    finally:
+        competing_store.close()
+        store.close()

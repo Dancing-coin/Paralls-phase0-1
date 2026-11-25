@@ -351,19 +351,20 @@ class AttentionLedgerOwner:
         """Reopens durable state and expires reservations past their pinned deadline."""
         if isinstance(now, bool) or not math.isfinite(now):
             raise ValueError("attention_recovery_time_invalid")
-        latest: dict[str, dict] = {}
-        for value in self.store.list_receipts(actor_id, _RECEIPT_KIND).values():
-            state = value.get("reservation")
-            if not isinstance(state, dict):
-                continue
-            prior = latest.get(state["job_id"])
-            if prior is None or state["revision"] > prior["revision"]:
-                latest[state["job_id"]] = state
-        for job_id, state in latest.items():
-            if state["status"] in {"admitted", "admitted_test_only", "partial"} and now >= state["expires_at"]:
-                self.release(actor_id=actor_id, job_id=job_id, expected_revision=state["revision"],
-                             reason="expired", now=now)
-        return self.snapshot(actor_id)
+        with self.store.transaction():
+            latest: dict[str, dict] = {}
+            for value in self.store.list_receipts(actor_id, _RECEIPT_KIND).values():
+                state = value.get("reservation")
+                if not isinstance(state, dict):
+                    continue
+                prior = latest.get(state["job_id"])
+                if prior is None or state["revision"] > prior["revision"]:
+                    latest[state["job_id"]] = state
+            for job_id, state in latest.items():
+                if state["status"] in {"admitted", "admitted_test_only", "partial"} and now >= state["expires_at"]:
+                    self.release(actor_id=actor_id, job_id=job_id, expected_revision=state["revision"],
+                                 reason="expired", now=now)
+            return self.snapshot(actor_id)
 
     def record_ambient_load(self, *, actor_id, load_ref, source_owner, source_receipt_ref, revision):
         if any(type(value) is not str or not value for value in (actor_id, load_ref, source_owner, source_receipt_ref)):
