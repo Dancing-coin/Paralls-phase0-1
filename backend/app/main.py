@@ -49,7 +49,7 @@ from app.debug_narration import (
 from app.debug_stream import debug_stream
 from app.transport_projection import is_known_stream_mode, normalize_stream_mode, project_outbound_messages
 from app.models.authority_event import AuthorityEvent, AuthorityEventRouting, AuthorityEventSource
-from app.models.ai_output import DialogueResponse
+from app.models.ai_output import DialogueAudio, DialogueResponse
 from app.models.character_perceived import CharacterPerceivedEvent
 from app.models.environment_request import EnvironmentRequest
 from app.models.character_agent_runtime import CharacterGoalCommand
@@ -200,7 +200,7 @@ from app.services.resource_conversion_service import (
 from app.gameplay.resource_body_runtime import ResourceBodyRuntimeProjector
 from app.gameplay.p5.social_delivery_caller import GovernmentPublicMillingSocialDeliveryCaller
 from app.world_runtime.storage_lease import RuntimeStorageLease
-from app.services.dialogue_continuation import DialogueCoordinator, DialogueProviderSlots
+from app.services.dialogue_continuation import DialogueCoordinator, DialogueProviderSlots, PreparedDialogueJob
 from app.character_agent.runtime.cognition_continuation import CognitionAdvance, CognitionLayaWorkReceipt
 from app.services.gameplay_mirror_session_access_service import (
     GameplayMirrorActorRequest,
@@ -3935,6 +3935,7 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
     websocket_transport_closers[connection_context.connection_ref] = request_transport_close
     active_dialogue_streams: dict[str, tuple[ThreadEvent, asyncio.Event, asyncio.Task, str]] = {}
     raw_fact_followup_tasks: set[asyncio.Task[None]] = set()
+    speech_execution_tasks: set[asyncio.Task[None]] = set()
     cognition_output_tasks: set[asyncio.Task[None]] = set()
     cognition_output_started: set[asyncio.Task[None]] = set()
     admitted_commands = asyncio.Queue(maxsize=128)
@@ -4394,6 +4395,42 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                     detail={'error_type': type(error).__name__, 'error': str(error)}))
         task.add_done_callback(completed)
 
+    async def send_agent_speech_execution(envelope, copied_context, prepared, slot) -> None:
+        cancelled = ThreadEvent()
+        try:
+            job = prepared.job
+            async with asyncio.timeout(max(0.0, job.speech_lease.expires_at_monotonic - monotonic())):
+                completion = json.loads(await asyncio.wrap_future(
+                    slot.submit(job, prepared.provider, cancelled, lambda _: None),
+                ))
+            if (transport_close_requested.is_set() or connection_generation != _mirror_transport_generation
+                    or connection_context.binding != copied_context.binding):
+                return
+            if "output" not in completion:
+                reason = completion.get("reason") or (
+                    "speech_lease_expired" if completion.get("cancelled") else "speech_synthesis_failed"
+                )
+                raise UtteranceRejected(reason)
+            audio = DialogueAudio.model_validate(completion["output"])
+
+            def commit():
+                if (transport_close_requested.is_set() or connection_generation != _mirror_transport_generation
+                        or connection_context.binding != copied_context.binding):
+                    return []
+                copied_context.observed_at = int(time())
+                return _handle_envelope(envelope, connection_context=copied_context, speech_audio=audio)
+
+            outbound = await _dialogue_owner_call(execution, commit)
+            await send_batch(outbound)
+        except TimeoutError:
+            await send(_speech_rejection_ack(UtteranceRejected("speech_lease_expired"),
+                source_type=envelope.message_type))
+        except UtteranceRejected as error:
+            await send(_speech_rejection_ack(error, source_type=envelope.message_type))
+        finally:
+            cancelled.set()
+            slot.close()
+
     async def send_raw_fact_followups(envelope: Envelope, authority_ack: dict[str, object], copied_context) -> None:
         try:
             outbound, inputs = await _dialogue_owner_call(execution,
@@ -4659,6 +4696,28 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                     raw_fact_followup_tasks.add(task)
                     task.add_done_callback(raw_fact_followup_tasks.discard)
                     continue
+                if (envelope.message_type == "character_agent_execution"
+                        and isinstance(envelope.payload, dict)
+                        and envelope.payload.get("semantic_intent_id") in _SPEECH_EXECUTION_INTENTS
+                        and not transport_close_requested.is_set()
+                        and connection_generation == _mirror_transport_generation):
+                    copied_context = replace(connection_context, observed_at=int(time()))
+                    prepared = await _dialogue_owner_call(execution, lambda: _handle_envelope(
+                        envelope, connection_context=copied_context, defer_agent_speech=True,
+                    ))
+                    if not isinstance(prepared, _PreparedAgentSpeech):
+                        await send_batch(prepared)
+                        continue
+                    slot = _dialogue_provider_slots.acquire()
+                    if slot is None:
+                        await send(_speech_rejection_ack(UtteranceRejected("speech_synthesis_busy"),
+                            source_type=envelope.message_type))
+                        continue
+                    task = asyncio.create_task(send_agent_speech_execution(envelope, copied_context, prepared, slot))
+                    speech_execution_tasks.add(task)
+                    task.add_done_callback(speech_execution_tasks.discard)
+                    task.add_done_callback(lambda _task, speech_slot=slot: speech_slot.close())
+                    continue
                 if envelope.message_type == "websocket_session_revocation_received":
                     payload = envelope.payload if isinstance(envelope.payload, dict) else {}
                     if (
@@ -4692,7 +4751,7 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                         for cancelled, wake, _task, _ticket in active_dialogue_streams.values():
                             cancelled.set()
                             wake.set()
-                        for task in tuple(raw_fact_followup_tasks):
+                        for task in (*raw_fact_followup_tasks, *speech_execution_tasks):
                             task.cancel()
                     if any(item.get("message_type") == "websocket_session_renewal_enrollment" for item in outbound):
                         detach_mirror()
@@ -4800,12 +4859,12 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                     wake.set()
                 for task in tasks:
                     task.cancel()
-                for task in raw_fact_followup_tasks:
+                for task in (*raw_fact_followup_tasks, *speech_execution_tasks):
                     task.cancel()
                 if tasks:
                     await asyncio.gather(*tasks, return_exceptions=True)
-                if raw_fact_followup_tasks:
-                    await asyncio.gather(*raw_fact_followup_tasks, return_exceptions=True)
+                if raw_fact_followup_tasks or speech_execution_tasks:
+                    await asyncio.gather(*raw_fact_followup_tasks, *speech_execution_tasks, return_exceptions=True)
                 # 已开始的网络等待可取消并走 finally；未启动任务自行记录关闭终态。
                 for task in tuple(cognition_output_started):
                     task.cancel()
@@ -5058,11 +5117,22 @@ def _handle_mirror_receipt(envelope, connection_context, connection_registry):
     ]
 
 
+_SPEECH_EXECUTION_INTENTS = ("speak_public", "speak_private", "share_info", "withhold")
+
+
+@dataclass(frozen=True)
+class _PreparedAgentSpeech:
+    job: PreparedDialogueJob
+    provider: object
+
+
 def _handle_envelope(
     envelope: Envelope,
     *,
     connection_context: WebSocketConnectionContext | None = None,
-) -> list[dict[str, object]]:
+    defer_agent_speech: bool = False,
+    speech_audio: DialogueAudio | None = None,
+) -> list[dict[str, object]] | _PreparedAgentSpeech:
     global unified_character_action_settlement_service
     connection_context = connection_context or WebSocketConnectionContext.direct_handler_compatibility()
     if envelope.message_type == "character_agent_speech_playback_receipt":
@@ -6433,9 +6503,13 @@ def _handle_envelope(
                         action=action,
                         producer_ts=execution_contract.producer_ts,
                         execution_contract=None if is_legacy_bundle else execution_contract,
+                        defer=defer_agent_speech,
+                        audio=speech_audio,
                     )
                 except UtteranceRejected as exc:
                     return [_speech_rejection_ack(exc, source_type=envelope.message_type)]
+                if isinstance(response, _PreparedAgentSpeech):
+                    return response
                 messages.append(
                     {
                         "message_type": "dialogue_response",
@@ -7972,7 +8046,9 @@ def _handle_character_agent_speech_action(
     action: dict[str, object],
     producer_ts: int,
     execution_contract: CharacterExecutionContract | None = None,
-) -> DialogueResponse:
+    defer: bool = False,
+    audio: DialogueAudio | None = None,
+) -> DialogueResponse | _PreparedAgentSpeech:
     request_type = str(action.get("request_type", "") or "")
     speaking_actor_id = str(action.get("actor_id", "") or actor_id)
     content = str(action.get("content", "") or "")
@@ -8061,9 +8137,16 @@ def _handle_character_agent_speech_action(
             raise UtteranceRejected("speech_lease_activation_invalid")
 
     validate_speech_lease()
-
-    audio = character_service.tts.synthesize(speaking_actor_id, content)
-    validate_speech_lease()
+    if defer:
+        job = PreparedDialogueJob(
+            ticket_id=action_ref, token=action_ref, stage="tts", actor_id=speaking_actor_id,
+            request_json=json.dumps({"actor_id": speaking_actor_id, "content": content}).encode(),
+            speech_lease=speech_lease,
+        )
+        return _PreparedAgentSpeech(job, character_service.tts)
+    if audio is None:
+        audio = character_service.tts.synthesize(speaking_actor_id, content)
+        validate_speech_lease()
     response = response.model_copy(update={"audio": audio})
     character_agent_runtime.record_dialogue_response(
         actor_id=response.actor_id,
