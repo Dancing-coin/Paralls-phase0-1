@@ -34,17 +34,21 @@ class CharacterPromptPolicy:
         role = str(context.get("model_role", "") or "")
         instruction = (
             "Analyze only the frozen job context and supplied round history. "
-            "Return a partial result with registered read-only tool calls when more evidence is needed. "
             "Never start another Deep job, write character state, emit a command, or claim execution. "
             "Every evidence reference must come from the frozen job source refs."
         )
-        allowed_tools = context["job"]["allowed_tools"]
+        job = context["job"]
+        last_round = len(context.get("round_history", [])) + 1 >= job["budget"]["max_model_calls"]
+        allowed_tools = () if last_round else job["allowed_tools"]
         if allowed_tools:
             tool_arguments = {
                 "read_frozen_evidence": '{"evidence_ref":"<source ref>"}',
                 "read_frozen_goal_history": "{}",
             }
-            instruction += " Each tool call has call_id, tool_id and arguments. Allowed tools and exact argument shapes: "
+            instruction += (
+                " Return a partial result with registered read-only tool calls when more evidence is needed. "
+                "Each tool call has call_id, tool_id and arguments. Allowed tools and exact argument shapes: "
+            )
             instruction += "; ".join(f"{tool_id} arguments: {tool_arguments[tool_id]}" for tool_id in allowed_tools)
             instruction += ". Use tool_results from round_history and do not request the same evidence again."
         else:
@@ -63,9 +67,9 @@ class CharacterPromptPolicy:
                 "When the frozen evidence supports a conclusion, return status final with a typed proposal. "
                 "For each retained or rejected hypothesis, cite supporting or contradicting frozen evidence. "
                 "Mark hypotheses without evidence uncertain. Cite frozen evidence for any subjective assessment. "
-                "If a fact is missing, name the gap and request an available read-only tool when applicable. "
                 "Keep action proposals unexecuted. The final proposal may include an "
                 "optional source-backed share_info_draft under interpretation, using only frozen job evidence."
+                " If the frozen evidence cannot support a final proposal, return partial and name the missing evidence."
                 " Output schema: "
                 + json.dumps(DeepCognitionTurnResult.model_json_schema(), separators=(",", ":"))
             )
@@ -73,7 +77,7 @@ class CharacterPromptPolicy:
             "job_id", "actor_id", "round_id", "model_role", "status", "analysis_summary", "tool_calls",
             "proposal",
         ]
-        prompt_job = dict(context["job"])
+        prompt_job = dict(job)
         del prompt_job["frozen_context_json"]
         prompt_context = {**context, "job": prompt_job}
         return {

@@ -453,3 +453,18 @@ def test_deep_prompt_spells_out_only_the_job_tools_and_their_argument_shapes(rol
     )["prompt"]["system_instruction"]
     assert "Use an empty tool_calls array" in instruction
     assert "read_frozen_evidence arguments:" not in instruction
+
+
+def test_last_deep_round_does_not_solicit_another_tool_round():
+    payload = job_payload()
+    payload["budget"] = DeepCognitionBudget(max_model_calls=2, max_tool_calls=2, max_output_tokens=1200)
+    job = DeepCognitionJob.model_validate(payload)
+    request = CharacterModelGateway().prepare_deep_cognition_request(
+        job, model_role="deep", round_history=({
+            "model_role": "ordinary", "model_evidence": {"usage_output_tokens": 100},
+        },),
+    )
+    instruction = request["prompt"]["system_instruction"]
+    assert "Use an empty tool_calls array" in instruction
+    assert "request an available read-only tool" not in instruction
+    assert request["context"]["job"]["allowed_tools"] == list(job.allowed_tools)
