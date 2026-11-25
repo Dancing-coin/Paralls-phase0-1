@@ -893,9 +893,16 @@ class CharacterAgentL3Service:
         }
         if input_received_monotonic_ns is not None:
             request_context["input_received_monotonic_ns"] = input_received_monotonic_ns
+        request = self._gateway.prepare_run_request(
+            task_kind="l3_planning",
+            route_override=("laya" if laya_route else None),
+            prepared_recall=recall,
+            context=request_context,
+        )
         decision_context_payload: dict[str, object] = {}
         if laya_route:
-            projected_state = LayaSystemOneProvider._state(request_context)
+            provider_context = request["context"]
+            projected_state = LayaSystemOneProvider._state(provider_context)
             try:
                 semantic_state = json.loads(projected_state)
             except json.JSONDecodeError:
@@ -934,23 +941,17 @@ class CharacterAgentL3Service:
                 dynamic_revision_pin=content_revision(normalized_dynamic_state),
                 attention_revision_pin=content_revision(attention_state),
             )
-            request_context["decision_context"] = decision_context.model_dump(
+            provider_context["decision_context"] = decision_context.model_dump(
                 mode="json", exclude={"semantic_state_json", "visible_evidence_json"}
             )
             decision_context_payload = decision_context.model_dump(mode="json")
-            request_context["provider_revision"] = LayaSystemOneProvider.PROVIDER_REVISION
+            provider_context["provider_revision"] = LayaSystemOneProvider.PROVIDER_REVISION
             max_len = os.getenv("CHARACTER_LAYA_INPUT_MAX_LEN", "").strip()
-            request_context.update(
+            provider_context.update(
                 input_budget_required=True,
                 max_len=int(max_len) if max_len else LayaSystemOneProvider.DEFAULT_MAX_LEN,
                 head_max_len=LayaSystemOneProvider.OPTION_HEAD_MAX_LEN,
             )
-        request = self._gateway.prepare_run_request(
-            task_kind="l3_planning",
-            route_override=("laya" if laya_route else None),
-            prepared_recall=recall,
-            context=request_context,
-        )
         return PreparedCharacterIntentPlan(
             snapshot=deepcopy(normalized_snapshot),
             profile=deepcopy(normalized_profile),

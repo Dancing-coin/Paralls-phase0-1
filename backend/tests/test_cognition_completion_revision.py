@@ -554,3 +554,34 @@ def test_completion_validation_error_closes_turn_and_allows_new_admission(monkey
     new = rt.prepare_cognition_job(source_kind=SOURCES[0], payload=perceived(ts=900))
     assert new.status == 'pending'
     rt.cancel_cognition_turn(new.next_job.turn_id)
+
+def test_perceived_laya_request_keeps_its_frozen_digest_after_gateway_memory_normalization(monkeypatch):
+    from app.character_agent.gateway.laya_provider import LayaSystemOneProvider
+    from app.character_agent.storage.graph_memory_store import CharacterGraphMemoryStore
+    from app.models.siming_heavenly_graph import HeavenlyGraphScope
+    from app.services.in_memory_heavenly_graph import InMemoryHeavenlyGraphAdapter
+
+    monkeypatch.setenv("CHARACTER_LAYA_ENDPOINT", "http://127.0.0.1:1")
+
+    def scope(actor_id):
+        return HeavenlyGraphScope(
+            world_id="world:demo", session_id="session:demo", story_branch_id="branch:main",
+            graph_namespace="actor_private", owner_actor_id=actor_id,
+        )
+
+    memory = CharacterGraphMemoryStore(InMemoryHeavenlyGraphAdapter(), scope_resolver=scope)
+    rt = CharacterAgentRuntime(memory_store=memory)
+    advance = rt.prepare_cognition_job(
+        source_kind="ingest_character_perceived_event",
+        payload=perceived(),
+        parallel_decision=True,
+    )
+    assert advance.status == "pending"
+    assert advance.next_job.lane == "fast_decision"
+    request = json.loads(advance.next_job.request_json)
+    context = request["context"]
+    state = json.loads(LayaSystemOneProvider._state(context))
+
+    assert state["memory"] == context["memory"]
+    assert state["memory"]["episodic_memories"] == state["memory"]["event_memories"]
+    assert state["memory"]["event_memories"]
