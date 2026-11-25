@@ -21,6 +21,7 @@ SEMANTIC_STATE_FIELDS = frozenset({
     "semantic_cards",
     "need_tension_state",
     "dynamic_state",
+    "committed_affect",
     "supervision_state",
     "background_agenda_state",
     "unresolved_tensions",

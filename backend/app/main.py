@@ -2177,7 +2177,7 @@ def _reset_runtime_state(*, restore_gameplay: bool = False) -> None:
         if not character_agent_runtime.supports_actor(actor_id):
             return {}
         snapshot = character_agent_runtime.get_private_snapshot(actor_id)
-        speech_affect = character_agent_runtime.get_committed_speech_affect(actor_id)
+        speech_affect = character_agent_runtime.get_committed_affect(actor_id)
         return {
             "profile": character_agent_runtime._profile_payload(actor_id),
             "effective_profile": character_agent_runtime._effective_profile_payload(actor_id),

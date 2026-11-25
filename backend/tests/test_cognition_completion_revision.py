@@ -585,3 +585,48 @@ def test_perceived_laya_request_keeps_its_frozen_digest_after_gateway_memory_nor
     assert state["memory"] == context["memory"]
     assert state["memory"]["episodic_memories"] == state["memory"]["event_memories"]
     assert state["memory"]["event_memories"]
+
+
+def test_fast_laya_risk_context_uses_only_committed_actor_affect(monkeypatch):
+    from app.character_agent.gateway.laya_provider import LayaSystemOneProvider
+
+    monkeypatch.setenv("CHARACTER_LAYA_ENDPOINT", "http://127.0.0.1:1")
+    rt = CharacterAgentRuntime()
+    tokenized = []
+
+    def encode(text):
+        tokenized.append(text)
+        return [1]
+
+    provider = LayaSystemOneProvider(
+        endpoint="http://127.0.0.1:1", option_tokenizer=encode, tokenizer_sha256="test-tokenizer",
+    )
+
+    def prepare(actor_id, tick):
+        advance = rt.prepare_cognition_job(
+            source_kind="ingest_character_perceived_event",
+            payload=perceived(actor_id, tick),
+            parallel_decision=True,
+        )
+        assert advance.next_job.lane == "fast_decision"
+        request = json.loads(advance.next_job.request_json)
+        return provider.build_wire_request(request), request["context"]["candidate_intents"]
+
+    rt._append_session_event("char_b", "dynamic_state_event", 200, {
+        "actor_id": "char_b", "affect_state": {"fear": 0.9}, "stress_load": 0.8,
+    })
+    unknown, unknown_candidates = prepare("char_a", 300)
+    assert "committed_affect" not in json.loads(unknown["state"])
+    assert list(unknown["questions"]["choice"]["criteria"]) == unknown_candidates
+
+    rt = CharacterAgentRuntime()
+    rt._append_session_event("char_a", "dynamic_state_event", 301, {
+        "actor_id": "char_a", "affect_state": {"fear": 0.0, "anger": 0.7},
+        "tension_state": {"stress_load": 0.45},
+    })
+    known, known_candidates = prepare("char_a", 1302)
+    assert json.loads(known["state"])["committed_affect"] == {"fear": 0.0, "stress_load": 0.45}
+    choice = known["questions"]["choice"]
+    assert "subjective risk" in choice["instructions"]
+    assert any(choice["instructions"] in text for text in tokenized)
+    assert list(choice["criteria"]) == known_candidates

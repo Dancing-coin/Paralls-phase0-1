@@ -1181,6 +1181,7 @@ class CharacterAgentRuntime:
                 cognition_policy=cognition_contract["cognition_policy"],
                 frame=self._restore_cognition_mind_frame(dict(cognition_contract, turn_context=source_turn)),
                 input_received_monotonic_ns=frozen["input_received_monotonic_ns"],
+                committed_affect=self.get_committed_affect(actor_id) if os.getenv("CHARACTER_LAYA_ENDPOINT", "").strip() else None,
             ),
         )
         self._consume_behavior_policy_for_turn(
@@ -4020,7 +4021,7 @@ class CharacterAgentRuntime:
     def get_dynamic_state_record(self, actor_id: str):
         return self._dynamic_state_store.read_record(actor_id)
 
-    def get_committed_speech_affect(self, actor_id: str) -> dict[str, float]:
+    def get_committed_affect(self, actor_id: str) -> dict[str, float]:
         revision = self._runtime_field_versions.get(actor_id, {}).get("dynamic_state")
         if revision is None:
             return {}

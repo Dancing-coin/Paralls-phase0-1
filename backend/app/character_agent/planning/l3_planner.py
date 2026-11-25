@@ -701,6 +701,7 @@ class CharacterAgentL3Service:
         capability_envelope: dict[str, object] | None = None,
         cognition_policy: dict[str, object] | None = None,
         input_received_monotonic_ns: int | None = None,
+        committed_affect: dict[str, float] | None = None,
     ) -> PreparedCharacterIntentPlan:
         if frame is not None:
             if frame.actor_id != interpretation.actor_id:
@@ -902,6 +903,8 @@ class CharacterAgentL3Service:
         decision_context_payload: dict[str, object] = {}
         if laya_route:
             provider_context = request["context"]
+            if committed_affect:
+                provider_context["committed_affect"] = committed_affect
             projected_state = LayaSystemOneProvider._state(provider_context)
             try:
                 semantic_state = json.loads(projected_state)

@@ -63,6 +63,7 @@ class LayaSystemOneProvider:
     SOURCE_COMMIT = "68804629e8ccd9d616d48a40e87de9fabbeae069"
     CHECKPOINT_REVISION = "1720e3e3357cfe1e281542e223f8273b0890ca34"
     PROVIDER_REVISION = f"laya:{SOURCE_COMMIT}:{CHECKPOINT_REVISION}"
+    CHOICE_INSTRUCTIONS = "Choose exactly one complete action and target from the frozen candidates."
     OPTION_TOKEN_LIMIT = 48
     OPTION_HEAD_MAX_LEN = 256
     DEFAULT_MAX_LEN = 2091
@@ -172,13 +173,19 @@ class LayaSystemOneProvider:
                 if record.get("target_refs") and str(record.get("target_visibility", "") or "") not in {"visible", "none"}:
                     raise ValueError("laya target is invalid")
         state = self._state(context)
+        instructions = self.CHOICE_INSTRUCTIONS
+        if context.get("committed_affect"):
+            instructions += (
+                " Use committed_affect to assess the character's subjective risk"
+                " of those candidates. Treat absent values as unknown."
+            )
         payload = {
             "state": state,
             "model": "multilingual",
             "questions": {
                 "choice": {
                     "type": "choice",
-                    "instructions": "Choose exactly one complete action and target from the frozen candidates.",
+                    "instructions": instructions,
                     "criteria": {
                         candidate: str((mapping.get(candidate) or {}).get("description", candidate) or candidate)
                         for candidate in candidates
@@ -187,17 +194,20 @@ class LayaSystemOneProvider:
             },
         }
         self._validate_option_tokens(context, payload["questions"]["choice"]["criteria"])
-        budget = self._validate_input_budget(context, state, payload["questions"]["choice"]["criteria"])
+        budget = self._validate_input_budget(
+            context, state, payload["questions"]["choice"]["criteria"], instructions=instructions,
+        )
         if budget is not None:
             payload.update({"max_len": budget["max_len"], "head_max_len": budget["head_max_len"]})
         return payload
 
     def _validate_input_budget(self, context: dict[str, object], state: str,
-                               criteria: dict[str, str]) -> dict[str, int] | None:
+                               criteria: dict[str, str], *,
+                               instructions: str = CHOICE_INSTRUCTIONS) -> dict[str, int] | None:
         return self._validate_sequence_budget(
             context,
             state,
-            "choice question: Choose exactly one complete action and target from the frozen candidates.",
+            f"choice question: {instructions}",
             [f"{label}: {description}" for label, description in criteria.items()],
         )
 
@@ -539,7 +549,7 @@ class LayaSystemOneProvider:
         for key in (
             "active_goal_tags", "active_goal_frame", "current_goal_state",
             "memory", "semantic_cards", "need_tension_state", "dynamic_state",
-            "supervision_state", "background_agenda_state", "unresolved_tensions",
+            "supervision_state", "background_agenda_state", "unresolved_tensions", "committed_affect",
         ):
             if key in context:
                 payload[key] = context[key]
