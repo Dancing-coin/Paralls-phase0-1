@@ -148,25 +148,26 @@ class CharacterCognitionCoordinator:
                 job, model_role='ordinary', round_history=(),
             )
             request_json = gateway.freeze_prepared_request(request).decode('utf-8')
-            frame = dict(actor_id=entry.actor_id, stage='goal_proposal', source_kind=entry.source_kind,
-                producer_ts=entry.producer_ts, source_pins=entry.source_pins,
-                request_id=context.request_id, trigger_kind=context.trigger_kind,
-                trigger_source_ref=context.trigger_source_ref,
-                turn_id=context.frame.turn_id,
-                capability_envelope=context.capability_envelope.model_dump(mode='json'),
-                cognition_policy=context.cognition_policy.model_dump(mode='json'),
-                envelope_digest=context.capability_envelope.envelope_digest,
-                policy_digest=context.cognition_policy.policy_digest,
+            frame = self._goal_proposal_frame(entry, context)
+            frame.update(
                 actor_pin=[list(pair) for pair in sorted(actor_pin.items())],
                 deep_workflow=dict(job=job.model_dump(mode='json'), model_calls=0,
-                    tool_calls=0, round_history=[]))
+                    tool_calls=0, round_history=[]),
+            )
             return self.admissions.advance_progress(key=key, expected_revision=0, stage='goal_proposal',
                 status='provider_pending', frame=frame, request_json=request_json, now=now)
         request = gateway.prepare_run_request(
             task_kind='l3_planning', context=context.model_dump(mode='json'),
             route_override='online_default', output_contract='goal_proposal:v1')
         request_json = gateway.freeze_prepared_request(request).decode('utf-8')
-        frame = dict(actor_id=entry.actor_id, stage='goal_proposal', source_kind=entry.source_kind,
+        frame = self._goal_proposal_frame(entry, context)
+        frame['actor_pin'] = [list(pair) for pair in self.runtime._capture_cognition_pin(entry.actor_id)]
+        return self.admissions.advance_progress(key=key, expected_revision=0, stage='goal_proposal',
+            status='provider_pending', frame=frame, request_json=request_json, now=now)
+
+    @staticmethod
+    def _goal_proposal_frame(entry, context):
+        return dict(actor_id=entry.actor_id, stage='goal_proposal', source_kind=entry.source_kind,
             producer_ts=entry.producer_ts, source_pins=entry.source_pins,
             request_id=context.request_id, trigger_kind=context.trigger_kind,
             trigger_source_ref=context.trigger_source_ref,
@@ -174,10 +175,7 @@ class CharacterCognitionCoordinator:
             capability_envelope=context.capability_envelope.model_dump(mode='json'),
             cognition_policy=context.cognition_policy.model_dump(mode='json'),
             envelope_digest=context.capability_envelope.envelope_digest,
-            policy_digest=context.cognition_policy.policy_digest,
-            actor_pin=[list(pair) for pair in self.runtime._capture_cognition_pin(entry.actor_id)])
-        return self.admissions.advance_progress(key=key, expected_revision=0, stage='goal_proposal',
-            status='provider_pending', frame=frame, request_json=request_json, now=now)
+            policy_digest=context.cognition_policy.policy_digest)
 
     def _validate_goal_proposal_source(self, entry, context, *, now):
         if context.actor_id != entry.actor_id or context.trigger_source_ref not in entry.payload.get('evidence_refs', []):
@@ -592,30 +590,44 @@ class CharacterCognitionCoordinator:
             raise ValueError('cognition_goal_proposal_terminal_invalid')
         with self.admissions.store.transaction():
             progress = self.admissions.read_progress(key)
-            if progress is None or progress.stage != 'goal_proposal':
+            if entry.source_kind != 'goal_proposal_trigger' or (progress is not None and progress.stage != 'goal_proposal'):
                 raise ValueError('cognition_goal_proposal_progress_required')
-            if progress.status in {'completed', 'stale', 'cancelled', 'failed'}:
+            if progress is not None and progress.status in {'completed', 'stale', 'cancelled', 'failed'}:
                 terminal = self.admissions.store.read_receipt(entry.actor_id, kind='cognition_goal_terminal', key=key)
                 if terminal is None:
                     raise ValueError('cognition_goal_proposal_terminal_missing')
                 return {'terminal': terminal, 'progress': progress}
-            workflow = progress.frame.get('deep_workflow')
-            if isinstance(workflow, dict):
+            if progress is None:
+                from app.character_agent.gateway.goal_proposal import GoalProposalContext
+
+                context = GoalProposalContext.model_validate(entry.payload['context'])
+                frame = self._goal_proposal_frame(entry, context)
+                self.admissions._validate_contract_source_pins(frame, entry.source_pins)
+                job_payload = entry.payload.get('deep_cognition_job')
+                previous_revision = 0
+            else:
+                frame = progress.frame
+                workflow = frame.get('deep_workflow')
+                job_payload = workflow['job'] if isinstance(workflow, dict) else None
+                previous_revision = progress.revision
+            if job_payload is not None:
                 from app.character_agent.models.deep_cognition import DeepCognitionJob
 
-                job = DeepCognitionJob.model_validate_json(json.dumps(workflow['job']))
+                job = DeepCognitionJob.model_validate_json(json.dumps(job_payload))
                 self._release_deep_attention(job, reason=status, now=now)
             terminal = CharacterCognitionProgress(child_key=key, actor_id=entry.actor_id,
-                input_digest=entry.input_digest, revision=progress.revision + 1,
-                stage='goal_proposal', status=status, frame=progress.frame, plan=progress.plan,
-                completion=progress.completion, request_json=progress.request_json,
+                input_digest=entry.input_digest, revision=previous_revision + 1,
+                stage='goal_proposal', status=status, frame=frame,
+                plan=progress.plan if progress else None,
+                completion=progress.completion if progress else None,
+                request_json=progress.request_json if progress else None,
                 reason=reason, progress_digest='')
             terminal = terminal.model_copy(update={
                 'progress_digest': _digest(terminal.model_dump(mode='json', exclude={'progress_digest'}))})
             return self.admissions.store.commit_cognition_goal_proposal(
                 actor_id=entry.actor_id, key=key, expected_revision=self.admissions.store.event_count(entry.actor_id),
                 events=[], before={}, after={}, progress=terminal.model_dump(mode='json'),
-                expected_progress_revision=progress.revision)
+                expected_progress_revision=previous_revision)
 
     def begin_entry(self, key, *, activation, now):
         entry = self._entry(key, activation, now)

@@ -281,7 +281,7 @@ asyncio.run(run())
     assert result.returncode == 0, result.stderr
 
 
-@pytest.mark.parametrize("scenario", ["sufficient", "insufficient", "duplicate_trigger"])
+@pytest.mark.parametrize("scenario", ["sufficient", "insufficient", "duplicate_trigger", "expired_before_dispatch"])
 def test_production_deep_proposal_commits_cognition_goal_and_receipt_atomically(tmp_path, scenario):
     (tmp_path / "roster.json").write_text(
         json.dumps({"actor_ids": ["char_a", "char_b", "char_c", *[f"resident_{i:05d}" for i in range(97)]]}),
@@ -454,6 +454,8 @@ async def run():
                     event["event_type"] == "goal_state_event"
                     for event in rt._session_store.list_events("char_a")
                 ))
+                if scenario == "expired_before_dispatch":
+                    main._character_cognition_driver.clock = lambda: time.time() + 121
                 return source
 
             source = await asyncio.wrap_future(main.runtime_execution.submit(prepare))
@@ -487,6 +489,16 @@ async def run():
                     break
                 await asyncio.sleep(0.02)
             assert terminal is not None, (has_admission, provider.roles, recent)
+            if scenario == "expired_before_dispatch":
+                assert progress.status == "stale" and progress.revision == 1
+                assert progress.reason == "cognition_admission_expired"
+                assert progress.request_json is None and provider.roles == []
+                assert terminal["outcome"] == "stale"
+                reservation = await asyncio.wrap_future(main.runtime_execution.submit(
+                    lambda: attention_owner.read_reservation("char_a", f"deep-goal:char_a:{source['event_id']}")
+                ))
+                assert reservation["status"] == "expired"
+                return
             assert progress.status == "completed", (progress.status, progress.reason)
             assert provider.roles == ["ordinary", "deep"]
             event_types = await asyncio.wrap_future(main.runtime_execution.submit(

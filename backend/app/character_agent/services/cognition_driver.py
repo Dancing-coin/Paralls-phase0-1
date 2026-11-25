@@ -150,7 +150,7 @@ class CharacterCognitionDriver:
             # stale/cancelled/failed recovery on that owner boundary so a later
             # poll or process reopen can observe the same durable terminal.
             if (entry is not None and entry.source_kind == 'goal_proposal_trigger'
-                    and progress is not None and progress.stage == 'goal_proposal'):
+                    and (progress is None or progress.stage == 'goal_proposal')):
                 handle = self._handles.get(key)
                 if handle is None:
                     handle = self.begin_activation(entry)
