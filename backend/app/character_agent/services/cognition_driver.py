@@ -151,17 +151,21 @@ class CharacterCognitionDriver:
             # poll or process reopen can observe the same durable terminal.
             if (entry is not None and entry.source_kind == 'goal_proposal_trigger'
                     and (progress is None or progress.stage == 'goal_proposal')):
-                handle = self._handles.get(key)
-                if handle is None:
-                    handle = self.begin_activation(entry)
-                    if handle is not None:
-                        self._handles[key] = handle
-                if handle is not None:
+                now = self.clock()
+                if str(error) == 'cognition_admission_expired' and now >= entry.expires_at:
                     self.coordinator.terminate_goal_proposal(
-                        key, activation=handle, now=self.clock(),
+                        key, activation=None, now=now,
                         status='stale', reason=str(error))
                 else:
-                    return
+                    handle = self._handles.get(key)
+                    if handle is None:
+                        handle = self.begin_activation(entry)
+                        if handle is None:
+                            return
+                        self._handles[key] = handle
+                    self.coordinator.terminate_goal_proposal(
+                        key, activation=handle, now=now,
+                        status='stale', reason=str(error))
             else:
                 now = self.clock()
                 with admissions.store.transaction():

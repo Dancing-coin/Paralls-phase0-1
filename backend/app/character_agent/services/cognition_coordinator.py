@@ -686,8 +686,12 @@ class CharacterCognitionCoordinator:
         entry = self.admissions.read(key)
         if entry is None:
             raise ValueError('cognition_admission_missing')
-        if (activation is None or activation.actor_id != entry.actor_id
-                or not self.runtime.activation_is_current(activation.lock_ref, activation.token)):
+        if activation is None:
+            if (status != 'stale' or reason != 'cognition_admission_expired'
+                    or not math.isfinite(now) or now < entry.expires_at):
+                raise ValueError('cognition_activation_invalid')
+        elif (activation.actor_id != entry.actor_id
+              or not self.runtime.activation_is_current(activation.lock_ref, activation.token)):
             raise ValueError('cognition_activation_invalid')
         if status not in {'stale', 'cancelled', 'failed'} or not isinstance(reason, str) or not reason.strip():
             raise ValueError('cognition_goal_proposal_terminal_invalid')

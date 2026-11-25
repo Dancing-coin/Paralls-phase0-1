@@ -602,7 +602,9 @@ async def run():
                     ttl = entry.expires_at - entry.admitted_at
                     assert ttl == 30.0, ttl
                     assert job["expires_at"] == reservation["expires_at"] == entry.expires_at
-                    main._character_cognition_driver.clock = lambda: time.time() + 31
+                    expired_wall_time = lambda: time.time() + 31
+                    main._character_cognition_driver.clock = expired_wall_time
+                    stack.enter_context(patch.object(main, "time", expired_wall_time))
                 return source, rt._session_store.event_count("char_a")
 
             source, source_event_count = await asyncio.wrap_future(main.runtime_execution.submit(prepare))
