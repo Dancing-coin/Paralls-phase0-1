@@ -93,7 +93,11 @@ from app.character_agent.models.turn_context import CharacterTurnContext
 from app.character_agent.models.embodied_episode import CandidateActionObservation, EmbodiedEpisodeRecord
 from app.character_agent.models.self_state_snapshot import SelfStateSnapshot
 from app.character_agent.models.external_percept_snapshot import ExternalPerceptSnapshot
-from app.character_agent.models.private_percept_projection import TactilePerceptForPlayerProjection
+from app.character_agent.models.private_percept_projection import (
+    PlayerTactileProjection,
+    TactilePerceptForPlayerProjection,
+    project_tactile_percept_for_player,
+)
 from app.character_agent.mind.self_state_normalizer import SelfStateNormalizer
 from app.models.behavior_turn import CharacterTurnStageEvent
 from app.character_agent.services.character_turn_coordinator import CharacterTurnCoordinator
@@ -3888,6 +3892,20 @@ class CharacterAgentRuntime:
             "summary": event.perceived_summary,
         })
         self._mind_event_inbox[event.actor_id] = inbox[-8:]
+
+    def get_player_tactile_projection(
+        self, *, viewer_actor_id: str, now: int, clock_domain: str,
+    ) -> PlayerTactileProjection | None:
+        """Project the bound viewer actor using a tick from the same clock domain."""
+        percepts = self._external_percept_snapshots.get(viewer_actor_id, ())
+        for percept in sorted(percepts, key=lambda item: item.producer_ts, reverse=True):
+            if isinstance(percept, TactilePerceptForPlayerProjection):
+                result = project_tactile_percept_for_player(
+                    percept, viewer_actor_id=viewer_actor_id, now=now, clock_domain=clock_domain,
+                )
+                if result is not None:
+                    return result
+        return None
 
     def _record_mind_projection_for_percept(self, event: CharacterPerceivedEvent) -> None:
         subject_ref = event.subject_ref or event.target_ref or event.target_actor_id or event.target_object_id or event.target_environment_id

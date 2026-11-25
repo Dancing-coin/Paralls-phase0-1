@@ -45,6 +45,7 @@ def project_tactile_percept_for_player(
         percept.actor_id != viewer_actor_id
         or percept.visibility != "actor_private"
         or percept.freshness not in {"current", "recent"}
+        or now < percept.producer_ts
         or percept.expires_at <= now
         or percept.clock_domain != clock_domain
     ):
