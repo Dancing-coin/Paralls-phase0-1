@@ -281,7 +281,9 @@ asyncio.run(run())
     assert result.returncode == 0, result.stderr
 
 
-@pytest.mark.parametrize("scenario", ["sufficient", "insufficient", "duplicate_trigger", "expired_before_dispatch"])
+@pytest.mark.parametrize("scenario", [
+    "sufficient", "insufficient", "duplicate_trigger", "expired_before_dispatch", "final_requests_tool",
+])
 def test_production_deep_proposal_commits_cognition_goal_and_receipt_atomically(tmp_path, scenario):
     (tmp_path / "roster.json").write_text(
         json.dumps({"actor_ids": ["char_a", "char_b", "char_c", *[f"resident_{i:05d}" for i in range(97)]]}),
@@ -377,12 +379,21 @@ class DeepProvider:
                 "capability_refs": ["capability:move"], "evidence_refs": [evidence_ref],
             }],
         }
-        return {
+        result = {
             "job_id": job["job_id"], "actor_id": actor_id,
             "round_id": round_id, "model_role": role, "status": "final",
             "analysis_summary": "The goal remains valid but the blocked route should change.",
             "proposal": proposal,
         }
+        if sys.argv[2] == "final_requests_tool":
+            if self.roles.count("deep") == 1:
+                result["tool_calls"] = [{
+                    "call_id": "deep-read-trigger", "tool_id": "read_frozen_evidence",
+                    "arguments": {"evidence_ref": evidence_ref},
+                }]
+            else:
+                assert request["context"]["round_history"][-1]["tool_results"][0]["call_id"] == "deep-read-trigger"
+        return result
 
 async def run():
     scenario = sys.argv[2]
@@ -394,7 +405,8 @@ async def run():
             "character_deep_ordinary_reasoning_effort": "low",
             "character_deep_model_ref": "shared-model",
             "character_deep_reasoning_effort": "high",
-            "character_deep_max_tool_calls": 3,
+            "character_deep_max_tool_calls": 4 if scenario == "final_requests_tool" else 3,
+            "character_deep_max_model_calls": 3 if scenario == "final_requests_tool" else 2,
             "character_attention_capacity_units": 2.0 if insufficient_attention else 8.0,
         })
         stack.enter_context(patch.object(main, "start_population_runtime", lambda: None))
@@ -500,7 +512,8 @@ async def run():
                 assert reservation["status"] == "expired"
                 return
             assert progress.status == "completed", (progress.status, progress.reason)
-            assert provider.roles == ["ordinary", "deep"]
+            expected_roles = ["ordinary", "deep", "deep"] if scenario == "final_requests_tool" else ["ordinary", "deep"]
+            assert provider.roles == expected_roles, provider.roles
             event_types = await asyncio.wrap_future(main.runtime_execution.submit(
                 lambda: [event["event_type"] for event in rt._session_store.list_events("char_a")]
             ))

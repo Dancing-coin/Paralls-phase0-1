@@ -380,7 +380,7 @@ class CharacterCognitionCoordinator:
             round_history=history,
         )
         frame = dict(progress.frame, deep_workflow=workflow)
-        if turn.status == 'final':
+        if turn.status == 'final' and not tool_calls:
             return self.admissions.advance_progress(
                 key=entry.child_key, expected_revision=progress.revision,
                 stage='goal_proposal', status='result_ready', frame=frame,
@@ -397,7 +397,7 @@ class CharacterCognitionCoordinator:
                 key=entry.child_key, expected_revision=progress.revision,
                 stage='goal_proposal', status='result_ready', frame=frame,
                 completion={
-                    'partial': turn.model_dump(mode='json'),
+                    'partial': turn.model_copy(update={'status': 'partial', 'proposal': None}).model_dump(mode='json'),
                     'model_evidence': evidence.model_dump(mode='json'),
                 }, request_json=progress.request_json, now=now,
             )
