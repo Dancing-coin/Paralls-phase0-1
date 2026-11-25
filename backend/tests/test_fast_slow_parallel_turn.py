@@ -53,6 +53,46 @@ def test_unadmitted_fast_laya_choice_emits_no_command(monkeypatch, tmp_path):
         rt.close()
 
 
+def test_l3_cannot_admit_one_target_with_another_targets_host_proof():
+    from app.character_agent.models.decision_context import DecisionContext
+
+    chosen, other = "inspect_object:obj_letter", "inspect_object:obj_table"
+    context = DecisionContext.freeze(
+        actor_id="char_a", turn_id="turn-1", source_event_refs=["event:1"], input_revision_pins={},
+        visible_evidence={}, available_actions=[chosen, other], semantic_state={},
+    )
+    interpretation = CharacterInterpretation(
+        actor_id="char_a", interpreted_summary="Two objects are visible.",
+        interpretation_type="observation", salience_score=0.5, ambiguity_level="low",
+        risk_level="low", opportunity_level="low",
+    )
+    proof = {
+        "candidate_id": other, "contract_ref": "host:inspect-table:1",
+        "contract_version": "action-admission.v1", "action_definition_revision": "inspect:1",
+        "candidate_revision_pins": {"catalog": 1}, "expires_at": 100,
+        "risk_level": "low", "reversible": True,
+    }
+    plan = {
+        "candidates": [chosen, other],
+        "filter_results": [{"candidate": chosen, "persona_passed": True, "logic_passed": True,
+                            "gain_loss_score": 1.0}],
+        "candidate_mapping": {chosen: {
+            "candidate_id": chosen, "semantic_intent_id": "inspect_object",
+            "admission_evidence": proof, "action_definition_revision": "inspect:1",
+            "revision_pins": {"catalog": 1},
+        }},
+        "model_output": {"selected_intent": chosen, "candidate_digest": "digest"},
+        "decision_context": context.model_dump(mode="json"),
+        "producer_ts": 99,
+    }
+
+    decision = CharacterAgentL3Service().decision_from_plan(plan, interpretation=interpretation)
+
+    assert decision.candidate_id == chosen
+    assert decision.admission_status == "reject"
+    assert decision.admission_contract_ref is None
+
+
 def test_ordinary_input_prepares_current_decision_while_full_l2_is_pending():
     rt = runtime()
     rt._record_interpretation_event(

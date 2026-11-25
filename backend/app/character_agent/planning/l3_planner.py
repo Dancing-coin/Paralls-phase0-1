@@ -1192,6 +1192,7 @@ class CharacterAgentL3Service:
         gain_loss_score = float(selected_result.get("gain_loss_score", 0.0) or 0.0) if selected_result else 0.0
         selected_record = plan.get("candidate_mapping", {}).get(chosen_candidate, {}) if isinstance(plan.get("candidate_mapping", {}), dict) else {}
         selected_record = selected_record if isinstance(selected_record, dict) else {}
+        selected_candidate_id = str(selected_record.get("candidate_id", chosen_candidate) or chosen_candidate)
         admission_status = None
         admission_contract_ref = None
         frozen_context = plan.get("decision_context", {})
@@ -1203,7 +1204,7 @@ class CharacterAgentL3Service:
                     evidence = CandidateAdmissionEvidence.model_validate(raw_admission_evidence)
                 except ValueError:
                     evidence = None
-                if evidence is not None:
+                if evidence is not None and evidence.candidate_id == selected_candidate_id:
                     current_pins = selected_record.get("revision_pins", {})
                     current_pins = current_pins if isinstance(current_pins, dict) else {}
                     action_revision = str(selected_record.get("action_definition_revision", "") or "") or None
@@ -1263,7 +1264,7 @@ class CharacterAgentL3Service:
             fallback_mode=fallback_mode,
             semantic_action_id=str(selected_record.get("semantic_action_id", "") or "") or None,
             target_refs=target_refs,
-            candidate_id=str(selected_record.get("candidate_id", chosen_candidate) or chosen_candidate),
+            candidate_id=selected_candidate_id,
             candidate_digest=str(plan.get("candidate_digest", "") or "") or None,
             candidate_revision_pins=dict(selected_record.get("revision_pins", {})) if isinstance(selected_record.get("revision_pins", {}), dict) else {},
             owner_route=str(selected_record.get("owner_route", "") or ""),
