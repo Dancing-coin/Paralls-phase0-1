@@ -74,6 +74,23 @@ class CharacterTurnCoordinator:
         producer_ts: int,
         outcome: BehaviorTurnOutcome = "recorded",
     ) -> CharacterTurnContext:
+        advanced, event = self.plan_stage(
+            context=context, stage=stage, payload=payload, producer_ts=producer_ts, outcome=outcome,
+        )
+        if event is None:
+            return advanced
+        stored = self._session_store.append_event(
+            actor_id=context.actor_id, expected_revision=self._session_store.event_count(context.actor_id),
+            **event,
+        )
+        if self._project_event is not None:
+            self._project_event(stored)
+        return advanced
+
+    def plan_stage(
+        self, *, context: CharacterTurnContext, stage: BehaviorTurnStage,
+        payload: Mapping[str, object], producer_ts: int, outcome: BehaviorTurnOutcome = "recorded",
+    ) -> tuple[CharacterTurnContext, dict | None]:
         canonical_payload = self._canonical_payload(payload)
         digest = self._payload_digest(canonical_payload)
         stage_ref = f"stage:{context.turn_id}:{stage}:{digest}"
@@ -90,21 +107,16 @@ class CharacterTurnCoordinator:
         if existing is not None:
             if existing != stage_event:
                 raise ValueError("character_turn_stage_replay_mismatch")
-            return context
-        stored = self._session_store.append_event(
-            actor_id=context.actor_id,
+            return context, None
+        return advanced, dict(
             event_type="character_turn_stage_recorded",
             producer_ts=producer_ts,
-            expected_revision=self._session_store.event_count(context.actor_id),
             payload={
                 "turn_id": context.turn_id,
                 "stage": stage,
                 "stage_event": self._json_data(stage_event.model_dump(warnings=False)),
             },
         )
-        if self._project_event is not None:
-            self._project_event(stored)
-        return advanced
 
     def reject_execution(
         self,

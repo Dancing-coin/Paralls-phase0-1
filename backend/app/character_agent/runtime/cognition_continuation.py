@@ -53,6 +53,7 @@ class CognitionSlowLaneCheckpoint(BaseModel):
     source_revision_vector: dict[str, str]
     read_set_digest: str = Field(min_length=1)
     policy_id: str = ''
+    created_at: float | None = Field(default=None, gt=0, allow_inf_nan=False)
 
     @field_validator('request_json')
     @classmethod
@@ -91,6 +92,7 @@ class PreparedCognitionJob:
     token: str
     lane: str = 'serial'
     policy_id: str = ''
+    created_at: float | None = None
 
 
 @dataclass(frozen=True)

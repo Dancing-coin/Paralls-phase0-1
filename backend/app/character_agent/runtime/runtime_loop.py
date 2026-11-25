@@ -478,6 +478,7 @@ class CharacterAgentRuntime:
                     source_revision_vector=expected_revision_vector,
                     read_set_digest=_slow_lane_checkpoint.read_set_digest,
                     policy_id=_slow_lane_checkpoint.policy_id,
+                    created_at=_slow_lane_checkpoint.created_at or turn.job.created_at,
                 )
                 turn.parallel_done = True
                 turn.parallel_result = []
@@ -508,6 +509,7 @@ class CharacterAgentRuntime:
             source_revision_vector=dict(job.source_revision_vector),
             read_set_digest=job.read_set_digest,
             policy_id=job.policy_id,
+            created_at=job.created_at,
         )
         self._session_store.save_receipt(
             admission.actor_id,
@@ -756,6 +758,8 @@ class CharacterAgentRuntime:
                 elif turn.parallel_done and turn.job is not None:
                     advance = CognitionAdvance("pending", next_job=turn.job, result=turn.parallel_result)
             else:
+                if job.lane == "slow_analysis":
+                    turn.parallel_context["accepted_l2_job"] = job
                 if turn.parallel_decision and not turn.parallel_done:
                     turn.pending_slow_completion = (deepcopy(output), error)
                     turn.job = None
@@ -880,7 +884,7 @@ class CharacterAgentRuntime:
                 activation_lock_ref=turn.activation_lock_ref, activation_token=turn.activation_token,
                 deadline_monotonic=turn.deadline_monotonic, token=uuid4().hex,
                 lane="slow_analysis" if turn.parallel_decision else "serial",
-                policy_id=request.policy_id)
+                policy_id=request.policy_id, created_at=time())
             return CognitionAdvance("pending", next_job=turn.job)
         except StopIteration as done:
             self._finish_cognition_turn(turn, "completed")
@@ -1403,18 +1407,23 @@ class CharacterAgentRuntime:
             ),
             frozen_request_json=frozen_l2_request,
         )
-        turn = self._turn_coordinator.append_stage(
-            context=turn,
-            stage="interpretation",
-            payload=interpretation.model_dump(mode="json"),
-            producer_ts=event.producer_ts,
+        accepted_job = parallel_context.get("accepted_l2_job") if parallel_context is not None else None
+        durable_proposal = (
+            accepted_job is not None and interpretation.cognition_status == "model"
+            and self._session_store._database_path not in (None, ":memory:")
         )
-        if interpretation.cognition_status == "model":
-            self._apply_cognition_update(
-                actor_id=event.actor_id,
+        if durable_proposal:
+            turn = self._commit_perceived_l2_proposal(turn, event, accepted_job, interpretation)
+        else:
+            turn = self._turn_coordinator.append_stage(
+                context=turn, stage="interpretation", payload=interpretation.model_dump(mode="json"),
                 producer_ts=event.producer_ts,
-                interpretation=interpretation,
             )
+        if interpretation.cognition_status == "model":
+            if not durable_proposal:
+                self._apply_cognition_update(
+                    actor_id=event.actor_id, producer_ts=event.producer_ts, interpretation=interpretation,
+                )
             self._observe_and_record_drift_promotion(
                 actor_id=event.actor_id,
                 producer_ts=event.producer_ts,
@@ -1424,7 +1433,8 @@ class CharacterAgentRuntime:
             working_memory_state = self.get_working_memory_state_record(
                 event.actor_id, snapshot.model_dump(), max_entries=self.COGNITION_WORKING_MEMORY_LIMIT
             )
-        self._record_interpretation_event(event.actor_id, event.producer_ts, interpretation)
+        if not durable_proposal:
+            self._record_interpretation_event(event.actor_id, event.producer_ts, interpretation)
         self._set_observatory_context(event.actor_id, "interpretation_summary", interpretation.interpreted_summary)
         self._queue_observatory_stage_event(
             actor_id=event.actor_id,
@@ -5681,6 +5691,44 @@ class CharacterAgentRuntime:
             payload=request,
         )
         self._project_session_event(stored)
+
+    def _commit_perceived_l2_proposal(self, context, event, job, interpretation):
+        from app.character_agent.models.cognition_proposal import CognitionProposal
+
+        actor_id = context.actor_id
+        store = self._session_store
+        self._finish_session_projections(actor_id)
+        with store.transaction():
+            pending = self._pending_cognition[actor_id]
+            reason = self._cognition_job_rejection(pending, job)
+            if reason:
+                raise ValueError(reason)
+            read_set = dict(job.source_revision_vector)
+            proposal = CognitionProposal(
+                proposal_id=job.job_id, actor_id=actor_id, source_refs=(event.source_candidate_event_id,),
+                producer="l2_reasoner", task_class="l2_full", base_read_set=read_set,
+                read_set_digest=self._cognition_digest(read_set), created_at=job.created_at,
+                expires_at=time() + (job.deadline_monotonic - monotonic()), cancel_generation=job.generation,
+                interpretation=interpretation.model_dump(mode="json"),
+            ).model_dump(mode="json")
+            advanced, stage_event = self._turn_coordinator.plan_stage(
+                context=context, stage="interpretation", payload=proposal["interpretation"],
+                producer_ts=event.producer_ts,
+            )
+            if stage_event is None:
+                return advanced
+            events = self._plan_cognition_update(
+                actor_id=actor_id, producer_ts=event.producer_ts, interpretation=interpretation,
+            )
+            events.append(self._plan_interpretation_event(event.producer_ts, interpretation))
+            store.commit_cognition_stage(
+                actor_id=actor_id, key=f"{job.job_id}/effects", expected_revision=store.event_count(actor_id),
+                events=[stage_event, *events], before={},
+                after={"source_kind": "ingest_character_perceived_event", "cognition_proposal": proposal},
+            )
+        self._finish_session_projections(actor_id)
+        self._install_recovery_state(actor_id)
+        return advanced
 
     def _record_interpretation_event(
         self,

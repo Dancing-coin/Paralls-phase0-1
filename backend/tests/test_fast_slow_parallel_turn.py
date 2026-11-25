@@ -1,4 +1,5 @@
 import json
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from time import monotonic_ns
@@ -475,6 +476,7 @@ def test_committed_fast_lane_recovers_only_the_pending_slow_lane_after_reopen(tm
     finally:
         rt.close()
 
+
     rt = runtime(session_store=CharacterAgentSessionStore(database_path=database_path))
     try:
         (admission,) = rt.pending_cognition_input_admissions()
@@ -491,6 +493,17 @@ def test_committed_fast_lane_recovers_only_the_pending_slow_lane_after_reopen(tm
         l2_output = rt._l2._gateway.complete_prepared_request(resumed.next_job.request_json)
         completed = rt.commit_cognition_result(resumed.next_job, output=l2_output)
         assert completed.status == "completed"
+        receipt = rt._session_store.read_receipt(
+            "char_a", kind="cognition_stage", key=f"{slow_job.job_id}/effects",
+        )
+        assert receipt is not None
+        proposal = receipt["plan"]["after"]["cognition_proposal"]
+        assert proposal["proposal_id"] == slow_job.job_id
+        assert proposal["source_refs"] == [event.source_candidate_event_id]
+        assert proposal["base_read_set"] == dict(slow_job.source_revision_vector)
+        assert {"character_turn_stage_recorded", "character_interpretation_event"} <= {
+            recorded["event_type"] for recorded in receipt["events"]
+        }
         assert sum(
             entry["event_type"] == "character_agent_execution_request"
             for entry in rt.get_session_timeline("char_a")
@@ -513,6 +526,35 @@ def test_committed_fast_lane_recovers_only_the_pending_slow_lane_after_reopen(tm
         replay = rt.resume_admitted_cognition_input(admission)
         assert replay.status == "zero_write"
         assert replay.reason == "input_already_terminal"
+    finally:
+        rt.close()
+
+
+def test_perceived_l2_stage_and_effects_rollback_together(tmp_path):
+    store = CharacterAgentSessionStore(database_path=tmp_path / "session.sqlite3")
+    rt = runtime(session_store=store)
+    try:
+        advance = rt.prepare_cognition_job(
+            source_kind="ingest_character_perceived_event", payload=perceived(ts=300),
+            parallel_decision=True,
+        )
+        fast_job = advance.next_job
+        output = rt._l3._gateway.complete_prepared_request(fast_job.request_json)
+        decided = rt.commit_cognition_result(fast_job, output=output)
+        slow_job = decided.next_job
+        output = rt._l2._gateway.complete_prepared_request(slow_job.request_json)
+        before = rt.get_session_timeline("char_a")
+        store._connection.execute(
+            "CREATE TRIGGER fail_l2 BEFORE INSERT ON character_session_events "
+            "WHEN NEW.event_type = 'character_interpretation_event' "
+            "BEGIN SELECT RAISE(ABORT, 'interpretation_write_failed'); END"
+        )
+
+        with pytest.raises(sqlite3.IntegrityError, match="interpretation_write_failed"):
+            rt.commit_cognition_result(slow_job, output=output)
+
+        assert rt.get_session_timeline("char_a") == before
+        assert store.read_receipt("char_a", kind="cognition_stage", key=f"{slow_job.job_id}/effects") is None
     finally:
         rt.close()
 
