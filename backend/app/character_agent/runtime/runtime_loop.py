@@ -4101,7 +4101,7 @@ class CharacterAgentRuntime:
         tactile = []
         for percept in percepts:
             if isinstance(percept, TactilePerceptForPlayerProjection) and percept.clock_domain == clock_domain:
-                capture_tick = percept.producer_ts if percept.capture_tick is None else percept.capture_tick
+                capture_tick = percept.effective_capture_tick
                 if capture_tick <= now:
                     tactile.append((capture_tick, percept))
         seen_subjects = set()
@@ -4157,8 +4157,21 @@ class CharacterAgentRuntime:
                     uncertainty="unknown",
                     summary=event.perceived_summary,
                 )
-            percepts.append(percept)
-            self._external_percept_snapshots[event.actor_id] = percepts[-8:]
+            percepts = [*percepts, percept]
+            if len(percepts) > 8:
+                evicted = percepts.pop(0)
+                if isinstance(evicted, TactilePerceptForPlayerProjection):
+                    # A late delivery still in the cache must not outlive its superseding reading.
+                    evicted_order = (evicted.effective_capture_tick, evicted.producer_ts)
+                    percepts = [
+                        item for item in percepts if not (
+                            isinstance(item, TactilePerceptForPlayerProjection)
+                            and item.subject_ref == evicted.subject_ref
+                            and item.clock_domain == evicted.clock_domain
+                            and (item.effective_capture_tick, item.producer_ts) <= evicted_order
+                        )
+                    ]
+            self._external_percept_snapshots[event.actor_id] = percepts
         inbox = self._mind_event_inbox.setdefault(event.actor_id, [])
         inbox.append({
             "event_type": event.event_type,

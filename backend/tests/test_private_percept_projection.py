@@ -189,3 +189,32 @@ def test_newer_undated_contact_hides_only_the_same_subject():
         assert rt.get_player_tactile_projection(now=4012, **query) is None
     finally:
         rt.close()
+
+
+def test_evicted_tactile_reading_cannot_revive_superseded_late_contact():
+    from test_cognition_completion_revision import perceived, runtime
+
+    rt = runtime()
+    try:
+        for producer_ts, capture_tick, expiry in ((350, 4010, None), (351, 4000, 381)):
+            rt.ingest_character_perceived_event(perceived(ts=producer_ts).model_copy(update={
+                "percept_channel": "tactile",
+                "target_object_id": "object:private",
+                "source_candidate_event_id": f"contact:{producer_ts}",
+                "tactile_intensity_band": "light",
+                "tactile_expires_at": expiry,
+                "monotonic_tick": capture_tick,
+                "clock_domain": "simulation",
+            }))
+        query = dict(viewer_actor_id="char_a", clock_domain="simulation", now=4011)
+        assert rt.get_player_tactile_projection(**query) is None
+
+        for producer_ts in range(352, 359):
+            rt.ingest_character_perceived_event(perceived(ts=producer_ts).model_copy(update={
+                "source_candidate_event_id": f"unrelated:{producer_ts}",
+                "target_object_id": "object:unrelated",
+            }))
+
+        assert rt.get_player_tactile_projection(**query) is None
+    finally:
+        rt.close()

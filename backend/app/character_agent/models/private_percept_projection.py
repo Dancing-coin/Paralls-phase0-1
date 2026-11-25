@@ -17,6 +17,10 @@ class TactilePerceptForPlayerProjection(ExternalPerceptSnapshot):
     expires_at: int | None = Field(ge=0)
     capture_tick: int | None = None
 
+    @property
+    def effective_capture_tick(self) -> int:
+        return self.producer_ts if self.capture_tick is None else self.capture_tick
+
     @model_validator(mode="after")
     def validate_projection_source(self) -> "TactilePerceptForPlayerProjection":
         if self.visibility != "actor_private":
@@ -42,7 +46,7 @@ def project_tactile_percept_for_player(
 ) -> PlayerTactileProjection | None:
     if percept is None or percept.expires_at is None:
         return None
-    capture_tick = percept.producer_ts if percept.capture_tick is None else percept.capture_tick
+    capture_tick = percept.effective_capture_tick
     ttl = percept.expires_at - percept.producer_ts
     if (
         percept.actor_id != viewer_actor_id
