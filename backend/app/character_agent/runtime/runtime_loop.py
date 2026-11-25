@@ -248,6 +248,7 @@ class CharacterAgentRuntime:
         self._last_perception_tick_ms: dict[str, int] = {}
         self._last_cognition_tick_ms: dict[str, int] = {}
         self._slow_goal_trigger_handler = None
+        self._perceived_l2_attention = None
         self._slow_goal_already_delegated = None
         self._last_background_tick_ms: dict[str, int] = {}
         self._last_social_request_tick_ms: dict[tuple[str, str, str], int] = {}
@@ -804,6 +805,45 @@ class CharacterAgentRuntime:
             return "unknown_or_invalid_job"
         return self._cognition_job_rejection(turn, job)
 
+    def set_perceived_l2_attention(self, owner, *, profile_revision: str) -> None:
+        self._perceived_l2_attention = owner, profile_revision
+
+    def reserve_perceived_l2_attention(self, job: PreparedCognitionJob) -> None:
+        if job.lane != "slow_analysis" or self._perceived_l2_attention is None:
+            return
+        self._assert_cognition_owner()
+        owner, profile_revision = self._perceived_l2_attention
+        turn = self._pending_cognition[job.actor_id]
+        now = time()
+        remaining = job.deadline_monotonic - monotonic()
+        if remaining <= 0:
+            raise ValueError("attention_reservation_expired")
+        policy = owner.resource_policy
+        if policy is None:
+            raise ValueError("attention_resource_values_unknown")
+        with self._session_store.transaction():
+            reservation = owner.read_reservation(job.actor_id, job.job_id)
+            if reservation is None:
+                reservation = owner.admit(
+                    actor_id=job.actor_id, job_id=job.job_id, source_ref=turn.admission_ref,
+                    task_class="l2_full", profile_revision=profile_revision,
+                    policy_revision=policy.policy_revision, priority="normal", effort="full",
+                    now=now, expires_at=now + remaining,
+                )
+            if (reservation["policy_revision"] != policy.policy_revision
+                    or reservation["profile_revision"] != profile_revision):
+                raise ValueError("attention_policy_revision_stale")
+            if now >= reservation["expires_at"]:
+                owner.recover(actor_id=job.actor_id, now=now)
+                expired = True
+            else:
+                expired = reservation["status"] == "expired"
+            if not expired and reservation["status"] != "admitted":
+                raise ValueError("attention_reservation_inactive")
+        if expired:
+            raise ValueError("attention_reservation_expired")
+        turn.attention_job_id = job.job_id
+
     def _cognition_job_rejection(self, turn: PendingCognitionTurn, job: PreparedCognitionJob) -> str:
         if job.generation != self._cognition_generation:
             return "generation_invalid"
@@ -1098,22 +1138,42 @@ class CharacterAgentRuntime:
         if self._pending_cognition.get(turn.actor_id) is not turn:
             return
         self._pending_cognition.pop(turn.actor_id)
-        if turn.admission_ref:
-            self._session_store.save_receipt(
-                turn.actor_id,
-                kind="cognition_turn_terminal",
-                key=turn.admission_ref,
-                receipt={"schema_version": 1, "turn_id": turn.turn_id,
-                    "status": "completed" if reason == "completed" else "terminal",
-                    "reason": reason},
-            )
         try:
-            turn.steps.close()
-            if turn.parallel_steps is not None:
-                turn.parallel_steps.close()
+            if turn.admission_ref:
+                with self._session_store.transaction():
+                    if turn.attention_job_id is not None:
+                        self._release_perceived_l2_attention(turn, reason)
+                    self._session_store.save_receipt(
+                        turn.actor_id, kind="cognition_turn_terminal", key=turn.admission_ref,
+                        receipt={"schema_version": 1, "turn_id": turn.turn_id,
+                            "status": "completed" if reason == "completed" else "terminal",
+                            "reason": reason},
+                    )
         finally:
-            if turn.on_finished is not None:
-                turn.on_finished(turn.turn_id, reason)
+            try:
+                turn.steps.close()
+                if turn.parallel_steps is not None:
+                    turn.parallel_steps.close()
+            finally:
+                if turn.on_finished is not None:
+                    turn.on_finished(turn.turn_id, reason)
+
+    def _release_perceived_l2_attention(self, turn, reason):
+        owner, _ = self._perceived_l2_attention
+        now = time()
+        reservation = owner.read_reservation(turn.actor_id, turn.attention_job_id)
+        if reservation["status"] != "admitted":
+            return
+        if now >= reservation["expires_at"]:
+            outcome = "expired"
+        elif reason in {"completed", "failed"}:
+            outcome = "failed"
+        elif reason in {"generation_invalid", "stale_context", "activation_invalid"}:
+            outcome = "stale"
+        else:
+            outcome = "cancelled"
+        owner.release(actor_id=turn.actor_id, job_id=turn.attention_job_id,
+            expected_revision=reservation["revision"], reason=outcome, now=now)
 
     def _remember_cognition_receipt(self, job, fingerprint, advance) -> None:
         self._cognition_receipts[job.job_id] = (job, fingerprint, deepcopy(advance))
@@ -5726,6 +5786,14 @@ class CharacterAgentRuntime:
                 events=[stage_event, *events], before={},
                 after={"source_kind": "ingest_character_perceived_event", "cognition_proposal": proposal},
             )
+            if self._perceived_l2_attention is not None:
+                owner, _ = self._perceived_l2_attention
+                reservation = owner.read_reservation(actor_id, job.job_id)
+                if reservation is None or pending.attention_job_id != job.job_id:
+                    raise ValueError("attention_reservation_missing")
+                owner.settle(actor_id=actor_id, job_id=job.job_id,
+                    expected_revision=reservation["revision"], outcome="completed",
+                    work_receipt_ref=f"{job.job_id}/effects", now=time())
         self._finish_session_projections(actor_id)
         self._install_recovery_state(actor_id)
         return advanced

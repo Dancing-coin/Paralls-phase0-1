@@ -139,7 +139,8 @@ asyncio.run(run())
     assert result.returncode == 0, result.stderr
 
 
-def test_production_fast_turn_completes_while_slow_goal_provider_is_pending(tmp_path):
+@pytest.mark.parametrize(("capacity", "cancel"), [(1.0, False), (8.0, False), (8.0, True)])
+def test_production_fast_turn_completes_while_slow_goal_provider_is_pending(tmp_path, capacity, cancel):
     (tmp_path / "roster.json").write_text(
         json.dumps({"actor_ids": ["char_a", "char_b", "char_c", *[f"resident_{i:05d}" for i in range(97)]]}),
         encoding="utf-8",
@@ -156,13 +157,21 @@ from scripts.verification.population_mixed_backend import configure
 from test_cognition_completion_revision import source_args
 from app.character_agent.gateway.model_provider import CharacterModelProvider
 from app.models.character_perceived import CharacterPerceivedEvent
+from app.services.cognition_wait import finish_cognition_wait
 
 
 async def run():
     with ExitStack() as stack:
         main, _, _ = configure(Path(sys.argv[1]), stack, mode="one_x", provider_mode="local_probe")
         stack.enter_context(patch.object(main, "start_population_runtime", lambda: None))
+        capacity = float(sys.argv[2])
+        cancel = sys.argv[3] == "True"
+        main.settings = main.settings.model_copy(update={
+            "character_attention_durable_l2_enabled": True,
+            "character_attention_capacity_units": capacity,
+        })
         slow_started, release_slow = Event(), Event()
+        release_perceived_l2 = Event()
         fast_task_kinds = []
         offline = CharacterModelProvider(provider_kind="local")
 
@@ -176,7 +185,12 @@ async def run():
                         "evidence_refs": request["context"]["evidence_refs"],
                     }
                 fast_task_kinds.append(request["task_kind"])
-                return offline._offline_complete(request)
+                output = offline._offline_complete(request)
+                if request["task_kind"] == "l2_reasoning":
+                    if cancel:
+                        assert release_perceived_l2.wait(10)
+                    output.update(cognition_status="model", fallback_mode="")
+                return output
 
         async with main.component_app.router.lifespan_context(main.component_app):
             try:
@@ -226,28 +240,41 @@ async def run():
                         clarity_score=1.0, certainty_score=1.0,
                     )
                     return rt.prepare_cognition_job(source_kind="ingest_character_perceived_event",
-                        payload=event, deadline_monotonic=time.monotonic() + 20)
+                        payload=event, deadline_monotonic=time.monotonic() + 20, parallel_decision=True)
 
                 advance = await asyncio.wrap_future(main.runtime_execution.submit(prepare_fast_turn))
                 assert advance.status == "pending" and advance.next_job is not None, (advance.status, advance.reason)
-                for _ in range(4):
-                    job = advance.next_job
-                    gateway = main.character_agent_runtime._l2._gateway if job.task_kind == "l2_reasoning" \
-                        else main.character_agent_runtime._l3._gateway
-                    slot = main._dialogue_provider_slots.acquire()
-                    assert slot is not None, "fast turn could not acquire a shared provider slot"
-                    try:
-                        future = slot.submit(job.request_json, gateway, Event(), None,
-                            runner=lambda request, provider, _cancelled, _emit: provider.complete_prepared_request(request))
-                        output = await asyncio.wrap_future(future)
-                    finally:
-                        slot.close()
-                    advance = await asyncio.wrap_future(main.runtime_execution.submit(
-                        lambda job=job, output=output: main.character_agent_runtime.commit_cognition_result(job, output=output)))
-                    if advance.status != "pending":
-                        break
-                assert advance.status == "completed", (advance.status, advance.reason)
-                assert {"l2_reasoning", "l3_planning"}.issubset(fast_task_kinds), fast_task_kinds
+                (slow_job,) = advance.concurrent_jobs
+
+                async def owner_call(command):
+                    return await asyncio.wrap_future(main.runtime_execution.submit(command))
+
+                async def cancel_after_fast(_decision):
+                    await owner_call(lambda: main.character_agent_runtime.cancel_cognition_turn(slow_job.turn_id))
+                    release_perceived_l2.set()
+
+                advance = await finish_cognition_wait(
+                    runtime=main.character_agent_runtime, advance=advance,
+                    owner_call=owner_call, slots=main._dialogue_provider_slots,
+                    on_decision_ready=cancel_after_fast if cancel else None,
+                )
+                assert advance.status == ("zero_write" if cancel else "completed"), advance
+                assert "l3_planning" in fast_task_kinds, fast_task_kinds
+                assert ("l2_reasoning" in fast_task_kinds) == (capacity >= 2), fast_task_kinds
+                ledger = main._character_cognition_driver.coordinator.attention_owner
+                reservation = await owner_call(lambda: ledger.read_reservation("char_a", slow_job.job_id))
+                if cancel:
+                    assert reservation["status"] == "cancelled", reservation
+                    assert reservation["spent_cost"] is None
+                    assert reservation["released_cost"] == 2
+                    assert await owner_call(lambda: ledger.store.read_receipt(
+                        "char_a", kind="cognition_stage", key=f"{slow_job.job_id}/effects")) is None
+                elif capacity >= 2:
+                    assert reservation["status"] == "completed", reservation
+                    assert reservation["spent_cost"] == 2
+                    assert reservation["work_receipt_ref"] == f"{slow_job.job_id}/effects"
+                else:
+                    assert reservation is None
 
                 release_slow.set()
                 terminal = None
@@ -270,11 +297,12 @@ async def run():
                 assert slow_events == [], slow_events
             finally:
                 release_slow.set()
+                release_perceived_l2.set()
 
 asyncio.run(run())
 '''
     result = subprocess.run(
-        [sys.executable, "-c", code, str(tmp_path)],
+        [sys.executable, "-c", code, str(tmp_path), str(capacity), str(cancel)],
         cwd=Path(__file__).resolve().parents[2],
         env=child_environment(), capture_output=True, text=True, encoding="utf-8", timeout=35,
     )

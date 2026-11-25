@@ -8,6 +8,11 @@ from app.character_agent.runtime.cognition_continuation import CognitionAdvance
 
 
 _SLOT_RETRY_SECONDS = 0.02
+_ATTENTION_REJECTIONS = {
+    'attention_concurrent_task_limit', 'attention_energy_insufficient',
+    'attention_policy_revision_stale', 'attention_reservation_expired',
+    'attention_reservation_inactive', 'attention_resource_values_unknown',
+}
 
 
 def _complete(request, gateway, cancelled, emit, *, queued_at_ns):
@@ -65,6 +70,12 @@ async def finish_cognition_wait(*, runtime, advance, owner_call, slots, connecti
                     rejection = runtime.cognition_dispatch_rejection(job)
                     if rejection:
                         return None, rejection
+                    try:
+                        runtime.reserve_perceived_l2_attention(job)
+                    except ValueError as error:
+                        if str(error) not in _ATTENTION_REJECTIONS:
+                            raise
+                        return None, error
                     gateway = runtime._l2._gateway if job.task_kind == 'l2_reasoning' else runtime._l3._gateway
                     return gateway, None
 
@@ -73,6 +84,12 @@ async def finish_cognition_wait(*, runtime, advance, owner_call, slots, connecti
                 except BaseException:
                     slot.close()
                     raise
+                if isinstance(rejection, ValueError):
+                    slot.close()
+                    future = asyncio.get_running_loop().create_future()
+                    future.set_result((None, rejection))
+                    ready_jobs[future] = job
+                    continue
                 if rejection == 'unknown_or_invalid_job':
                     slot.close()
                     return CognitionAdvance('zero_write', reason=rejection)

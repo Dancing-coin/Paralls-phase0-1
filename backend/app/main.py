@@ -561,7 +561,7 @@ def _build_conflict_cognition(world):
     admissions = CharacterCognitionAdmissionService(store=rt._session_store, assert_owner=rt._assert_cognition_owner,
         validate_source=validate, activation_is_current=rt.activation_is_current, delivery_pin_reader=delivery_pins)
     def validate_attention_work_receipt(actor_id, job_id, receipt_ref):
-        if job_id.endswith('/l2') and receipt_ref == f'{job_id}/effects':
+        if receipt_ref == f'{job_id}/effects':
             receipt = rt._session_store.read_receipt(actor_id, kind='cognition_stage', key=receipt_ref)
             plan = receipt.get('plan') if isinstance(receipt, dict) else None
             return (
@@ -597,6 +597,8 @@ def _build_conflict_cognition(world):
         ),
         work_receipt_validator=validate_attention_work_receipt,
     )
+    if settings.character_attention_durable_l2_enabled:
+        rt.set_perceived_l2_attention(attention_owner, profile_revision=settings.character_attention_profile_revision)
     scheduled.admissions = admissions
     source = PopulationConflictSource(store=gameplay_event_store, world_ref=world.mode.world_ref,
         roster=world.roster, package_registry=production_package_registry, profiles=rt._profile_registry,

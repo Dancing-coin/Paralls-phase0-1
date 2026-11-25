@@ -139,4 +139,5 @@ class PendingCognitionTurn:
     parallel_done: bool = False
     parallel_commit_pin: tuple[tuple[str, str], ...] | None = None
     pending_slow_completion: tuple[dict | None, Exception | None] | None = None
+    attention_job_id: str | None = None
     policy_id: str = ''
