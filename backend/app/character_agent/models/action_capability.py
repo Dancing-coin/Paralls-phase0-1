@@ -365,15 +365,14 @@ def _sequential_ancestors(
     return ancestors if visited == len(step_ids) else None
 
 
-def _contract_errors(
+def _plan_scope_errors(
     plan: CompositeActionPlan,
     projection: ActionCapabilityProjection,
     *,
     now: int,
     cancellation_generation: int,
-) -> tuple[list[str], list[str]]:
+) -> list[str]:
     errors: list[str] = []
-    warnings: list[str] = []
     if plan.actor_id != projection.actor_id:
         errors.append("composite_action_actor_mismatch")
     if plan.runtime_id != projection.runtime_id:
@@ -386,11 +385,16 @@ def _contract_errors(
         errors.append("composite_action_cancelled")
     if len(plan.steps) > projection.max_composite_steps:
         errors.append("composite_action_step_limit_exceeded")
+    return errors
 
+
+def _composition_errors(
+    plan: CompositeActionPlan, projection: ActionCapabilityProjection,
+) -> tuple[list[str], list[str]]:
+    errors: list[str] = []
+    warnings: list[str] = []
     step_ids = {step.step_id for step in plan.steps}
     ancestors = _sequential_ancestors(step_ids, plan.edges)
-    for step in plan.steps:
-        errors.extend(_validate_step(step, projection))
     for edge in plan.edges:
         if edge.operator not in projection.composition_operators:
             errors.append(f"composite_action_operator_unregistered:{edge.operator}")
@@ -428,9 +432,13 @@ def validate_composite_action_plan(
     now: int,
     cancellation_generation: int,
 ) -> CompositeActionValidation:
-    errors, warnings = _contract_errors(
+    errors = _plan_scope_errors(
         plan, projection, now=now, cancellation_generation=cancellation_generation,
     )
+    for step in plan.steps:
+        errors.extend(_validate_step(step, projection))
+    composition_errors, warnings = _composition_errors(plan, projection)
+    errors.extend(composition_errors)
     return CompositeActionValidation(
         accepted=not errors, errors=tuple(errors), warnings=tuple(warnings),
     )
@@ -503,17 +511,11 @@ def resolve_composite_action_fallback(
     completed_step_ids: tuple[str, ...] = (),
     occupied_claims: tuple[str, ...] = (),
 ) -> CompositeActionValidation:
-    errors: list[str] = []
-    if plan.actor_id != projection.actor_id:
-        errors.append("composite_action_actor_mismatch")
-    if plan.runtime_id != projection.runtime_id:
-        errors.append("composite_action_runtime_mismatch")
-    if plan.capability_revision != projection.revision:
-        errors.append("composite_action_capability_revision_stale")
-    if now >= plan.expires_at or now >= projection.expires_at:
-        errors.append("composite_action_expired")
-    if plan.cancelled or plan.cancel_generation != cancellation_generation:
-        errors.append("composite_action_cancelled")
+    errors = _plan_scope_errors(
+        plan, projection, now=now, cancellation_generation=cancellation_generation,
+    )
+    composition_errors, warnings = _composition_errors(plan, projection)
+    errors.extend(composition_errors)
     steps = {step.step_id: step for step in plan.steps}
     failed_step = steps.get(failed_step_id)
     if failed_step is None:
@@ -538,6 +540,7 @@ def resolve_composite_action_fallback(
     return CompositeActionValidation(
         accepted=not errors,
         errors=tuple(errors),
+        warnings=tuple(warnings),
         selected_fallback_step_id=fallback_id if not errors else None,
     )
 

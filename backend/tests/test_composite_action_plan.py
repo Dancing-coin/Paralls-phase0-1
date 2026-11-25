@@ -537,3 +537,27 @@ def test_start_and_fallback_recheck_live_claims_from_the_runtime_owner():
     assert fallback.errors == ("composite_step_claim_occupied:move",)
     assert fallback.selected_fallback_step_id is None
     assert free.accepted
+
+@pytest.mark.parametrize(
+    ("operator", "error"),
+    [
+        ("unregistered", "composite_action_operator_unregistered:unregistered"),
+        ("then", "composite_action_dependency_cycle"),
+    ],
+)
+def test_fallback_rejects_an_unadmitted_composition(operator, error):
+    payload = _plan(edges=[]).model_dump(mode="json")
+    payload["steps"].append({**payload["steps"][0], "step_id": "extra"})
+    payload["edges"] = [
+        {"source_step_id": "move", "target_step_id": "extra", "operator": "then"},
+        {"source_step_id": "extra", "target_step_id": "guard", "operator": "then"},
+        {"source_step_id": "guard", "target_step_id": "move", "operator": operator},
+    ]
+    plan = CompositeActionPlan.model_validate(payload)
+    result = resolve_composite_action_fallback(
+        plan, _projection(), failed_step_id="guard", now=20,
+        cancellation_generation=0, completed_step_ids=("extra",),
+    )
+
+    assert error in result.errors
+    assert result.selected_fallback_step_id is None
