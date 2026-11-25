@@ -456,3 +456,38 @@ def test_cancelled_plan_cannot_run_at_its_new_generation_after_round_trip():
     assert fallback.selected_fallback_step_id is None
     with pytest.raises(ValueError, match="composite_action_cancelled"):
         cancel_composite_action_plan(restored, now=41, cancellation_generation=1)
+
+
+def test_parallel_steps_cannot_share_the_same_exclusive_claim():
+    plan = _plan(edges=[
+        {"source_step_id": "move", "target_step_id": "guard", "operator": "parallel"},
+    ])
+    base = _projection()
+    move, guard = base.capabilities[:2]
+    projection = base.model_copy(update={"capabilities": (move, guard.model_copy(update={"claims": move.claims}))})
+
+    result = validate_composite_action_plan(plan, projection, now=20, cancellation_generation=0)
+
+    assert result.errors == ("composite_action_parallel_claim_conflict:move:guard",)
+
+
+def test_start_and_fallback_recheck_live_claims_from_the_runtime_owner():
+    plan = _plan()
+    projection = _projection().model_copy(update={"conflicting_claim_pairs": (("locomotion", "root_motion"),)})
+    step = validate_composite_step_start(
+        plan, projection, step_id="move", completed_step_ids=(),
+        occupied_claims=("locomotion",), now=20, cancellation_generation=0,
+    )
+    fallback = resolve_composite_action_fallback(
+        plan, projection, failed_step_id="guard", occupied_claims=("root_motion",),
+        now=20, cancellation_generation=0,
+    )
+    free = validate_composite_step_start(
+        plan, projection, step_id="move", completed_step_ids=(),
+        occupied_claims=("voice_channel",), now=20, cancellation_generation=0,
+    )
+
+    assert step.errors == ("composite_step_claim_occupied:move",)
+    assert fallback.errors == ("composite_step_claim_occupied:move",)
+    assert fallback.selected_fallback_step_id is None
+    assert free.accepted

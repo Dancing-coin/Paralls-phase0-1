@@ -288,6 +288,27 @@ def _validate_parameter_value(name: str, definition: ActionParameterDefinition, 
     return None
 
 
+def _claims_conflict(
+    left: tuple[str, ...],
+    right: tuple[str, ...],
+    projection: ActionCapabilityProjection,
+) -> bool:
+    conflicts = {frozenset(pair) for pair in projection.conflicting_claim_pairs}
+    return any(a == b or frozenset((a, b)) in conflicts for a in left for b in right)
+
+
+def _occupied_claim_errors(
+    step: CompositeActionStep,
+    projection: ActionCapabilityProjection,
+    occupied_claims: tuple[str, ...],
+) -> list[str]:
+    if not occupied_claims:
+        return []
+    capability = next((item for item in projection.capabilities if item.capability_ref == step.capability_ref), None)
+    if capability is not None and _claims_conflict(capability.claims, occupied_claims, projection):
+        return [f"composite_step_claim_occupied:{step.step_id}"]
+    return []
+
 def _validate_step(step: CompositeActionStep, projection: ActionCapabilityProjection) -> list[str]:
     capabilities = {item.capability_ref: item for item in projection.capabilities}
     capability = capabilities.get(step.capability_ref)
@@ -389,11 +410,7 @@ def _contract_errors(
             right = capability_by_ref.get(steps[edge.target_step_id].capability_ref)
             if left is None or right is None:
                 continue
-            conflicts = {frozenset(pair) for pair in projection.conflicting_claim_pairs}
-            if any(frozenset(pair) in conflicts for pair in (
-                    (left_claim, right_claim)
-                    for left_claim in left.claims
-                    for right_claim in right.claims)):
+            if _claims_conflict(left.claims, right.claims, projection):
                 errors.append(f"composite_action_parallel_claim_conflict:{edge.source_step_id}:{edge.target_step_id}")
             elif left.claims or right.claims:
                 warnings.append(
@@ -425,6 +442,7 @@ def validate_composite_step_start(
     *,
     step_id: str,
     completed_step_ids: tuple[str, ...],
+    occupied_claims: tuple[str, ...] = (),
     now: int,
     cancellation_generation: int,
 ) -> CompositeActionValidation:
@@ -432,7 +450,7 @@ def validate_composite_step_start(
         plan, projection, now=now, cancellation_generation=cancellation_generation,
     )
     errors = list(result.errors)
-    steps = {step.step_id for step in plan.steps}
+    steps = {step.step_id: step for step in plan.steps}
     if step_id not in steps:
         errors.append(f"composite_step_missing:{step_id}")
     elif step_id in completed_step_ids:
@@ -446,6 +464,8 @@ def validate_composite_step_start(
     }
     if not dependencies.issubset(completed_step_ids):
         errors.append(f"composite_step_dependencies_pending:{step_id}")
+    if step_id in steps:
+        errors.extend(_occupied_claim_errors(steps[step_id], projection, occupied_claims))
     return CompositeActionValidation(
         accepted=not errors,
         errors=tuple(errors),
@@ -461,6 +481,7 @@ def resolve_composite_action_fallback(
     now: int,
     cancellation_generation: int,
     completed_step_ids: tuple[str, ...] = (),
+    occupied_claims: tuple[str, ...] = (),
 ) -> CompositeActionValidation:
     errors: list[str] = []
     if plan.actor_id != projection.actor_id:
@@ -496,6 +517,7 @@ def resolve_composite_action_fallback(
         if not dependencies.issubset(completed_step_ids):
             errors.append(f"composite_fallback_dependencies_pending:{fallback_id}")
         errors.extend(_validate_step(steps[fallback_id], projection))
+        errors.extend(_occupied_claim_errors(steps[fallback_id], projection, occupied_claims))
     return CompositeActionValidation(
         accepted=not errors,
         errors=tuple(errors),
