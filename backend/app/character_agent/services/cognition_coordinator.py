@@ -1048,7 +1048,10 @@ class CharacterCognitionCoordinator:
         completion = dict(output=output)
         if stage == 'l2' and model_ref is not None:
             completion['model_ref'] = model_ref.strip()
-        if progress.stage == stage and progress.status == 'result_ready':
+        replayable_statuses = {'result_ready'}
+        if stage == 'l2':
+            replayable_statuses.update({'commit_started', 'stage_ready', 'completed'})
+        if progress.stage == stage and progress.status in replayable_statuses:
             if progress.completion != completion:
                 raise ValueError('cognition_progress_completion_conflict')
             return progress

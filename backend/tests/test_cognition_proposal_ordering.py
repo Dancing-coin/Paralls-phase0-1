@@ -269,6 +269,27 @@ def test_l2_receipt_committed_before_cancel_survives_response_loss(tmp_path, mon
         rt.close()
 
 
+def test_l2_provider_retry_after_stage_commit_and_reopen_has_zero_writes(tmp_path):
+    rt, _, coordinator, child, handle, output = _ready_l2(tmp_path, model_ref="provider-a/model-v1")
+    key = child.child_key
+    coordinator.freeze_l2(key, activation=handle, now=114.0)
+    committed = coordinator.resume_l2(key, activation=handle, now=115.0)
+    rt.close()
+
+    rt, admissions, coordinator, _, handle = setup(tmp_path)
+    try:
+        writes = admissions.store._connection.total_changes
+        replay = coordinator.accept_l2(key, activation=handle, now=116.0,
+            output=output, model_ref="provider-a/model-v1")
+        assert replay == committed
+        with pytest.raises(ValueError, match="cognition_progress_completion_conflict"):
+            coordinator.accept_l2(key, activation=handle, now=116.0,
+                output=output, model_ref="provider-b/model-v2")
+        assert admissions.store._connection.total_changes == writes
+    finally:
+        rt.close()
+
+
 def test_concurrent_cognition_commits_cannot_both_claim_the_same_actor_revision(tmp_path):
     database_path = tmp_path / "sessions.sqlite3"
     first_store = CharacterAgentSessionStore(database_path=database_path)
