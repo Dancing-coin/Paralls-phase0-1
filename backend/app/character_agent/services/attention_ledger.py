@@ -307,6 +307,8 @@ class AttentionLedgerOwner:
                     or (modifier["effective_until"] is not None
                         and game_time_end > modifier["effective_until"])):
                 raise ValueError("attention_recovery_modifier_invalid")
+            if not test_only and modifier.get("test_only") is not False:
+                raise ValueError("attention_recovery_modifier_source_unverified")
             modifiers.append(modifier)
         if len(modifiers) > 1:
             raise ValueError("attention_recovery_modifier_combination_unknown")

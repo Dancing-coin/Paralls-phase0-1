@@ -1,5 +1,5 @@
 from pathlib import Path
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 
 import pytest
 
@@ -1043,3 +1043,38 @@ def test_attention_snapshot_never_mixes_revision_and_energy_across_connections(t
     finally:
         competing_store.close()
         store.close()
+
+
+def test_verified_recovery_rejects_test_only_modifier_after_reopen(tmp_path: Path) -> None:
+    path = tmp_path / "sessions.sqlite3"
+    with closing(_durable_store(path)) as store:
+        fixture_owner = AttentionLedgerOwner(
+            store=store,
+            test_bootstrap_policy=AttentionTestBootstrapPolicy(
+                allowed_task_classes=frozenset({"ordinary_reasoning"}),
+            ),
+        )
+        fixture_owner.register_recovery_modifier({
+            "actor_id": "actor-a", "source_ref": "fixture:rest",
+            "effect_ref": "rest-effect", "revision": "effect-r1", "multiplier": 2.0,
+            "effective_from": 60, "effective_until": 120,
+        })
+
+    with closing(_durable_store(path)) as store:
+        owner = AttentionLedgerOwner(
+            store=store,
+            resource_policy=dict(
+                policy_revision="policy-r1", capacity=8.0, max_concurrent_tasks=2,
+                recovery_units_per_minute=1.0,
+            ),
+            recovery_tick_validator=lambda *args: args == ("actor-a", "rest-1", "rest", 60, 120),
+        )
+        tick = dict(
+            actor_id="actor-a", tick_id="rest-1", source_kind="rest",
+            game_time_start=60, game_time_end=120, expected_revision=0,
+        )
+        before = owner.snapshot("actor-a")
+        with pytest.raises(ValueError, match="attention_recovery_modifier_source_unverified"):
+            owner.apply_recovery_tick(**tick, modifier_refs=("rest-effect:effect-r1",))
+        assert owner.snapshot("actor-a") == before
+        assert owner.apply_recovery_tick(**tick)["revision"] == 1
