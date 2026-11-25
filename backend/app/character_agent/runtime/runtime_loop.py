@@ -4005,11 +4005,18 @@ class CharacterAgentRuntime:
     ) -> PlayerTactileProjection | None:
         """Project the bound viewer actor using a tick from the same clock domain."""
         percepts = self._external_percept_snapshots.get(viewer_actor_id, ())
-        tactile = (item for item in percepts if isinstance(item, TactilePerceptForPlayerProjection)
-                   and item.clock_domain == clock_domain)
-        for percept in sorted(tactile, key=lambda item: (
-                item.producer_ts if item.capture_tick is None else item.capture_tick, item.producer_ts
-        ), reverse=True):
+        tactile = []
+        for percept in percepts:
+            if isinstance(percept, TactilePerceptForPlayerProjection) and percept.clock_domain == clock_domain:
+                capture_tick = percept.producer_ts if percept.capture_tick is None else percept.capture_tick
+                if capture_tick <= now:
+                    tactile.append((capture_tick, percept))
+        seen_subjects = set()
+        for _, percept in sorted(tactile, key=lambda item: (item[0], item[1].producer_ts), reverse=True):
+            # Expiry of a newer reading cannot revive an older reading for the same contact.
+            if percept.subject_ref in seen_subjects:
+                continue
+            seen_subjects.add(percept.subject_ref)
             result = project_tactile_percept_for_player(
                 percept, viewer_actor_id=viewer_actor_id, now=now, clock_domain=clock_domain,
             )

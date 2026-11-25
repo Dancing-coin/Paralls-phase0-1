@@ -139,22 +139,25 @@ def test_runtime_prefers_newest_tactile_capture_in_viewer_clock():
 
     rt = runtime()
     try:
-        for source, producer_ts, capture_tick, intensity in (
-            ('new-capture', 350, 4010, 'unknown'),
-            ('late-old-capture', 351, 4000, 'light'),
+        for source, producer_ts, capture_tick, intensity, ttl in (
+            ('new-capture', 350, 4010, 'unknown', 10),
+            ('late-old-capture', 351, 4000, 'light', 30),
         ):
             event = perceived(ts=producer_ts).model_copy(update={
                 'percept_channel': 'tactile',
                 'target_object_id': 'object:private',
                 'source_candidate_event_id': source,
                 'tactile_intensity_band': intensity,
-                'tactile_expires_at': producer_ts + 30,
+                'tactile_expires_at': producer_ts + ttl,
                 'monotonic_tick': capture_tick,
                 'clock_domain': 'simulation',
             })
             rt.ingest_character_perceived_event(event)
 
-        result = rt.get_player_tactile_projection(viewer_actor_id='char_a', now=4015, clock_domain='simulation')
+        query = dict(viewer_actor_id='char_a', clock_domain='simulation')
+        assert rt.get_player_tactile_projection(now=4009, **query).intensity_band == 'light'
+        result = rt.get_player_tactile_projection(now=4015, **query)
         assert result.model_dump(mode='json') == {'intensity_band': 'unknown', 'knowability': 'unknown'}
+        assert rt.get_player_tactile_projection(now=4020, **query) is None
     finally:
         rt.close()
