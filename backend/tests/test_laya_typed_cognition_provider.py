@@ -111,3 +111,19 @@ def test_typed_rejects_usage_outside_the_encoder_budget(monkeypatch, input_token
     reply["usage"].update(input_tokens=input_tokens, output_tokens=output_tokens)
     with pytest.raises(ValueError, match="laya typed response outside input or output budget"):
         _complete(monkeypatch, "noul", _context("noul"), reply)
+
+
+@pytest.mark.parametrize(
+    "field,size,error",
+    [("proposition", 270, "head exceeds"), ("state", 8192, "exceeded before transport")],
+)
+def test_typed_preflights_pinned_encoder_tokens_before_transport(monkeypatch, field, size, error):
+    provider = LayaSystemOneProvider(
+        endpoint="http://localhost:9999",
+        option_tokenizer=lambda text: list(range(len(text.split()))),
+        tokenizer_sha256="sha256:fixture",
+    )
+    monkeypatch.setattr(provider, "_post", lambda _: pytest.fail("invalid request reached transport"))
+    context = {**_context("noul"), field: "word " * size}
+    with pytest.raises(ValueError, match=error):
+        provider.complete({"task_kind": "noul", "context": context})

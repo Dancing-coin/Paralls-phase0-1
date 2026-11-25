@@ -193,6 +193,16 @@ class LayaSystemOneProvider:
 
     def _validate_input_budget(self, context: dict[str, object], state: str,
                                criteria: dict[str, str]) -> dict[str, int] | None:
+        return self._validate_sequence_budget(
+            context,
+            state,
+            "choice question: Choose exactly one complete action and target from the frozen candidates.",
+            [f"{label}: {description}" for label, description in criteria.items()],
+        )
+
+    def _validate_sequence_budget(
+        self, context: dict[str, object], state: str, instruction: str, options: list[str],
+    ) -> dict[str, int] | None:
         """Validate the complete head + state + closing SEP before transport.
 
         The ordinary runtime keeps its historical wire shape unless a caller
@@ -221,10 +231,8 @@ class LayaSystemOneProvider:
 
         # Pinned common.build_head encodes the instruction and every rendered
         # option independently, with CLS/SEP/MASK ids inserted between spans.
-        instruction = "choice question: Choose exactly one complete action and target from the frozen candidates."
         instruction_tokens = count(instruction.replace("<mask>", " "))
-        option_tokens = [count((" " + f"{label}: {description}").replace("<mask>", " "))
-                         for label, description in criteria.items()]
+        option_tokens = [count((" " + option).replace("<mask>", " ")) for option in options]
         head_tokens = 3 + instruction_tokens + sum(1 + size for size in option_tokens)
         state_tokens = count(state.replace("<mask>", " "))
         required_tokens = head_tokens + state_tokens + 1
@@ -369,6 +377,7 @@ class LayaSystemOneProvider:
         if isinstance(context, NoulRequest):
             kind = "noul"
             question = {"type": kind, "instructions": context.proposition}
+            options = ["false: no, the statement does not hold", "true: yes, the statement holds"]
         else:
             kind = "score"
             subject = "fear" if context.target_field == "fear" else "stress"
@@ -377,6 +386,13 @@ class LayaSystemOneProvider:
                 "instructions": f"How much {subject} is {context.actor_id} experiencing?",
                 "criteria": S4_SCALES[context.target_field],
             }
+            options = [f"level {index}: {label}" for index, label in enumerate(question["criteria"])]
+        self.last_input_budget = None
+        if self.sequence_tokenizer is not None and self.tokenizer_sha256:
+            self._validate_sequence_budget(
+                {"max_len": self.SUPPORTED_MAX_LEN}, context.state,
+                f"{kind} question: {question['instructions']}", options,
+            )
         response, elapsed_ms = self._call_wire({
             "state": context.state,
             "model": "multilingual",
