@@ -40,19 +40,21 @@ class CharacterPromptPolicy:
         )
         if role == "ordinary":
             instruction += (
-                " This is the ordinary-model collaboration round and must remain partial. "
-                "When the frozen evidence supports a specific useful fact or clearly marked inference "
-                "for a recipient, include an optional share_info_draft with text, claim_kind, evidence_refs, "
-                "and recipient_relevance_refs. Cite only evidence_refs from the frozen evidence_refs list "
-                "and recipient_relevance_refs listed for the intended recipient. Omit the draft when no "
-                "specific useful content is supported."
+                ' Copy job_id, actor_id, and round_id from the request. Return model_role "ordinary", '
+                'status "partial", and proposal null. In analysis_summary, state the findings from '
+                'the frozen evidence and what the Deep round should verify. Use an empty tool_calls '
+                'array if no tool is needed. Each tool call requires call_id, tool_id, and arguments.'
             )
         else:
             instruction += (
                 " This is the Deep round. Compare hypotheses, interpret affect, needs, beliefs, "
-                "relationships and higher-order beliefs, reassess goals and strategy, and return "
-                "a typed proposal with unexecuted action proposals. The proposal may include an "
+                "relationships and higher-order beliefs, and reassess goals and strategy. "
+                "When the frozen evidence supports a conclusion, return status final with a typed proposal. "
+                "If a fact is missing, name the gap and request an available read-only tool when applicable. "
+                "Keep action proposals unexecuted. The final proposal may include an "
                 "optional source-backed share_info_draft under interpretation, using only frozen job evidence."
+                " Output schema: "
+                + json.dumps(DeepCognitionTurnResult.model_json_schema(), separators=(",", ":"))
             )
         required_keys = [
             "job_id", "actor_id", "round_id", "model_role", "status", "analysis_summary", "tool_calls",
@@ -60,10 +62,7 @@ class CharacterPromptPolicy:
         ]
         return {
             "task_kind": "l3_planning",
-            "system_instruction": (
-                instruction + " Output schema: "
-                + json.dumps(DeepCognitionTurnResult.model_json_schema(), separators=(",", ":"))
-            ),
+            "system_instruction": instruction,
             "user_instruction": json.dumps(context, ensure_ascii=False, allow_nan=False, separators=(",", ":")),
             "required_output_keys": required_keys,
             "response_format": "json_object",

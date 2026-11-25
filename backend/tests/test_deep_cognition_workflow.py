@@ -341,3 +341,24 @@ def test_gateway_keeps_provider_reported_usage_separate_from_model_output(monkey
     assert evidence["usage_output_tokens"] == 73
     assert evidence["actual_model_ref"] == "provider-reported-model"
     assert evidence["actual_reasoning_effort"] is None
+
+def test_ordinary_deep_workflow_prompt_only_advertises_partial_outputs():
+    job = DeepCognitionJob.model_validate(job_payload())
+    gateway = CharacterModelGateway()
+
+    ordinary = gateway.prepare_deep_cognition_request(
+        job, model_role="ordinary", round_history=(),
+    )["prompt"]
+    instruction = ordinary["system_instruction"]
+    assert "share_info_draft" not in instruction
+    assert "Output schema:" not in instruction
+    assert 'status "partial"' in instruction
+    assert "proposal null" in instruction
+    assert "call_id, tool_id, and arguments" in instruction
+    assert {"job_id", "actor_id", "round_id"} <= set(ordinary["required_output_keys"])
+
+    deep = gateway.prepare_deep_cognition_request(
+        job, model_role="deep", round_history=(),
+    )["prompt"]["system_instruction"]
+    assert "DeepCognitionProposal" in deep
+    assert "share_info_draft" in deep
