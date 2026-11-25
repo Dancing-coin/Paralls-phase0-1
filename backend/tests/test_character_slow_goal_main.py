@@ -4,6 +4,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from scripts.verification.population_godot_runner import child_environment
 
 
@@ -279,7 +281,8 @@ asyncio.run(run())
     assert result.returncode == 0, result.stderr
 
 
-def test_production_deep_proposal_commits_cognition_goal_and_receipt_atomically(tmp_path):
+@pytest.mark.parametrize("insufficient_attention", [False, True], ids=["sufficient", "insufficient"])
+def test_production_deep_proposal_commits_cognition_goal_and_receipt_atomically(tmp_path, insufficient_attention):
     (tmp_path / "roster.json").write_text(
         json.dumps({"actor_ids": ["char_a", "char_b", "char_c", *[f"resident_{i:05d}" for i in range(97)]]}),
         encoding="utf-8",
@@ -382,6 +385,7 @@ class DeepProvider:
         }
 
 async def run():
+    insufficient_attention = sys.argv[2] == "insufficient"
     with ExitStack() as stack:
         main, _, _ = configure(Path(sys.argv[1]), stack, mode="one_x", provider_mode="local_probe")
         main.settings = main.settings.model_copy(update={
@@ -390,6 +394,7 @@ async def run():
             "character_deep_model_ref": "shared-model",
             "character_deep_reasoning_effort": "high",
             "character_deep_max_tool_calls": 3,
+            "character_attention_capacity_units": 2.0 if insufficient_attention else 8.0,
         })
         stack.enter_context(patch.object(main, "start_population_runtime", lambda: None))
         async with main.component_app.router.lifespan_context(main.component_app):
@@ -436,6 +441,20 @@ async def run():
             source = await asyncio.wrap_future(main.runtime_execution.submit(prepare))
             key = admissions.key_for(source_event_id=source["event_id"], actor_id="char_a",
                 delivery_id="goal-proposal:" + source["event_id"])
+            if insufficient_attention:
+                def read_denial():
+                    return (
+                        admissions.read(key),
+                        rt._session_store.read_receipt("char_a", kind="cognition_goal_admission_denied", key=key),
+                        rt._session_store.list_receipts("char_a", "attention_ledger"),
+                    )
+                admission, denial, reservations = await asyncio.wrap_future(main.runtime_execution.submit(read_denial))
+                assert admission is None, admission
+                assert not reservations, reservations
+                assert provider.roles == [], provider.roles
+                assert denial["reason"] == "attention_energy_insufficient"
+                assert denial["source_event_id"] == source["event_id"]
+                return
             deadline = time.monotonic() + 12
             terminal = None
             while time.monotonic() < deadline:
@@ -552,7 +571,7 @@ async def run():
 asyncio.run(run())
 '''
     result = subprocess.run(
-        [sys.executable, "-c", code, str(tmp_path)],
+        [sys.executable, "-c", code, str(tmp_path), "insufficient" if insufficient_attention else "sufficient"],
         cwd=Path(__file__).resolve().parents[2],
         env=child_environment(), capture_output=True, text=True, encoding="utf-8", timeout=40,
     )

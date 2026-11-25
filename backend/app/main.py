@@ -495,7 +495,7 @@ async def _shutdown_siming_cognition():
 def _build_conflict_cognition(world):
     """真实 owner 装配同世界来源、持久子入站与原 activation，不注入 project 感知。"""
     global _character_cognition_driver, _scheduled_cognition_source
-    from app.character_agent.services.cognition_admission import CharacterCognitionAdmissionService
+    from app.character_agent.services.cognition_admission import CharacterCognitionAdmissionService, GoalAdmissionDenial
     from app.character_agent.services.cognition_coordinator import CharacterCognitionCoordinator
     from app.character_agent.services.cognition_driver import CharacterCognitionDriver
     from app.character_agent.services.attention_ledger import AttentionLedgerOwner
@@ -798,18 +798,32 @@ def _build_conflict_cognition(world):
             'source_contract': {key: trigger[key] for key in ('trigger_kind', 'frame_digest', 'goal_revision')},
             'context': context}
         admitted_at = time()
-        with rt._session_store.transaction():
-            job = configured_deep_job(
-                actor_id=actor_id, source_event=source_event, trigger=trigger,
-                context=context, now=admitted_at,
-            )
+        source_id = source_event['event_id']
+        delivery_id = 'goal-proposal:' + source_id
+        key = admissions.key_for(source_event_id=source_id, actor_id=actor_id, delivery_id=delivery_id)
+        store = rt._session_store
+        denial_kind = 'cognition_goal_admission_denied'
+        with store.transaction():
+            if admissions.read(key) is not None or store.read_receipt(actor_id, kind=denial_kind, key=key) is not None:
+                return
+            try:
+                job = configured_deep_job(
+                    actor_id=actor_id, source_event=source_event, trigger=trigger,
+                    context=context, now=admitted_at,
+                )
+            except ValueError as error:
+                reason = str(error)
+                if reason not in {'attention_concurrent_task_limit', 'attention_energy_insufficient'}:
+                    raise
+                denial = GoalAdmissionDenial(source_event_id=source_id, reason=reason)
+                store.save_receipt(actor_id, kind=denial_kind, key=key, receipt=denial.model_dump(mode='json'))
+                return
             if job is not None:
                 payload['deep_cognition_job'] = job.model_dump(mode='json')
             admissions.admit(source_event=source_event, actor_id=actor_id,
-                delivery_id='goal-proposal:' + source_event['event_id'],
-                source_kind='goal_proposal_trigger', payload=payload, source_pins=pins,
-                now=admitted_at, expires_at=context['expires_at'], producer_ts=producer_ts,
-                parent_effect_key='')
+                delivery_id=delivery_id, source_kind='goal_proposal_trigger',
+                payload=payload, source_pins=pins, now=admitted_at,
+                expires_at=context['expires_at'], producer_ts=producer_ts, parent_effect_key='')
     rt.set_slow_goal_trigger_handler(admit_goal_proposal)
     if _siming_cognition_driver is not None:
         _siming_cognition_driver.coordinator.character_admissions = admissions

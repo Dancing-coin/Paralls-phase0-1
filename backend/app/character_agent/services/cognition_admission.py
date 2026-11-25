@@ -34,6 +34,12 @@ class CharacterCognitionAdmission(BaseModel):
     producer_ts: int | None = None
 
 
+class GoalAdmissionDenial(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True, frozen=True)
+    source_event_id: str
+    reason: Literal['attention_concurrent_task_limit', 'attention_energy_insufficient']
+
+
 class CharacterCognitionProgress(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True, frozen=True)
     schema_version: Literal[1] = 1
