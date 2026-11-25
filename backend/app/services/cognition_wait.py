@@ -5,6 +5,9 @@ from threading import Event
 from time import monotonic, monotonic_ns
 
 
+_SLOT_RETRY_SECONDS = 0.02
+
+
 def _complete(request, gateway, cancelled, emit, *, queued_at_ns):
     provider_started_ns = monotonic_ns()
     try:
@@ -36,13 +39,21 @@ async def finish_cognition_wait(*, runtime, advance, owner_call, slots, connecti
     try:
         enqueue_jobs(advance)
         while advance.status == 'pending':
-            while pending_jobs:
-                job = pending_jobs[0]
+            deadlines = [job.deadline_monotonic for job in pending_jobs]
+            deadlines.extend(job.deadline_monotonic for job, _ in active_jobs.values())
+            if not deadlines:
+                raise ValueError('pending cognition has no scheduled jobs')
+            deadline = min(deadlines)
+            if monotonic() >= deadline:
+                advance = await owner_call(lambda: runtime.cancel_cognition_turn(
+                    turn_id, reason='deadline_expired'))
+                break
+            for job in tuple(pending_jobs):
                 lane = "fast" if job.lane == "fast_decision" else "slow"
                 slot = slots.acquire(lane=lane)
                 if slot is None:
-                    break
-                pending_jobs.pop(0)
+                    continue
+                pending_jobs.remove(job)
 
                 def prepare_gateway():
                     if connection_current is not None and not connection_current():
@@ -68,19 +79,17 @@ async def finish_cognition_wait(*, runtime, advance, owner_call, slots, connecti
             if advance.status != 'pending':
                 break
             if not active_jobs:
-                if pending_jobs:
-                    if monotonic() >= min(job.deadline_monotonic for job in pending_jobs):
-                        advance = await owner_call(lambda: runtime.cancel_cognition_turn(
-                            turn_id, reason='deadline_expired'))
-                        break
-                    await asyncio.sleep(.02)
-                    continue
-                raise ValueError('pending cognition has no scheduled jobs')
+                await asyncio.sleep(min(_SLOT_RETRY_SECONDS, max(0., deadline - monotonic())))
+                continue
 
-            deadline = min(job.deadline_monotonic for job, _ in active_jobs.values())
-            done, _ = await asyncio.wait(active_jobs, timeout=max(0., deadline - monotonic()),
+            timeout = max(0., deadline - monotonic())
+            if pending_jobs:
+                timeout = min(timeout, _SLOT_RETRY_SECONDS)
+            done, _ = await asyncio.wait(active_jobs, timeout=timeout,
                 return_when=asyncio.FIRST_COMPLETED)
             if not done:
+                if monotonic() < deadline:
+                    continue
                 advance = await owner_call(lambda: runtime.cancel_cognition_turn(
                     turn_id, reason='deadline_expired'))
                 break

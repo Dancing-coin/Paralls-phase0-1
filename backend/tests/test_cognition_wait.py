@@ -140,6 +140,59 @@ def test_fast_slow_wait_dispatches_each_job_once_with_one_slot_available():
     asyncio.run(run())
 
 
+def test_fast_slot_saturation_does_not_block_slow_lane_or_delay_fast_retry():
+    async def run():
+        rt = runtime()
+        slots = DialogueProviderSlots()
+        held = [slots.acquire(lane="fast") for _ in range(2)]
+        slow_started, release_slow = Event(), Event()
+        fast_ready = asyncio.Event()
+        gateway = rt._l2._gateway
+        complete = gateway.complete_prepared_request
+
+        def blocked_slow(request):
+            if json.loads(request)["task_kind"] == "l2_reasoning":
+                slow_started.set()
+                assert release_slow.wait(8)
+            return complete(request)
+
+        gateway.complete_prepared_request = blocked_slow
+
+        async def owner_call(command):
+            return command()
+
+        waiting = None
+        try:
+            advance = rt.prepare_cognition_job(
+                source_kind="ingest_character_perceived_event",
+                payload=perceived(),
+                parallel_decision=True,
+            )
+            waiting = asyncio.create_task(finish_cognition_wait(
+                runtime=rt, advance=advance, owner_call=owner_call, slots=slots,
+                on_decision_ready=lambda _: fast_ready.set(),
+            ))
+            assert await asyncio.to_thread(slow_started.wait, 2)
+            assert not fast_ready.is_set()
+            held.pop().close()
+            await asyncio.wait_for(fast_ready.wait(), timeout=2)
+            assert not release_slow.is_set()
+            release_slow.set()
+            assert (await waiting).status == "completed"
+        finally:
+            release_slow.set()
+            if waiting is not None and not waiting.done():
+                waiting.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await waiting
+            for slot in held:
+                slot.close()
+            slots._executor.shutdown(wait=True)
+            rt.close()
+
+    asyncio.run(run())
+
+
 def test_local_provider_slot_wait_is_measured_separately():
     async def run():
         rt = runtime()
