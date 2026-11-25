@@ -370,6 +370,45 @@ def test_failed_owner_call_returns_worker_slot_before_submission():
     asyncio.run(run())
 
 
+@pytest.mark.parametrize('invalidate', ['cancel', 'expire'])
+def test_turn_invalidated_before_dispatch_does_not_call_provider(invalidate, monkeypatch):
+    async def run():
+        rt = runtime()
+        slots = DialogueProviderSlots()
+        advance = rt.prepare_cognition_job(
+            source_kind='ingest_character_perceived_event', payload=perceived(),
+        )
+        job = advance.next_job
+        before = rt._session_store.list_events(job.actor_id)
+        invalidated = False
+
+        async def owner_call(command):
+            nonlocal invalidated
+            if not invalidated:
+                invalidated = True
+                if invalidate == 'cancel':
+                    rt.cancel_cognition_turn(job.turn_id)
+                else:
+                    monkeypatch.setattr('app.services.cognition_wait.monotonic', lambda: job.deadline_monotonic)
+            return command()
+
+        try:
+            result = await finish_cognition_wait(
+                runtime=rt, advance=advance, owner_call=owner_call, slots=slots,
+            )
+            assert rt._l2._gateway.requests == []
+            if invalidate == 'cancel':
+                assert (result.status, result.reason) == ('zero_write', 'unknown_or_invalid_job')
+            else:
+                assert (result.status, result.reason) == ('requeued', 'deadline_expired')
+            assert rt._session_store.list_events(job.actor_id) == before
+        finally:
+            slots._executor.shutdown(wait=True)
+            rt.close()
+
+    asyncio.run(run())
+
+
 def test_provider_timeout_error_uses_original_fallback_not_wait_deadline():
     async def run():
         rt, sync = runtime(), runtime()

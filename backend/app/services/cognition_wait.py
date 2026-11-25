@@ -4,6 +4,8 @@ from functools import partial
 from threading import Event
 from time import monotonic, monotonic_ns
 
+from app.character_agent.runtime.cognition_continuation import CognitionAdvance
+
 
 _SLOT_RETRY_SECONDS = 0.02
 
@@ -57,18 +59,25 @@ async def finish_cognition_wait(*, runtime, advance, owner_call, slots, connecti
 
                 def prepare_gateway():
                     if connection_current is not None and not connection_current():
-                        return None
-                    return runtime._l2._gateway if job.task_kind == 'l2_reasoning' else runtime._l3._gateway
+                        return None, 'connection_stale'
+                    if job not in runtime.pending_cognition_jobs():
+                        return None, 'unknown_or_invalid_job'
+                    gateway = runtime._l2._gateway if job.task_kind == 'l2_reasoning' else runtime._l3._gateway
+                    return gateway, None
 
                 try:
-                    gateway = await owner_call(prepare_gateway)
+                    gateway, rejection = await owner_call(prepare_gateway)
                 except BaseException:
                     slot.close()
                     raise
-                if gateway is None:
+                if rejection == 'unknown_or_invalid_job':
                     slot.close()
+                    return CognitionAdvance('zero_write', reason=rejection)
+                if rejection is not None or monotonic() >= job.deadline_monotonic:
+                    slot.close()
+                    reason = rejection or 'deadline_expired'
                     advance = await owner_call(lambda: runtime.cancel_cognition_turn(
-                        turn_id, reason='connection_stale'))
+                        turn_id, reason=reason))
                     break
 
                 worker = slot.submit(job.request_json, gateway, cancelled, None,
