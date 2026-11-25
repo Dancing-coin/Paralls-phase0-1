@@ -60,12 +60,16 @@ def prepare_v4(*, repo: Path, reviewer_input: dict[str, Any]) -> dict[str, Any]:
     if reviewer_input.get('schema') != 'development-reviewer-input-v4' or reviewer_input.get('split') != 'development':
         raise ValueError('development_v4_sanitized_input_required')
     contract = reviewer_input.get('candidate_description_contract', {})
+    description_revision = contract.get('version')
+    compiler_sha = file_sha(repo / 'backend/app/character_agent/planning/l3_planner.py')
+    accepted_contracts = (
+        (CandidateCompiler.DESCRIPTION_CONTRACT_REVISION, compiler_sha),
+        (CandidateCompiler.HISTORICAL_DESCRIPTION_CONTRACT_REVISION, compiler_sha),
+        (CandidateCompiler.HISTORICAL_DESCRIPTION_CONTRACT_REVISION,
+         'ed3013c95fc4653a9cd1c7169298304739ae1b7ed02c5f244edc25a4ecff0b43'),
+    )
     if (contract.get('frozen') is not True
-            or contract.get('version') != CandidateCompiler.HISTORICAL_DESCRIPTION_CONTRACT_REVISION
-            or contract.get('compiler_sha256') not in {
-                file_sha(repo / 'backend/app/character_agent/planning/l3_planner.py'),
-                'ed3013c95fc4653a9cd1c7169298304739ae1b7ed02c5f244edc25a4ecff0b43',
-            }):
+            or (description_revision, contract.get('compiler_sha256')) not in accepted_contracts):
         raise ValueError('development_v4_description_contract_not_frozen_or_changed')
     scenarios = reviewer_input.get('scenarios', [])
     if len(scenarios) != 12 or len({s['scenario_id'] for s in scenarios}) != 12:
@@ -81,7 +85,7 @@ def prepare_v4(*, repo: Path, reviewer_input: dict[str, Any]) -> dict[str, Any]:
             raise ValueError('development_v4_track_or_cohort_invalid')
         cohort_counts[cohort] += 1
         facts = scenario['facts']
-        compiled = CandidateCompiler(description_contract_revision=CandidateCompiler.HISTORICAL_DESCRIPTION_CONTRACT_REVISION).compile(candidates=scenario['candidate_records'],
+        compiled = CandidateCompiler(description_contract_revision=description_revision).compile(candidates=scenario['candidate_records'],
             envelope={'max_candidate_intents': 3}, visible_targets=set(facts['visible_targets']))
         if len(compiled.universe) != 3 or len(compiled.presented) != 3 or compiled.pruned or compiled.diagnostics:
             raise ValueError('development_v4_candidate_coverage_defect')

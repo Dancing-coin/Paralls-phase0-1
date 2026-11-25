@@ -56,6 +56,32 @@ def approved_truth(runner, inputs, path):
                 for scenario in inputs['scenarios'] for actor in runner.ACTORS]}
 
 
+def test_v4_prepares_current_reviewer_package():
+    runner = module()
+    from build_development_reviewer_package import build
+    from prepare_character_evaluation import prepare
+
+    fixtures = REPO / 'backend/tests/fixtures/character_evaluation/four_role_preparation'
+    inputs = build(
+        role_sensitive_path=fixtures / 'role-sensitive-development.yaml',
+        development_package=prepare(REPO, fixtures),
+    )
+
+    package = runner.prepare_v4(repo=REPO, reviewer_input=inputs)
+
+    digests = {scenario['scenario_id']: scenario['mapping_digest'] for scenario in inputs['scenarios']}
+    assert len(package['records']) == 48
+    assert all(row['candidate_digest'] == digests[row['scenario_id']] for row in package['records'])
+    assert package['action_target_quality_denominator'] == 0
+    assert inputs['independent_review_approved'] is False
+
+    inputs['candidate_description_contract']['compiler_sha256'] = (
+        'ed3013c95fc4653a9cd1c7169298304739ae1b7ed02c5f244edc25a4ecff0b43'
+    )
+    with pytest.raises(ValueError, match='development_v4_description_contract_not_frozen_or_changed'):
+        runner.prepare_v4(repo=REPO, reviewer_input=inputs)
+
+
 def test_v4_preparation_has_48_frozen_rows_and_char_d_unknowns(tmp_path):
     runner = module()
     inputs = reviewer_input(runner)
