@@ -5,8 +5,9 @@ from dataclasses import asdict, dataclass, is_dataclass, replace
 from time import monotonic, monotonic_ns, time
 from uuid import uuid4
 from pydantic import BaseModel
+from app.character_agent.models.decision_context import LayaEvidence
 from app.character_agent.runtime.cognition_continuation import (
-    CognitionAdvance, CognitionFastLaneCommit, CognitionInputAdmission,
+    CognitionAdvance, CognitionFastLaneCommit, CognitionInputAdmission, CognitionLayaWorkReceipt,
     CognitionRequest, CognitionSlowLaneCheckpoint, PendingCognitionTurn, PreparedCognitionJob,
 )
 import hashlib
@@ -250,6 +251,7 @@ class CharacterAgentRuntime:
         self._last_cognition_tick_ms: dict[str, int] = {}
         self._slow_goal_trigger_handler = None
         self._perceived_l2_attention = None
+        self._perceived_laya_attention = None
         self._slow_goal_already_delegated = None
         self._last_background_tick_ms: dict[str, int] = {}
         self._last_social_request_tick_ms: dict[tuple[str, str, str], int] = {}
@@ -467,6 +469,10 @@ class CharacterAgentRuntime:
                 and advance.next_job.task_kind == "l2_reasoning"):
             turn.job = advance.next_job
             if _slow_lane_checkpoint is not None:
+                if (_slow_lane_checkpoint.actor_id, _slow_lane_checkpoint.source_ref,
+                        _slow_lane_checkpoint.turn_id) != (turn.actor_id, turn.admission_ref, turn.turn_id):
+                    self._finish_cognition_turn(turn, "checkpoint_conflict")
+                    raise ValueError("cognition_slow_lane_checkpoint_conflict")
                 expected_revision_vector = tuple(sorted(
                     _slow_lane_checkpoint.source_revision_vector.items()
                 ))
@@ -482,19 +488,20 @@ class CharacterAgentRuntime:
                     policy_id=_slow_lane_checkpoint.policy_id,
                     created_at=_slow_lane_checkpoint.created_at or turn.job.created_at,
                 )
-                turn.parallel_done = True
-                turn.parallel_result = []
-                turn.parallel_commit_pin = tuple(sorted(
-                    _fast_lane_commit.commit_revision_vector.items()
-                ))
-                turn.parallel_policy_id = _fast_lane_commit.policy_id
-                return CognitionAdvance("pending", next_job=turn.job)
+                if _fast_lane_commit is not None:
+                    turn.parallel_done = True
+                    turn.parallel_result = []
+                    turn.parallel_commit_pin = tuple(sorted(
+                        _fast_lane_commit.commit_revision_vector.items()
+                    ))
+                    turn.parallel_policy_id = _fast_lane_commit.policy_id
+                    return CognitionAdvance("pending", next_job=turn.job)
             fast_job = self._prepare_parallel_decision_job(turn)
             if fast_job is not None:
                 revisions = self._capture_cognition_pin(turn.actor_id, policy_id=turn.job.policy_id)
                 turn.job = replace(turn.job, source_revision_vector=revisions,
                     read_set_digest=self._cognition_digest(revisions))
-                if admission is not None:
+                if admission is not None and _slow_lane_checkpoint is None:
                     self._save_slow_lane_checkpoint(admission, turn.job)
                 return CognitionAdvance("pending", next_job=fast_job, concurrent_jobs=(turn.job,))
             turn.parallel_decision = False
@@ -703,7 +710,8 @@ class CharacterAgentRuntime:
             parallel_decision=frozen.parallel_decision,
             deadline_monotonic=deadline,
             _admission=frozen,
-            _slow_lane_checkpoint=slow_checkpoint if fast_commit is not None else None,
+            _slow_lane_checkpoint=(slow_checkpoint if fast_commit is not None
+                                   or self._perceived_laya_attention is not None else None),
             _fast_lane_commit=fast_commit,
             on_finished=on_finished,
             **activation,
@@ -711,13 +719,14 @@ class CharacterAgentRuntime:
 
     def _reject_recovered_cognition_input(self, admission, checkpoint, *, status, reason):
         with self._session_store.transaction():
+            self._release_unfinished_laya_attention(admission.actor_id, admission.turn_id, reason)
             if self._perceived_l2_attention is not None and checkpoint is not None:
                 if (checkpoint.actor_id, checkpoint.source_ref, checkpoint.turn_id) != (
                     admission.actor_id, admission.source_ref, admission.turn_id,
                 ):
                     raise ValueError("cognition_slow_lane_checkpoint_conflict")
-                self._release_perceived_l2_attention(
-                    admission.actor_id, f"{admission.turn_id}:{checkpoint.stage}", reason,
+                self._release_perceived_attention(
+                    admission.actor_id, f"{admission.turn_id}:{checkpoint.stage}", reason, self._perceived_l2_attention,
                 )
             self._session_store.save_receipt(
                 admission.actor_id, kind="cognition_turn_terminal", key=admission.source_ref,
@@ -773,6 +782,8 @@ class CharacterAgentRuntime:
                 self._finish_cognition_turn(turn, reason)
                 advance = CognitionAdvance("requeued", reason=reason)
             elif job.lane == "fast_decision":
+                if turn.laya_attention_job_id == job.job_id:
+                    self._finish_perceived_laya_work(turn, job, output if error is None else None)
                 turn.parallel_job = None
                 advance = self._advance_parallel_decision(turn, output=deepcopy(output), error=error)
                 if advance.status == "completed":
@@ -842,8 +853,12 @@ class CharacterAgentRuntime:
         if job.lane != "slow_analysis" or self._perceived_l2_attention is None:
             return
         self._assert_cognition_owner()
-        owner, profile_revision = self._perceived_l2_attention
         turn = self._pending_cognition[job.actor_id]
+        self._reserve_perceived_attention(job, turn, self._perceived_l2_attention, "l2_full", "full")
+        turn.attention_job_id = job.job_id
+
+    def _reserve_perceived_attention(self, job, turn, attention, task_class, effort):
+        owner, profile_revision = attention
         now = time()
         remaining = job.deadline_monotonic - monotonic()
         if remaining <= 0:
@@ -856,8 +871,8 @@ class CharacterAgentRuntime:
             if reservation is None:
                 reservation = owner.admit(
                     actor_id=job.actor_id, job_id=job.job_id, source_ref=turn.admission_ref,
-                    task_class="l2_full", profile_revision=profile_revision,
-                    policy_revision=policy.policy_revision, priority="normal", effort="full",
+                    task_class=task_class, profile_revision=profile_revision,
+                    policy_revision=policy.policy_revision, priority="normal", effort=effort,
                     now=now, expires_at=now + remaining,
                 )
             if (reservation["policy_revision"] != policy.policy_revision
@@ -872,7 +887,51 @@ class CharacterAgentRuntime:
                 raise ValueError("attention_reservation_inactive")
         if expired:
             raise ValueError("attention_reservation_expired")
-        turn.attention_job_id = job.job_id
+    def set_perceived_laya_attention(self, owner, *, profile_revision: str) -> None:
+        self._perceived_laya_attention = owner, profile_revision
+
+    def prepare_perceived_laya_attention(self, job: PreparedCognitionJob):
+        if self._perceived_laya_attention is None or job.lane != "fast_decision" or job.task_kind != "l3_planning":
+            return None
+        self._assert_cognition_owner()
+        turn = self._pending_cognition[job.actor_id]
+        if not turn.admission_ref:
+            return None
+        saved = self._session_store.read_receipt(job.actor_id, kind="cognition_laya_work", key=job.job_id)
+        if saved is not None:
+            receipt = CognitionLayaWorkReceipt.model_validate(saved)
+            if (receipt.actor_id, receipt.source_ref, receipt.job_id,
+                    receipt.request_digest, receipt.read_set_digest) != (
+                    job.actor_id, turn.admission_ref, job.job_id,
+                    self._cognition_digest(job.request_json.decode("utf-8")), job.read_set_digest,
+            ):
+                raise ValueError("cognition_laya_work_stale")
+            return receipt.output
+        if json.loads(job.request_json)["route"]["provider_kind"] != "laya":
+            return None
+        self._reserve_perceived_attention(job, turn, self._perceived_laya_attention, "laya_choice", "fast")
+        turn.laya_attention_job_id = job.job_id
+        return None
+
+    def _finish_perceived_laya_work(self, turn, job, output):
+        owner, _ = self._perceived_laya_attention
+        if not output or output.get("planning_status") != "model" or output.get("laya_evidence") is None:
+            with self._session_store.transaction():
+                self._release_perceived_attention(job.actor_id, job.job_id, "failed", self._perceived_laya_attention)
+        else:
+            LayaEvidence.model_validate(output["laya_evidence"])
+            receipt = CognitionLayaWorkReceipt(
+                actor_id=job.actor_id, source_ref=turn.admission_ref, job_id=job.job_id,
+                request_digest=self._cognition_digest(job.request_json.decode("utf-8")),
+                read_set_digest=job.read_set_digest, output=output,
+            )
+            with self._session_store.transaction():
+                reservation = owner.read_reservation(job.actor_id, job.job_id)
+                self._session_store.save_receipt(job.actor_id, kind="cognition_laya_work", key=job.job_id,
+                                                 receipt=receipt.model_dump(mode="json"))
+                owner.settle(actor_id=job.actor_id, job_id=job.job_id, expected_revision=reservation["revision"],
+                             outcome="completed", work_receipt_ref=f"laya-work:{job.job_id}", now=time())
+        turn.laya_attention_job_id = None
 
     def _cognition_job_rejection(self, turn: PendingCognitionTurn, job: PreparedCognitionJob) -> str:
         if job.generation != self._cognition_generation:
@@ -981,7 +1040,7 @@ class CharacterAgentRuntime:
         revisions = self._capture_cognition_pin(turn.actor_id, policy_id=request.policy_id)
         self._validate_learning_contract(turn.actor_id,
             json.loads(request.request_json)["context"], actor_pins=dict(revisions))
-        job_id = f"{turn.turn_id}:fast_decision:{turn.parallel_stage}"
+        job_id = self._fast_decision_job_id(turn.turn_id, turn.parallel_stage)
         turn.parallel_job = PreparedCognitionJob(
             job_id=job_id, turn_id=turn.turn_id, stage=turn.parallel_stage,
             task_kind=request.task_kind, actor_id=turn.actor_id, request_json=request.request_json,
@@ -1004,7 +1063,7 @@ class CharacterAgentRuntime:
             if request.task_kind == "l3_planning":
                 self._validate_learning_contract(turn.actor_id,
                     json.loads(request.request_json)["context"], actor_pins=dict(revisions))
-            job_id = f"{turn.turn_id}:fast_decision:{turn.parallel_stage}"
+            job_id = self._fast_decision_job_id(turn.turn_id, turn.parallel_stage)
             turn.parallel_job = PreparedCognitionJob(
                 job_id=job_id, turn_id=turn.turn_id, stage=turn.parallel_stage,
                 task_kind=request.task_kind, actor_id=turn.actor_id, request_json=request.request_json,
@@ -1172,7 +1231,8 @@ class CharacterAgentRuntime:
             if turn.admission_ref:
                 with self._session_store.transaction():
                     if turn.attention_job_id is not None:
-                        self._release_perceived_l2_attention(turn.actor_id, turn.attention_job_id, reason)
+                        self._release_perceived_attention(turn.actor_id, turn.attention_job_id, reason, self._perceived_l2_attention)
+                    self._release_unfinished_laya_attention(turn.actor_id, turn.turn_id, reason)
                     self._session_store.save_receipt(
                         turn.actor_id, kind="cognition_turn_terminal", key=turn.admission_ref,
                         receipt={"schema_version": 1, "turn_id": turn.turn_id,
@@ -1188,8 +1248,19 @@ class CharacterAgentRuntime:
                 if turn.on_finished is not None:
                     turn.on_finished(turn.turn_id, reason)
 
-    def _release_perceived_l2_attention(self, actor_id, job_id, reason):
-        owner, _ = self._perceived_l2_attention
+    @staticmethod
+    def _fast_decision_job_id(turn_id: str, stage: int) -> str:
+        return f"{turn_id}:fast_decision:{stage}"
+
+    def _release_unfinished_laya_attention(self, actor_id: str, turn_id: str, reason: str) -> None:
+        if self._perceived_laya_attention is not None:
+            # The perceived fast decision yields a single L3 request.
+            self._release_perceived_attention(
+                actor_id, self._fast_decision_job_id(turn_id, 1), reason, self._perceived_laya_attention,
+            )
+
+    def _release_perceived_attention(self, actor_id, job_id, reason, attention):
+        owner, _ = attention
         now = time()
         reservation = owner.read_reservation(actor_id, job_id)
         if reservation is None or reservation["status"] != "admitted":

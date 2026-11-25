@@ -69,21 +69,24 @@ async def finish_cognition_wait(*, runtime, advance, owner_call, slots, connecti
 
                 def prepare_gateway():
                     if connection_current is not None and not connection_current():
-                        return None, 'connection_stale'
+                        return None, 'connection_stale', None
                     rejection = runtime.cognition_dispatch_rejection(job)
                     if rejection:
-                        return None, rejection
+                        return None, rejection, None
                     try:
                         runtime.reserve_perceived_l2_attention(job)
+                        restored = runtime.prepare_perceived_laya_attention(job)
                     except ValueError as error:
+                        if str(error) == 'cognition_laya_work_stale':
+                            return None, 'stale_context', None
                         if str(error) not in _ATTENTION_REJECTIONS:
                             raise
-                        return None, error
+                        return None, error, None
                     gateway = runtime._l2._gateway if job.task_kind == 'l2_reasoning' else runtime._l3._gateway
-                    return gateway, None
+                    return gateway, None, restored
 
                 try:
-                    gateway, rejection = await owner_call(prepare_gateway)
+                    gateway, rejection, restored = await owner_call(prepare_gateway)
                 except BaseException:
                     slot.close()
                     raise
@@ -102,6 +105,13 @@ async def finish_cognition_wait(*, runtime, advance, owner_call, slots, connecti
                     advance = await owner_call(lambda: runtime.cancel_cognition_turn(
                         turn_id, reason=reason))
                     break
+
+                if restored is not None:
+                    slot.close()
+                    future = asyncio.get_running_loop().create_future()
+                    future.set_result((restored, None))
+                    ready_jobs[future] = job
+                    continue
 
                 worker = slot.submit(job.request_json, gateway, cancelled, None,
                     runner=partial(_complete, queued_at_ns=queued_at_ns[job.job_id],

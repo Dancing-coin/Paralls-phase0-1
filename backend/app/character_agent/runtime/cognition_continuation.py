@@ -63,6 +63,18 @@ class CognitionSlowLaneCheckpoint(BaseModel):
         return value
 
 
+class CognitionLayaWorkReceipt(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True, frozen=True)
+
+    schema_version: Literal[1] = 1
+    actor_id: str = Field(min_length=1)
+    source_ref: str = Field(min_length=1)
+    job_id: str = Field(min_length=1)
+    request_digest: str = Field(min_length=1)
+    read_set_digest: str = Field(min_length=1)
+    output: dict[str, JsonValue]
+
+
 class CognitionFastLaneCommit(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True, frozen=True)
 
@@ -140,4 +152,5 @@ class PendingCognitionTurn:
     parallel_commit_pin: tuple[tuple[str, str], ...] | None = None
     pending_slow_completion: tuple[dict | None, Exception | None] | None = None
     attention_job_id: str | None = None
+    laya_attention_job_id: str | None = None
     policy_id: str = ''

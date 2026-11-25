@@ -104,6 +104,7 @@ class Settings(BaseModel):
     character_attention_policy_revision: str = "character-attention:trial-v1"
     character_attention_profile_revision: str = "character-attention-profile:shared-trial-v1"
     character_attention_durable_l2_enabled: bool = False
+    character_attention_durable_laya_enabled: bool = False
     character_attention_capacity_units: float = Field(default=8.0, gt=0)
     character_attention_max_concurrent_tasks: int = Field(default=2, ge=1)
     character_attention_recovery_units_per_minute: float = Field(default=1.0, ge=0)
@@ -353,6 +354,7 @@ settings = Settings(
         "CHARACTER_ATTENTION_PROFILE_REVISION", "character-attention-profile:shared-trial-v1",
     ) or "character-attention-profile:shared-trial-v1",
     character_attention_durable_l2_enabled=_env_bool("CHARACTER_ATTENTION_DURABLE_L2_ENABLED", False),
+    character_attention_durable_laya_enabled=_env_bool("CHARACTER_ATTENTION_DURABLE_LAYA_ENABLED", False),
     character_attention_capacity_units=float(_env_value("CHARACTER_ATTENTION_CAPACITY_UNITS", "8.0") or "8.0"),
     character_attention_max_concurrent_tasks=int(_env_value("CHARACTER_ATTENTION_MAX_CONCURRENT_TASKS", "2") or "2"),
     character_attention_recovery_units_per_minute=float(

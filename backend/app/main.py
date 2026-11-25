@@ -201,7 +201,7 @@ from app.gameplay.resource_body_runtime import ResourceBodyRuntimeProjector
 from app.gameplay.p5.social_delivery_caller import GovernmentPublicMillingSocialDeliveryCaller
 from app.world_runtime.storage_lease import RuntimeStorageLease
 from app.services.dialogue_continuation import DialogueCoordinator, DialogueProviderSlots
-from app.character_agent.runtime.cognition_continuation import CognitionAdvance
+from app.character_agent.runtime.cognition_continuation import CognitionAdvance, CognitionLayaWorkReceipt
 from app.services.gameplay_mirror_session_access_service import (
     GameplayMirrorActorRequest,
     GameplayMirrorSessionAccessError,
@@ -561,6 +561,12 @@ def _build_conflict_cognition(world):
     admissions = CharacterCognitionAdmissionService(store=rt._session_store, assert_owner=rt._assert_cognition_owner,
         validate_source=validate, activation_is_current=rt.activation_is_current, delivery_pin_reader=delivery_pins)
     def validate_attention_work_receipt(actor_id, job_id, receipt_ref):
+        if receipt_ref == f"laya-work:{job_id}":
+            receipt = rt._session_store.read_receipt(actor_id, kind="cognition_laya_work", key=job_id)
+            if receipt is None:
+                return False
+            work = CognitionLayaWorkReceipt.model_validate(receipt)
+            return work.actor_id == actor_id and work.job_id == job_id
         if receipt_ref == f'{job_id}/effects':
             receipt = rt._session_store.read_receipt(actor_id, kind='cognition_stage', key=receipt_ref)
             plan = receipt.get('plan') if isinstance(receipt, dict) else None
@@ -599,6 +605,8 @@ def _build_conflict_cognition(world):
     )
     if settings.character_attention_durable_l2_enabled:
         rt.set_perceived_l2_attention(attention_owner, profile_revision=settings.character_attention_profile_revision)
+    if settings.character_attention_durable_laya_enabled:
+        rt.set_perceived_laya_attention(attention_owner, profile_revision=settings.character_attention_profile_revision)
     scheduled.admissions = admissions
     source = PopulationConflictSource(store=gameplay_event_store, world_ref=world.mode.world_ref,
         roster=world.roster, package_registry=production_package_registry, profiles=rt._profile_registry,
