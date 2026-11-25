@@ -134,7 +134,7 @@ source_pins:
 - path: docs/10月分析/角色/13-角色能力图谱、认知包络与动态算力设计.md
   sha256: 132528efbc097a4b3ea474eb4cc4e216b17cd74bd51733438cc499d1931a5a9d
 - path: backend/app/character_agent/gateway/laya_provider.py
-  sha256: 280390474b486dc27ed258449ed46b95600a8bce1636e8e437d22ef6b5b843aa
+  sha256: d7356e794a78b011aa550dfb061b4de0b3300880e3781da1d5b0bcfac3ad84cb
 - path: backend/tests/fixtures/character_evaluation/char_d_authored/profile.yaml
   sha256: b2306f2fcfac63398cfd2196790cd506dfef6cf8fb107218ed1415bd8a4aff1e
 - path: backend/tests/fixtures/character_evaluation/char_d_authored/dossier.yaml

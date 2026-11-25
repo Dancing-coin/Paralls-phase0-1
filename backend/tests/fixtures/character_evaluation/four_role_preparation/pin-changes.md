@@ -33,3 +33,7 @@ The corpus, provisional grading, remote checkpoint identity and all seven other 
 ### Choice response usage validation
 
 The development runner pins `backend/app/character_agent/gateway/laya_provider.py` at `280390474b486dc27ed258449ed46b95600a8bce1636e8e437d22ef6b5b843aa` (formerly `b8ccee88e4c9edbe462cd8415f905f2bd66d64e9fb7bffe5c34ce5dc0aec1706`). It now requires the token and truncation fields from the pinned provider response and rejects truncated requests before returning a choice. Development wire generation and labels are unchanged. Locked evaluation policy, manifests, and reference evidence retain their original pins.
+
+### Typed adapter source
+
+The development fixture now pins `backend/app/character_agent/gateway/laya_provider.py` at `d7356e794a78b011aa550dfb061b4de0b3300880e3781da1d5b0bcfac3ad84cb` from `4334715f`. Commits `f1ce61eb` and `4334715f` added independent typed requests and reused the encoder budget check. The change leaves the choice wire shape consistent in the preparation and runtime serializer tests. Formal manifests and evidence retain their original provenance.
