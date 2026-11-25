@@ -6,7 +6,10 @@ import pytest
 from scripts.verification.population_godot_runner import child_environment
 
 
-@pytest.mark.parametrize("kind", ["candidate", "staging", "target_ref", "target_object_id", "entity_id", "child", "child_assisted"])
+@pytest.mark.parametrize("kind", [
+    "candidate", "staging", "target_ref", "target_object_id", "entity_id",
+    "child", "child_assisted", "child_attention",
+])
 def test_main_siming_bus_admits_without_waiting_for_provider(tmp_path, kind):
     (tmp_path / 'roster.json').write_text(json.dumps(dict(actor_ids=['char_a', 'char_b', 'char_c', *[f'resident_{i:05d}' for i in range(97)]])), encoding='utf-8')
     code = '''
@@ -24,6 +27,8 @@ async def run():
         main, _, _ = configure(Path(sys.argv[1]), stack, mode='one_x', provider_mode='local_probe')
         if sys.argv[2] == 'staging':
             main.settings = main.settings.model_copy(update={'siming_heavenly_mode': 'active'})
+        if sys.argv[2] == 'child_attention':
+            main.settings = main.settings.model_copy(update={'character_attention_durable_l2_enabled': True})
         stack.enter_context(patch.object(main, 'start_population_runtime', lambda: None))
         release, started = Event(), Event()
         threads = []
@@ -88,11 +93,11 @@ async def run():
                         break
                     assert main.get_population_runtime_failure() is None
                     await asyncio.sleep(.02)
-                if sys.argv[2] in {'candidate', 'child', 'child_assisted', 'staging'}:
+                if sys.argv[2] in {'candidate', 'child', 'child_assisted', 'child_attention', 'staging'}:
                     assert receipt.entry.state == 'completed', receipt.entry
                 elif sys.argv[2] != 'staging':
                     assert receipt.entry.state == 'stale' and receipt.entry.result_revision is None, receipt.entry
-                if sys.argv[2] in {'child', 'child_assisted', 'staging'}:
+                if sys.argv[2] in {'child', 'child_assisted', 'child_attention', 'staging'}:
                     def read_child():
                         effect = next(item for item in main._siming_cognition_driver.coordinator.admissions.read(key,
                             revision=receipt.entry.commit_revision).entry.transition.effects if item.kind == 'character_delivery')
@@ -110,6 +115,13 @@ async def run():
                     assert child.source_kind == 'ingest_siming_output'
                     assert child.expires_at == receipt.entry.expires_at
                     assert progress.stage == ('suggestion' if sys.argv[2] == 'child_assisted' else 'execution'), progress
+                    if sys.argv[2] == 'child_attention':
+                        reservation = await asyncio.wrap_future(main.runtime_execution.submit(lambda:
+                            main._character_cognition_driver.coordinator.attention_owner.read_reservation(
+                                child.actor_id, child.child_key + '/l2')))
+                        assert reservation['status'] == 'completed', reservation
+                        assert reservation['spent_cost'] == 2.0
+                        assert reservation['work_receipt_ref'] == child.child_key + '/l2/effects'
                     assert threads and owner not in threads
                     if sys.argv[2].startswith('child'):
                         assert len(threads) >= 3

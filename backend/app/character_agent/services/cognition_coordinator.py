@@ -7,12 +7,39 @@ from .cognition_admission import CharacterCognitionProgress, _digest
 
 
 class CharacterCognitionCoordinator:
-    def __init__(self, *, runtime, admissions, attention_owner):
+    def __init__(self, *, runtime, admissions, attention_owner, ordinary_attention_profile_revision=None):
         if runtime._session_store is not admissions.store:
             raise ValueError('cognition_session_store_mismatch')
         if attention_owner.store is not admissions.store:
             raise ValueError('cognition_attention_store_mismatch')
         self.runtime, self.admissions, self.attention_owner = runtime, admissions, attention_owner
+        self.ordinary_attention_profile_revision = ordinary_attention_profile_revision
+
+    def _l2_attention(self, progress):
+        ref = progress.frame.get('l2_attention_reservation_ref')
+        if progress.stage != 'l2' or ref is None:
+            return None
+        reservation = self.attention_owner.read_reservation(progress.actor_id, f'{progress.child_key}/l2')
+        if reservation is None or reservation['receipt_id'] != ref or reservation['task_class'] != 'l2_full':
+            raise ValueError('cognition_l2_attention_reservation_invalid')
+        return reservation
+
+    def validate_l2_attention_pending(self, progress, *, now):
+        reservation = self._l2_attention(progress)
+        if reservation is not None and (
+                reservation['status'] != 'admitted' or now >= reservation['expires_at']):
+            raise ValueError('cognition_l2_attention_reservation_inactive')
+
+    def release_l2_attention(self, progress, *, reason, now):
+        if progress is None:
+            return
+        reservation = self._l2_attention(progress)
+        if reservation is not None and reservation['status'] == 'admitted':
+            self.attention_owner.release(
+                actor_id=progress.actor_id, job_id=reservation['job_id'],
+                expected_revision=reservation['revision'],
+                reason='expired' if now >= reservation['expires_at'] else reason, now=now,
+            )
 
     def _deep_attention_reservation_rejection(self, job, *, now):
         if not job.attention_reservation_ref:
@@ -705,6 +732,7 @@ class CharacterCognitionCoordinator:
         entry = self._entry(key, activation, now)
         progress = self.admissions.read_progress(key)
         if progress.stage == 'l2' and progress.status == 'provider_pending':
+            self.validate_l2_attention_pending(progress, now=now)
             self._validate_provider_pin(entry.actor_id, progress.frame)
             self.runtime._finish_session_projections(entry.actor_id)
             return progress
@@ -726,6 +754,17 @@ class CharacterCognitionCoordinator:
                 policy_digest=context['cognition_policy']['policy_digest'])
         text = request.decode('utf-8')
         with self.admissions.store.transaction():
+            if self.ordinary_attention_profile_revision is not None:
+                policy = self.attention_owner.resource_policy
+                if policy is None:
+                    raise ValueError('attention_resource_values_unknown')
+                reservation = self.attention_owner.admit(
+                    actor_id=entry.actor_id, job_id=f'{key}/l2', source_ref=key, task_class='l2_full',
+                    profile_revision=self.ordinary_attention_profile_revision,
+                    policy_revision=policy.policy_revision, priority='normal', effort='full',
+                    now=now, expires_at=entry.expires_at,
+                )
+                frame['l2_attention_reservation_ref'] = reservation['receipt_id']
             frame = freeze_fields(self.admissions.store, frame, actor_id=entry.actor_id,
                 child_key=key, origin_stage='l2', fields={'context': context})
             self.admissions.store.commit_cognition_stage(actor_id=entry.actor_id, key=f'{key}/l2/request',
@@ -902,6 +941,7 @@ class CharacterCognitionCoordinator:
                     entry.actor_id, kind='cognition_stage', key=f'{key}/{progress.stage}/effects')
                 if committed is not None:
                     raise ValueError('cognition_stage_already_committed')
+            self.release_l2_attention(progress, reason='cancelled', now=now)
             return self.admissions.advance_progress(
                 key=key, expected_revision=progress.revision, stage=progress.stage,
                 status='cancelled', frame=progress.frame, plan=progress.plan,
@@ -935,9 +975,11 @@ class CharacterCognitionCoordinator:
         self._validate_provider_pin(entry.actor_id, progress.frame)
         # 原异常仍在 owner 边界时冻结原 fallback；重开不重建异常类或再次规划。
         fallback = self.runtime._plan_provider_failure(progress.frame, stage, error)
-        return self.admissions.advance_progress(key=key, expected_revision=progress.revision,
-            stage=stage, status='result_ready', frame=progress.frame,
-            completion=dict(error=failure, fallback=fallback), now=now)
+        with self.admissions.store.transaction():
+            self.release_l2_attention(progress, reason='failed', now=now)
+            return self.admissions.advance_progress(key=key, expected_revision=progress.revision,
+                stage=stage, status='result_ready', frame=progress.frame,
+                completion=dict(error=failure, fallback=fallback), now=now)
 
     def _accept_provider(self, key, *, activation, now, output, stage, model_ref=None):
         entry = self._entry(key, activation, now)
@@ -952,6 +994,7 @@ class CharacterCognitionCoordinator:
         if progress.stage != stage or progress.status != 'provider_pending':
             raise ValueError(f'cognition_{stage}_provider_not_pending')
         self._validate_provider_pin(entry.actor_id, progress.frame)
+        self.validate_l2_attention_pending(progress, now=now)
         return self.admissions.advance_progress(key=key, expected_revision=progress.revision,
             stage=stage, status='result_ready', frame=progress.frame, completion=completion, now=now)
 
@@ -1039,6 +1082,14 @@ class CharacterCognitionCoordinator:
                 self._validate_entry_pin(entry.actor_id, plan, self_write=False)
             self.admissions.store.commit_cognition_stage(actor_id=entry.actor_id, key=f'{key}/{stage}/effects',
                 expected_revision=plan['expected_revision'], events=plan['events'], before=plan['before'], after=plan['after'])
+            if stage == 'l2' and existing is None and 'output' in progress.completion:
+                reservation = self._l2_attention(progress)
+                if reservation is not None:
+                    self.attention_owner.settle(
+                        actor_id=entry.actor_id, job_id=reservation['job_id'],
+                        expected_revision=reservation['revision'], outcome='completed',
+                        work_receipt_ref=f'{key}/l2/effects', now=now,
+                    )
             if proposal is not None and evidence_receipt is None:
                 self.admissions.store.save_receipt(entry.actor_id, kind='cognition_proposal_evidence',
                     key=evidence_key, receipt=dict(proposal_id=proposal['proposal_id'],

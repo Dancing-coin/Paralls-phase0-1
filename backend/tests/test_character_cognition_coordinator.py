@@ -12,7 +12,7 @@ from test_character_cognition_admission import request
 from test_cognition_completion_revision import source_args
 
 
-def setup(root):
+def setup(root, *, trial_attention=False):
     from app.character_agent.services.cognition_coordinator import CharacterCognitionCoordinator
     from app.character_agent.services.attention_ledger import AttentionLedgerOwner
     rt = CharacterAgentRuntime(storage_root=root)
@@ -25,10 +25,103 @@ def setup(root):
         'delivery_id': payload['delivery_id'], 'producer_ts': payload['producer_ts']})
     handle, receipt = rt.begin_actor_activation('char_a', active_dialogue_decision(), producer_ts=300)
     assert receipt.committed
-    attention_owner = AttentionLedgerOwner(store=rt._session_store)
+    policy = dict(policy_revision="trial:v1", capacity=8.0,
+                  max_concurrent_tasks=2, recovery_units_per_minute=1.0) if trial_attention else None
+    attention_owner = AttentionLedgerOwner(
+        store=rt._session_store,
+        resource_policy=policy,
+        work_receipt_validator=lambda actor, job, ref: bool(
+            rt._session_store.read_receipt(actor, kind="cognition_stage", key=ref)
+            and ref == job + "/effects"
+        ),
+    )
     return rt, admissions, CharacterCognitionCoordinator(
         runtime=rt, admissions=admissions, attention_owner=attention_owner,
+        **({"ordinary_attention_profile_revision": "profile:trial"} if trial_attention else {}),
     ), child, handle
+
+
+def test_durable_l2_attention_settles_once_with_original_effects_across_reopen(tmp_path, monkeypatch):
+    rt, admissions, coordinator, child, handle = setup(tmp_path, trial_attention=True)
+    key = child.child_key
+    coordinator.begin_entry(key, activation=handle, now=110.0)
+    coordinator.resume_entry(key, activation=handle, now=111.0)
+    coordinator.prepare_l2(key, activation=handle, now=112.0)
+    reservation = coordinator.attention_owner.read_reservation("char_a", key + "/l2")
+    assert reservation["task_class"] == "l2_full"
+    assert reservation["reserved_cost"] == 2.0
+    coordinator.accept_l2(key, activation=handle, now=113.0, output={
+        "interpreted_summary": "The player asks for an explanation.",
+        "interpretation_type": "dialogue",
+        "salience_score": 0.5,
+        "ambiguity_level": "low",
+        "risk_level": "low",
+        "opportunity_level": "low",
+    })
+    coordinator.freeze_l2(key, activation=handle, now=114.0)
+    original_settle = coordinator.attention_owner.settle
+    def fail_settlement(**_):
+        raise OSError("settlement unavailable")
+
+    monkeypatch.setattr(coordinator.attention_owner, "settle", fail_settlement)
+    before = rt._session_store.event_count("char_a")
+    with pytest.raises(OSError, match="settlement unavailable"):
+        coordinator.resume_l2(key, activation=handle, now=115.0)
+    assert rt._session_store.event_count("char_a") == before
+    assert rt._session_store.read_receipt("char_a", kind="cognition_stage", key=key + "/l2/effects") is None
+    monkeypatch.setattr(coordinator.attention_owner, "settle", original_settle)
+    coordinator.resume_l2(key, activation=handle, now=116.0)
+    committed_count = rt._session_store.event_count("char_a")
+    rt.close()
+
+    rt, _, coordinator, _, handle = setup(tmp_path, trial_attention=True)
+    try:
+        coordinator.resume_l2(key, activation=handle, now=117.0)
+        settled = coordinator.attention_owner.read_reservation("char_a", key + "/l2")
+        assert settled["status"] == "completed"
+        assert settled["spent_cost"] == 2.0
+        assert settled["work_receipt_ref"] == key + "/l2/effects"
+        assert rt._session_store.event_count("char_a") == committed_count
+    finally:
+        rt.close()
+
+
+def test_durable_l2_cancel_releases_attention_without_charging(tmp_path):
+    rt, _, coordinator, child, handle = setup(tmp_path, trial_attention=True)
+    try:
+        key = child.child_key
+        coordinator.begin_entry(key, activation=handle, now=110.0)
+        coordinator.resume_entry(key, activation=handle, now=111.0)
+        coordinator.prepare_l2(key, activation=handle, now=112.0)
+        coordinator.cancel(key, activation=handle, now=113.0, reason="new input")
+        reservation = coordinator.attention_owner.read_reservation("char_a", key + "/l2")
+        assert reservation["status"] == "cancelled"
+        assert reservation["spent_cost"] is None
+        assert reservation["released_cost"] == 2.0
+    finally:
+        rt.close()
+
+
+def test_durable_l2_cannot_open_provider_stage_when_attention_slots_are_full(tmp_path):
+    rt, admissions, coordinator, child, handle = setup(tmp_path, trial_attention=True)
+    try:
+        owner = coordinator.attention_owner
+        for suffix in ("a", "b"):
+            owner.admit(actor_id="char_a", job_id=f"other:{suffix}", source_ref=f"source:{suffix}",
+                        task_class="deep_reasoning", profile_revision="profile:trial",
+                        policy_revision="trial:v1", priority="normal", effort="high",
+                        now=109.0, expires_at=120.0)
+        key = child.child_key
+        coordinator.begin_entry(key, activation=handle, now=110.0)
+        ready = coordinator.resume_entry(key, activation=handle, now=111.0)
+        before = rt._session_store.event_count("char_a")
+        with pytest.raises(ValueError, match="attention_concurrent_task_limit"):
+            coordinator.prepare_l2(key, activation=handle, now=112.0)
+        assert admissions.read_progress(key) == ready
+        assert rt._session_store.event_count("char_a") == before
+        assert owner.read_reservation("char_a", key + "/l2") is None
+    finally:
+        rt.close()
 
 
 def test_large_frozen_context_is_stored_once_and_reopened_without_expanding_progress(tmp_path, monkeypatch):

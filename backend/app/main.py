@@ -561,6 +561,14 @@ def _build_conflict_cognition(world):
     admissions = CharacterCognitionAdmissionService(store=rt._session_store, assert_owner=rt._assert_cognition_owner,
         validate_source=validate, activation_is_current=rt.activation_is_current, delivery_pin_reader=delivery_pins)
     def validate_attention_work_receipt(actor_id, job_id, receipt_ref):
+        if job_id.endswith('/l2') and receipt_ref == f'{job_id}/effects':
+            receipt = rt._session_store.read_receipt(actor_id, kind='cognition_stage', key=receipt_ref)
+            plan = receipt.get('plan') if isinstance(receipt, dict) else None
+            return (
+                isinstance(plan, dict) and plan.get('actor_id') == actor_id
+                and plan.get('key') == receipt_ref
+                and plan.get('after', {}).get('cognition_proposal', {}).get('proposal_id') == job_id
+            )
         key, separator, revision = receipt_ref.rpartition('/progress:')
         if not separator or not key or not revision.isdecimal():
             return False
@@ -666,6 +674,10 @@ def _build_conflict_cognition(world):
     _character_cognition_driver = CharacterCognitionDriver(
         coordinator=CharacterCognitionCoordinator(
             runtime=rt, admissions=admissions, attention_owner=attention_owner,
+            ordinary_attention_profile_revision=(
+                settings.character_attention_profile_revision
+                if settings.character_attention_durable_l2_enabled else None
+            ),
         ),
         owner_call=owner_call, slots=_dialogue_provider_slots, begin_activation=begin, on_completed=completed)
 

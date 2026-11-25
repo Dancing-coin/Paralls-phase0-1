@@ -163,10 +163,13 @@ class CharacterCognitionDriver:
                 else:
                     return
             else:
-                admissions.advance_progress(key=key, expected_revision=progress.revision if progress else 0,
-                    stage=progress.stage if progress else 'entry', status='stale',
-                    frame=progress.frame if progress else dict(actor_id=entry.actor_id, stage='entry'),
-                    plan=progress.plan if progress else None, reason=str(error), now=self.clock())
+                now = self.clock()
+                with admissions.store.transaction():
+                    self.coordinator.release_l2_attention(progress, reason='stale', now=now)
+                    admissions.advance_progress(key=key, expected_revision=progress.revision if progress else 0,
+                        stage=progress.stage if progress else 'entry', status='stale',
+                        frame=progress.frame if progress else dict(actor_id=entry.actor_id, stage='entry'),
+                        plan=progress.plan if progress else None, reason=str(error), now=now)
         self._release(key, 'stale')
 
     def _prepare(self, key):
@@ -220,6 +223,8 @@ class CharacterCognitionDriver:
                         if terminal is not None:
                             self._release(key, terminal)
                             return None
+                    if progress.stage == 'l2':
+                        c.validate_l2_attention_pending(progress, now=self.clock())
                     c._entry(key, handle, self.clock())
                     c._validate_provider_pin(entry.actor_id, progress.frame)
                     gateway = (
