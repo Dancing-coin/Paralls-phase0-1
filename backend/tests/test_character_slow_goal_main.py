@@ -330,6 +330,9 @@ class DeepProvider:
                 "tool_calls": [{
                     "call_id": "read-trigger", "tool_id": "read_frozen_evidence",
                     "arguments": {"evidence_ref": job["source_refs"][0]},
+                }, {
+                    "call_id": "read-goal-history", "tool_id": "read_frozen_goal_history",
+                    "arguments": {},
                 }],
             }
         actor_id = job["actor_id"]
@@ -460,6 +463,9 @@ async def run():
             assert proposal_receipt["deep_proposal"]["proposal_id"] == "deep-proposal:production"
             job_id = proposal_receipt["deep_proposal"]["job_id"]
             assert proposal_receipt["proposal"]["model_ref"] == "shared-model"
+            tool_results = proposal_receipt["round_history"][0]["tool_results"]
+            assert [result["call_id"] for result in tool_results] == ["read-trigger", "read-goal-history"]
+            assert isinstance(tool_results[1]["result"], list)
             assert proposal_receipt["round_history"][-1]["model_evidence"]["actual_model_ref"] == "shared-model"
             speech_draft = proposal_receipt["proposal"]["interpretation"]["share_info_draft"]
             assert speech_draft["producer"] == "deep_model"

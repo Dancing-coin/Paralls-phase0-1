@@ -404,10 +404,13 @@ class CharacterCognitionCoordinator:
             elif call.tool_id == 'read_frozen_goal_history':
                 if call.arguments:
                     raise ValueError('deep_cognition_tool_arguments_invalid')
-                if 'goal_state_history' not in context:
+                history = context.get('goal_state_history')
+                if history is None and isinstance(context.get('context'), dict):
+                    history = context['context'].get('goal_state_history')
+                if not isinstance(history, list):
                     raise ValueError('deep_cognition_tool_evidence_unavailable')
                 results.append(dict(call_id=call.call_id, tool_id=call.tool_id,
-                    evidence_refs=[], result=context['goal_state_history']))
+                    evidence_refs=[], result=history))
         return results
 
     def accept_goal_proposal(self, key, *, activation, now):
