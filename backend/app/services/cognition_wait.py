@@ -28,6 +28,7 @@ async def finish_cognition_wait(*, runtime, advance, owner_call, slots, connecti
     turn_id = advance.next_job.turn_id if advance.next_job else None
     pending_jobs = []
     active_jobs = {}
+    ready_jobs = {}
     queued_at_ns = {}
     cancelled = Event()
 
@@ -43,6 +44,7 @@ async def finish_cognition_wait(*, runtime, advance, owner_call, slots, connecti
         while advance.status == 'pending':
             deadlines = [job.deadline_monotonic for job in pending_jobs]
             deadlines.extend(job.deadline_monotonic for job, _ in active_jobs.values())
+            deadlines.extend(job.deadline_monotonic for job in ready_jobs.values())
             if not deadlines:
                 raise ValueError('pending cognition has no scheduled jobs')
             deadline = min(deadlines)
@@ -88,25 +90,32 @@ async def finish_cognition_wait(*, runtime, advance, owner_call, slots, connecti
 
             if advance.status != 'pending':
                 break
-            if not active_jobs:
+            fast_pending = (
+                any(job.lane == 'fast_decision' for job in pending_jobs)
+                or any(job.lane == 'fast_decision' for job, _ in active_jobs.values())
+                or any(job.lane == 'fast_decision' for job in ready_jobs.values())
+            )
+            # Publish the fast result before handing a completed L2 result to its owner.
+            ready = [future for future, job in ready_jobs.items()
+                     if not fast_pending or job.lane == 'fast_decision']
+            if not ready and not active_jobs:
                 await asyncio.sleep(min(_SLOT_RETRY_SECONDS, max(0., deadline - monotonic())))
                 continue
 
             timeout = max(0., deadline - monotonic())
             if pending_jobs:
                 timeout = min(timeout, _SLOT_RETRY_SECONDS)
-            done, _ = await asyncio.wait(active_jobs, timeout=timeout,
-                return_when=asyncio.FIRST_COMPLETED)
-            if not done:
-                if monotonic() < deadline:
-                    continue
-                advance = await owner_call(lambda: runtime.cancel_cognition_turn(
-                    turn_id, reason='deadline_expired'))
-                break
+            if not ready:
+                done, _ = await asyncio.wait(active_jobs, timeout=timeout,
+                    return_when=asyncio.FIRST_COMPLETED)
+                for future in done:
+                    job, slot = active_jobs.pop(future)
+                    slot.close()
+                    ready_jobs[future] = job
+                continue
 
-            for future in done:
-                job, slot = active_jobs.pop(future)
-                slot.close()
+            for future in ready:
+                job = ready_jobs.pop(future)
                 output, error = future.result()
 
                 def commit():

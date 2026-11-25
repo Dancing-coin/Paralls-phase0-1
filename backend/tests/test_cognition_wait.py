@@ -140,6 +140,56 @@ def test_fast_slow_wait_dispatches_each_job_once_with_one_slot_available():
     asyncio.run(run())
 
 
+def test_publish_fast_decision_before_committing_already_finished_slow_result(monkeypatch):
+    async def run():
+        rt = runtime()
+        slots = DialogueProviderSlots()
+        release_fast = Event()
+        gateway = rt._l2._gateway
+        complete = gateway.complete_prepared_request
+        original_wait = asyncio.wait
+
+        async def wait_for_worker(futures, **kwargs):
+            done, pending = await original_wait(futures, **kwargs)
+            if done:
+                release_fast.set()
+            return done, pending
+
+        def complete_in_order(request):
+            if json.loads(request)['task_kind'] == 'l3_planning':
+                assert release_fast.wait(4)
+            return complete(request)
+
+        async def owner_call(command):
+            return command()
+
+        def interpretation_committed():
+            return any(event['event_type'] == 'character_interpretation_event'
+                       for event in rt.get_session_timeline('char_a'))
+
+        def publish(advance):
+            assert advance.result
+            assert not interpretation_committed()
+
+        monkeypatch.setattr(asyncio, 'wait', wait_for_worker)
+        monkeypatch.setattr(gateway, 'complete_prepared_request', complete_in_order)
+        try:
+            advance = rt.prepare_cognition_job(
+                source_kind='ingest_character_perceived_event', payload=perceived(), parallel_decision=True,
+            )
+            completed = await finish_cognition_wait(
+                runtime=rt, advance=advance, owner_call=owner_call, slots=slots, on_decision_ready=publish,
+            )
+            assert completed.status == 'completed'
+            assert interpretation_committed()
+        finally:
+            release_fast.set()
+            slots._executor.shutdown(wait=True)
+            rt.close()
+
+    asyncio.run(run())
+
+
 def test_fast_slot_saturation_does_not_block_slow_lane_or_delay_fast_retry():
     async def run():
         rt = runtime()
