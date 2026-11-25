@@ -651,7 +651,8 @@ def test_live_websocket_ends_while_provider_ignores_cancel(ending, monkeypatch):
                 if ending in {'revoke', 'renew'}:
                     now = int(time())
                     credential = main.websocket_session_auth_service.create_trusted_local_launch_credential(
-                        principal_ref='player', allowed_actor_refs=('other:mirror:scope',), issued_at=now, expires_at=now + 60)
+                        principal_ref='player', allowed_actor_refs=('character:char_a', 'character:char_c'),
+                        issued_at=now, expires_at=now + 60)
                     websocket.send_json({'message_type': 'websocket_session_bind', 'payload': {
                         'credential_kind': 'trusted_local_launch', 'credential': credential, 'protocol_version': 1}})
                     assert websocket.receive_json()['payload']['accepted']
@@ -659,7 +660,11 @@ def test_live_websocket_ends_while_provider_ignores_cancel(ending, monkeypatch):
                 websocket.send_json({'message_type': 'player_input', 'payload': event().model_dump()})
                 assert websocket.receive_json()['message_type'] == 'ack'
                 assert websocket.receive_json()['message_type'] == 'dialogue_stream_start'
-                assert websocket.receive_json()['message_type'] == 'dialogue_stream_delta'
+                while True:
+                    first_delta = websocket.receive_json()
+                    if first_delta['message_type'] != 'character_agent_execution':
+                        break
+                assert first_delta['message_type'] == 'dialogue_stream_delta', first_delta['payload'].get('reason')
                 assert started.wait(1)
                 if ending == 'cancel':
                     websocket.send_json({'message_type': 'dialogue_stream_cancel', 'payload': {'request_id': 'turn-1'}})
