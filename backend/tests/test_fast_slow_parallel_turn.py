@@ -530,6 +530,48 @@ def test_committed_fast_lane_recovers_only_the_pending_slow_lane_after_reopen(tm
         rt.close()
 
 
+def test_assisted_recovery_recognizes_both_lanes_after_lost_terminal_receipt(tmp_path):
+    db_path = tmp_path / "session.sqlite3"
+    store = CharacterAgentSessionStore(database_path=db_path)
+    rt = runtime(session_store=store)
+    event = perceived(ts=300)
+    rt.set_control_mode("char_a", "player_priority_assisted")
+    try:
+        advance = rt.prepare_cognition_job(
+            source_kind="ingest_character_perceived_event", payload=event, parallel_decision=True,
+        )
+        while advance.next_job.lane == "fast_decision":
+            job = advance.next_job
+            output = rt._l3._gateway.complete_prepared_request(job.request_json)
+            advance = rt.commit_cognition_result(job, output=output)
+        slow_job = advance.next_job
+        output = rt._l2._gateway.complete_prepared_request(slow_job.request_json)
+        store._connection.execute(
+            "CREATE TRIGGER fail_terminal BEFORE INSERT ON character_session_receipts "
+            "WHEN NEW.kind = 'cognition_turn_terminal' "
+            "BEGIN SELECT RAISE(ABORT, 'terminal_write_failed'); END"
+        )
+        with pytest.raises(sqlite3.IntegrityError, match="terminal_write_failed"):
+            rt.commit_cognition_result(slow_job, output=output)
+        assert store.read_receipt("char_a", kind="cognition_stage", key=f"{slow_job.job_id}/effects")
+        assert not rt._character_turn_has_stage("char_a", f"decision:{event.source_candidate_event_id}", "execution")
+        store._connection.execute("DROP TRIGGER fail_terminal")
+    finally:
+        rt.close()
+
+    reopened = runtime(session_store=CharacterAgentSessionStore(database_path=db_path))
+    try:
+        (admission,) = reopened.pending_cognition_input_admissions()
+        before = reopened.get_session_timeline("char_a")
+        result = reopened.resume_admitted_cognition_input(admission)
+        assert result.status == "zero_write", result
+        assert result.reason == "input_already_committed"
+        assert reopened.get_session_timeline("char_a") == before
+        assert not reopened.pending_cognition_input_admissions()
+    finally:
+        reopened.close()
+
+
 def test_perceived_l2_stage_and_effects_rollback_together(tmp_path):
     store = CharacterAgentSessionStore(database_path=tmp_path / "session.sqlite3")
     rt = runtime(session_store=store)

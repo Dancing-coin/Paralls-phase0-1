@@ -663,6 +663,17 @@ class CharacterAgentRuntime:
                     or slow_checkpoint.source_ref != frozen.source_ref
                     or slow_checkpoint.turn_id != frozen.turn_id):
                 raise ValueError("cognition_slow_lane_checkpoint_conflict")
+            effects_key = f"{frozen.turn_id}:{slow_checkpoint.stage}/effects"
+            if self._session_store.read_receipt(
+                    frozen.actor_id, kind="cognition_stage", key=effects_key) is not None:
+                self._finish_session_projections(frozen.actor_id)
+                self._install_recovery_state(frozen.actor_id)
+                self._session_store.save_receipt(
+                    frozen.actor_id, kind="cognition_turn_terminal", key=frozen.source_ref,
+                    receipt={"schema_version": 1, "turn_id": frozen.turn_id,
+                        "status": "completed", "reason": "both_lanes_already_committed"},
+                )
+                return CognitionAdvance("zero_write", reason="input_already_committed")
         deadline = None
         if frozen.expires_at_unix is not None:
             remaining = frozen.expires_at_unix - time()
