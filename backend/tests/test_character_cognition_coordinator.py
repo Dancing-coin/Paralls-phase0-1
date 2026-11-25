@@ -102,6 +102,34 @@ def test_durable_l2_cancel_releases_attention_without_charging(tmp_path):
         rt.close()
 
 
+def test_durable_l2_rejects_reservation_after_attention_policy_changes(tmp_path):
+    rt, admissions, coordinator, child, handle = setup(tmp_path, trial_attention=True)
+    key = child.child_key
+    try:
+        coordinator.begin_entry(key, activation=handle, now=110.0)
+        coordinator.resume_entry(key, activation=handle, now=111.0)
+        pending = coordinator.prepare_l2(key, activation=handle, now=112.0)
+        coordinator.accept_l2(key, activation=handle, now=113.0, output={
+            "interpreted_summary": "A request for an explanation.",
+            "interpretation_type": "dialogue", "salience_score": 0.5,
+            "ambiguity_level": "low", "risk_level": "low", "opportunity_level": "low",
+        })
+        coordinator.freeze_l2(key, activation=handle, now=114.0)
+        owner = coordinator.attention_owner
+        owner.resource_policy = owner.resource_policy.model_copy(update={"policy_revision": "trial:v2"})
+        writes = admissions.store._connection.total_changes
+
+        with pytest.raises(ValueError, match="attention_policy_revision_stale"):
+            coordinator.validate_l2_attention_pending(pending, now=115.0)
+        with pytest.raises(ValueError, match="attention_policy_revision_stale"):
+            coordinator.resume_l2(key, activation=handle, now=115.0)
+
+        assert admissions.store._connection.total_changes == writes
+        assert admissions.store.read_receipt("char_a", kind="cognition_stage", key=key + "/l2/effects") is None
+    finally:
+        rt.close()
+
+
 def test_durable_l2_cannot_open_provider_stage_when_attention_slots_are_full(tmp_path):
     rt, admissions, coordinator, child, handle = setup(tmp_path, trial_attention=True)
     try:

@@ -26,9 +26,14 @@ class CharacterCognitionCoordinator:
 
     def validate_l2_attention_pending(self, progress, *, now):
         reservation = self._l2_attention(progress)
-        if reservation is not None and (
-                reservation['status'] != 'admitted' or now >= reservation['expires_at']):
+        if reservation is None:
+            return None
+        policy = self.attention_owner.resource_policy
+        if policy is None or reservation['policy_revision'] != policy.policy_revision:
+            raise ValueError('attention_policy_revision_stale')
+        if reservation['status'] != 'admitted' or now >= reservation['expires_at']:
             raise ValueError('cognition_l2_attention_reservation_inactive')
+        return reservation
 
     def release_l2_attention(self, progress, *, reason, now):
         if progress is None:
@@ -1080,16 +1085,18 @@ class CharacterCognitionCoordinator:
                     raise ValueError('cognition_proposal_duplicate_evidence')
             if existing is None:
                 self._validate_entry_pin(entry.actor_id, plan, self_write=False)
+            reservation = (
+                self.validate_l2_attention_pending(progress, now=now)
+                if stage == 'l2' and existing is None and 'output' in progress.completion else None
+            )
             self.admissions.store.commit_cognition_stage(actor_id=entry.actor_id, key=f'{key}/{stage}/effects',
                 expected_revision=plan['expected_revision'], events=plan['events'], before=plan['before'], after=plan['after'])
-            if stage == 'l2' and existing is None and 'output' in progress.completion:
-                reservation = self._l2_attention(progress)
-                if reservation is not None:
-                    self.attention_owner.settle(
-                        actor_id=entry.actor_id, job_id=reservation['job_id'],
-                        expected_revision=reservation['revision'], outcome='completed',
-                        work_receipt_ref=f'{key}/l2/effects', now=now,
-                    )
+            if reservation is not None:
+                self.attention_owner.settle(
+                    actor_id=entry.actor_id, job_id=reservation['job_id'],
+                    expected_revision=reservation['revision'], outcome='completed',
+                    work_receipt_ref=f'{key}/l2/effects', now=now,
+                )
             if proposal is not None and evidence_receipt is None:
                 self.admissions.store.save_receipt(entry.actor_id, kind='cognition_proposal_evidence',
                     key=evidence_key, receipt=dict(proposal_id=proposal['proposal_id'],
