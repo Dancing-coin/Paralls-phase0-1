@@ -41,3 +41,7 @@ The development fixture now pins `backend/app/character_agent/gateway/laya_provi
 ### S4 prior value on the score wire
 
 The development-only adapter pin advances from `d7356e794a78b011aa550dfb061b4de0b3300880e3781da1d5b0bcfac3ad84cb` to `770084ab80f51193268fe4cdc7dbf749ae74d92dfebb505a5ad418240716f99f`. The typed score transport now places the owner-provided prior value in the state text before the existing budget check. Choice and noul retain their prior wire shape. Formal manifests and source pins retain their original provenance.
+
+### S4 score distribution validation
+
+The development-only adapter pin advances from `770084ab80f51193268fe4cdc7dbf749ae74d92dfebb505a5ad418240716f99f` to `1489867022888220a9606d1cfb844e56efaf8514d9a2b03f3d87e78bb9bd4cfb` for `cc0b5333`. It checks S4 response mass and expectation against the pinned decoder precision. The choice wire retains its prior shape. Formal manifests retain their original source provenance.
