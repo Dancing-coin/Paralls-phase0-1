@@ -116,10 +116,9 @@ def test_successful_exit_without_required_marker_is_failure(tmp_path: Path) -> N
 def test_existing_backend_is_reused_or_blocked_without_termination(monkeypatch, tmp_path: Path) -> None:
     health = {"status": "ok", "worktree_root": str(tmp_path)}
     monkeypatch.setattr(common, "get_health", lambda: health)
-    def unexpected_termination(*args, **kwargs):
-        pytest.fail("不得终止不属于本次运行的 backend")
-    monkeypatch.setattr(common, "_terminate_listener_pid", unexpected_termination)
-    monkeypatch.setattr(common, "_find_listener_pid", lambda port: 4242)
+    def unexpected_start(*args, **kwargs):
+        pytest.fail("不得启动进程替换已有 backend")
+    monkeypatch.setattr(common, "OwnedProcess", unexpected_start)
 
     assert common.ensure_backend(tmp_path, sys.executable) == (health, None)
     with pytest.raises(RuntimeError, match="owned|external|occupied"):
@@ -207,7 +206,10 @@ def test_owned_backend_stop_reclaims_descendants_and_closes_logs(monkeypatch, tm
         "time.sleep(30)\n", encoding="utf-8",
     )
     monkeypatch.setattr(common, "get_health", lambda: {"worktree_root": str(tmp_path)} if pid_path.exists() else None)
-    monkeypatch.setattr(common, "_find_listener_pid", lambda port: None)
+    def refused(*args, **kwargs):
+        raise ConnectionRefusedError()
+
+    monkeypatch.setattr(common.socket, "create_connection", refused)
     process = None
     try:
         with run_scope(tmp_path) as context:

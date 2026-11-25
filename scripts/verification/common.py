@@ -248,42 +248,6 @@ def get_health(url: str = "http://127.0.0.1:8000/health") -> dict[str, object] |
         return None
 
 
-def _find_listener_pid(port: int) -> int | None:
-    try:
-        result = subprocess.run(
-            [
-                "powershell",
-                "-NoProfile",
-                "-Command",
-                f"(Get-NetTCPConnection -LocalPort {port} -State Listen | Select-Object -First 1 -ExpandProperty OwningProcess)",
-            ],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            check=False,
-        )
-    except OSError:
-        return None
-    value = result.stdout.strip()
-    if value == "":
-        return None
-    try:
-        return int(value)
-    except ValueError:
-        return None
-
-
-def _terminate_listener_pid(pid: int) -> None:
-    subprocess.run(
-        ["taskkill", "/PID", str(pid), "/T", "/F"],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        check=False,
-    )
-
-
 def wait_for_backend_release(
     *,
     port: int = 8000,
@@ -331,7 +295,14 @@ def ensure_backend(
         raise RuntimeError(
             f"Port 8000 is occupied by an existing backend; only its owner may stop it: {health.get('worktree_root', '')}"
         )
-    if _find_listener_pid(8000) is not None:
+    try:
+        with socket.create_connection(("127.0.0.1", 8000), timeout=5.0):
+            pass
+    except ConnectionRefusedError:
+        pass
+    except OSError as error:
+        raise RuntimeError("Port 8000 availability check is unavailable") from error
+    else:
         raise RuntimeError("Port 8000 is occupied by an external process without a healthy backend")
 
     log_dir = verification_dir(project_root)
