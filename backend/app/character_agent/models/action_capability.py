@@ -319,22 +319,28 @@ def _validate_step(step: CompositeActionStep, projection: ActionCapabilityProjec
     return errors
 
 
-def _has_cycle(step_ids: set[str], edges: tuple[CompositeActionEdge, ...]) -> bool:
+def _sequential_ancestors(
+    step_ids: set[str], edges: tuple[CompositeActionEdge, ...],
+) -> dict[str, set[str]] | None:
     dependencies = {step_id: set() for step_id in step_ids}
+    dependents = {step_id: set() for step_id in step_ids}
     for edge in edges:
         if edge.operator == "then":
             dependencies[edge.target_step_id].add(edge.source_step_id)
+            dependents[edge.source_step_id].add(edge.target_step_id)
     ready = [step_id for step_id, parents in dependencies.items() if not parents]
+    ancestors = {step_id: set() for step_id in step_ids}
     visited = 0
     while ready:
         step_id = ready.pop()
         visited += 1
-        for target, parents in dependencies.items():
-            if step_id in parents:
-                parents.remove(step_id)
-                if not parents:
-                    ready.append(target)
-    return visited != len(step_ids)
+        for target in dependents[step_id]:
+            ancestors[target].add(step_id)
+            ancestors[target].update(ancestors[step_id])
+            dependencies[target].remove(step_id)
+            if not dependencies[target]:
+                ready.append(target)
+    return ancestors if visited == len(step_ids) else None
 
 
 def _contract_errors(
@@ -360,6 +366,7 @@ def _contract_errors(
         errors.append("composite_action_step_limit_exceeded")
 
     step_ids = {step.step_id for step in plan.steps}
+    ancestors = _sequential_ancestors(step_ids, plan.edges)
     for step in plan.steps:
         errors.extend(_validate_step(step, projection))
     for edge in plan.edges:
@@ -367,6 +374,14 @@ def _contract_errors(
             errors.append(f"composite_action_operator_unregistered:{edge.operator}")
             continue
         if edge.operator == "parallel":
+            if ancestors is not None and (
+                edge.source_step_id in ancestors[edge.target_step_id]
+                or edge.target_step_id in ancestors[edge.source_step_id]
+            ):
+                errors.append(
+                    f"composite_action_parallel_dependency_conflict:{edge.source_step_id}:{edge.target_step_id}"
+                )
+                continue
             steps = {step.step_id: step for step in plan.steps}
             capability_by_ref = {item.capability_ref: item for item in projection.capabilities}
             left = capability_by_ref.get(steps[edge.source_step_id].capability_ref)
@@ -383,7 +398,7 @@ def _contract_errors(
                 warnings.append(
                     f"parallel_claims_require_runtime_check:{edge.source_step_id}:{edge.target_step_id}"
                 )
-    if _has_cycle(step_ids, plan.edges):
+    if ancestors is None:
         errors.append("composite_action_dependency_cycle")
     return errors, warnings
 

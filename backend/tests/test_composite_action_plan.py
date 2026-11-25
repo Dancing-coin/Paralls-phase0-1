@@ -295,6 +295,23 @@ def test_fallback_cycles_are_rejected_before_execution():
         CompositeActionPlan.model_validate(plan.model_dump(mode="python"))
 
 
+def test_parallel_steps_cannot_have_an_indirect_sequential_dependency():
+    payload = _plan().model_dump(mode="json")
+    payload["steps"].append({**payload["steps"][0], "step_id": "finish"})
+    payload["edges"].extend([
+        {"source_step_id": "guard", "target_step_id": "finish", "operator": "then"},
+        {"source_step_id": "finish", "target_step_id": "move", "operator": "parallel"},
+    ])
+
+    result = validate_composite_action_plan(
+        CompositeActionPlan.model_validate(payload), _projection(),
+        now=20, cancellation_generation=0,
+    )
+
+    assert not result.accepted
+    assert "composite_action_parallel_dependency_conflict:finish:move" in result.errors
+
+
 def test_fallback_must_be_declared_and_available():
     result = resolve_composite_action_fallback(
         _plan(), _projection(), failed_step_id="guard", now=20,
