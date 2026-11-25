@@ -244,6 +244,7 @@ class CharacterAgentRuntime:
         self._last_perception_tick_ms: dict[str, int] = {}
         self._last_cognition_tick_ms: dict[str, int] = {}
         self._slow_goal_trigger_handler = None
+        self._slow_goal_already_delegated = None
         self._last_background_tick_ms: dict[str, int] = {}
         self._last_social_request_tick_ms: dict[tuple[str, str, str], int] = {}
         self._continuity_state: dict[str, RuntimeContinuityState] = {}
@@ -4979,11 +4980,12 @@ class CharacterAgentRuntime:
         # handler is installed and a trigger fires, so it cannot stand in.
         self._persist_graph_continuity(actor_id=actor_id, producer_ts=producer_ts)
 
-    def set_slow_goal_trigger_handler(self, handler) -> None:
+    def set_slow_goal_trigger_handler(self, handler, *, already_delegated=None) -> None:
         """Install the owner admission bridge; ``None`` disables dispatch."""
         if handler is not None and not callable(handler):
             raise TypeError("slow_goal_trigger_handler_must_be_callable")
         self._slow_goal_trigger_handler = handler
+        self._slow_goal_already_delegated = already_delegated
 
     def _maybe_emit_slow_goal_trigger(self, *, actor_id: str, producer_ts: int,
                                       payload: dict[str, object], source_event: dict[str, object],
@@ -5015,6 +5017,9 @@ class CharacterAgentRuntime:
             goal_revision=goal_revision, source_event_id=trigger_source_ref,
         )
         if trigger is None:
+            return
+        already_delegated = self._slow_goal_already_delegated
+        if already_delegated is not None and already_delegated(actor_id, trigger):
             return
         frame = self.build_shadow_mind_frame(
             actor_id=actor_id, producer_ts=producer_ts,

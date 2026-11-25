@@ -495,7 +495,9 @@ async def _shutdown_siming_cognition():
 def _build_conflict_cognition(world):
     """真实 owner 装配同世界来源、持久子入站与原 activation，不注入 project 感知。"""
     global _character_cognition_driver, _scheduled_cognition_source
-    from app.character_agent.services.cognition_admission import CharacterCognitionAdmissionService, GoalAdmissionDenial
+    from app.character_agent.services.cognition_admission import (
+        CharacterCognitionAdmissionService, GoalAdmissionDenial, GoalDelegationReceipt,
+    )
     from app.character_agent.services.cognition_coordinator import CharacterCognitionCoordinator
     from app.character_agent.services.cognition_driver import CharacterCognitionDriver
     from app.character_agent.services.attention_ledger import AttentionLedgerOwner
@@ -766,7 +768,9 @@ def _build_conflict_cognition(world):
 
         frame = CharacterMindFrame.model_validate(frame).model_dump(mode='json')
         validate_source = rt._session_store.read_event(actor_id, event_id=source_event['event_id'])
-        if validate_source != source_event or frame.get('frame_digest') != trigger.get('frame_digest'):
+        if (validate_source != source_event
+                or source_event['payload'].get('goal_proposal_trigger') != trigger
+                or frame.get('frame_digest') != trigger.get('frame_digest')):
             raise ValueError('goal_proposal_source_stale')
         from app.character_agent.models.goal_runtime import CharacterActiveGoalFrame, CharacterGoalStateRecord
 
@@ -803,8 +807,15 @@ def _build_conflict_cognition(world):
         key = admissions.key_for(source_event_id=source_id, actor_id=actor_id, delivery_id=delivery_id)
         store = rt._session_store
         denial_kind = 'cognition_goal_admission_denied'
+        delegation_kind = 'cognition_goal_delegation'
+        delegation_key = admissions.goal_delegation_key(
+            goal_revision=trigger['goal_revision'], evidence_refs=context['evidence_refs'],
+            source_event_id=source_id,
+        )
         with store.transaction():
             if admissions.read(key) is not None or store.read_receipt(actor_id, kind=denial_kind, key=key) is not None:
+                return
+            if delegation_key is not None and store.read_receipt(actor_id, kind=delegation_kind, key=delegation_key) is not None:
                 return
             try:
                 job = configured_deep_job(
@@ -824,7 +835,20 @@ def _build_conflict_cognition(world):
                 delivery_id=delivery_id, source_kind='goal_proposal_trigger',
                 payload=payload, source_pins=pins, now=admitted_at,
                 expires_at=context['expires_at'], producer_ts=producer_ts, parent_effect_key='')
-    rt.set_slow_goal_trigger_handler(admit_goal_proposal)
+            if delegation_key is not None:
+                delegation = GoalDelegationReceipt(admission_key=key)
+                store.save_receipt(actor_id, kind=delegation_kind, key=delegation_key,
+                    receipt=delegation.model_dump(mode='json'))
+    def goal_already_delegated(actor_id, trigger):
+        key = admissions.goal_delegation_key(
+            goal_revision=trigger['goal_revision'], evidence_refs=trigger['evidence_refs'],
+            source_event_id=trigger['trigger_source_ref'],
+        )
+        return key is not None and rt._session_store.read_receipt(
+            actor_id, kind='cognition_goal_delegation', key=key,
+        ) is not None
+
+    rt.set_slow_goal_trigger_handler(admit_goal_proposal, already_delegated=goal_already_delegated)
     if _siming_cognition_driver is not None:
         _siming_cognition_driver.coordinator.character_admissions = admissions
     return pump

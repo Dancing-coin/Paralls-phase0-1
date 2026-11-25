@@ -34,6 +34,11 @@ class CharacterCognitionAdmission(BaseModel):
     producer_ts: int | None = None
 
 
+class GoalDelegationReceipt(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True, frozen=True)
+    admission_key: str
+
+
 class GoalAdmissionDenial(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True, frozen=True)
     source_event_id: str
@@ -358,6 +363,13 @@ class CharacterCognitionAdmissionService:
             source_kind='ingest_siming_output', payload=delivery.model_dump(mode='json'),
             source_pins=self._delivery_pin_reader(dispatch_event.model_copy(deep=True), delivery.model_copy(deep=True)),
             now=now, expires_at=expires_at, producer_ts=delivery.producer_ts, parent_effect_key=effect_key)
+
+    @staticmethod
+    def goal_delegation_key(*, goal_revision: int, evidence_refs: list[str], source_event_id: str) -> str | None:
+        evidence = sorted(set(evidence_refs) - {source_event_id})
+        if not evidence:
+            return None
+        return _digest([goal_revision, evidence])
 
     @staticmethod
     def key_for(*, source_event_id: str, actor_id: str, delivery_id: str) -> str:

@@ -281,8 +281,8 @@ asyncio.run(run())
     assert result.returncode == 0, result.stderr
 
 
-@pytest.mark.parametrize("insufficient_attention", [False, True], ids=["sufficient", "insufficient"])
-def test_production_deep_proposal_commits_cognition_goal_and_receipt_atomically(tmp_path, insufficient_attention):
+@pytest.mark.parametrize("scenario", ["sufficient", "insufficient", "duplicate_trigger"])
+def test_production_deep_proposal_commits_cognition_goal_and_receipt_atomically(tmp_path, scenario):
     (tmp_path / "roster.json").write_text(
         json.dumps({"actor_ids": ["char_a", "char_b", "char_c", *[f"resident_{i:05d}" for i in range(97)]]}),
         encoding="utf-8",
@@ -385,7 +385,8 @@ class DeepProvider:
         }
 
 async def run():
-    insufficient_attention = sys.argv[2] == "insufficient"
+    scenario = sys.argv[2]
+    insufficient_attention = scenario == "insufficient"
     with ExitStack() as stack:
         main, _, _ = configure(Path(sys.argv[1]), stack, mode="one_x", provider_mode="local_probe")
         main.settings = main.settings.model_copy(update={
@@ -432,6 +433,23 @@ async def run():
                     })
                 source = next(event for event in rt._session_store.list_events("char_a")
                     if event["event_type"] == "character_goal_proposal_trigger")
+                if scenario == "duplicate_trigger":
+                    first_trigger = source["payload"]["goal_proposal_trigger"]
+                    original_event = rt._session_store.read_event(
+                        "char_a", event_id=source["payload"]["settlement_event_ref"],
+                    )
+                    rt._maybe_emit_slow_goal_trigger(
+                        actor_id="char_a", producer_ts=104, source_event=original_event,
+                        payload={"slow_goal_trigger_kind": "context_conflict",
+                                 "conflict_refs": list(reversed(first_trigger["evidence_refs"][1:]))},
+                    )
+                    triggers = [event for event in rt._session_store.list_events("char_a")
+                                if event["event_type"] == "character_goal_proposal_trigger"]
+                    assert triggers == [source], triggers
+                    pending = [entry for entry in admissions.list_pending() if entry.source_kind == "goal_proposal_trigger"]
+                    assert len(pending) == 1 and pending[0].source_event["event_id"] == source["event_id"]
+                    reservations = rt._session_store.list_receipts("char_a", "attention_ledger")
+                    assert len(reservations) == 1, reservations
                 goal_event_counts.append(sum(
                     event["event_type"] == "goal_state_event"
                     for event in rt._session_store.list_events("char_a")
@@ -563,6 +581,14 @@ async def run():
                 assert reopened.read_receipt("char_a", kind="cognition_deep_proposal", key=key) == proposal_receipt
                 assert reopened.event_count("char_a") == event_count
                 assert reopened.read_cognition_progress(key)["status"] == "completed"
+                trigger = source["payload"]["goal_proposal_trigger"]
+                delegation_key = admissions.goal_delegation_key(
+                    goal_revision=trigger["goal_revision"], evidence_refs=trigger["evidence_refs"],
+                    source_event_id=source["event_id"],
+                )
+                assert reopened.read_receipt(
+                    "char_a", kind="cognition_goal_delegation", key=delegation_key,
+                ) == {"admission_key": key}
                 reopened_attention = AttentionLedgerOwner(store=reopened)
                 assert reopened_attention.read_reservation("char_a", job_id)["status"] == "completed"
             finally:
@@ -571,7 +597,7 @@ async def run():
 asyncio.run(run())
 '''
     result = subprocess.run(
-        [sys.executable, "-c", code, str(tmp_path), "insufficient" if insufficient_attention else "sufficient"],
+        [sys.executable, "-c", code, str(tmp_path), scenario],
         cwd=Path(__file__).resolve().parents[2],
         env=child_environment(), capture_output=True, text=True, encoding="utf-8", timeout=40,
     )
