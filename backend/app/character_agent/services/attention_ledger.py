@@ -295,10 +295,6 @@ class AttentionLedgerOwner:
         test_only = self._recovery_tick_validator is None
         if test_only and self.test_bootstrap_policy is None:
             raise ValueError("attention_recovery_source_unverified")
-        if (self._recovery_tick_validator is not None
-                and not self._recovery_tick_validator(
-                    actor_id, tick_id, source_kind, game_time_start, game_time_end)):
-            raise ValueError("attention_recovery_source_unverified")
         modifiers = []
         for ref in modifier_refs:
             modifier = self.store.read_receipt(actor_id, kind=_RECOVERY_MODIFIER_KIND, key=ref)
@@ -332,6 +328,10 @@ class AttentionLedgerOwner:
                 )):
                     raise ValueError("attention_recovery_tick_conflict")
                 return previous
+            if (self._recovery_tick_validator is not None
+                    and not self._recovery_tick_validator(
+                        actor_id, tick_id, source_kind, game_time_start, game_time_end)):
+                raise ValueError("attention_recovery_source_unverified")
             recovery_receipts = self.store.list_receipts(actor_id, "attention_recovery_tick")
             latest_revision = max((item["revision"] for item in recovery_receipts.values()), default=0)
             if expected_revision != latest_revision:

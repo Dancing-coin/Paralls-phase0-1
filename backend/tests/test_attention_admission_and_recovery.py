@@ -179,6 +179,36 @@ def test_production_recovery_tick_uses_policy_rate_and_is_idempotent(tmp_path: P
     store.close()
 
 
+def test_committed_recovery_replays_after_confirmed_boundary_advances(tmp_path: Path) -> None:
+    path = tmp_path / "sessions.sqlite3"
+    policy = dict(policy_revision="attention-policy:trial", capacity=8.0,
+                  max_concurrent_tasks=2, recovery_units_per_minute=1.0)
+    old_tick = dict(actor_id="actor-a", tick_id="rest-1", source_kind="rest",
+                    game_time_start=60, game_time_end=120, expected_revision=0)
+    store = _durable_store(path)
+    owner = AttentionLedgerOwner(
+        store=store, registry=CognitiveTaskCostRegistry(()), resource_policy=policy,
+        recovery_tick_validator=lambda actor, tick, source, start, end: tick == "rest-1",
+    )
+    committed = owner.apply_recovery_tick(**old_tick)
+    store.close()
+
+    reopened = _durable_store(path)
+    try:
+        owner = AttentionLedgerOwner(
+            store=reopened, registry=CognitiveTaskCostRegistry(()), resource_policy=policy,
+            recovery_tick_validator=lambda actor, tick, source, start, end: tick == "rest-2",
+        )
+        assert owner.apply_recovery_tick(**old_tick) == committed
+        with pytest.raises(ValueError, match="attention_recovery_tick_conflict"):
+            owner.apply_recovery_tick(**dict(old_tick, game_time_end=121))
+        with pytest.raises(ValueError, match="attention_recovery_source_unverified"):
+            owner.apply_recovery_tick(**dict(old_tick, tick_id="unconfirmed"))
+        assert reopened.list_receipts("actor-a", "attention_recovery_tick") == {"rest-1": committed}
+    finally:
+        reopened.close()
+
+
 def test_production_admission_serializes_concurrency_limit_across_connections(tmp_path: Path) -> None:
     from concurrent.futures import ThreadPoolExecutor
 
