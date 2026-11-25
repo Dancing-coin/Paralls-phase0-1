@@ -436,3 +436,23 @@ def test_step_start_rechecks_revision_dependencies_and_cancellation():
     assert "composite_step_dependencies_pending:guard" in waiting.errors
     assert "composite_action_cancelled" in cancelled.errors
     assert "composite_action_capability_revision_stale" in stale.errors
+
+
+
+def test_cancelled_plan_cannot_run_at_its_new_generation_after_round_trip():
+    cancelled = cancel_composite_action_plan(_plan(), now=40, cancellation_generation=0)
+    restored = CompositeActionPlan.model_validate_json(cancelled.model_dump_json())
+    step = validate_composite_step_start(
+        restored, _projection(), step_id="move", completed_step_ids=(),
+        now=41, cancellation_generation=restored.cancel_generation,
+    )
+    fallback = resolve_composite_action_fallback(
+        restored, _projection(), failed_step_id="guard", now=41,
+        cancellation_generation=restored.cancel_generation,
+    )
+
+    assert "composite_action_cancelled" in step.errors
+    assert "composite_action_cancelled" in fallback.errors
+    assert fallback.selected_fallback_step_id is None
+    with pytest.raises(ValueError, match="composite_action_cancelled"):
+        cancel_composite_action_plan(restored, now=41, cancellation_generation=1)

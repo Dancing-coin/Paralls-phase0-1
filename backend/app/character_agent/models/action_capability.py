@@ -207,6 +207,7 @@ class CompositeActionPlan(ActionContractModel):
     expires_at: int = Field(ge=0)
     cancellable_until: int = Field(ge=0)
     cancel_generation: int = Field(ge=0)
+    cancelled: bool = False
     steps: tuple[CompositeActionStep, ...]
     edges: tuple[CompositeActionEdge, ...] = ()
 
@@ -360,7 +361,7 @@ def _contract_errors(
         errors.append("composite_action_capability_revision_stale")
     if now >= plan.expires_at or now >= projection.expires_at:
         errors.append("composite_action_expired")
-    if plan.cancel_generation != cancellation_generation:
+    if plan.cancelled or plan.cancel_generation != cancellation_generation:
         errors.append("composite_action_cancelled")
     if len(plan.steps) > projection.max_composite_steps:
         errors.append("composite_action_step_limit_exceeded")
@@ -470,7 +471,7 @@ def resolve_composite_action_fallback(
         errors.append("composite_action_capability_revision_stale")
     if now >= plan.expires_at or now >= projection.expires_at:
         errors.append("composite_action_expired")
-    if plan.cancel_generation != cancellation_generation:
+    if plan.cancelled or plan.cancel_generation != cancellation_generation:
         errors.append("composite_action_cancelled")
     steps = {step.step_id: step for step in plan.steps}
     failed_step = steps.get(failed_step_id)
@@ -508,13 +509,15 @@ def cancel_composite_action_plan(
     now: int,
     cancellation_generation: int,
 ) -> CompositeActionPlan:
+    if plan.cancelled:
+        raise ValueError("composite_action_cancelled")
     if cancellation_generation != plan.cancel_generation:
         raise ValueError("composite_action_cancel_generation_stale")
     if now >= plan.expires_at:
         raise ValueError("composite_action_expired")
     if now >= plan.cancellable_until:
         raise ValueError("composite_action_cancel_window_closed")
-    return plan.model_copy(update={"cancel_generation": cancellation_generation + 1})
+    return plan.model_copy(update={"cancel_generation": cancellation_generation + 1, "cancelled": True})
 
 
 __all__ = [
