@@ -52,7 +52,7 @@ class CharacterCognitionDriver:
         entries = self.coordinator.admissions.list_pending(limit=32, cursor=self._cursor)
         for entry in entries:
             self._lane_by_key[entry.child_key] = (
-                "deep" if entry.source_kind == "goal_proposal_trigger" else "fast"
+                "deep" if entry.source_kind == "goal_proposal_trigger" else "slow"
             )
         self._cursor = (entries[-1].admitted_at, entries[-1].child_key) if len(entries) == 32 else None
         return tuple(dict.fromkeys((*self._handles, *(entry.child_key for entry in entries))))

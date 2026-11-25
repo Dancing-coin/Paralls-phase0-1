@@ -427,27 +427,25 @@ def run_dialogue_provider(job: PreparedDialogueJob, provider, cancelled, emit) -
 
 
 class DialogueProviderSlots:
-    """四个 provider 槽，其中 fast 与 deep 有固定预留。"""
+    """Eight bounded provider slots with capacity reserved for cognition lanes."""
     def __init__(self):
-        self._slots = BoundedSemaphore(4)
+        self._slots = BoundedSemaphore(8)
         self._lane_slots = {
+            "shared": BoundedSemaphore(4),
             "fast": BoundedSemaphore(2),
+            "slow": BoundedSemaphore(1),
             "deep": BoundedSemaphore(1),
         }
-        self._executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix='dialogue-provider')
+        self._executor = ThreadPoolExecutor(max_workers=8, thread_name_prefix='dialogue-provider')
 
     def acquire(self, *, lane="shared"):
-        if lane == "shared":
-            lane_slots = None
-        else:
-            lane_slots = self._lane_slots.get(lane)
-            if lane_slots is None:
-                raise ValueError("dialogue_provider_lane_invalid")
-            if not lane_slots.acquire(blocking=False):
-                return None
+        lane_slots = self._lane_slots.get(lane)
+        if lane_slots is None:
+            raise ValueError("dialogue_provider_lane_invalid")
+        if not lane_slots.acquire(blocking=False):
+            return None
         if not self._slots.acquire(blocking=False):
-            if lane_slots is not None:
-                lane_slots.release()
+            lane_slots.release()
             return None
         return _ProviderSlot(self, lane_slots)
 
@@ -476,8 +474,7 @@ class _ProviderSlot:
 
         def release_slots():
             self.pool._slots.release()
-            if self.lane_slots is not None:
-                self.lane_slots.release()
+            self.lane_slots.release()
 
         if future is None:
             release_slots()

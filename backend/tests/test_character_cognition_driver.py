@@ -1,7 +1,8 @@
 import asyncio
 import hashlib
 import pytest
-from threading import Event, get_ident
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier, Event, get_ident
 from urllib.error import HTTPError
 from types import SimpleNamespace
 
@@ -16,7 +17,7 @@ from app.gameplay.event_store import GameplayEventStore
 from app.population_continuity.activation import ProfileActivationAuthority
 
 
-def test_provider_slots_reserve_capacity_for_fast_and_deep_lanes():
+def test_provider_slots_enforce_lane_limits_and_total_capacity():
     pool = DialogueProviderSlots()
     slots = []
     try:
@@ -26,16 +27,81 @@ def test_provider_slots_reserve_capacity_for_fast_and_deep_lanes():
         assert pool.acquire(lane="fast") is None
 
         deep = pool.acquire(lane="deep")
-        shared = pool.acquire()
-        slots.extend(slot for slot in (deep, shared) if slot is not None)
+        shared = [pool.acquire() for _ in range(4)]
+        slots.extend(slot for slot in (deep, *shared) if slot is not None)
         assert deep is not None
-        assert shared is not None
+        assert all(shared)
 
+        assert pool.acquire(lane="deep") is None
+        assert pool.acquire() is None
+        slow = pool.acquire(lane="slow")
+        assert slow is not None
+        slots.append(slow)
+        assert pool.acquire(lane="slow") is None
+        assert pool.acquire(lane="fast") is None
         assert pool.acquire(lane="deep") is None
         assert pool.acquire() is None
     finally:
         for slot in slots:
             slot.close()
+
+
+def test_shared_calls_leave_dedicated_capacity_for_fast_slow_and_deep_lanes():
+    pool = DialogueProviderSlots()
+    slots = []
+    try:
+        shared = [pool.acquire() for _ in range(4)]
+        slots.extend(slot for slot in shared if slot is not None)
+        assert all(shared)
+        assert pool.acquire() is None
+
+        fast = [pool.acquire(lane="fast") for _ in range(2)]
+        slow = pool.acquire(lane="slow")
+        deep = pool.acquire(lane="deep")
+        slots.extend(slot for slot in (*fast, slow, deep) if slot is not None)
+        assert all(fast)
+        assert slow is not None
+        assert deep is not None
+
+        assert pool.acquire(lane="fast") is None
+        assert pool.acquire(lane="slow") is None
+        assert pool.acquire(lane="deep") is None
+        assert pool.acquire() is None
+    finally:
+        for slot in slots:
+            slot.close()
+
+
+def test_provider_lane_capacity_is_atomic_under_concurrent_acquisition():
+    pool = DialogueProviderSlots()
+    lanes = ("shared", "fast", "slow", "deep") * 8
+    barrier = Barrier(len(lanes))
+
+    def acquire(lane):
+        barrier.wait()
+        return lane, pool.acquire(lane=lane)
+
+    with ThreadPoolExecutor(max_workers=len(lanes)) as executor:
+        results = list(executor.map(acquire, lanes))
+
+    slots = [(lane, slot) for lane, slot in results if slot is not None]
+    try:
+        assert len(slots) == 8
+        assert {lane: sum(slot_lane == lane for slot_lane, _ in slots)
+                for lane in ("shared", "fast", "slow", "deep")} == {
+                    "shared": 4, "fast": 2, "slow": 1, "deep": 1,
+                }
+    finally:
+        for _, slot in slots:
+            slot.close()
+
+    replacement = [pool.acquire(lane=lane) for lane in ("shared", "fast", "slow", "deep")]
+    try:
+        assert all(replacement)
+    finally:
+        for slot in replacement:
+            if slot is not None:
+                slot.close()
 
 
 def test_character_driver_reschedules_durable_ordinary_input_after_actor_turn_finishes(tmp_path):
@@ -175,13 +241,15 @@ def test_character_driver_uses_shared_slots_and_owner_keeps_progressing(tmp_path
             begin_activation=lambda entry: rt.begin_actor_activation(entry.actor_id, active_dialogue_decision(), producer_ts=entry.producer_ts)[0],
             on_completed=lambda entry, progress: completed.append(progress), clock=lambda: 120.)
         held = [pool.acquire() for _ in range(4)]
+        held.append(pool.acquire(lane="slow"))
+        assert all(held)
         await driver.poll()
         assert await owner_call(lambda: admissions.read_progress(child.child_key)) is None
         held.pop().close()
         await driver.poll()
         assert await asyncio.to_thread(entered.wait, 2)
         assert await owner_call(lambda: get_ident()) == owner
-        assert pool.acquire() is None
+        assert pool.acquire(lane="slow") is None
         assert threads == [threads[0]] and owner not in threads
         gate.set()
         for _ in range(100):
@@ -381,7 +449,7 @@ def test_character_driver_keeps_undelivered_lease_and_cancellation_holds_real_sl
         held = [pool.acquire() for _ in range(3)]
         assert all(held)
         await driver.close()
-        assert pool.acquire() is None
+        assert pool.acquire(lane="slow") is None
         assert await owner_call(rt.pending_actor_activations) == ()
         pending = await owner_call(lambda: admissions.read_progress(child.child_key))
         assert pending.status == 'provider_pending'

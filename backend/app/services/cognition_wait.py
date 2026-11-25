@@ -38,7 +38,8 @@ async def finish_cognition_wait(*, runtime, advance, owner_call, slots, connecti
         while advance.status == 'pending':
             while pending_jobs:
                 job = pending_jobs[0]
-                slot = slots.acquire(lane="fast")
+                lane = "fast" if job.lane == "fast_decision" else "slow"
+                slot = slots.acquire(lane=lane)
                 if slot is None:
                     break
                 pending_jobs.pop(0)

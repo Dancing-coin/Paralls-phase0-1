@@ -243,7 +243,7 @@ def test_cancel_keeps_perception_and_rejects_late_completion_without_freeing_bus
             assert list(rt._session_store.list_events('char_a')) == before
             for _ in range(3):
                 held.append(slots.acquire())
-            assert all(held) and slots.acquire() is None
+            assert all(held) and slots.acquire(lane="slow") is None
             release.set()
             output = original(job.request_json)
             assert rt.commit_cognition_result(job, output=output).status == 'zero_write'
@@ -264,6 +264,8 @@ def test_cancel_while_waiting_for_shared_capacity_cleans_only_its_turn():
             return command()
         slots = DialogueProviderSlots()
         held = [slots.acquire() for _ in range(4)]
+        held.extend(slots.acquire(lane=lane) for lane in ("fast", "fast", "slow", "deep"))
+        assert all(held)
         try:
             advance = rt.prepare_cognition_job(source_kind='ingest_character_perceived_event', payload=perceived())
             other = rt.prepare_cognition_job(source_kind='ingest_character_perceived_event', payload=perceived('char_b'))
