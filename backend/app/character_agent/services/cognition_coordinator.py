@@ -207,6 +207,15 @@ class CharacterCognitionCoordinator:
         progress = self.admissions.read_progress(key)
         if progress is None or progress.stage != 'goal_proposal':
             raise ValueError('cognition_goal_proposal_provider_not_pending')
+        workflow = progress.frame.get('deep_workflow')
+        turn = output.get('turn')
+        if workflow is not None and isinstance(turn, dict):
+            round_id = turn.get('round_id')
+            accepted_rounds = workflow.get('accepted_round_digests', {})
+            if isinstance(round_id, str) and round_id in accepted_rounds:
+                if accepted_rounds[round_id] != _digest(output):
+                    raise ValueError('cognition_progress_completion_conflict')
+                return progress
         if progress.status == 'result_ready':
             if progress.completion != {'output': output}:
                 raise ValueError('cognition_progress_completion_conflict')
@@ -297,7 +306,10 @@ class CharacterCognitionCoordinator:
             model_evidence=evidence.model_dump(mode='json'),
         )
         history = [*previous_history, round_record]
-        workflow.update(model_calls=model_calls, round_history=history)
+        accepted_rounds = dict(workflow.get('accepted_round_digests', {}))
+        accepted_rounds[turn.round_id] = _digest(output)
+        workflow.update(model_calls=model_calls, round_history=history,
+                        accepted_round_digests=accepted_rounds)
         frame = dict(progress.frame, deep_workflow=workflow)
 
         def finish_partial(reason):

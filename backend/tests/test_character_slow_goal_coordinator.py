@@ -269,6 +269,19 @@ def test_partial_ordinary_round_is_persisted_before_deep_continuation(monkeypatc
         'partial', f'child:proposal/progress:{result.revision}', 12,
     )
 
+    replay = coordinator.accept_goal_proposal_result(
+        'child:proposal', activation=activation, now=12.5, output=output,
+    )
+    assert replay == result
+    assert len(admissions.calls) == 2
+    assert len(coordinator.attention_owner.settlements) == 1
+    changed = dict(output, turn=dict(output['turn'], analysis_summary='A different result.'))
+    with pytest.raises(ValueError, match='cognition_progress_completion_conflict'):
+        coordinator.accept_goal_proposal_result(
+            'child:proposal', activation=activation, now=12.5, output=changed,
+        )
+    assert len(admissions.calls) == 2
+
 
 def test_cancelling_deep_goal_releases_its_attention_reservation(monkeypatch):
     monkeypatch.setattr(settings, 'character_model_provider_kind', 'openai_compatible')
