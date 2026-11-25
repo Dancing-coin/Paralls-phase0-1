@@ -3,6 +3,7 @@ import pytest
 from app.character_agent.gateway.laya_provider import LayaSystemOneProvider
 from app.character_agent.gateway.model_gateway import CharacterModelGateway
 from app.character_agent.gateway.model_provider import CharacterModelProvider
+from app.character_agent.models.typed_cognition import ScoreRequest
 from test_cognition_completion_revision import runtime
 
 
@@ -57,6 +58,49 @@ def test_independent_noul_preserves_proposition_and_probability(monkeypatch):
     assert output["usage"]["input_tokens"] == 84
     assert output["provider_revision"] == LayaSystemOneProvider.PROVIDER_REVISION
     assert "selected_intent" not in output
+
+
+def test_typed_request_keeps_host_pins_immutable():
+    request = ScoreRequest.model_validate(_context("score"))
+
+    with pytest.raises(TypeError):
+        request.read_set["character"] = 5
+    assert request.source_refs == ("percept:1",)
+    assert request.model_dump(mode="json") == _context("score")
+
+
+def test_typed_request_rejects_duplicate_evidence():
+    context = {**_context("score"), "source_refs": ["percept:1", "percept:1"]}
+    with pytest.raises(ValueError, match="duplicate evidence"):
+        ScoreRequest.model_validate(context)
+
+
+def test_typed_gateway_rejects_completion_bound_to_another_actor(monkeypatch):
+    provider = CharacterModelProvider(provider_kind="laya")
+    gateway = CharacterModelGateway(provider=provider)
+    context = _context("noul")
+    request = gateway.prepare_run_request(task_kind="noul", context=context, route_override="laya")
+    monkeypatch.setattr(provider, "complete", lambda _: {
+        "task_kind": "noul", "request": {**context, "actor_id": "char_b"},
+        "probability_true": 0.99,
+    })
+
+    with pytest.raises(ValueError, match="typed cognition completion provenance"):
+        gateway.complete_prepared_request(gateway.freeze_prepared_request(request))
+
+
+def test_typed_gateway_binds_completion_to_request_before_provider_call(monkeypatch):
+    provider = CharacterModelProvider(provider_kind="laya")
+    gateway = CharacterModelGateway(provider=provider)
+    request = gateway.prepare_run_request(task_kind="noul", context=_context("noul"), route_override="laya")
+
+    def complete(payload):
+        payload["context"]["read_set"]["character"] = 5
+        return {"task_kind": "noul", "request": payload["context"]}
+
+    monkeypatch.setattr(provider, "complete", complete)
+    with pytest.raises(ValueError, match="typed cognition completion provenance"):
+        gateway.complete_prepared_request(gateway.freeze_prepared_request(request))
 
 
 def test_score_preserves_noninteger_expectation_and_distribution(monkeypatch):

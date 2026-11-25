@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_serializer, field_validator, model_validator
 
 
 NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -14,11 +16,32 @@ class TypedCognitionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True, allow_inf_nan=False)
 
     actor_id: NonEmptyText
-    source_refs: list[NonEmptyText] = Field(min_length=1)
-    read_set: dict[NonEmptyText, int | RevisionDigest] = Field(min_length=1)
+    source_refs: tuple[NonEmptyText, ...] = Field(min_length=1)
+    read_set: Mapping[NonEmptyText, int | RevisionDigest] = Field(min_length=1)
     created_at: float = Field(ge=0)
     expires_at: float = Field(gt=0)
     state: NonEmptyText
+
+    @field_validator("source_refs", mode="before")
+    @classmethod
+    def parse_source_refs(cls, value: object) -> object:
+        return tuple(value) if isinstance(value, list) else value
+
+    @field_validator("source_refs")
+    @classmethod
+    def validate_source_refs(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        if len(value) != len(set(value)):
+            raise ValueError("typed cognition request has duplicate evidence")
+        return value
+
+    @field_validator("read_set")
+    @classmethod
+    def freeze_read_set(cls, value: Mapping[str, int | str]) -> Mapping[str, int | str]:
+        return MappingProxyType(dict(value))
+
+    @field_serializer("read_set")
+    def serialize_read_set(self, value: Mapping[str, int | str]) -> dict[str, int | str]:
+        return dict(value)
 
     @model_validator(mode="after")
     def validate_expiry(self) -> TypedCognitionRequest:

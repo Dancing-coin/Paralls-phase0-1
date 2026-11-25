@@ -1,5 +1,6 @@
 import json
 from collections.abc import Callable, Iterator, Mapping
+from copy import deepcopy
 from dataclasses import dataclass
 
 from pydantic import BaseModel
@@ -227,7 +228,11 @@ class CharacterModelGateway:
         if task_kind in TYPED_LAYA_REQUESTS:
             if request.get("route") != {"route_mode": "laya_systemone", "provider_kind": "laya"}:
                 raise ValueError("typed cognition requires the dedicated Laya route")
-            return self._provider.complete(request)
+            expected_context = deepcopy(request["context"])
+            output = self._provider.complete(request)
+            if output.get("task_kind") != task_kind or output.get("request") != expected_context:
+                raise ValueError("typed cognition completion provenance mismatch")
+            return output
         output = self._provider.complete(request)
         context = request.get("context", {})
         cognition_policy = context.get("cognition_policy") if isinstance(context, dict) else None
