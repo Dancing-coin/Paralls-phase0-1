@@ -5,6 +5,7 @@ from threading import Event
 from time import monotonic, time
 
 from app.character_agent.gateway.model_gateway import CharacterPreparedCompletion
+from app.character_agent.gateway.model_provider import COMPLETION_OUTPUT_LIMIT
 from app.services.cognition_wait import finish_cognition_wait
 
 
@@ -274,9 +275,13 @@ class CharacterCognitionDriver:
                 output = completion
         except Exception as provider_error:
             if stage == 'goal_proposal':
+                reason = 'provider_error:' + type(provider_error).__name__
+                if (type(provider_error) is ValueError and provider_error.args == (COMPLETION_OUTPUT_LIMIT,)
+                        and entry.payload.get('deep_cognition_job') is not None):
+                    reason = 'deep_cognition_output_budget_exhausted'
                 try:
                     c.terminate_goal_proposal(key, activation=handle, now=self.clock(),
-                        status='failed', reason='provider_error:'+type(provider_error).__name__)
+                        status='failed', reason=reason)
                 except ValueError as acceptance_error:
                     self._stale(key, acceptance_error)
                 else:

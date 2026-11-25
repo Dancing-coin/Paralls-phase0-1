@@ -44,6 +44,9 @@ class CharacterModelCallEvidence:
     usage_output_tokens: int | None = None
 
 
+COMPLETION_OUTPUT_LIMIT = "character_model_completion_incomplete:length"
+
+
 class CharacterModelProvider:
     def __init__(
         self,
@@ -481,7 +484,9 @@ class CharacterModelProvider:
         if "finish_reason" in first_choice and first_choice["finish_reason"] != "stop":
             # 正文即使恰好是合法JSON，也不能覆盖provider声明的未完成状态。
             reason = first_choice["finish_reason"]
-            if reason not in ("length", "content_filter", "tool_calls", "insufficient_system_resource"):
+            if reason == "length":
+                raise ValueError(COMPLETION_OUTPUT_LIMIT)
+            if reason not in ("content_filter", "tool_calls", "insufficient_system_resource"):
                 reason = "not_finished" if reason is None else "unknown"
             raise ValueError(f"character_model_completion_incomplete:{reason}")
         message = first_choice.get("message", {})

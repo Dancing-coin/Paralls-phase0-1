@@ -311,7 +311,7 @@ asyncio.run(run())
 
 @pytest.mark.parametrize("scenario", [
     "sufficient", "insufficient", "duplicate_trigger", "expired_before_dispatch", "final_requests_tool",
-    "unsupported_final",
+    "unsupported_final", "output_limit",
     "same_percept_evidence", "new_percept_evidence", "deep_commits_first",
 ])
 def test_production_deep_proposal_commits_cognition_goal_and_receipt_atomically(tmp_path, scenario):
@@ -330,7 +330,7 @@ sys.path.insert(0, str(Path.cwd()))
 from scripts.verification.population_mixed_backend import configure
 from test_character_agent_activation_handoff import active_dialogue_decision
 from test_cognition_completion_revision import source_args
-from app.character_agent.gateway.model_provider import CharacterModelCallEvidence
+from app.character_agent.gateway.model_provider import CharacterModelCallEvidence, CharacterModelProvider
 from app.character_agent.services.attention_ledger import AttentionLedgerOwner
 from app.character_agent.storage.session_store import CharacterAgentSessionStore
 from app.character_agent.models.turn_context import CharacterTurnContext
@@ -377,6 +377,10 @@ class DeepProvider:
                     "arguments": {},
                 }],
             }
+        if sys.argv[2] == "output_limit":
+            return CharacterModelProvider()._normalize_deepseek_response({
+                "choices": [{"finish_reason": "length", "message": {"content": '{"proposal":'}}],
+            })
         actor_id = job["actor_id"]
         evidence_ref = job["source_refs"][0]
         if uses_percept_evidence:
@@ -656,9 +660,11 @@ async def run():
                 ))
                 assert reservation["status"] == "expired"
                 return
-            if scenario == "unsupported_final":
+            if scenario in {"unsupported_final", "output_limit"}:
                 assert progress.status == "failed" and terminal["outcome"] == "failed", progress
-                assert progress.reason == "provider_error:ValueError"
+                expected_reason = ("deep_cognition_output_budget_exhausted" if scenario == "output_limit"
+                                   else "provider_error:ValueError")
+                assert progress.reason == expected_reason, progress.reason
                 assert provider.roles == ["ordinary", "deep"]
                 database_path, event_count, receipt, reservation = await asyncio.wrap_future(main.runtime_execution.submit(
                     lambda: (
