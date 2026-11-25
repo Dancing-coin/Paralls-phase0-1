@@ -500,6 +500,8 @@ def resolve_composite_action_fallback(
         errors.append(f"composite_step_missing:{failed_step_id}")
         fallback_id = None
     else:
+        if failed_step_id in completed_step_ids:
+            errors.append(f"composite_step_outcome_conflict:{failed_step_id}")
         fallback_id = failed_step.fallback_step_id
         if fallback_id is None:
             errors.append(f"composite_fallback_not_declared:{failed_step_id}")
