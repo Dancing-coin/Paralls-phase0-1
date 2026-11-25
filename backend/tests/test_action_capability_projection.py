@@ -73,6 +73,10 @@ def test_projection_only_exposes_actor_capabilities_with_current_realization():
         "capability:observe",
     ]
     assert projection.capabilities[2].effect_class == "presentation_only"
+    refreshed_data = projection.model_dump(mode="json")
+    refreshed_data["revision"] = "capabilities:8"
+    refreshed = ActionCapabilityProjection.model_validate(refreshed_data)
+    assert refreshed.available_capabilities == ()
 
 
 def test_action_parameter_projection_rejects_an_invalid_range():

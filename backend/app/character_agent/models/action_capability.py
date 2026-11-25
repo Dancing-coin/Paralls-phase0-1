@@ -166,7 +166,9 @@ class ActionCapabilityProjection(ActionContractModel):
     def available_capabilities(self) -> tuple[ActionCapability, ...]:
         return tuple(
             capability for capability in self.capabilities
-            if capability.availability == "available" and capability.realization_status == "ready"
+            if capability.capability_revision == self.revision
+            and capability.availability == "available"
+            and capability.realization_status == "ready"
         )
 
 
