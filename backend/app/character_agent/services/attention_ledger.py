@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from app.character_agent.models.attention import (
     AttentionLedgerSnapshot,
     AttentionReservation,
+    AttentionResourcePolicy,
     RecoveryRateModifier,
 )
 from app.character_agent.services.cognitive_task_registry import CognitiveTaskCostRegistry
@@ -32,11 +33,17 @@ class AttentionLedgerOwner:
     """唯一认知精力 reservation owner，状态只由追加式 session receipts 推导。"""
 
     def __init__(self, *, store, registry: CognitiveTaskCostRegistry | None = None,
+                 resource_policy: AttentionResourcePolicy | dict | None = None,
                  test_bootstrap_policy: AttentionTestBootstrapPolicy | None = None,
                  recovery_modifier_validator=None, recovery_tick_validator=None,
                  ambient_load_receipt_validator=None, work_receipt_validator=None):
         self.store = store
         self.registry = registry or CognitiveTaskCostRegistry.character_defaults()
+        self.resource_policy = (
+            resource_policy if isinstance(resource_policy, AttentionResourcePolicy)
+            else AttentionResourcePolicy.model_validate(resource_policy)
+            if resource_policy is not None else None
+        )
         self.test_bootstrap_policy = test_bootstrap_policy
         self._recovery_modifier_validator = recovery_modifier_validator
         self._recovery_tick_validator = recovery_tick_validator
@@ -52,17 +59,27 @@ class AttentionLedgerOwner:
         self._validate_identity(actor_id, job_id, source_ref, profile_revision, policy_revision)
         self._validate_identity(priority, effort)
         self._validate_time(now, expires_at)
-        if self.test_bootstrap_policy is None:
+        test_only = self.test_bootstrap_policy is not None
+        if test_only:
+            if task_class not in self.test_bootstrap_policy.allowed_task_classes:
+                raise ValueError("attention_test_task_class_not_allowed")
+            cost = None
+        elif self.resource_policy is None:
             raise ValueError("attention_resource_values_unknown")
-        if task_class not in self.test_bootstrap_policy.allowed_task_classes:
-            raise ValueError("attention_test_task_class_not_allowed")
-        if registration.base_cost is not None or registration.capacity_demand is not None:
-            raise ValueError("attention_test_bootstrap_requires_unknown_cost")
+        else:
+            if policy_revision != self.resource_policy.policy_revision:
+                raise ValueError("attention_policy_revision_stale")
+            cost = registration.base_cost
+            if cost is None:
+                raise ValueError("attention_resource_cost_unknown")
 
         request = dict(actor_id=actor_id, job_id=job_id, source_ref=source_ref, task_class=task_class,
                        profile_revision=profile_revision, policy_revision=policy_revision,
-                       priority=priority, effort=effort, expires_at=expires_at)
+                       priority=priority, effort=effort, expires_at=expires_at,
+                       reserved_cost=cost)
         operation_key = f"admit:{job_id}"
+        if not test_only:
+            self.recover(actor_id=actor_id, now=now)
         with self.store.transaction():
             previous = self._read_operation(actor_id, operation_key)
             if previous is not None:
@@ -71,12 +88,22 @@ class AttentionLedgerOwner:
                 return previous["reservation"]
             if self._read_latest(actor_id, job_id) is not None:
                 raise ValueError("attention_reservation_conflict")
+            if not test_only:
+                energy, active_count = self._production_resource_totals(actor_id)
+                if active_count >= self.resource_policy.max_concurrent_tasks:
+                    raise ValueError("attention_concurrent_task_limit")
+                if cost > energy:
+                    raise ValueError("attention_energy_insufficient")
             reservation = AttentionReservation(
-                **request,
+                **{key: value for key, value in request.items() if key != "reserved_cost"},
                 receipt_id="attention:" + self._digest([actor_id, job_id]),
                 revision=1,
-                status="admitted_test_only",
-                test_only=True,
+                status="admitted_test_only" if test_only else "admitted",
+                test_only=test_only,
+                cost_status="unknown" if test_only else "authored_policy",
+                capacity_status="unknown" if test_only else "authored_policy",
+                energy_status="unknown" if test_only else "authored_policy",
+                reserved_cost=cost,
             ).model_dump(mode="json")
             self._write_operation(actor_id, operation_key, request, reservation, now)
             return reservation
@@ -135,7 +162,17 @@ class AttentionLedgerOwner:
             status = outcome
             if operation == "release":
                 status = outcome
+            spent_cost = current.get("spent_cost")
+            released_cost = current.get("released_cost")
+            if not current.get("test_only") and operation == "settle":
+                if outcome in {"partial", "completed"}:
+                    # One authored task cost is charged when the first durable
+                    # provider-work receipt arrives. Later rounds do not charge twice.
+                    spent_cost = current["reserved_cost"]
+            if not current.get("test_only") and operation == "release":
+                released_cost = max(0.0, current["reserved_cost"] - (spent_cost or 0.0))
             next_state = dict(current, revision=current["revision"] + 1, status=status,
+                              spent_cost=spent_cost, released_cost=released_cost,
                               work_receipt_ref=work_ref or current.get("work_receipt_ref"))
             if status != "partial":
                 next_state["cancel_generation"] = current["cancel_generation"] + (1 if status in {"cancelled", "stale", "expired"} else 0)
@@ -156,7 +193,7 @@ class AttentionLedgerOwner:
             prior = latest.get(state["job_id"])
             if prior is None or state["revision"] > prior["revision"]:
                 latest[state["job_id"]] = state
-        active_count = sum(state["status"] in {"admitted_test_only", "partial"} for state in latest.values())
+        active_count = sum(state["status"] in {"admitted", "admitted_test_only", "partial"} for state in latest.values())
         reservations = self.store.list_receipts(actor_id, _RECEIPT_KIND)
         recovery_ticks = self.store.list_receipts(actor_id, "attention_recovery_tick")
         ambient_receipts = self.store.list_receipts(actor_id, _AMBIENT_LOAD_KIND)
@@ -167,11 +204,58 @@ class AttentionLedgerOwner:
             previous = ambient.get(value["load_ref"])
             if previous is None or value["revision"] > previous["revision"]:
                 ambient[value["load_ref"]] = value
+        if self.resource_policy is None:
+            energy = capacity = task_slots = None
+            energy_status = capacity_status = "unknown"
+        else:
+            energy, active_count = self._production_resource_totals(actor_id, latest=latest)
+            capacity = self.resource_policy.capacity
+            task_slots = max(0, self.resource_policy.max_concurrent_tasks - active_count)
+            energy_status = "available" if energy > 0 else "overloaded"
+            capacity_status = "available" if active_count < self.resource_policy.max_concurrent_tasks else "overloaded"
         return AttentionLedgerSnapshot(actor_id=actor_id, revision=revision,
             recovery_revision=max((item["revision"] for item in recovery_ticks.values()), default=0),
+            energy=energy, capacity=capacity,
+            energy_status=energy_status, capacity_status=capacity_status,
+            task_slots=task_slots,
             active_reservation_count=active_count,
             ambient_load_refs=tuple(sorted(ref for ref, value in ambient.items() if value["status"] == "active")),
         ).model_dump(mode="json")
+
+    def _production_resource_totals(self, actor_id, *, latest=None):
+        if self.resource_policy is None:
+            raise ValueError("attention_resource_values_unknown")
+        if latest is None:
+            latest = {}
+            for value in self.store.list_receipts(actor_id, _RECEIPT_KIND).values():
+                state = value.get("reservation")
+                if not isinstance(state, dict) or state.get("test_only"):
+                    continue
+                previous = latest.get(state["job_id"])
+                if previous is None or state["revision"] > previous["revision"]:
+                    latest[state["job_id"]] = state
+        if any(
+            not state.get("test_only")
+            and state.get("policy_revision") != self.resource_policy.policy_revision
+            for state in latest.values()
+        ):
+            raise ValueError("attention_policy_revision_stale")
+        active = [state for state in latest.values()
+                  if state["status"] in {"admitted", "admitted_test_only", "partial"}
+                  and not state.get("test_only")]
+        spent = sum(float(state.get("spent_cost") or 0.0) for state in latest.values())
+        reserved = sum(max(0.0, float(state.get("reserved_cost") or 0.0)
+                           - float(state.get("spent_cost") or 0.0)) for state in active)
+        recovery_ticks = [
+            item for item in self.store.list_receipts(actor_id, "attention_recovery_tick").values()
+            if not item.get("test_only") and item.get("recovered_amount") is not None
+        ]
+        if any(item.get("policy_revision") != self.resource_policy.policy_revision for item in recovery_ticks):
+            raise ValueError("attention_policy_revision_stale")
+        recovered = sum(float(item["recovered_amount"]) for item in recovery_ticks)
+        energy = min(self.resource_policy.capacity,
+                     self.resource_policy.capacity - spent - reserved + recovered)
+        return max(0.0, energy), len(active)
 
     def register_recovery_modifier(self, modifier: RecoveryRateModifier | dict) -> dict:
         value = modifier if isinstance(modifier, RecoveryRateModifier) else RecoveryRateModifier.model_validate(modifier)
@@ -218,16 +302,24 @@ class AttentionLedgerOwner:
             modifiers.append(modifier)
         if len(modifiers) > 1:
             raise ValueError("attention_recovery_modifier_combination_unknown")
+        effective_multiplier = modifiers[0]["multiplier"] if modifiers else 1.0
         receipt = dict(actor_id=actor_id, tick_id=tick_id, source_kind=source_kind,
                        game_time_start=game_time_start, game_time_end=game_time_end,
                        expected_revision=expected_revision, revision=expected_revision + 1,
                        modifier_refs=list(modifier_refs),
-                       effective_recovery_multiplier=modifiers[0]["multiplier"] if modifiers else None,
+                       effective_recovery_multiplier=effective_multiplier if modifiers else None,
                        recovered_amount=None, energy_status="unknown", test_only=test_only)
+        if self.resource_policy is not None and not test_only:
+            receipt["policy_revision"] = self.resource_policy.policy_revision
         with self.store.transaction():
             previous = self.store.read_receipt(actor_id, kind="attention_recovery_tick", key=tick_id)
             if previous is not None:
-                if previous != receipt:
+                if previous.get("policy_revision") != receipt.get("policy_revision"):
+                    raise ValueError("attention_policy_revision_stale")
+                if any(previous.get(field) != receipt[field] for field in (
+                    "actor_id", "tick_id", "source_kind", "game_time_start", "game_time_end",
+                    "expected_revision", "modifier_refs", "effective_recovery_multiplier", "test_only",
+                )):
                     raise ValueError("attention_recovery_tick_conflict")
                 return previous
             recovery_receipts = self.store.list_receipts(actor_id, "attention_recovery_tick")
@@ -237,6 +329,20 @@ class AttentionLedgerOwner:
             latest_end = max((item["game_time_end"] for item in recovery_receipts.values()), default=None)
             if latest_end is not None and game_time_start < latest_end:
                 raise ValueError("attention_recovery_tick_order_conflict")
+            if self.resource_policy is not None and not test_only:
+                available_energy, _ = self._production_resource_totals(actor_id)
+                elapsed_game_minutes = (game_time_end - game_time_start) / 60.0
+                recovery_amount = (
+                    elapsed_game_minutes * self.resource_policy.recovery_units_per_minute
+                    * effective_multiplier
+                )
+                receipt["recovered_amount"] = min(
+                    recovery_amount,
+                    max(0.0, self.resource_policy.capacity - available_energy),
+                )
+                receipt["energy_status"] = (
+                    "available" if available_energy + receipt["recovered_amount"] > 0 else "overloaded"
+                )
             self.store.save_receipt(actor_id, kind="attention_recovery_tick", key=tick_id, receipt=receipt)
             return receipt
 
@@ -253,7 +359,7 @@ class AttentionLedgerOwner:
             if prior is None or state["revision"] > prior["revision"]:
                 latest[state["job_id"]] = state
         for job_id, state in latest.items():
-            if state["status"] in {"admitted_test_only", "partial"} and now >= state["expires_at"]:
+            if state["status"] in {"admitted", "admitted_test_only", "partial"} and now >= state["expires_at"]:
                 self.release(actor_id=actor_id, job_id=job_id, expected_revision=state["revision"],
                              reason="expired", now=now)
         return self.snapshot(actor_id)

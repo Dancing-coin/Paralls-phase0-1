@@ -8,6 +8,10 @@ from app.character_agent.services.attention_ledger import (
     AttentionTestBootstrapPolicy,
 )
 from app.character_agent.storage.session_store import CharacterAgentSessionStore
+from app.character_agent.services.cognitive_task_registry import (
+    CognitiveTaskCostRegistration,
+    CognitiveTaskCostRegistry,
+)
 
 
 def _durable_store(path: Path) -> CharacterAgentSessionStore:
@@ -56,6 +60,240 @@ def test_test_only_admission_is_unknown_cost_and_idempotent_per_actor_job(tmp_pa
     assert snapshot["ambient_load_status"] == "unknown"
     assert snapshot["overload"] == "unknown"
     store.close()
+
+
+def test_production_attention_policy_debits_and_recovers_durable_energy(tmp_path: Path) -> None:
+    path = tmp_path / "sessions.sqlite3"
+    store = _durable_store(path)
+    registry = CognitiveTaskCostRegistry((CognitiveTaskCostRegistration(
+        task_class="deep_reasoning", consumer="character_deep_reasoning_driver",
+        base_cost=3.0,
+    ),))
+    owner = AttentionLedgerOwner(
+        store=store,
+        registry=registry,
+        resource_policy={
+            "policy_revision": "attention-policy:authored-v1",
+            "capacity": 8.0,
+            "max_concurrent_tasks": 2,
+            "recovery_units_per_minute": 1.0,
+        },
+        work_receipt_validator=lambda actor_id, job_id, ref: (
+            actor_id == "actor-a" and job_id.startswith("deep-") and ref.startswith("work:")
+        ),
+    )
+    request = dict(
+        actor_id="actor-a", source_ref="source-1", task_class="deep_reasoning",
+        profile_revision="attention-policy:authored-v1",
+        policy_revision="attention-policy:authored-v1", priority="normal", effort="high",
+        now=10, expires_at=100,
+    )
+
+    admitted = owner.admit(job_id="deep-1", **request)
+    assert admitted["reserved_cost"] == 3.0
+    assert admitted["test_only"] is False
+    assert owner.snapshot("actor-a")["energy"] == 5.0
+
+    completed = owner.settle(
+        actor_id="actor-a", job_id="deep-1", expected_revision=admitted["revision"],
+        outcome="completed", work_receipt_ref="work:deep-1", now=20,
+    )
+    assert completed["spent_cost"] == 3.0
+    assert owner.snapshot("actor-a")["energy"] == 5.0
+    store.close()
+
+    reopened = _durable_store(path)
+    recovered = AttentionLedgerOwner(
+        store=reopened,
+        registry=registry,
+        resource_policy={
+            "policy_revision": "attention-policy:authored-v1",
+            "capacity": 8.0,
+            "max_concurrent_tasks": 2,
+            "recovery_units_per_minute": 1.0,
+        },
+    )
+    assert recovered.snapshot("actor-a")["energy"] == 5.0
+    second = recovered.admit(job_id="deep-2", **{**request, "source_ref": "source-2"})
+    assert recovered.snapshot("actor-a")["energy"] == 2.0
+    with pytest.raises(ValueError, match="attention_energy_insufficient"):
+        recovered.admit(job_id="deep-3", **{**request, "source_ref": "source-3"})
+    assert recovered.read_reservation("actor-a", "deep-3") is None
+    assert second["reserved_cost"] == 3.0
+    reopened.close()
+
+
+def test_production_recovery_tick_uses_policy_rate_and_is_idempotent(tmp_path: Path) -> None:
+    store = _durable_store(tmp_path / "sessions.sqlite3")
+    registry = CognitiveTaskCostRegistry((CognitiveTaskCostRegistration(
+        task_class="deep_reasoning", consumer="character_deep_reasoning_driver",
+        base_cost=3.0,
+    ),))
+    owner = AttentionLedgerOwner(
+        store=store,
+        registry=registry,
+        resource_policy={
+            "policy_revision": "attention-policy:authored-v1",
+            "capacity": 8.0,
+            "max_concurrent_tasks": 2,
+            "recovery_units_per_minute": 1.0,
+        },
+        recovery_tick_validator=lambda actor_id, tick_id, source_kind, start, end: actor_id == "actor-a",
+        work_receipt_validator=lambda actor_id, job_id, ref: ref == "work:deep-1",
+    )
+    admitted = owner.admit(
+        actor_id="actor-a", job_id="deep-1", source_ref="source-1",
+        task_class="deep_reasoning", profile_revision="attention-policy:authored-v1",
+        policy_revision="attention-policy:authored-v1", priority="normal", effort="high",
+        now=10, expires_at=1000,
+    )
+    owner.settle(
+        actor_id="actor-a", job_id="deep-1", expected_revision=admitted["revision"],
+        outcome="completed", work_receipt_ref="work:deep-1", now=20,
+    )
+
+    tick = owner.apply_recovery_tick(
+        actor_id="actor-a", tick_id="rest-1", source_kind="rest",
+        game_time_start=60, game_time_end=180, modifier_refs=(), expected_revision=0,
+    )
+
+    assert tick["recovered_amount"] == 2.0
+    assert tick["energy_status"] == "available"
+    assert owner.snapshot("actor-a")["energy"] == 7.0
+    assert owner.apply_recovery_tick(
+        actor_id="actor-a", tick_id="rest-1", source_kind="rest",
+        game_time_start=60, game_time_end=180, modifier_refs=(), expected_revision=0,
+    ) == tick
+    assert owner.snapshot("actor-a")["energy"] == 7.0
+    capped_tick = owner.apply_recovery_tick(
+        actor_id="actor-a", tick_id="rest-2", source_kind="rest",
+        game_time_start=180, game_time_end=300, modifier_refs=(), expected_revision=1,
+    )
+    assert capped_tick["recovered_amount"] == 1.0
+    assert owner.snapshot("actor-a")["energy"] == 8.0
+    assert owner.apply_recovery_tick(
+        actor_id="actor-a", tick_id="rest-1", source_kind="rest",
+        game_time_start=60, game_time_end=180, modifier_refs=(), expected_revision=0,
+    ) == tick
+    assert owner.snapshot("actor-a")["energy"] == 8.0
+    store.close()
+
+
+def test_production_admission_serializes_concurrency_limit_across_connections(tmp_path: Path) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    path = tmp_path / "sessions.sqlite3"
+    first_store = _durable_store(path)
+    second_store = _durable_store(path)
+    registry = CognitiveTaskCostRegistry((CognitiveTaskCostRegistration(
+        task_class="ordinary_reasoning", consumer="character_cognition_coordinator",
+        base_cost=1.0,
+    ),))
+    policy = {
+        "policy_revision": "attention-policy:authored-v1",
+        "capacity": 8.0,
+        "max_concurrent_tasks": 1,
+        "recovery_units_per_minute": 1.0,
+    }
+    owners = (
+        AttentionLedgerOwner(store=first_store, registry=registry, resource_policy=policy),
+        AttentionLedgerOwner(store=second_store, registry=registry, resource_policy=policy),
+    )
+
+    def admit(owner: AttentionLedgerOwner, job_id: str) -> str:
+        try:
+            owner.admit(
+                actor_id="actor-a", job_id=job_id, source_ref=f"source:{job_id}",
+                task_class="ordinary_reasoning", profile_revision="attention-policy:authored-v1",
+                policy_revision="attention-policy:authored-v1", priority="normal", effort="low",
+                now=10, expires_at=100,
+            )
+        except ValueError as error:
+            return str(error)
+        return "admitted"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(lambda args: admit(*args), zip(owners, ("job-a", "job-b"))))
+
+    assert sorted(outcomes) == ["admitted", "attention_concurrent_task_limit"]
+    assert owners[0].snapshot("actor-a")["active_reservation_count"] == 1
+    first_store.close()
+    second_store.close()
+
+
+def test_production_recovery_expires_admitted_reservations(tmp_path: Path) -> None:
+    store = _durable_store(tmp_path / "sessions.sqlite3")
+    registry = CognitiveTaskCostRegistry((CognitiveTaskCostRegistration(
+        task_class="ordinary_reasoning", consumer="character_cognition_coordinator",
+        base_cost=1.0,
+    ),))
+    owner = AttentionLedgerOwner(
+        store=store,
+        registry=registry,
+        resource_policy={
+            "policy_revision": "attention-policy:authored-v1",
+            "capacity": 8.0,
+            "max_concurrent_tasks": 1,
+            "recovery_units_per_minute": 1.0,
+        },
+    )
+    admitted = owner.admit(
+        actor_id="actor-a", job_id="job-a", source_ref="source:job-a",
+        task_class="ordinary_reasoning", profile_revision="attention-policy:authored-v1",
+        policy_revision="attention-policy:authored-v1", priority="normal", effort="low",
+        now=10, expires_at=20,
+    )
+
+    recovered = owner.recover(actor_id="actor-a", now=20)
+
+    assert owner.read_reservation("actor-a", "job-a")["status"] == "expired"
+    assert owner.read_reservation("actor-a", "job-a")["released_cost"] == 1.0
+    assert recovered["active_reservation_count"] == 0
+    assert recovered["energy"] == 8.0
+    assert admitted["status"] == "admitted"
+    store.close()
+
+
+def test_production_policy_revision_change_does_not_reinterpret_persisted_energy(tmp_path: Path) -> None:
+    path = tmp_path / "sessions.sqlite3"
+    registry = CognitiveTaskCostRegistry((CognitiveTaskCostRegistration(
+        task_class="ordinary_reasoning", consumer="character_cognition_coordinator",
+        base_cost=1.0,
+    ),))
+    first_store = _durable_store(path)
+    first_owner = AttentionLedgerOwner(
+        store=first_store,
+        registry=registry,
+        resource_policy={
+            "policy_revision": "attention-policy:authored-v1",
+            "capacity": 8.0,
+            "max_concurrent_tasks": 1,
+            "recovery_units_per_minute": 1.0,
+        },
+    )
+    first_owner.admit(
+        actor_id="actor-a", job_id="job-a", source_ref="source:job-a",
+        task_class="ordinary_reasoning", profile_revision="attention-policy:authored-v1",
+        policy_revision="attention-policy:authored-v1", priority="normal", effort="low",
+        now=10, expires_at=100,
+    )
+    first_store.close()
+
+    reopened = _durable_store(path)
+    revised_owner = AttentionLedgerOwner(
+        store=reopened,
+        registry=registry,
+        resource_policy={
+            "policy_revision": "attention-policy:authored-v2",
+            "capacity": 12.0,
+            "max_concurrent_tasks": 2,
+            "recovery_units_per_minute": 1.0,
+        },
+    )
+
+    with pytest.raises(ValueError, match="attention_policy_revision_stale"):
+        revised_owner.snapshot("actor-a")
+    reopened.close()
 
 
 def test_failed_cognitive_work_releases_its_attention_reservation(tmp_path: Path) -> None:

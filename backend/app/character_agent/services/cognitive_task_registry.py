@@ -14,6 +14,17 @@ COGNITIVE_TASK_CONSUMERS = {
     "dialogue_generation": "character_dialogue_runtime",
 }
 
+_AUTHORED_BASE_COSTS = {
+    "laya_choice": 1.0,
+    "l2_full": 2.0,
+    "score": 0.5,
+    "noul": 1.0,
+    "active_perception_analysis": 1.0,
+    "ordinary_reasoning": 1.0,
+    "deep_reasoning": 3.0,
+    "dialogue_generation": 0.5,
+}
+
 
 class CognitiveTaskCostRegistration(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -46,6 +57,7 @@ class CognitiveTaskCostRegistry:
             CognitiveTaskCostRegistration(
                 task_class=task_class,
                 consumer=consumer,
+                base_cost=_AUTHORED_BASE_COSTS[task_class],
                 pausable=task_class == "deep_reasoning",
             )
             for task_class, consumer in COGNITIVE_TASK_CONSUMERS.items()

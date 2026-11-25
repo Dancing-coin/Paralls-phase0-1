@@ -5,12 +5,21 @@ from app.character_agent.services.cognitive_task_registry import (
 )
 
 
-def test_registered_task_classes_have_named_consumers_and_unknown_costs() -> None:
+def test_registered_task_classes_have_named_consumers_and_authored_costs() -> None:
     registry = CognitiveTaskCostRegistry.character_defaults()
 
     assert set(registry.task_classes) == set(COGNITIVE_TASK_CONSUMERS)
     assert all(item.consumer for item in registry.registrations)
-    assert all(item.base_cost is None for item in registry.registrations)
+    assert {item.task_class: item.base_cost for item in registry.registrations} == {
+        "laya_choice": 1.0,
+        "l2_full": 2.0,
+        "score": 0.5,
+        "noul": 1.0,
+        "active_perception_analysis": 1.0,
+        "ordinary_reasoning": 1.0,
+        "deep_reasoning": 3.0,
+        "dialogue_generation": 0.5,
+    }
     assert all(item.capacity_demand is None for item in registry.registrations)
 
 

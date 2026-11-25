@@ -54,11 +54,11 @@ class AttentionReservation(BaseModel):
     profile_revision: str
     policy_revision: str
     revision: int = Field(default=1, ge=1)
-    status: Literal["admitted_test_only", "partial", "completed", "cancelled", "expired", "failed", "stale"]
+    status: Literal["admitted", "admitted_test_only", "partial", "completed", "cancelled", "expired", "failed", "stale"]
     test_only: bool
-    cost_status: Literal["unknown"] = "unknown"
-    capacity_status: Literal["unknown"] = "unknown"
-    energy_status: Literal["unknown"] = "unknown"
+    cost_status: Literal["unknown", "authored_policy"] = "unknown"
+    capacity_status: Literal["unknown", "authored_policy"] = "unknown"
+    energy_status: Literal["unknown", "authored_policy"] = "unknown"
     reserved_cost: float | None = None
     spent_cost: float | None = None
     released_cost: float | None = None
@@ -67,6 +67,23 @@ class AttentionReservation(BaseModel):
     expires_at: int | float
     cancel_generation: int = Field(default=0, ge=0)
     work_receipt_ref: str | None = None
+
+
+class AttentionResourcePolicy(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    policy_revision: str
+    capacity: float = Field(gt=0)
+    max_concurrent_tasks: int = Field(ge=1)
+    recovery_units_per_minute: float = Field(ge=0)
+
+    @model_validator(mode="after")
+    def validate_identity(self) -> "AttentionResourcePolicy":
+        if not self.policy_revision.strip():
+            raise ValueError("attention_resource_policy_invalid")
+        if not math.isfinite(self.capacity) or not math.isfinite(self.recovery_units_per_minute):
+            raise ValueError("attention_resource_policy_invalid")
+        return self
 
 
 class RecoveryRateModifier(BaseModel):
@@ -123,6 +140,7 @@ class AttentionLedgerSnapshot(BaseModel):
 __all__ = [
     "AttentionLedgerSnapshot",
     "AttentionReservation",
+    "AttentionResourcePolicy",
     "CognitiveResourceProfile",
     "RecoveryRateModifier",
 ]
