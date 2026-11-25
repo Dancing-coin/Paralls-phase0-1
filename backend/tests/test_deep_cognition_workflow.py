@@ -354,7 +354,7 @@ def test_ordinary_deep_workflow_prompt_only_advertises_partial_outputs():
     assert "Output schema:" not in instruction
     assert 'status "partial"' in instruction
     assert "proposal null" in instruction
-    assert "call_id, tool_id, and arguments" in instruction
+    assert "Each tool call has call_id, tool_id and arguments" in instruction
     assert {"job_id", "actor_id", "round_id"} <= set(ordinary["required_output_keys"])
 
     deep = gateway.prepare_deep_cognition_request(
@@ -362,3 +362,31 @@ def test_ordinary_deep_workflow_prompt_only_advertises_partial_outputs():
     )["prompt"]["system_instruction"]
     assert "DeepCognitionProposal" in deep
     assert "share_info_draft" in deep
+
+
+@pytest.mark.parametrize("role", ["ordinary", "deep"])
+def test_deep_prompt_spells_out_only_the_job_tools_and_their_argument_shapes(role):
+    payload = job_payload()
+    payload["allowed_tools"] = ("read_frozen_evidence",)
+    job = DeepCognitionJob.model_validate(payload)
+    gateway = CharacterModelGateway()
+
+    instruction = gateway.prepare_deep_cognition_request(
+        job, model_role=role, round_history=(),
+    )["prompt"]["system_instruction"]
+    assert 'read_frozen_evidence arguments: {"evidence_ref":"<source ref>"}' in instruction
+    assert "read_frozen_goal_history arguments:" not in instruction
+
+    history_job = job.model_copy(update={"allowed_tools": ("read_frozen_goal_history",)})
+    instruction = gateway.prepare_deep_cognition_request(
+        history_job, model_role=role, round_history=(),
+    )["prompt"]["system_instruction"]
+    assert "read_frozen_goal_history arguments: {}" in instruction
+    assert "read_frozen_evidence arguments:" not in instruction
+
+    no_tools = job.model_copy(update={"allowed_tools": ()})
+    instruction = gateway.prepare_deep_cognition_request(
+        no_tools, model_role=role, round_history=(),
+    )["prompt"]["system_instruction"]
+    assert "Use an empty tool_calls array" in instruction
+    assert "read_frozen_evidence arguments:" not in instruction

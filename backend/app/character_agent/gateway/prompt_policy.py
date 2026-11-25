@@ -38,12 +38,23 @@ class CharacterPromptPolicy:
             "Never start another Deep job, write character state, emit a command, or claim execution. "
             "Every evidence reference must come from the frozen job source refs."
         )
+        allowed_tools = context["job"]["allowed_tools"]
+        if allowed_tools:
+            tool_arguments = {
+                "read_frozen_evidence": '{"evidence_ref":"<source ref>"}',
+                "read_frozen_goal_history": "{}",
+            }
+            instruction += " Each tool call has call_id, tool_id and arguments. Allowed tools and exact argument shapes: "
+            instruction += "; ".join(f"{tool_id} arguments: {tool_arguments[tool_id]}" for tool_id in allowed_tools)
+            instruction += ". Use tool_results from round_history and do not request the same evidence again."
+        else:
+            instruction += " Use an empty tool_calls array."
         if role == "ordinary":
             instruction += (
                 ' Copy job_id, actor_id, and round_id from the request. Return model_role "ordinary", '
-                'status "partial", and proposal null. In analysis_summary, state the findings from '
-                'the frozen evidence and what the Deep round should verify. Use an empty tool_calls '
-                'array if no tool is needed. Each tool call requires call_id, tool_id, and arguments.'
+                'status "partial", and proposal null. Write a short plain-text sentence in analysis_summary covering '
+                'the findings and what the Deep round should verify. Use an empty tool_calls '
+                'array if no tool is needed.'
             )
         else:
             instruction += (
