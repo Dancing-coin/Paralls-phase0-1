@@ -374,6 +374,7 @@ class LayaSystemOneProvider:
         return result
 
     def _complete_typed(self, context: NoulRequest | ScoreRequest) -> dict[str, object]:
+        state = context.state
         if isinstance(context, NoulRequest):
             kind = "noul"
             question = {"type": kind, "instructions": context.proposition}
@@ -381,6 +382,7 @@ class LayaSystemOneProvider:
         else:
             kind = "score"
             subject = "fear" if context.target_field == "fear" else "stress"
+            state = f"Prior {subject} of {context.actor_id} (0–1): {context.prior_value}.\n{state}"
             question = {
                 "type": kind,
                 "instructions": f"How much {subject} is {context.actor_id} experiencing?",
@@ -390,11 +392,11 @@ class LayaSystemOneProvider:
         self.last_input_budget = None
         if self.sequence_tokenizer is not None and self.tokenizer_sha256:
             self._validate_sequence_budget(
-                {"max_len": self.SUPPORTED_MAX_LEN}, context.state,
+                {"max_len": self.SUPPORTED_MAX_LEN}, state,
                 f"{kind} question: {question['instructions']}", options,
             )
         response, elapsed_ms = self._call_wire({
-            "state": context.state,
+            "state": state,
             "model": "multilingual",
             "questions": {kind: question},
             "max_len": self.SUPPORTED_MAX_LEN,

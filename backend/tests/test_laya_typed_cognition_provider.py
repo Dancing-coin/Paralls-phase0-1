@@ -68,6 +68,7 @@ def test_score_preserves_noninteger_expectation_and_distribution(monkeypatch):
     output, [wire] = _complete(monkeypatch, "score", _context("score"), reply)
 
     assert wire["questions"]["score"]["criteria"] == scale
+    assert wire["state"] == "Prior fear of char_a (0–1): 0.25.\nThe actor sees a closed window."
     assert output["score"] == 1.0402
     assert output["probabilities"] == probabilities
     assert output["request"]["target_field"] == "fear"

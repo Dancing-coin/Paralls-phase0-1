@@ -37,3 +37,7 @@ The development runner pins `backend/app/character_agent/gateway/laya_provider.p
 ### Typed adapter source
 
 The development fixture now pins `backend/app/character_agent/gateway/laya_provider.py` at `d7356e794a78b011aa550dfb061b4de0b3300880e3781da1d5b0bcfac3ad84cb` from `4334715f`. Commits `f1ce61eb` and `4334715f` added independent typed requests and reused the encoder budget check. The change leaves the choice wire shape consistent in the preparation and runtime serializer tests. Formal manifests and evidence retain their original provenance.
+
+### S4 prior value on the score wire
+
+The development-only adapter pin advances from `d7356e794a78b011aa550dfb061b4de0b3300880e3781da1d5b0bcfac3ad84cb` to `770084ab80f51193268fe4cdc7dbf749ae74d92dfebb505a5ad418240716f99f`. The typed score transport now places the owner-provided prior value in the state text before the existing budget check. Choice and noul retain their prior wire shape. Formal manifests and source pins retain their original provenance.
