@@ -694,6 +694,17 @@ def _build_conflict_cognition(world):
             event = rt._session_store.read_event(actor_id, event_id=ref)
             if event is not None:
                 evidence_by_ref[ref] = event['payload']
+        if trigger.get('source_scope') == 'actor_private_settlement':
+            missing_refs = set(refs) - evidence_by_ref.keys()
+            for event in rt._session_store.list_events(actor_id):
+                if event['event_type'] != 'character_agent_settlement_result':
+                    continue
+                result_ref = event['payload'].get('result_id')
+                if result_ref in missing_refs:
+                    evidence_by_ref[result_ref] = event['payload']
+                    missing_refs.remove(result_ref)
+                    if not missing_refs:
+                        break
         frozen_context = {
             'actor_id': actor_id,
             'evidence_refs': list(refs),

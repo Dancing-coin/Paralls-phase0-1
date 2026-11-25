@@ -331,6 +331,9 @@ class DeepProvider:
                     "call_id": "read-trigger", "tool_id": "read_frozen_evidence",
                     "arguments": {"evidence_ref": job["source_refs"][0]},
                 }, {
+                    "call_id": "read-settlement", "tool_id": "read_frozen_evidence",
+                    "arguments": {"evidence_ref": "failure:0"},
+                }, {
                     "call_id": "read-goal-history", "tool_id": "read_frozen_goal_history",
                     "arguments": {},
                 }],
@@ -386,6 +389,7 @@ async def run():
             "character_deep_ordinary_reasoning_effort": "low",
             "character_deep_model_ref": "shared-model",
             "character_deep_reasoning_effort": "high",
+            "character_deep_max_tool_calls": 3,
         })
         stack.enter_context(patch.object(main, "start_population_runtime", lambda: None))
         async with main.component_app.router.lifespan_context(main.component_app):
@@ -464,8 +468,11 @@ async def run():
             job_id = proposal_receipt["deep_proposal"]["job_id"]
             assert proposal_receipt["proposal"]["model_ref"] == "shared-model"
             tool_results = proposal_receipt["round_history"][0]["tool_results"]
-            assert [result["call_id"] for result in tool_results] == ["read-trigger", "read-goal-history"]
-            assert isinstance(tool_results[1]["result"], list)
+            assert [result["call_id"] for result in tool_results] == ["read-trigger", "read-settlement", "read-goal-history"]
+            assert tool_results[1]["evidence_refs"] == ["failure:0"]
+            assert tool_results[1]["result"]["result_id"] == "failure:0"
+            assert tool_results[1]["result"]["settlement_status"] == "rejected"
+            assert isinstance(tool_results[2]["result"], list)
             assert proposal_receipt["round_history"][-1]["model_evidence"]["actual_model_ref"] == "shared-model"
             speech_draft = proposal_receipt["proposal"]["interpretation"]["share_info_draft"]
             assert speech_draft["producer"] == "deep_model"
