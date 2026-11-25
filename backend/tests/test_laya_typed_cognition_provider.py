@@ -3,6 +3,7 @@ import pytest
 from app.character_agent.gateway.laya_provider import LayaSystemOneProvider
 from app.character_agent.gateway.model_gateway import CharacterModelGateway
 from app.character_agent.gateway.model_provider import CharacterModelProvider
+from test_cognition_completion_revision import runtime
 
 
 def _context(task_kind):
@@ -94,6 +95,24 @@ def test_score_missing_prior_state_never_calls_provider(monkeypatch):
     del context["prior_value"]
     with pytest.raises(ValueError, match="prior_value"):
         _complete(monkeypatch, "score", context, {})
+
+
+def test_typed_request_preserves_character_owner_revision_digests(monkeypatch):
+    rt = runtime()
+    try:
+        pins = dict(rt._capture_cognition_pin("char_a"))
+        context = {**_context("score"), "read_set": pins}
+        scale = ["no fear", "mild fear", "noticeable fear", "strong fear", "overwhelming fear"]
+        probabilities = {"0": 0.0, "1": 1.0, "2": 0.0, "3": 0.0, "4": 0.0}
+        reply = _reply("score", {"score": 1.0, "legend": dict(zip(probabilities, scale)),
+                                 "probabilities": probabilities})
+
+        output, [wire] = _complete(monkeypatch, "score", context, reply)
+
+        assert output["request"]["read_set"] == pins
+        assert "timeline" not in wire["state"]
+    finally:
+        rt.close()
 
 
 def test_noul_preserves_negative_polarity_without_complementing_probability(monkeypatch):

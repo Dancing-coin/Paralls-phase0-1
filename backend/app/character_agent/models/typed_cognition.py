@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 
 NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 Probability = Annotated[float, Field(ge=0, le=1)]
+RevisionDigest = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 
 
 class TypedCognitionRequest(BaseModel):
@@ -14,7 +15,7 @@ class TypedCognitionRequest(BaseModel):
 
     actor_id: NonEmptyText
     source_refs: list[NonEmptyText] = Field(min_length=1)
-    read_set: dict[NonEmptyText, int] = Field(min_length=1)
+    read_set: dict[NonEmptyText, int | RevisionDigest] = Field(min_length=1)
     created_at: float = Field(ge=0)
     expires_at: float = Field(gt=0)
     state: NonEmptyText
