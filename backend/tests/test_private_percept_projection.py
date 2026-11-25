@@ -132,3 +132,29 @@ def test_runtime_uses_capture_clock_for_tactile_ttl(tmp_path):
         assert rt.get_player_tactile_projection(now=4030, **query) is None
     finally:
         rt.close()
+
+
+def test_runtime_prefers_newest_tactile_capture_in_viewer_clock():
+    from test_cognition_completion_revision import perceived, runtime
+
+    rt = runtime()
+    try:
+        for source, producer_ts, capture_tick, intensity in (
+            ('new-capture', 350, 4010, 'unknown'),
+            ('late-old-capture', 351, 4000, 'light'),
+        ):
+            event = perceived(ts=producer_ts).model_copy(update={
+                'percept_channel': 'tactile',
+                'target_object_id': 'object:private',
+                'source_candidate_event_id': source,
+                'tactile_intensity_band': intensity,
+                'tactile_expires_at': producer_ts + 30,
+                'monotonic_tick': capture_tick,
+                'clock_domain': 'simulation',
+            })
+            rt.ingest_character_perceived_event(event)
+
+        result = rt.get_player_tactile_projection(viewer_actor_id='char_a', now=4015, clock_domain='simulation')
+        assert result.model_dump(mode='json') == {'intensity_band': 'unknown', 'knowability': 'unknown'}
+    finally:
+        rt.close()
