@@ -89,10 +89,10 @@ class AttentionLedgerOwner:
             if self._read_latest(actor_id, job_id) is not None:
                 raise ValueError("attention_reservation_conflict")
             if not test_only:
-                energy, active_count = self._production_resource_totals(actor_id)
+                balance, reserved, active_count = self._production_resource_totals(actor_id)
                 if active_count >= self.resource_policy.max_concurrent_tasks:
                     raise ValueError("attention_concurrent_task_limit")
-                if cost > energy:
+                if cost > balance - reserved:
                     raise ValueError("attention_energy_insufficient")
             reservation = AttentionReservation(
                 **{key: value for key, value in request.items() if key != "reserved_cost"},
@@ -208,7 +208,8 @@ class AttentionLedgerOwner:
             energy = capacity = task_slots = None
             energy_status = capacity_status = "unknown"
         else:
-            energy, active_count = self._production_resource_totals(actor_id, latest=latest)
+            balance, reserved, active_count = self._production_resource_totals(actor_id, latest=latest)
+            energy = max(0.0, balance - reserved)
             capacity = self.resource_policy.capacity
             task_slots = max(0, self.resource_policy.max_concurrent_tasks - active_count)
             energy_status = "available" if energy > 0 else "overloaded"
@@ -253,9 +254,8 @@ class AttentionLedgerOwner:
         if any(item.get("policy_revision") != self.resource_policy.policy_revision for item in recovery_ticks):
             raise ValueError("attention_policy_revision_stale")
         recovered = sum(float(item["recovered_amount"]) for item in recovery_ticks)
-        energy = min(self.resource_policy.capacity,
-                     self.resource_policy.capacity - spent - reserved + recovered)
-        return max(0.0, energy), len(active)
+        balance = min(self.resource_policy.capacity, self.resource_policy.capacity - spent + recovered)
+        return balance, reserved, len(active)
 
     def register_recovery_modifier(self, modifier: RecoveryRateModifier | dict) -> dict:
         value = modifier if isinstance(modifier, RecoveryRateModifier) else RecoveryRateModifier.model_validate(modifier)
@@ -330,7 +330,8 @@ class AttentionLedgerOwner:
             if latest_end is not None and game_time_start < latest_end:
                 raise ValueError("attention_recovery_tick_order_conflict")
             if self.resource_policy is not None and not test_only:
-                available_energy, _ = self._production_resource_totals(actor_id)
+                # Reserved energy has not been spent and must not create recovery credit.
+                balance, reserved, _ = self._production_resource_totals(actor_id)
                 elapsed_game_minutes = (game_time_end - game_time_start) / 60.0
                 recovery_amount = (
                     elapsed_game_minutes * self.resource_policy.recovery_units_per_minute
@@ -338,10 +339,10 @@ class AttentionLedgerOwner:
                 )
                 receipt["recovered_amount"] = min(
                     recovery_amount,
-                    max(0.0, self.resource_policy.capacity - available_energy),
+                    max(0.0, self.resource_policy.capacity - balance),
                 )
                 receipt["energy_status"] = (
-                    "available" if available_energy + receipt["recovered_amount"] > 0 else "overloaded"
+                    "available" if balance + receipt["recovered_amount"] > reserved else "overloaded"
                 )
             self.store.save_receipt(actor_id, kind="attention_recovery_tick", key=tick_id, receipt=receipt)
             return receipt

@@ -898,3 +898,41 @@ def test_partial_settlement_requires_registered_pausable_class_and_work_evidence
     )
     assert partial["status"] == "partial"
     store.close()
+
+
+
+def test_recovery_does_not_turn_an_unused_reservation_into_future_credit(tmp_path: Path) -> None:
+    store = _durable_store(tmp_path / "sessions.sqlite3")
+    owner = AttentionLedgerOwner(
+        store=store,
+        resource_policy={
+            "policy_revision": "attention-policy:authored-v1",
+            "capacity": 8.0,
+            "max_concurrent_tasks": 2,
+            "recovery_units_per_minute": 1.0,
+        },
+        recovery_tick_validator=lambda actor, tick, source, start, end: (
+            actor, tick, source, start, end
+        ) == ("actor-a", "rest-1", "rest", 60, 240),
+    )
+    request = dict(
+        actor_id="actor-a", source_ref="source:goal", task_class="deep_reasoning",
+        profile_revision="profile:v1", policy_revision="attention-policy:authored-v1",
+        priority="normal", effort="high", expires_at=500,
+    )
+    try:
+        prior = owner.admit(job_id="prior", now=10, **request)
+        recovery = owner.apply_recovery_tick(
+            actor_id="actor-a", tick_id="rest-1", source_kind="rest",
+            game_time_start=60, game_time_end=240, expected_revision=0,
+        )
+        owner.release(
+            actor_id="actor-a", job_id="prior", expected_revision=prior["revision"],
+            reason="cancelled", now=245,
+        )
+        owner.admit(job_id="next", now=250, **request)
+
+        assert recovery["recovered_amount"] == 0.0
+        assert owner.snapshot("actor-a")["energy"] == 5.0
+    finally:
+        store.close()
