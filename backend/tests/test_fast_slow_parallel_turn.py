@@ -25,7 +25,7 @@ def test_unadmitted_fast_laya_choice_emits_no_command(monkeypatch, tmp_path):
 
     def choose_observe(payload):
         assert "observe" in payload["questions"]["choice"]["criteria"]
-        return {"answers": {"choice": {"choice": "observe"}}}
+        return {"answers": {"choice": {"choice": "observe"}}, "usage": {"input_tokens": 10, "output_tokens": 0, "state_tokens": 8, "state_tokens_dropped": 0, "truncated": False, "truncated_questions": []}}
 
     monkeypatch.setattr(provider, "_post", choose_observe)
     rt = runtime(session_store=CharacterAgentSessionStore(database_path=tmp_path / "sessions.sqlite3"))

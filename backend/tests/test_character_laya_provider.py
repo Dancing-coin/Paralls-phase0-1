@@ -200,7 +200,7 @@ class _Handler(BaseHTTPRequestHandler):
                     "answer_confidence": 0.8,
                 }
             },
-            "usage": {"input_tokens": 10, "output_tokens": 0},
+            "usage": {"input_tokens": 10, "output_tokens": 0, "state_tokens": 8, "state_tokens_dropped": 0, "truncated": False, "truncated_questions": []},
         }
         body = json.dumps(payload).encode()
         self.send_response(200)
@@ -237,7 +237,7 @@ def test_laya_maps_real_systemone_wire_to_l3_choice():
             "attack_boss", "observe_boss"
         ]
         measurement = result["laya_evidence"]["measurement"]
-        assert measurement["usage"] == {"input_tokens": 10, "output_tokens": 0}
+        assert measurement["usage"] == {"input_tokens": 10, "output_tokens": 0, "state_tokens": 8, "state_tokens_dropped": 0, "truncated": False, "truncated_questions": []}
         assert measurement["state_tokens"] is None
         assert measurement["device"] is None
         assert measurement["cold_start"] is None
@@ -261,7 +261,9 @@ def test_laya_preserves_frozen_pin_evidence_and_candidate_order():
                         "choice": "retreat",
                         "probabilities": {"retreat": 0.7, "observe": 0.3},
                     }
-                }
+                },
+                "usage": {"input_tokens": 10, "output_tokens": 0, "state_tokens": 8, "state_tokens_dropped": 0, "truncated": False, "truncated_questions": []},
+
             }
 
     provider = ReorderedProvider(endpoint="http://127.0.0.1:1")
@@ -653,3 +655,34 @@ def test_formal_option_validation_rejects_archived_v4_contract():
         provider.build_wire_request(request)
     request["context"]["option_token_validation_required"] = False
     assert provider.build_wire_request(request)["questions"]["choice"]["criteria"]["observe"] == compiled.presented[0]["description"]
+
+
+@pytest.mark.parametrize("usage, error", [
+    (None, "laya response usage invalid"),
+    ({"input_tokens": True, "output_tokens": 0, "state_tokens": 8,
+      "state_tokens_dropped": 0, "truncated": False, "truncated_questions": []},
+     "laya response usage invalid"),
+    ({"input_tokens": 10, "output_tokens": 0, "state_tokens": 8,
+      "state_tokens_dropped": 0, "truncated": True, "truncated_questions": []},
+     "laya response was truncated"),
+    ({"input_tokens": 10, "output_tokens": 0, "state_tokens": 8,
+      "state_tokens_dropped": 1, "truncated": False, "truncated_questions": []},
+     "laya response was truncated"),
+    ({"input_tokens": 10, "output_tokens": 0, "state_tokens": 8,
+      "state_tokens_dropped": 0, "truncated": False, "truncated_questions": ["choice"]},
+     "laya response was truncated"),
+])
+def test_laya_rejects_unverified_or_truncated_choice_usage(monkeypatch, usage, error):
+    provider = LayaSystemOneProvider(endpoint="http://127.0.0.1:1")
+    reply = {"answers": {"choice": {"choice": "observe"}}}
+    if usage is not None:
+        reply["usage"] = usage
+    monkeypatch.setattr(provider, "_post", lambda _payload: reply)
+
+    with pytest.raises(ValueError, match=error):
+        provider.complete({
+            "task_kind": "l3_planning",
+            "context": {"candidate_intents": ["observe"]},
+        })
+
+    assert provider.last_call["response"] == reply

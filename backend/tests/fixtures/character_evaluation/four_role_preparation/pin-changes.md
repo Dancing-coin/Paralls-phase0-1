@@ -29,3 +29,7 @@ Old hashes are the P0 pins from source commit `8af22a6a` (updated in `a6b0d89f`)
 | `backend/app/character_agent/gateway/laya_provider.py` | `c2bbab2229395085a757b12785345d114e2db11f7af5645deb1c7d3d79bbb8d9` (`b4a57414`) | `b8ccee88e4c9edbe462cd8415f905f2bd66d64e9fb7bffe5c34ce5dc0aec1706` (`25bc89b0`) | Frozen decision-context validation, state projection and measurement changed. Preparation constructs its wire through the current adapter and records its source hash for replay validation. |
 
 The corpus, provisional grading, remote checkpoint identity and all seven other development pins retain their prior versions. This revision covers offline preparation and adapter contracts. Historical calibration and formal evaluation keep their original provenance and gate status.
+
+### Choice response usage validation
+
+The development runner pins `backend/app/character_agent/gateway/laya_provider.py` at `280390474b486dc27ed258449ed46b95600a8bce1636e8e437d22ef6b5b843aa` (formerly `b8ccee88e4c9edbe462cd8415f905f2bd66d64e9fb7bffe5c34ce5dc0aec1706`). It now requires the token and truncation fields from the pinned provider response and rejects truncated requests before returning a choice. Development wire generation and labels are unchanged. Locked evaluation policy, manifests, and reference evidence retain their original pins.

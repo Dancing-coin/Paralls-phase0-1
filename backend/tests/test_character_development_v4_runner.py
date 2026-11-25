@@ -135,7 +135,8 @@ def test_v4_real_adapter_evidence_and_separate_track_denominators(tmp_path, monk
     calls = []
     def post(self, payload):
         calls.append(copy.deepcopy(payload))
-        return {'answers': {'choice': {'choice': next(iter(payload['questions']['choice']['criteria']))}}}
+        return {'answers': {'choice': {'choice': next(iter(payload['questions']['choice']['criteria']))}},
+                'usage': {"input_tokens": 10, "output_tokens": 0, "state_tokens": 8, "state_tokens_dropped": 0, "truncated": False, "truncated_questions": []}}
     monkeypatch.setattr(runner.LayaSystemOneProvider, '_post', post)
     summary = runner.run(package, reviewer_input_path=path, truth=truth, repo=REPO, output_dir=tmp_path / 'evidence', endpoint='http://test')
     assert summary['provider_calls'] == 48
@@ -164,7 +165,8 @@ def test_v4_evaluable_scope_and_provider_failure_denominators(tmp_path, monkeypa
     def post(self, payload):
         if provider_error:
             raise TimeoutError('test provider timeout')
-        return {'answers': {'choice': {'choice': next(iter(payload['questions']['choice']['criteria']))}}}
+        return {'answers': {'choice': {'choice': next(iter(payload['questions']['choice']['criteria']))}},
+                'usage': {"input_tokens": 10, "output_tokens": 0, "state_tokens": 8, "state_tokens_dropped": 0, "truncated": False, "truncated_questions": []}}
     monkeypatch.setattr(runner.LayaSystemOneProvider, '_post', post)
     summary = runner.run(package, reviewer_input_path=path, truth=truth, repo=REPO, output_dir=tmp_path / 'evidence', endpoint='http://test')
     assert sum(track['formal_denominator'] for track in summary['tracks'].values()) == 36

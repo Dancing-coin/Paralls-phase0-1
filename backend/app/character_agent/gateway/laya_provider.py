@@ -8,6 +8,19 @@ from time import monotonic, monotonic_ns
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+
+class LayaResponseUsage(BaseModel):
+    model_config = ConfigDict(strict=True, extra="allow")
+
+    input_tokens: int = Field(ge=0)
+    output_tokens: int = Field(ge=0)
+    state_tokens: int = Field(ge=0)
+    state_tokens_dropped: int = Field(ge=0)
+    truncated: bool
+    truncated_questions: list[str]
+
 
 class LayaSystemOneProvider:
     """Dedicated adapter for the pinned Laya `/v1/systemone` protocol.
@@ -266,13 +279,13 @@ class LayaSystemOneProvider:
         if not isinstance(probabilities, dict):
             probabilities = {}
         frame = self._active_goal_frame(context.get("active_goal_frame"))
+        try:
+            usage = LayaResponseUsage.model_validate(response.get("usage"))
+        except ValidationError as exc:
+            raise ValueError("laya response usage invalid") from exc
+        if usage.truncated or usage.state_tokens_dropped or usage.truncated_questions:
+            raise ValueError("laya response was truncated")
         decision_ready_ns = monotonic_ns()
-        raw_usage = response.get("usage") if isinstance(response, dict) else None
-        usage = {
-            str(key): value
-            for key, value in raw_usage.items()
-            if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0
-        } if isinstance(raw_usage, dict) else {}
         raw_state_tokens = self._measure_state_tokens(str(payload["state"]))
         raw_device = response.get("device") if isinstance(response, dict) else None
         device = raw_device if isinstance(raw_device, str) else None
@@ -291,7 +304,7 @@ class LayaSystemOneProvider:
             ),
             "queue_wait_ms": queue_wait_ms,
             "state_tokens": raw_state_tokens if isinstance(raw_state_tokens, int) else None,
-            "usage": usage or None,
+            "usage": usage.model_dump(mode="json"),
             "cold_start": cold_start,
             "model": response.get("model") if isinstance(response, dict) else None,
             "checkpoint_revision": self.CHECKPOINT_REVISION,

@@ -53,7 +53,7 @@ def test_runner_uses_real_adapter_mapping_and_flushes_diagnostic_only_results(tm
     def post(self, payload):
         seen.append(copy.deepcopy(payload))
         label = next(iter(payload["questions"]["choice"]["criteria"]))
-        return {"answers": {"choice": {"choice": label}}}
+        return {"answers": {"choice": {"choice": label}}, "usage": {"input_tokens": 10, "output_tokens": 0, "state_tokens": 8, "state_tokens_dropped": 0, "truncated": False, "truncated_questions": []}}
 
     monkeypatch.setattr(runner.LayaSystemOneProvider, "_post", post)
     summary = runner.run(data, repo=REPO, output_dir=tmp_path / "evidence", endpoint="http://local-test")
