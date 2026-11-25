@@ -58,3 +58,9 @@ def test_committed_percept_conflict_produces_context_conflict_trigger():
     assert item["frame"]["trigger"]["source_stage"] == "percept_conflict"
     assert item["trigger"]["trigger_source_ref"] in item["trigger"]["evidence_refs"]
     assert item["trigger"]["trigger_source_ref"] in item["frame"]["source_refs"]
+    percept_ref = source["payload"]["settlement_event_ref"]
+    percept = runtime._session_store.read_event("char_a", event_id=percept_ref)
+    assert percept["event_type"] == "character_perceived_event"
+    assert percept["payload"]["source_candidate_event_id"] == "source:1"
+    assert percept_ref in item["trigger"]["evidence_refs"]
+    assert percept_ref in item["frame"]["source_refs"]

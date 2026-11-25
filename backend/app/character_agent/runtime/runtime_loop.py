@@ -5165,6 +5165,8 @@ class CharacterAgentRuntime:
         )
         if trigger is None:
             return
+        if source_stage == "percept_conflict":
+            trigger["evidence_refs"] = list(dict.fromkeys([*trigger["evidence_refs"], source_event_id]))
         already_delegated = self._slow_goal_already_delegated
         if already_delegated is not None and already_delegated(actor_id, trigger):
             return
@@ -5177,12 +5179,7 @@ class CharacterAgentRuntime:
                 [trigger_source_ref, *trigger.get("evidence_refs", [])]
             )),
         )
-        trigger = derive_goal_proposal_trigger(
-            payload, history=history, frame_digest=str(frame["frame_digest"]),
-            goal_revision=goal_revision, source_event_id=trigger_source_ref,
-        )
-        if trigger is None:
-            return
+        trigger["frame_digest"] = str(frame["frame_digest"])
         # Persist a distinct actor-private source event carrying the contract.
         # Admission validates this committed source; settlement payloads remain
         # immutable and L2 hints never become trigger authority.
