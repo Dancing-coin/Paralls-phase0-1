@@ -311,6 +311,7 @@ asyncio.run(run())
 
 @pytest.mark.parametrize("scenario", [
     "sufficient", "insufficient", "duplicate_trigger", "expired_before_dispatch", "final_requests_tool",
+    "same_percept_evidence", "new_percept_evidence",
 ])
 def test_production_deep_proposal_commits_cognition_goal_and_receipt_atomically(tmp_path, scenario):
     (tmp_path / "roster.json").write_text(
@@ -365,7 +366,7 @@ class DeepProvider:
                     "arguments": {"evidence_ref": job["source_refs"][0]},
                 }, {
                     "call_id": "read-settlement", "tool_id": "read_frozen_evidence",
-                    "arguments": {"evidence_ref": "failure:0"},
+                    "arguments": {"evidence_ref": job["source_refs"][-1] if sys.argv[2] in {"same_percept_evidence", "new_percept_evidence"} else "failure:0"},
                 }, {
                     "call_id": "read-goal-history", "tool_id": "read_frozen_goal_history",
                     "arguments": {},
@@ -373,6 +374,8 @@ class DeepProvider:
             }
         actor_id = job["actor_id"]
         evidence_ref = job["source_refs"][0]
+        if sys.argv[2] in {"same_percept_evidence", "new_percept_evidence"}:
+            evidence_ref = job["source_refs"][-1]
         proposal = {
             "proposal_id": "deep-proposal:production",
             "job_id": job["job_id"], "actor_id": actor_id,
@@ -413,6 +416,20 @@ class DeepProvider:
             "analysis_summary": "The goal remains valid but the blocked route should change.",
             "proposal": proposal,
         }
+        if sys.argv[2] in {"same_percept_evidence", "new_percept_evidence"}:
+            if sys.argv[2] == "new_percept_evidence":
+                proposal["evidence_refs"].append(job["source_refs"][1])
+            proposal["interpretation"]["belief_deltas"].append({
+                "proposition_key": "route:alternate_open", "state": "suspected", "confidence": 0.4,
+            })
+            proposal["interpretation"]["social_deltas"] = [{"entity_id": "char_b", "trust_baseline": 0.9}]
+            proposal["interpretation"]["higher_order_deltas"] = [{
+                "subject_actor_id": "char_b", "proposition_key": "route:blocked",
+                "meta_belief": "B expects blockage", "confidence": 0.8,
+            }]
+            proposal["interpretation"]["dynamic_state_delta"] = {
+                "vigilance_level": 0.9, "stress_load": 0.7,
+            }
         if sys.argv[2] == "final_requests_tool":
             if self.roles.count("deep") == 1:
                 result["tool_calls"] = [{
@@ -448,22 +465,86 @@ async def run():
             admissions = main._character_cognition_driver.coordinator.admissions
             attention_owner = main._character_cognition_driver.coordinator.attention_owner
             goal_event_counts = []
+            shared_source = []
 
             def prepare():
                 payload = source_args(rt, "ingest_siming_output")["payload"].model_dump(mode="json")
                 rt._l1.apply_siming_output(rt._plan_siming_entry(payload)["normalized_payload"])
                 rt.set_background_mode("char_a", "active")
                 rt._refresh_weak_supervision_state(actor_id="char_a", producer_ts=0, reason_summary="private snapshot ready")
-                rt.ingest_character_perceived_event(CharacterPerceivedEvent(
+                percept = CharacterPerceivedEvent(
                     actor_id="char_a", percept_channel="visual", producer_ts=100,
                     room_id="room_demo", scene_id="scene_demo", zone_id="zone_focus",
                     perceived_summary="a failed task is visible", source_candidate_event_id="percept:100",
                     clarity_score=1.0, certainty_score=1.0,
-                ))
+                )
+                if scenario in {"same_percept_evidence", "new_percept_evidence"}:
+                    from app.character_agent.gateway.model_gateway import CharacterPreparedCompletion
+                    from test_cognition_completion_revision import ModelGateway
+
+                    class OrdinaryGateway(ModelGateway):
+                        def complete_prepared_request(self, request_json):
+                            output = super().complete_prepared_request(request_json)
+                            if output.get("cognition_status") == "model":
+                                output["belief_deltas"] = [{
+                                    "proposition_key": "route:persistent_block",
+                                    "state": "suspected", "confidence": 0.2,
+                                }]
+                                output["social_deltas"] = [{"entity_id": "char_b", "trust_baseline": 0.2}]
+                                output["higher_order_deltas"] = [{
+                                    "subject_actor_id": "char_b", "proposition_key": "route:blocked",
+                                    "meta_belief": "B suspects blockage", "confidence": 0.3,
+                                }]
+                            return output
+
+                    ordinary = OrdinaryGateway()
+                    with patch.object(rt._l2, "_gateway", ordinary), patch.object(rt._l3, "_gateway", ordinary):
+                        advance = rt.prepare_cognition_job(
+                            source_kind="ingest_character_perceived_event", payload=percept, parallel_decision=True,
+                        )
+                        [slow] = advance.concurrent_jobs
+                        while advance.next_job is not None and advance.next_job.lane == "fast_decision":
+                            fast = advance.next_job
+                            advance = rt.commit_cognition_result(
+                                fast, output=ordinary.complete_prepared_request(fast.request_json),
+                            )
+                        assert advance.next_job == slow, advance
+                        committed = rt.commit_cognition_result(
+                            slow, output=CharacterPreparedCompletion(
+                                output=ordinary.complete_prepared_request(slow.request_json),
+                                actual_model_ref="ordinary-other-model",
+                            ),
+                        )
+                        assert committed.status == "completed", committed
+                        stage = rt._session_store.read_receipt(
+                            "char_a", kind="cognition_stage", key=f"{slow.job_id}/effects",
+                        )
+                        assert stage["plan"]["after"]["cognition_proposal"]["model_ref"] == "ordinary-other-model"
+                    shared_source.append(next(event for event in rt._session_store.list_events("char_a")
+                        if event["event_type"] == "character_perceived_event"))
+                else:
+                    rt.ingest_character_perceived_event(percept)
                 activation = rt.activate_actor(
                     "char_a", active_dialogue_decision(), producer_ts=100,
                 )
                 assert activation.committed
+                if scenario in {"same_percept_evidence", "new_percept_evidence"}:
+                    conflict_refs = ["conflict:route"]
+                    if scenario == "new_percept_evidence":
+                        rt.record_character_perceived_event_without_cognition(percept.model_copy(update={
+                            "producer_ts": 101, "source_candidate_event_id": "percept:101",
+                            "perceived_summary": "a second failure is visible",
+                        }))
+                        conflict_refs = [event["event_id"] for event in rt._session_store.list_events("char_a")
+                            if event["event_type"] == "character_perceived_event" and event["producer_ts"] == 101]
+                        assert len(conflict_refs) == 1
+                    rt._maybe_emit_slow_goal_trigger(
+                        actor_id="char_a", producer_ts=102, source_event=shared_source[0],
+                        source_stage="percept_conflict",
+                        payload={"slow_goal_trigger_kind": "context_conflict", "conflict_refs": conflict_refs},
+                    )
+                    return next(event for event in rt._session_store.list_events("char_a")
+                                if event["event_type"] == "character_goal_proposal_trigger")
                 for index in range(3):
                     rt.record_settlement_result(actor_id="char_a", producer_ts=101 + index, payload={
                         "result_id": f"failure:{index}", "result_type": "constraint_state_result",
@@ -540,6 +621,34 @@ async def run():
                 assert reservation["status"] == "expired"
                 return
             assert progress.status == "completed", (progress.status, progress.reason)
+            if scenario in {"same_percept_evidence", "new_percept_evidence"}:
+                def read_commit():
+                    return (
+                        rt._session_store._database_path,
+                        rt._session_store.read_receipt("char_a", kind="cognition_deep_proposal", key=key),
+                        rt._session_store.list_events("char_a"),
+                    )
+                path, receipt, events = await asyncio.wrap_future(main.runtime_execution.submit(read_commit))
+                beliefs = [event["payload"] for event in events if event["event_type"] == "knowledge_belief_event"]
+                expected_confidences = [0.2] if scenario == "same_percept_evidence" else [0.2, 0.7]
+                assert [item["confidence"] for item in beliefs
+                        if item["proposition_key"] == "route:persistent_block"] == expected_confidences, beliefs
+                assert any(item["proposition_key"] == "route:alternate_open" for item in beliefs), beliefs
+                emitted_event_types = {event["event_type"] for event in events if event["producer_ts"] == 102}
+                for event_type in ("social_cognition_event", "higher_order_belief_event"):
+                    assert (event_type in emitted_event_types) == (scenario == "new_percept_evidence")
+                assert receipt["proposal"]["interpretation"]["dynamic_state_delta"]["vigilance_level"] == 0.9
+                assert receipt["proposal"]["model_ref"] == "shared-model"
+                dynamic = [event["payload"] for event in events if event["event_type"] == "dynamic_state_event"][-1]
+                expected_vigilance = 0.25 if scenario == "same_percept_evidence" else 0.9
+                assert dynamic["vigilance_level"] == expected_vigilance and dynamic["stress_load"] == 0.7, dynamic
+                reopened = CharacterAgentSessionStore(database_path=path)
+                try:
+                    assert reopened.read_receipt("char_a", kind="cognition_deep_proposal", key=key) == receipt
+                    assert reopened.list_events("char_a") == events
+                finally:
+                    reopened.close()
+                return
             expected_roles = ["ordinary", "deep", "deep"] if scenario == "final_requests_tool" else ["ordinary", "deep"]
             assert provider.roles == expected_roles, provider.roles
             event_types = await asyncio.wrap_future(main.runtime_execution.submit(

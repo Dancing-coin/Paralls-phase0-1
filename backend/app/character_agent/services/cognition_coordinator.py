@@ -571,8 +571,9 @@ class CharacterCognitionCoordinator:
             proposal = proposal.model_copy(update={'interpretation': interpretation})
         if interpretation.cognition_status != 'model':
             raise ValueError('deep_cognition_interpretation_not_model_output')
+        writeback = self._deep_interpretation_writeback(entry.actor_id, proposal)
         events = self.runtime._plan_cognition_update(
-            actor_id=entry.actor_id, producer_ts=entry.producer_ts, interpretation=interpretation,
+            actor_id=entry.actor_id, producer_ts=entry.producer_ts, interpretation=writeback,
         )
         events.append(self.runtime._plan_interpretation_event(entry.producer_ts, interpretation))
         goal_output = {
@@ -620,6 +621,61 @@ class CharacterCognitionCoordinator:
         self.runtime._finish_session_projections(entry.actor_id)
         self.runtime._install_recovery_state(entry.actor_id)
         return result
+
+    def _deep_interpretation_writeback(self, actor_id, proposal):
+        store = self.admissions.store
+        interpretation = proposal.interpretation
+        evidence_refs = tuple(dict.fromkeys((
+            *proposal.evidence_refs,
+            *(ref for comparison in proposal.hypothesis_comparison
+              for ref in (*comparison.supporting_evidence_refs, *comparison.contradicting_evidence_refs)),
+            *(ref for assessment in proposal.subjective_assessments for ref in assessment.evidence_refs),
+        )))
+        evidence_key = self.runtime._cognition_digest([actor_id, 'l2_full', evidence_refs])
+        evidence = store.read_receipt(actor_id, kind='cognition_proposal_evidence', key=evidence_key)
+        ordinary_key = evidence['proposal_id'] if evidence is not None else None
+        ordinary_source_refs = evidence_refs
+        if ordinary_key is None and len(evidence_refs) == 1:
+            percept = store.read_event(actor_id, event_id=evidence_refs[0])
+            if percept is not None and percept['event_type'] == 'character_perceived_event':
+                source = percept['payload']['source_candidate_event_id']
+                lane = store.read_receipt(actor_id, kind='cognition_turn_lane', key=f'{source}:slow_analysis')
+                if lane is not None:
+                    ordinary_key = f"{lane['turn_id']}:{lane['stage']}"
+                    ordinary_source_refs = (source,)
+        if ordinary_key is None:
+            return interpretation
+        stage = store.read_receipt(actor_id, kind='cognition_stage', key=f'{ordinary_key}/effects')
+        if stage is None:
+            return interpretation
+        ordinary = stage['plan']['after'].get('cognition_proposal')
+        if (ordinary is None or ordinary['task_class'] != 'l2_full'
+                or tuple(ordinary['source_refs']) != ordinary_source_refs):
+            return interpretation
+
+        # Only applied effects claim a field. The full model interpretation is retained in the receipt.
+        committed = stage['plan']['events']
+        beliefs = {event['payload']['proposition_key'] for event in committed
+                   if event['event_type'] == 'knowledge_belief_event'}
+        relationships = {event['payload']['entity_id'] for event in committed
+                         if event['event_type'] == 'social_cognition_event'}
+        higher_order = {(event['payload']['subject_actor_id'], event['payload']['proposition_key'])
+                        for event in committed if event['event_type'] == 'higher_order_belief_event'}
+        dynamic = interpretation.dynamic_state_delta
+        if any(event['event_type'] == 'dynamic_state_event' for event in committed):
+            resolved = ordinary['interpretation']['dynamic_state_delta']
+            dynamic = type(dynamic).model_validate({
+                field: value for field, value in dynamic.as_mapping().items() if resolved.get(field) is None
+            })
+        return interpretation.model_copy(update={
+            'belief_deltas': [delta for delta in interpretation.belief_deltas
+                              if delta.proposition_key not in beliefs],
+            'social_deltas': [delta for delta in interpretation.social_deltas
+                              if delta.entity_id not in relationships],
+            'higher_order_deltas': [delta for delta in interpretation.higher_order_deltas
+                                    if (delta.subject_actor_id, delta.proposition_key) not in higher_order],
+            'dynamic_state_delta': dynamic,
+        })
 
     def terminate_goal_proposal(self, key, *, activation, now, status, reason):
         """Persist a slow proposal terminal rejection without producing goal truth."""
