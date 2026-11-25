@@ -561,3 +561,18 @@ def test_fallback_rejects_an_unadmitted_composition(operator, error):
 
     assert error in result.errors
     assert result.selected_fallback_step_id is None
+
+
+def test_declared_but_unimplemented_operator_cannot_admit_execution():
+    projection = _projection().model_copy(update={"composition_operators": ("then", "parallel", "loop")})
+    plan = _plan(edges=[{"source_step_id": "move", "target_step_id": "guard", "operator": "loop"}])
+    scope = dict(now=20, cancellation_generation=0)
+    results = [
+        validate_composite_action_plan(plan, projection, **scope),
+        validate_composite_step_start(plan, projection, step_id="guard", completed_step_ids=(), **scope),
+        resolve_composite_action_fallback(plan, projection, failed_step_id="guard", **scope),
+    ]
+    for result in results:
+        assert not result.accepted
+        assert "composite_action_operator_unsupported:loop" in result.errors
+        assert result.selected_fallback_step_id is None

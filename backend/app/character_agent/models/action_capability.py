@@ -399,6 +399,9 @@ def _composition_errors(
         if edge.operator not in projection.composition_operators:
             errors.append(f"composite_action_operator_unregistered:{edge.operator}")
             continue
+        if edge.operator not in {"then", "parallel"}:
+            errors.append(f"composite_action_operator_unsupported:{edge.operator}")
+            continue
         if edge.operator == "parallel":
             if ancestors is not None and (
                 edge.source_step_id in ancestors[edge.target_step_id]
