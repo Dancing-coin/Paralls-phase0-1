@@ -361,6 +361,15 @@ def test_accepted_decision_replay_does_not_repeat_l3_l4_revalidation(tmp_path: P
         decision, now_server_epoch_s=160, acceptance_revalidator=revalidate,
     )
 
+    event_count = recovered._session_store.event_count("char_a")
+    with pytest.raises(ValueError, match="suggestion_candidate_mismatch"):
+        recovered.resolve_suggestion_decision(
+            {**decision, "candidate_id": "different-candidate"},
+            now_server_epoch_s=160,
+            acceptance_revalidator=revalidate,
+        )
+    assert recovered._session_store.event_count("char_a") == event_count
+
     assert first == replay
     assert first.status == "accepted"
     assert first.revalidated_candidate_digest == "candidate:digest-1"

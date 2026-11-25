@@ -4649,6 +4649,9 @@ class CharacterAgentRuntime:
                 previous = CharacterSuggestionLifecycleReceipt.model_validate(terminal)
                 if decision is None:
                     return previous, False
+                if (previous.status == decision.decision == "accepted"
+                        and previous.accepted_candidate_id != decision.candidate_id):
+                    raise ValueError("suggestion_candidate_mismatch")
                 if previous.status in {decision.decision, "expired", "superseded"}:
                     return previous, False
                 raise ValueError("suggestion_terminal_conflict")
