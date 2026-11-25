@@ -324,7 +324,7 @@ def test_fallback_must_be_declared_and_available():
 
 def test_fallback_rejects_conflicting_outcomes_for_the_failed_step():
     result = resolve_composite_action_fallback(
-        _plan(), _projection(), failed_step_id="guard", now=20,
+        _plan(edges=[]), _projection(), failed_step_id="guard", now=20,
         cancellation_generation=0, completed_step_ids=("guard",),
     )
 
@@ -392,6 +392,30 @@ def test_fallback_rejects_unmet_step_dependencies():
 
     assert valid.accepted is True
     assert valid.selected_fallback_step_id == "safe"
+
+
+@pytest.mark.parametrize("operation", ["start", "fallback"])
+def test_composite_rejects_completion_without_its_required_predecessor(operation):
+    payload = _plan().model_dump(mode="json")
+    payload["steps"][0]["fallback_step_id"] = "finish"
+    payload["steps"][1]["fallback_step_id"] = None
+    payload["steps"].append({**payload["steps"][1], "step_id": "finish"})
+    payload["edges"].append({"source_step_id": "guard", "target_step_id": "finish", "operator": "then"})
+    plan = CompositeActionPlan.model_validate(payload)
+
+    if operation == "start":
+        result = validate_composite_step_start(
+            plan, _projection(), step_id="finish", completed_step_ids=("guard",),
+            now=20, cancellation_generation=0,
+        )
+    else:
+        result = resolve_composite_action_fallback(
+            plan, _projection(), failed_step_id="move", completed_step_ids=("guard",),
+            now=20, cancellation_generation=0,
+        )
+
+    assert not result.accepted
+    assert "composite_step_completion_dependency_missing:guard" in result.errors
 
 
 def test_cancellation_increments_only_inside_the_declared_window():

@@ -436,6 +436,23 @@ def validate_composite_action_plan(
     )
 
 
+def _completed_step_errors(
+    plan: CompositeActionPlan, known_steps: set[str], completed_step_ids: tuple[str, ...],
+) -> list[str]:
+    completed = set(completed_step_ids)
+    errors = []
+    if not completed.issubset(known_steps):
+        errors.append("composite_step_completion_unknown")
+    missing_predecessors = {
+        edge.target_step_id for edge in plan.edges
+        if edge.operator == "then" and edge.target_step_id in completed
+        and edge.source_step_id not in completed
+    }
+    errors.extend(f"composite_step_completion_dependency_missing:{step_id}"
+                  for step_id in sorted(missing_predecessors))
+    return errors
+
+
 def validate_composite_step_start(
     plan: CompositeActionPlan,
     projection: ActionCapabilityProjection,
@@ -455,8 +472,7 @@ def validate_composite_step_start(
         errors.append(f"composite_step_missing:{step_id}")
     elif step_id in completed_step_ids:
         errors.append(f"composite_step_already_completed:{step_id}")
-    if not set(completed_step_ids).issubset(steps):
-        errors.append("composite_step_completion_unknown")
+    errors.extend(_completed_step_errors(plan, set(steps), completed_step_ids))
     dependencies = {
         edge.source_step_id
         for edge in plan.edges
@@ -506,9 +522,7 @@ def resolve_composite_action_fallback(
         if fallback_id is None:
             errors.append(f"composite_fallback_not_declared:{failed_step_id}")
     if fallback_id is not None:
-        known_steps = set(steps)
-        if not set(completed_step_ids).issubset(known_steps):
-            errors.append("composite_step_completion_unknown")
+        errors.extend(_completed_step_errors(plan, set(steps), completed_step_ids))
         if fallback_id in completed_step_ids:
             errors.append(f"composite_fallback_already_completed:{fallback_id}")
         dependencies = {
