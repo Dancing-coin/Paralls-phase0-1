@@ -2,6 +2,7 @@
 import math
 import json
 from app.character_agent.models.cognition_proposal import CognitionProposal
+from app.character_agent.models.typed_cognition import ScoreRequest, TYPED_LAYA_PROPOSALS, TYPED_LAYA_REQUESTS
 from .cognition_frame import freeze_fields, validate_cognition_contract
 from .cognition_admission import CharacterCognitionProgress, _digest
 
@@ -839,6 +840,82 @@ class CharacterCognitionCoordinator:
     def _validate_provider_pin(self, actor_id, frame):
         if dict(self.runtime._capture_cognition_pin(actor_id, policy_id=frame.get('policy_id', ''))) != dict(frame['actor_pin']):
             raise ValueError('cognition_provider_stale_pin')
+
+    @staticmethod
+    def _typed_proposal_key(key, task_kind, request):
+        subject = request.target_field if isinstance(request, ScoreRequest) else 'noul'
+        return f'{key}/typed/{task_kind}/{subject}'
+
+    def _validate_typed_proposal_source(self, entry, request, *, now):
+        if request.actor_id != entry.actor_id or request.source_refs != (entry.source_event['event_id'],):
+            raise ValueError('cognition_typed_proposal_source_mismatch')
+        if not entry.admitted_at <= request.created_at <= now < request.expires_at <= entry.expires_at:
+            raise ValueError('cognition_typed_proposal_expired')
+
+    def _validate_typed_proposal_parent(self, entry, request, *, preparing):
+        progress = self.admissions.read_progress(entry.child_key)
+        if (progress is None or progress.stage != 'l2'
+                or progress.status not in {'provider_pending', 'result_ready'}):
+            raise ValueError('cognition_typed_proposal_not_pending')
+        self._validate_provider_pin(entry.actor_id, progress.frame)
+        if request.read_set != dict(progress.frame['actor_pin']):
+            raise ValueError('cognition_provider_stale_pin')
+        if preparing and isinstance(request, ScoreRequest):
+            prior = self.runtime.get_committed_affect(entry.actor_id).get(request.target_field)
+            if prior is None or prior != request.prior_value:
+                raise ValueError('cognition_typed_proposal_prior_mismatch')
+
+    def prepare_typed_proposal(self, key, *, activation, now, task_kind, request):
+        """Persist a host-authored typed request before calling its provider."""
+        if task_kind not in TYPED_LAYA_REQUESTS:
+            raise ValueError('cognition_typed_task_unsupported')
+        request = TYPED_LAYA_REQUESTS[task_kind].model_validate(request)
+        store = self.admissions.store
+        with store.transaction():
+            entry = self._entry(key, activation, now)
+            self._validate_typed_proposal_source(entry, request, now=now)
+            self._validate_typed_proposal_parent(entry, request, preparing=True)
+            gateway = self.runtime._l2._gateway
+            prepared = gateway.prepare_run_request(task_kind=task_kind,
+                context=request.model_dump(mode='json'), route_override='laya')
+            request_json = gateway.freeze_prepared_request(prepared).decode('utf-8')
+            receipt_key = self._typed_proposal_key(key, task_kind, request)
+            store.commit_cognition_stage(actor_id=entry.actor_id, key=f'{receipt_key}/request',
+                expected_revision=store.event_count(entry.actor_id), events=[],
+                before={}, after={'request_json': request_json})
+        return request_json
+
+    def record_typed_proposal(self, key, *, activation, now, proposal):
+        """Record diagnostic model evidence in the original stage receipt without a domain update."""
+        from app.character_agent.gateway.laya_provider import LayaSystemOneProvider
+
+        task_kind = proposal.get('task_kind')
+        if task_kind not in TYPED_LAYA_PROPOSALS:
+            raise ValueError('cognition_typed_task_unsupported')
+        validated = TYPED_LAYA_PROPOSALS[task_kind].model_validate(proposal)
+        if validated.provider_revision != LayaSystemOneProvider.PROVIDER_REVISION:
+            raise ValueError('cognition_typed_proposal_provider_mismatch')
+        store = self.admissions.store
+        with store.transaction():
+            entry = self._entry(key, activation, now)
+            request = validated.request
+            self._validate_typed_proposal_source(entry, request, now=now)
+            receipt_key = self._typed_proposal_key(key, task_kind, request)
+            frozen = store.read_receipt(entry.actor_id, kind='cognition_stage', key=f'{receipt_key}/request')
+            context = request.model_dump(mode='json')
+            if frozen is None or json.loads(frozen['plan']['after']['request_json'])['context'] != context:
+                raise ValueError('cognition_typed_proposal_request_mismatch')
+            result_key = f'{receipt_key}/effects'
+            after = {'typed_proposal': validated.model_dump(mode='json')}
+            existing = store.read_receipt(entry.actor_id, kind='cognition_stage', key=result_key)
+            if existing is not None:
+                if existing['plan']['after'] != after:
+                    raise ValueError('cognition_stage_conflict')
+                return existing
+            self._validate_typed_proposal_parent(entry, request, preparing=False)
+            return store.commit_cognition_stage(actor_id=entry.actor_id, key=result_key,
+                expected_revision=store.event_count(entry.actor_id), events=[],
+                before={'request_json': frozen['plan']['after']['request_json']}, after=after)
 
     def revalidate_suggestion_acceptance(self, *, decision, packet, now_monotonic):
         from app.character_agent.models.private_world_snapshot import CharacterPrivateWorldSnapshot
