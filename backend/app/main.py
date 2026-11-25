@@ -4397,13 +4397,25 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                     detail={'error_type': type(error).__name__, 'error': str(error)}))
         task.add_done_callback(completed)
 
-    async def send_agent_speech_execution(envelope, copied_context, prepared, slot) -> None:
+    async def send_agent_speech_execution(envelope, copied_context, slot) -> None:
         cancelled = ThreadEvent()
         try:
-            job = prepared.job
+            # Another socket can commit after this request first read the owner
+            # but before it acquired a slot. Recheck under the speech reservation.
+            current = await _dialogue_owner_call(execution, lambda: _handle_envelope(
+                envelope, connection_context=replace(copied_context, observed_at=int(time())),
+                defer_agent_speech=True,
+            ))
+            if (transport_close_requested.is_set() or connection_generation != _mirror_transport_generation
+                    or connection_context.binding != copied_context.binding):
+                return
+            if not isinstance(current, _PreparedAgentSpeech):
+                await send_batch(current)
+                return
+            job = current.job
             async with asyncio.timeout(max(0.0, job.speech_lease.expires_at_monotonic - monotonic())):
                 completion = json.loads(await asyncio.wrap_future(
-                    slot.submit(job, prepared.provider, cancelled, lambda _: None),
+                    slot.submit(job, current.provider, cancelled, lambda _: None),
                 ))
             if (transport_close_requested.is_set() or connection_generation != _mirror_transport_generation
                     or connection_context.binding != copied_context.binding):
@@ -4710,12 +4722,16 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                     if not isinstance(prepared, _PreparedAgentSpeech):
                         await send_batch(prepared)
                         continue
-                    slot = _dialogue_provider_slots.acquire()
+                    try:
+                        slot = _dialogue_provider_slots.acquire_speech(prepared.job)
+                    except UtteranceRejected as error:
+                        await send(_speech_rejection_ack(error, source_type=envelope.message_type))
+                        continue
                     if slot is None:
                         await send(_speech_rejection_ack(UtteranceRejected("speech_synthesis_busy"),
                             source_type=envelope.message_type))
                         continue
-                    task = asyncio.create_task(send_agent_speech_execution(envelope, copied_context, prepared, slot))
+                    task = asyncio.create_task(send_agent_speech_execution(envelope, copied_context, slot))
                     speech_execution_tasks.add(task)
                     task.add_done_callback(speech_execution_tasks.discard)
                     task.add_done_callback(lambda _task, speech_slot=slot: speech_slot.close())

@@ -6,14 +6,20 @@ from fastapi.testclient import TestClient
 
 import app.main as main
 from app.character_agent.execution.l4_executor import CharacterAgentL4Executor
+from app.character_agent.expression.utterance_safety import UtteranceRejected
+from app.services.dialogue_continuation import DialogueProviderSlots, PreparedDialogueJob
 from test_character_agent_activation_handoff import active_dialogue_decision
 from test_model_speech_lifecycle import (
     _decision, _interpretation, _share_info_proposal, _snapshot, _speech_lease, _turn,
 )
 
 
-@pytest.mark.parametrize("cancel_before_completion", [False, True])
-def test_canonical_speech_tts_wait_leaves_the_runtime_owner_available(monkeypatch, cancel_before_completion):
+@pytest.mark.parametrize("cancel_before_completion, retry_while_pending", [
+    (False, False), (True, False), (False, True),
+])
+def test_canonical_speech_tts_wait_leaves_the_runtime_owner_available(
+    monkeypatch, cancel_before_completion, retry_while_pending,
+):
     monkeypatch.delenv("CHARACTER_GRAPH_REQUIRE_CONTINUITY", raising=False)
     monkeypatch.setattr(main, "settings", main.settings.model_copy(update={
         "heavenly_graph_path": ":memory:", "character_graph_memory_heavy_actor_ids": (),
@@ -72,7 +78,15 @@ def test_canonical_speech_tts_wait_leaves_the_runtime_owner_available(monkeypatc
             try:
                 assert started.wait(3), websocket.receive_json()["payload"].get("error")
                 assert execution.submit(lambda: runtime.activation_lock_is_active("char_b")).result(1)
+                if retry_while_pending:
+                    websocket.send_json({
+                        "message_type": "character_agent_execution",
+                        "payload": contract.model_dump(mode="json"),
+                    })
                 websocket.send_json({"message_type": "transport_barrier", "payload": {"request_id": "while-speaking", "producer_ts": 11}})
+                if retry_while_pending:
+                    duplicate = websocket.receive_json()
+                    assert duplicate["payload"].get("error_code") == "speech_synthesis_pending"
                 barrier = websocket.receive_json()
                 assert barrier["payload"]["route"] == "transport_barrier"
                 assert not release.is_set()
@@ -107,3 +121,30 @@ def test_canonical_speech_tts_wait_leaves_the_runtime_owner_available(monkeypatc
             assert receive_response() == first
             assert len(calls) == 1
             assert execution.submit(count_responses).result(1) == 1
+
+
+def test_disconnected_speech_keeps_reservation_until_worker_exits():
+    pool = DialogueProviderSlots()
+    release, started, callbacks_done = Event(), Event(), Event()
+    job = PreparedDialogueJob("utterance-1", "utterance-1", "tts", "char_a", b"{}")
+
+    def run(*_):
+        started.set()
+        assert release.wait(2)
+
+    slot = pool.acquire_speech(job)
+    assert slot is not None
+    future = slot.submit(job, None, Event(), lambda _: None, runner=run)
+    try:
+        assert started.wait(2)
+        slot.close()
+        future.add_done_callback(lambda _: callbacks_done.set())
+        with pytest.raises(UtteranceRejected, match="speech_synthesis_pending"):
+            pool.acquire_speech(job)
+    finally:
+        release.set()
+        future.result(2)
+    assert callbacks_done.wait(2)
+    replacement = pool.acquire_speech(job)
+    assert replacement is not None
+    replacement.close()

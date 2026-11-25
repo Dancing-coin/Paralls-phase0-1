@@ -437,6 +437,19 @@ class DialogueProviderSlots:
             "deep": BoundedSemaphore(1),
         }
         self._executor = ThreadPoolExecutor(max_workers=8, thread_name_prefix='dialogue-provider')
+        self._speech_lock = Lock()
+        self._active_speech: set[tuple[str, str]] = set()
+
+    def acquire_speech(self, job: PreparedDialogueJob):
+        key = (job.actor_id, job.ticket_id)
+        with self._speech_lock:
+            if key in self._active_speech:
+                raise UtteranceRejected("speech_synthesis_pending")
+            slot = self.acquire()
+            if slot is not None:
+                slot.speech_key = key
+                self._active_speech.add(key)
+            return slot
 
     def acquire(self, *, lane="shared"):
         lane_slots = self._lane_slots.get(lane)
@@ -456,6 +469,7 @@ class _ProviderSlot:
         self._lock = Lock()
         self._future = None
         self._closed = False
+        self.speech_key: tuple[str, str] | None = None
 
     def submit(self, job, provider, cancelled, emit, *, runner=None):
         with self._lock:
@@ -473,6 +487,9 @@ class _ProviderSlot:
             future = self._future
 
         def release_slots():
+            if self.speech_key is not None:
+                with self.pool._speech_lock:
+                    self.pool._active_speech.remove(self.speech_key)
             self.pool._slots.release()
             self.lane_slots.release()
 
