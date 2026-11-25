@@ -392,6 +392,19 @@ def test_gateway_keeps_provider_reported_usage_separate_from_model_output(monkey
     assert evidence["actual_model_ref"] == "provider-reported-model"
     assert evidence["actual_reasoning_effort"] is None
 
+@pytest.mark.parametrize("role", ["ordinary", "deep"])
+def test_deep_prompt_sends_frozen_evidence_once_and_keeps_the_original_job(role):
+    job = DeepCognitionJob.model_validate(job_payload())
+    gateway = CharacterModelGateway()
+    request = gateway.prepare_deep_cognition_request(job, model_role=role, round_history=())
+    prompt_context = json.loads(request["prompt"]["user_instruction"])
+    frozen = json.loads(job.frozen_context_json)
+    assert prompt_context["evidence"] == frozen["evidence"]
+    assert "frozen_context_json" not in prompt_context["job"]
+    assert prompt_context["job"]["base_read_set"] == job.base_read_set
+    assert request["context"]["job"]["frozen_context_json"] == job.frozen_context_json
+
+
 def test_ordinary_deep_workflow_prompt_only_advertises_partial_outputs():
     job = DeepCognitionJob.model_validate(job_payload())
     gateway = CharacterModelGateway()

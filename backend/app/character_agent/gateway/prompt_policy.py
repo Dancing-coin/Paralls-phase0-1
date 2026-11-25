@@ -73,10 +73,13 @@ class CharacterPromptPolicy:
             "job_id", "actor_id", "round_id", "model_role", "status", "analysis_summary", "tool_calls",
             "proposal",
         ]
+        prompt_job = dict(context["job"])
+        del prompt_job["frozen_context_json"]
+        prompt_context = {**context, "job": prompt_job}
         return {
             "task_kind": "l3_planning",
             "system_instruction": instruction,
-            "user_instruction": json.dumps(context, ensure_ascii=False, allow_nan=False, separators=(",", ":")),
+            "user_instruction": json.dumps(prompt_context, ensure_ascii=False, allow_nan=False, separators=(",", ":")),
             "required_output_keys": required_keys,
             "response_format": "json_object",
         }
