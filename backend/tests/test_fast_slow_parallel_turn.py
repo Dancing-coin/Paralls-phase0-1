@@ -929,3 +929,68 @@ def test_parallel_slow_result_is_stale_after_committed_fast_decision_context_cha
         assert decided.result
     finally:
         rt.close()
+
+
+@pytest.mark.parametrize(("reason", "status"), [
+    ("activation_invalid", "stale"), ("deadline_expired", "expired"),
+])
+def test_rejected_recovered_input_releases_ordinary_attention(tmp_path, monkeypatch, reason, status):
+    from time import monotonic
+
+    from app.character_agent.models.attention import AttentionResourcePolicy
+    from app.character_agent.runtime import runtime_loop
+    from app.character_agent.services.attention_ledger import AttentionLedgerOwner
+
+    database_path = tmp_path / "session.db"
+    policy = AttentionResourcePolicy(
+        policy_revision="test-policy", capacity=8, max_concurrent_tasks=2,
+        recovery_units_per_minute=1,
+    )
+    rt = runtime(session_store=CharacterAgentSessionStore(database_path=database_path))
+    try:
+        owner = AttentionLedgerOwner(store=rt._session_store, resource_policy=policy)
+        rt.set_perceived_l2_attention(owner, profile_revision="test-profile")
+        advance = rt.prepare_cognition_job(
+            source_kind="ingest_character_perceived_event", payload=perceived(ts=300),
+            activation_lock_ref="activation:before-restart", activation_token="token",
+            activation_is_current=lambda _ref, _token: True, parallel_decision=True,
+            deadline_monotonic=monotonic() + 60,
+        )
+        [job] = advance.concurrent_jobs
+        rt.reserve_perceived_l2_attention(job)
+        assert owner.read_reservation(job.actor_id, job.job_id)["status"] == "admitted"
+    finally:
+        rt.close()
+
+    rt = runtime(session_store=CharacterAgentSessionStore(database_path=database_path))
+    try:
+        owner = AttentionLedgerOwner(store=rt._session_store, resource_policy=policy)
+        rt.set_perceived_l2_attention(owner, profile_revision="test-profile")
+        [admission] = rt.pending_cognition_input_admissions()
+        if reason == "deadline_expired":
+            now = admission.expires_at_unix + 5
+            monkeypatch.setattr(runtime_loop, "time", lambda: now)
+        before = rt.get_session_timeline(job.actor_id)
+        save_receipt = rt._session_store.save_receipt
+
+        def fail_terminal_write(actor_id, *, kind, key, receipt):
+            if kind == "cognition_turn_terminal":
+                raise RuntimeError("terminal receipt write failed")
+            return save_receipt(actor_id, kind=kind, key=key, receipt=receipt)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(rt._session_store, "save_receipt", fail_terminal_write)
+            with pytest.raises(RuntimeError, match="terminal receipt write failed"):
+                rt.resume_admitted_cognition_input(admission)
+        assert owner.read_reservation(job.actor_id, job.job_id)["status"] == "admitted"
+        assert rt.pending_cognition_input_admissions() == (admission,)
+
+        result = rt.resume_admitted_cognition_input(admission)
+        assert result.reason == reason
+        assert rt.get_session_timeline(job.actor_id) == before
+        stale = owner.read_reservation(job.actor_id, job.job_id)
+        assert stale["status"] == status
+        assert rt.resume_admitted_cognition_input(admission).reason == "input_already_terminal"
+        assert owner.read_reservation(job.actor_id, job.job_id) == stale
+    finally:
+        rt.close()

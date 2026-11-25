@@ -679,22 +679,16 @@ class CharacterAgentRuntime:
         if frozen.expires_at_unix is not None:
             remaining = frozen.expires_at_unix - time()
             if remaining <= 0:
-                self._session_store.save_receipt(
-                    frozen.actor_id, kind="cognition_turn_terminal", key=frozen.source_ref,
-                    receipt={"schema_version": 1, "turn_id": frozen.turn_id,
-                        "status": "terminal", "reason": "deadline_expired"},
+                return self._reject_recovered_cognition_input(
+                    frozen, slow_checkpoint, status="terminal", reason="deadline_expired",
                 )
-                return CognitionAdvance("zero_write", reason="deadline_expired")
             deadline = monotonic() + remaining
         handle = self._activation_handles.get(frozen.actor_id)
         if frozen.activation_lock_ref:
             if handle is None or handle.lock_ref != frozen.activation_lock_ref:
-                self._session_store.save_receipt(
-                    frozen.actor_id, kind="cognition_turn_terminal", key=frozen.source_ref,
-                    receipt={"schema_version": 1, "turn_id": frozen.turn_id,
-                        "status": "stale", "reason": "activation_invalid"},
+                return self._reject_recovered_cognition_input(
+                    frozen, slow_checkpoint, status="stale", reason="activation_invalid",
                 )
-                return CognitionAdvance("zero_write", reason="activation_invalid")
             activation = dict(activation_lock_ref=handle.lock_ref, activation_token=handle.token,
                 activation_is_current=self.activation_is_current)
         elif activation_lock_ref:
@@ -714,6 +708,23 @@ class CharacterAgentRuntime:
             on_finished=on_finished,
             **activation,
         )
+
+    def _reject_recovered_cognition_input(self, admission, checkpoint, *, status, reason):
+        with self._session_store.transaction():
+            if self._perceived_l2_attention is not None and checkpoint is not None:
+                if (checkpoint.actor_id, checkpoint.source_ref, checkpoint.turn_id) != (
+                    admission.actor_id, admission.source_ref, admission.turn_id,
+                ):
+                    raise ValueError("cognition_slow_lane_checkpoint_conflict")
+                self._release_perceived_l2_attention(
+                    admission.actor_id, f"{admission.turn_id}:{checkpoint.stage}", reason,
+                )
+            self._session_store.save_receipt(
+                admission.actor_id, kind="cognition_turn_terminal", key=admission.source_ref,
+                receipt={"schema_version": 1, "turn_id": admission.turn_id,
+                    "status": status, "reason": reason},
+            )
+        return CognitionAdvance("zero_write", reason=reason)
 
     def _character_turn_has_stage(self, actor_id: str, source_event_ref: str, stage: str) -> bool:
         turn_id = None
@@ -1161,7 +1172,7 @@ class CharacterAgentRuntime:
             if turn.admission_ref:
                 with self._session_store.transaction():
                     if turn.attention_job_id is not None:
-                        self._release_perceived_l2_attention(turn, reason)
+                        self._release_perceived_l2_attention(turn.actor_id, turn.attention_job_id, reason)
                     self._session_store.save_receipt(
                         turn.actor_id, kind="cognition_turn_terminal", key=turn.admission_ref,
                         receipt={"schema_version": 1, "turn_id": turn.turn_id,
@@ -1177,11 +1188,11 @@ class CharacterAgentRuntime:
                 if turn.on_finished is not None:
                     turn.on_finished(turn.turn_id, reason)
 
-    def _release_perceived_l2_attention(self, turn, reason):
+    def _release_perceived_l2_attention(self, actor_id, job_id, reason):
         owner, _ = self._perceived_l2_attention
         now = time()
-        reservation = owner.read_reservation(turn.actor_id, turn.attention_job_id)
-        if reservation["status"] != "admitted":
+        reservation = owner.read_reservation(actor_id, job_id)
+        if reservation is None or reservation["status"] != "admitted":
             return
         if now >= reservation["expires_at"]:
             outcome = "expired"
@@ -1191,7 +1202,7 @@ class CharacterAgentRuntime:
             outcome = "stale"
         else:
             outcome = "cancelled"
-        owner.release(actor_id=turn.actor_id, job_id=turn.attention_job_id,
+        owner.release(actor_id=actor_id, job_id=job_id,
             expected_revision=reservation["revision"], reason=outcome, now=now)
 
     def _remember_cognition_receipt(self, job, fingerprint, advance) -> None:
