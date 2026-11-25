@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_serializer, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints, field_serializer, field_validator, model_validator
 
 
 NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -61,3 +61,28 @@ class ScoreRequest(TypedCognitionRequest):
 
 
 TYPED_LAYA_REQUESTS = {"noul": NoulRequest, "score": ScoreRequest}
+
+
+class TypedCognitionProposal(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True, allow_inf_nan=False)
+
+    provider_revision: NonEmptyText
+    usage: dict[str, JsonValue]
+    latency_ms: float = Field(ge=0)
+
+
+class NoulProposal(TypedCognitionProposal):
+    task_kind: Literal["noul"]
+    request: NoulRequest
+    probability_true: Probability
+
+
+class ScoreProposal(TypedCognitionProposal):
+    task_kind: Literal["score"]
+    request: ScoreRequest
+    score: float = Field(ge=0, le=4)
+    probabilities: dict[str, Probability]
+    legend: dict[str, str]
+
+
+TYPED_LAYA_PROPOSALS = {"noul": NoulProposal, "score": ScoreProposal}

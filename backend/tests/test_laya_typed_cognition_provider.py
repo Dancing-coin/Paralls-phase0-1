@@ -103,6 +103,29 @@ def test_typed_gateway_binds_completion_to_request_before_provider_call(monkeypa
         gateway.complete_prepared_request(gateway.freeze_prepared_request(request))
 
 
+@pytest.mark.parametrize("changes", [
+    {"probability_true": True},
+    {"probability_true": 1.01},
+    {"provider_revision": "another-checkpoint"},
+    {"dynamic_state_delta": {"fear": 0.9}},
+])
+def test_typed_gateway_rejects_invalid_completion_with_matching_request(monkeypatch, changes):
+    provider = CharacterModelProvider(provider_kind="laya")
+    gateway = CharacterModelGateway(provider=provider)
+    request = gateway.prepare_run_request(task_kind="noul", context=_context("noul"), route_override="laya")
+    output = {
+        "task_kind": "noul", "request": request["context"],
+        "provider_revision": LayaSystemOneProvider.PROVIDER_REVISION,
+        "probability_true": 0.5, "usage": _reply("noul", {"noul": 0.5})["usage"],
+        "latency_ms": 10.0,
+        **changes,
+    }
+    monkeypatch.setattr(provider, "complete", lambda _: output)
+
+    with pytest.raises(ValueError, match="typed cognition completion"):
+        gateway.complete_prepared_request(gateway.freeze_prepared_request(request))
+
+
 def test_score_preserves_noninteger_expectation_and_distribution(monkeypatch):
     scale = ["no fear", "mild fear", "noticeable fear", "strong fear", "overwhelming fear"]
     probabilities = {"0": 0.1026, "1": 0.7774, "2": 0.1034, "3": 0.0106, "4": 0.0061}

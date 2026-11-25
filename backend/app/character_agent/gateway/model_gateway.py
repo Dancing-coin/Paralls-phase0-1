@@ -3,9 +3,10 @@ from collections.abc import Callable, Iterator, Mapping
 from copy import deepcopy
 from dataclasses import dataclass
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from app.character_agent.gateway.context_builder import CharacterContextBuilder
+from app.character_agent.gateway.laya_provider import LayaSystemOneProvider
 from app.character_agent.gateway.memory_recall import CharacterMemoryRecallPolicy, MemoryRecallResult, MissingRequiredMemoryEvidence
 from app.character_agent.gateway.model_provider import CharacterModelProvider
 from app.character_agent.gateway.model_router import CharacterModelRouter
@@ -17,7 +18,7 @@ from app.character_agent.models.deep_cognition import (
     DeepCognitionJob,
     DeepModelCallEvidence,
 )
-from app.character_agent.models.typed_cognition import TYPED_LAYA_REQUESTS
+from app.character_agent.models.typed_cognition import TYPED_LAYA_PROPOSALS, TYPED_LAYA_REQUESTS
 
 
 @dataclass(frozen=True)
@@ -230,9 +231,15 @@ class CharacterModelGateway:
                 raise ValueError("typed cognition requires the dedicated Laya route")
             expected_context = deepcopy(request["context"])
             output = self._provider.complete(request)
-            if output.get("task_kind") != task_kind or output.get("request") != expected_context:
+            if (not isinstance(output, dict) or output.get("task_kind") != task_kind
+                    or output.get("request") != expected_context
+                    or output.get("provider_revision") != LayaSystemOneProvider.PROVIDER_REVISION):
                 raise ValueError("typed cognition completion provenance mismatch")
-            return output
+            try:
+                proposal = TYPED_LAYA_PROPOSALS[task_kind].model_validate(output)
+            except ValidationError as exc:
+                raise ValueError("typed cognition completion invalid") from exc
+            return proposal.model_dump(mode="json")
         output = self._provider.complete(request)
         context = request.get("context", {})
         cognition_policy = context.get("cognition_policy") if isinstance(context, dict) else None
