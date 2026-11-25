@@ -83,6 +83,7 @@ from app.character_agent.reasoning.actor_scene_knowledge import ActorSceneKnowle
 from app.character_agent.reasoning.l2_reasoner import CharacterAgentL2Service
 from app.character_agent.planning.l3_planner import CharacterAgentL3Service, require_cognitive_capability_layer
 from app.character_agent.gateway.memory_recall import MissingRequiredMemoryEvidence
+from app.character_agent.gateway.model_gateway import CharacterPreparedCompletion
 from app.character_agent.execution.l4_adapter import CharacterAgentL4Adapter
 from app.character_agent.execution.l4_executor import CharacterAgentL4Executor
 from app.character_agent.models.character_execution import CharacterExecutionContract
@@ -730,15 +731,21 @@ class CharacterAgentRuntime:
         return False
 
     def commit_cognition_result(
-        self, job: PreparedCognitionJob, *, output: dict[str, object] | None = None,
+        self, job: PreparedCognitionJob, *, output: dict[str, object] | CharacterPreparedCompletion | None = None,
         error: Exception | None = None,
     ) -> CognitionAdvance:
         """验证阶段凭证后才恢复业务；stale 不作为 provider 异常触发 continuity floor。"""
         self._assert_cognition_owner()
         if (output is None) == (error is None):
             raise ValueError("provide exactly one of output or error")
+        actual_model_ref = None
+        if isinstance(output, CharacterPreparedCompletion):
+            actual_model_ref = output.actual_model_ref
+            output = output.output
         completion = {"output": output} if error is None else {
             "error_type": f"{type(error).__module__}.{type(error).__qualname__}", "error": str(error)}
+        if actual_model_ref is not None:
+            completion["actual_model_ref"] = actual_model_ref
         fingerprint = self._cognition_digest(completion)
         receipt = self._cognition_receipts.get(job.job_id)
         if receipt is not None:
@@ -772,6 +779,7 @@ class CharacterAgentRuntime:
             else:
                 if job.lane == "slow_analysis":
                     turn.parallel_context["accepted_l2_job"] = job
+                    turn.parallel_context["accepted_l2_model_ref"] = actual_model_ref
                 if turn.parallel_decision and not turn.parallel_done:
                     turn.pending_slow_completion = (deepcopy(output), error)
                     turn.job = None
@@ -1484,7 +1492,10 @@ class CharacterAgentRuntime:
             and self._session_store._database_path not in (None, ":memory:")
         )
         if durable_proposal:
-            turn = self._commit_perceived_l2_proposal(turn, event, accepted_job, interpretation)
+            turn = self._commit_perceived_l2_proposal(
+                turn, event, accepted_job, interpretation,
+                model_ref=parallel_context["accepted_l2_model_ref"],
+            )
         else:
             turn = self._turn_coordinator.append_stage(
                 context=turn, stage="interpretation", payload=interpretation.model_dump(mode="json"),
@@ -5770,7 +5781,7 @@ class CharacterAgentRuntime:
         )
         self._project_session_event(stored)
 
-    def _commit_perceived_l2_proposal(self, context, event, job, interpretation):
+    def _commit_perceived_l2_proposal(self, context, event, job, interpretation, *, model_ref):
         from app.character_agent.models.cognition_proposal import CognitionProposal
 
         actor_id = context.actor_id
@@ -5784,7 +5795,7 @@ class CharacterAgentRuntime:
             read_set = dict(job.source_revision_vector)
             proposal = CognitionProposal(
                 proposal_id=job.job_id, actor_id=actor_id, source_refs=(event.source_candidate_event_id,),
-                producer="l2_reasoner", task_class="l2_full", base_read_set=read_set,
+                producer="l2_reasoner", task_class="l2_full", base_read_set=read_set, model_ref=model_ref,
                 read_set_digest=self._cognition_digest(read_set), created_at=job.created_at,
                 expires_at=time() + (job.deadline_monotonic - monotonic()), cancel_generation=job.generation,
                 interpretation=interpretation.model_dump(mode="json"),

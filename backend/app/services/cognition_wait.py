@@ -15,9 +15,12 @@ _ATTENTION_REJECTIONS = {
 }
 
 
-def _complete(request, gateway, cancelled, emit, *, queued_at_ns):
+def _complete(request, gateway, cancelled, emit, *, queued_at_ns, include_model_evidence):
     provider_started_ns = monotonic_ns()
     try:
+        evidence_completion = getattr(gateway, 'complete_prepared_request_with_evidence', None)
+        if include_model_evidence and evidence_completion is not None:
+            return evidence_completion(request), None
         output = gateway.complete_prepared_request(request)
     except Exception as error:
         return None, error
@@ -101,7 +104,8 @@ async def finish_cognition_wait(*, runtime, advance, owner_call, slots, connecti
                     break
 
                 worker = slot.submit(job.request_json, gateway, cancelled, None,
-                    runner=partial(_complete, queued_at_ns=queued_at_ns[job.job_id]))
+                    runner=partial(_complete, queued_at_ns=queued_at_ns[job.job_id],
+                        include_model_evidence=job.lane == 'slow_analysis'))
                 future = asyncio.wrap_future(worker)
                 active_jobs[future] = (job, slot)
 

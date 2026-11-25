@@ -11,6 +11,48 @@ from app.models.character_agent_runtime import CharacterInterpretation
 from test_cognition_completion_revision import runtime, perceived, finish
 
 
+def test_wait_persists_reported_model_for_perceived_l2(tmp_path):
+    from app.character_agent.gateway.model_gateway import CharacterPreparedCompletion
+    from app.character_agent.storage.session_store import CharacterAgentSessionStore
+
+    async def run():
+        path = tmp_path / "sessions.sqlite3"
+        rt = runtime(session_store=CharacterAgentSessionStore(database_path=path))
+        slots = DialogueProviderSlots()
+        gateway = rt._l2._gateway
+        gateway.complete_prepared_request_with_evidence = lambda request: CharacterPreparedCompletion(
+            output=gateway.complete_prepared_request(request), actual_model_ref="ordinary-reported",
+        )
+
+        async def owner_call(command):
+            return command()
+
+        try:
+            advance = rt.prepare_cognition_job(
+                source_kind="ingest_character_perceived_event",
+                payload=perceived(),
+                parallel_decision=True,
+            )
+            [slow] = advance.concurrent_jobs
+            terminal = await finish_cognition_wait(
+                runtime=rt, advance=advance, owner_call=owner_call, slots=slots,
+            )
+            assert terminal.status == "completed"
+        finally:
+            slots._executor.shutdown(wait=True)
+            rt.close()
+        restored = runtime(session_store=CharacterAgentSessionStore(database_path=path))
+        try:
+            receipt = restored._session_store.read_receipt(
+                "char_a", kind="cognition_stage", key=f"{slow.job_id}/effects",
+            )
+            assert receipt["plan"]["after"]["cognition_proposal"]["model_ref"] == "ordinary-reported"
+        finally:
+            restored.close()
+
+    asyncio.run(run())
+
+
 def test_wait_uses_shared_worker_and_preserves_original_result():
     async def run():
         rt, sync = runtime(), runtime()
