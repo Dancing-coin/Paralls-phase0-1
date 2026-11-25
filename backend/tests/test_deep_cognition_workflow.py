@@ -149,7 +149,7 @@ def test_deep_job_rejects_recursive_delegation_and_unregistered_tools():
         ).validate_for(())
 
 
-def test_deep_proposal_keeps_full_interpretation_goal_and_composite_action_evidence():
+def job_and_proposal():
     job = DeepCognitionJob.model_validate(job_payload())
     proposal = DeepCognitionProposal.model_validate_json(json.dumps({
         "proposal_id": "deep-proposal-1",
@@ -201,6 +201,56 @@ def test_deep_proposal_keeps_full_interpretation_goal_and_composite_action_evide
         }],
     }))
 
+    return job, proposal
+
+
+@pytest.mark.parametrize("disposition", ["retain", "reject", "uncertain"])
+def test_deep_final_requires_citations_for_resolved_hypotheses(disposition):
+    job, proposal = job_and_proposal()
+    payload = proposal.model_dump(mode="json")
+    payload["hypothesis_comparison"][0].update(
+        disposition=disposition, supporting_evidence_refs=[], contradicting_evidence_refs=[],
+    )
+    turn = final_turn(job, payload)
+
+    if disposition == "uncertain":
+        assert turn.validate_for(job) is turn
+    else:
+        with pytest.raises(ValueError, match="deep_resolved_hypothesis_evidence_required"):
+            turn.validate_for(job)
+
+
+@pytest.mark.parametrize("refs", [[], ["event-1"]])
+def test_deep_final_requires_citations_for_subjective_assessments(refs):
+    job, proposal = job_and_proposal()
+    payload = proposal.model_dump(mode="json")
+    payload["subjective_assessments"] = [
+        {"domain": "affect", "interpretation": "The actor feels uncertain.",
+         "confidence": 0.5, "evidence_refs": refs},
+    ]
+    turn = final_turn(job, payload)
+
+    if refs:
+        assert turn.validate_for(job) is turn
+    else:
+        with pytest.raises(ValueError, match="deep_subjective_assessment_evidence_required"):
+            turn.validate_for(job)
+
+
+def final_turn(job, proposal):
+    return DeepCognitionTurnResult.model_validate_json(json.dumps({
+        "job_id": job.job_id,
+        "actor_id": job.actor_id,
+        "round_id": job.job_id + ":round:0",
+        "model_role": "deep",
+        "status": "final",
+        "analysis_summary": "Compare the reported changes to the route.",
+        "proposal": proposal,
+    }))
+
+
+def test_deep_proposal_keeps_full_interpretation_goal_and_composite_action_evidence():
+    _, proposal = job_and_proposal()
     assert proposal.interpretation.belief_deltas[0].proposition_key == "route:blocked"
     assert proposal.action_proposals[0].proposal_id == "action-proposal-1"
 

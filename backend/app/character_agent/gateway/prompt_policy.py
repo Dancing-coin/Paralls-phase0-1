@@ -61,6 +61,8 @@ class CharacterPromptPolicy:
                 " This is the Deep round. Compare hypotheses, interpret affect, needs, beliefs, "
                 "relationships and higher-order beliefs, and reassess goals and strategy. "
                 "When the frozen evidence supports a conclusion, return status final with a typed proposal. "
+                "For each retained or rejected hypothesis, cite supporting or contradicting frozen evidence. "
+                "Mark hypotheses without evidence uncertain. Cite frozen evidence for any subjective assessment. "
                 "If a fact is missing, name the gap and request an available read-only tool when applicable. "
                 "Keep action proposals unexecuted. The final proposal may include an "
                 "optional source-backed share_info_draft under interpretation, using only frozen job evidence."

@@ -230,6 +230,13 @@ class DeepCognitionProposal(BaseModel):
         allowed = set(job.source_refs)
         if any(ref not in allowed for ref in self.evidence_refs):
             raise ValueError("evidence_refs_outside_frozen_job")
+        for hypothesis in self.hypothesis_comparison:
+            if (hypothesis.disposition != "uncertain"
+                    and not hypothesis.supporting_evidence_refs
+                    and not hypothesis.contradicting_evidence_refs):
+                raise ValueError("deep_resolved_hypothesis_evidence_required")
+        if any(not item.evidence_refs for item in self.subjective_assessments):
+            raise ValueError("deep_subjective_assessment_evidence_required")
         return self
 
 

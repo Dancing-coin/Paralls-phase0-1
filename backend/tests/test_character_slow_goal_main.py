@@ -311,6 +311,7 @@ asyncio.run(run())
 
 @pytest.mark.parametrize("scenario", [
     "sufficient", "insufficient", "duplicate_trigger", "expired_before_dispatch", "final_requests_tool",
+    "unsupported_final",
     "same_percept_evidence", "new_percept_evidence", "deep_commits_first",
 ])
 def test_production_deep_proposal_commits_cognition_goal_and_receipt_atomically(tmp_path, scenario):
@@ -413,6 +414,8 @@ class DeepProvider:
                 "capability_refs": ["capability:move"], "evidence_refs": [evidence_ref],
             }],
         }
+        if sys.argv[2] == "unsupported_final":
+            proposal["hypothesis_comparison"][0]["supporting_evidence_refs"] = []
         result = {
             "job_id": job["job_id"], "actor_id": actor_id,
             "round_id": round_id, "model_role": role, "status": "final",
@@ -554,8 +557,9 @@ async def run():
                         source_stage="percept_conflict",
                         payload={"slow_goal_trigger_kind": "context_conflict", "conflict_refs": conflict_refs},
                     )
-                    return next(event for event in rt._session_store.list_events("char_a")
-                                if event["event_type"] == "character_goal_proposal_trigger")
+                    source = next(event for event in rt._session_store.list_events("char_a")
+                                  if event["event_type"] == "character_goal_proposal_trigger")
+                    return source, rt._session_store.event_count("char_a")
                 for index in range(3):
                     rt.record_settlement_result(actor_id="char_a", producer_ts=101 + index, payload={
                         "result_id": f"failure:{index}", "result_type": "constraint_state_result",
@@ -588,9 +592,9 @@ async def run():
                 ))
                 if scenario == "expired_before_dispatch":
                     main._character_cognition_driver.clock = lambda: time.time() + 121
-                return source
+                return source, rt._session_store.event_count("char_a")
 
-            source = await asyncio.wrap_future(main.runtime_execution.submit(prepare))
+            source, source_event_count = await asyncio.wrap_future(main.runtime_execution.submit(prepare))
             key = admissions.key_for(source_event_id=source["event_id"], actor_id="char_a",
                 delivery_id="goal-proposal:" + source["event_id"])
             if insufficient_attention:
@@ -638,6 +642,27 @@ async def run():
                     lambda: attention_owner.read_reservation("char_a", f"deep-goal:char_a:{source['event_id']}")
                 ))
                 assert reservation["status"] == "expired"
+                return
+            if scenario == "unsupported_final":
+                assert progress.status == "failed" and terminal["outcome"] == "failed", progress
+                assert progress.reason == "provider_error:ValueError"
+                assert provider.roles == ["ordinary", "deep"]
+                database_path, event_count, receipt, reservation = await asyncio.wrap_future(main.runtime_execution.submit(
+                    lambda: (
+                        rt._session_store._database_path, rt._session_store.event_count("char_a"),
+                        rt._session_store.read_receipt("char_a", kind="cognition_deep_proposal", key=key),
+                        attention_owner.read_reservation("char_a", f"deep-goal:char_a:{source['event_id']}"),
+                    )
+                ))
+                assert reservation["status"] == "failed"
+                assert receipt is None
+                assert event_count == source_event_count
+                reopened = CharacterAgentSessionStore(database_path=database_path)
+                try:
+                    assert reopened.event_count("char_a") == source_event_count
+                    assert reopened.read_receipt("char_a", kind="cognition_goal_terminal", key=key) == terminal
+                finally:
+                    reopened.close()
                 return
             assert progress.status == "completed", (progress.status, progress.reason)
             if uses_percept_evidence:
