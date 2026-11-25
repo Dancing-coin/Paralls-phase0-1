@@ -277,6 +277,10 @@ def test_slow_goal_result_wait_does_not_block_same_actor_fast_admission():
         def _validate_provider_pin(self, actor_id, frame):
             return None
 
+        def validate_l2_attention_pending(self, progress, *, now):
+            assert progress is progresses[fast.child_key]
+            assert now == 10.0
+
         def prepare_goal_proposal(self, key, *, activation, now):
             return progresses[key]
 
