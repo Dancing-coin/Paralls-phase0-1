@@ -93,7 +93,7 @@ def test_share_info_inference_is_uncertainty_marked_and_source_checked():
 
 
 def test_share_info_rejects_generic_content_even_when_refs_are_present():
-    for text in ("我有一件事需要告诉你", "小心点"):
+    for text in ("我有一件事需要告诉你", "小心点", "……！"):
         result = compose_utterance(
             intent="share_info",
             target="char_a",

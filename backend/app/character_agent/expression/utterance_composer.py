@@ -118,7 +118,7 @@ def compose_utterance(
         if rejection:
             return UtteranceComposition(None, None, rejection)
         proposal_text = proposal.text.strip().strip(" \t\r\n。！？.!?").casefold()
-        if proposal_text in _GENERIC_SHARE_INFO_CONTENT:
+        if not any(character.isalnum() for character in proposal_text) or proposal_text in _GENERIC_SHARE_INFO_CONTENT:
             return UtteranceComposition(None, None, "share_info_content_not_specific")
         prefix = {
             "perceived_fact": "我观察到",
