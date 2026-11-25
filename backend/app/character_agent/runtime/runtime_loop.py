@@ -4020,6 +4020,29 @@ class CharacterAgentRuntime:
     def get_dynamic_state_record(self, actor_id: str):
         return self._dynamic_state_store.read_record(actor_id)
 
+    def get_committed_speech_affect(self, actor_id: str) -> dict[str, float]:
+        revision = self._runtime_field_versions.get(actor_id, {}).get("dynamic_state")
+        if revision is None:
+            return {}
+        events = self._session_store.read_events_page(
+            actor_id, after_index=revision - 1, through_index=revision,
+            event_types=("dynamic_state_event",), limit=1,
+        )
+        if not events:
+            return {}
+        payload = events[0]["payload"]
+        affect = payload.get("affect_state", {})
+        tension = payload.get("tension_state")
+        fields = {}
+        # Recovery fills legacy defaults; use the event to distinguish omitted values from zero.
+        if "fear" in affect:
+            fields["fear"] = float(affect["fear"])
+        if "stress_load" in payload:
+            fields["stress_load"] = float(payload["stress_load"])
+        elif isinstance(tension, dict) and "stress_load" in tension:
+            fields["stress_load"] = float(tension["stress_load"])
+        return fields
+
     def get_need_tension_state(self, actor_id: str) -> dict[str, object]:
         return self._need_tension_store.read(actor_id)
 

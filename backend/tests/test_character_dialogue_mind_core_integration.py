@@ -1,3 +1,5 @@
+import json
+
 import app.main as main
 from app.character_agent.gateway.model_gateway import CharacterModelGateway
 from app.config import settings
@@ -126,6 +128,42 @@ def test_dialogue_service_context_provider_populates_online_prompt_context(monke
     assert "canonical_name=Lin Yue" in user_instruction
     assert "effective_profile_summary=" in user_instruction
     assert "need_tension_state=dominant_need=safety" in user_instruction
+
+
+def test_dialogue_prompt_reads_the_speakers_committed_emotional_state(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "dialogue_mode", "stub")
+    main.reset_runtime_state()
+    runtime = main.character_agent_runtime
+    dialogue = main.character_service.dialogue
+
+    def prepare(actor_id):
+        return json.loads(dialogue.prepare_dialogue(
+            actor_id=actor_id, target_actor_id="char_c", content="Where is the candle?",
+        ))
+
+    unknown = prepare("char_a")
+    assert "speech_affect" not in unknown["context"]
+    runtime._append_session_event("char_b", "dynamic_state_event", 2301, {
+        "actor_id": "char_b", "affect_state": {"fear": 0.8}, "stress_load": 0.9,
+    })
+    assert "speech_affect" not in prepare("char_a")["context"]
+
+    runtime._append_session_event("char_a", "dynamic_state_event", 2301, {
+        "actor_id": "char_a", "affect_state": {"fear": 0.0, "anger": 0.7}, "stress_load": 0.45,
+    })
+    prepared = prepare("char_a")
+    assert prepared["context"]["speech_affect"] == {"fear": 0.0, "stress_load": 0.45}
+    assert "fear=0.0" in prepared["prompt"]["user_instruction"]
+    assert "stress_load=0.45" in prepared["prompt"]["user_instruction"]
+    assert "speech pacing and intensity" in prepared["prompt"]["system_instruction"]
+    assert prepared["context"]["event"]["content"] == "Where is the candle?"
+
+    runtime._append_session_event("char_a", "dynamic_state_event", 2302, {
+        "actor_id": "char_a", "tension_state": {"stress_load": 0.0},
+    })
+    prepared = prepare("char_a")
+    assert prepared["context"]["speech_affect"] == {"stress_load": 0.0}
+    assert "fear=" not in prepared["prompt"]["user_instruction"]
 
 
 def test_stub_dialogue_submit_keeps_dialogue_response_contract(monkeypatch) -> None:

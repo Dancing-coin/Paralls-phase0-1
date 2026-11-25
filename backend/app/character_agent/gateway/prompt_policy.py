@@ -88,14 +88,17 @@ class CharacterPromptPolicy:
     ) -> dict[str, object]:
         actor_id = str(context.get("actor_id", "") or "")
         control_mode = str(context.get("control_mode", "") or "")
+        user_instruction = self._user_instruction(
+            actor_id=actor_id, control_mode=control_mode, context=context,
+        )
+        speech_affect = context.get("speech_affect")
+        if task_kind == "dialogue_generation" and speech_affect:
+            cues = [f"{field}={speech_affect[field]}" for field in ("fear", "stress_load") if field in speech_affect]
+            user_instruction += " | speaker_affect=" + "|".join(cues)
         return {
             "task_kind": task_kind,
             "system_instruction": self._system_instruction(task_kind=task_kind, route=route),
-            "user_instruction": self._user_instruction(
-                actor_id=actor_id,
-                control_mode=control_mode,
-                context=context,
-            ),
+            "user_instruction": user_instruction,
             "required_output_keys": self._required_output_keys(task_kind),
             "response_format": "json_object",
         }
@@ -125,7 +128,9 @@ class CharacterPromptPolicy:
         if task_kind == "dialogue_generation":
             return (
                 f"CharacterAgent {task_kind} on {route_mode}: return one JSON object with keys "
-                '["content", "tone"] and no extra text.'
+                '["content", "tone"] and no extra text. '
+                'When speaker_affect is supplied, use it for speech pacing and intensity. '
+                'Keep the intended facts and stance, and keep the private affect values internal.'
             )
         if task_kind == "l3_planning":
             return (
