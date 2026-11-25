@@ -1,0 +1,113 @@
+import pytest
+
+from app.character_agent.gateway.laya_provider import LayaSystemOneProvider
+from app.character_agent.gateway.model_gateway import CharacterModelGateway
+from app.character_agent.gateway.model_provider import CharacterModelProvider
+
+
+def _context(task_kind):
+    context = {
+        "actor_id": "char_a",
+        "source_refs": ["percept:1"],
+        "read_set": {"character": 4},
+        "created_at": 10,
+        "expires_at": 30,
+        "state": "The actor sees a closed window.",
+    }
+    if task_kind == "noul":
+        context.update(proposition="The window is open.", polarity="affirmative")
+    else:
+        context.update(target_field="fear", prior_value=0.25)
+    return context
+
+
+def _reply(kind, answer):
+    return {
+        "answers": {kind: {"type": kind, **answer}},
+        "usage": {
+            "input_tokens": 84, "output_tokens": 0, "state_tokens": 35,
+            "state_tokens_dropped": 0, "truncated": False, "truncated_questions": [],
+        },
+    }
+
+
+def _complete(monkeypatch, kind, context, reply):
+    packets = []
+
+    def post(_adapter, payload):
+        packets.append(payload)
+        return reply
+
+    monkeypatch.setattr(LayaSystemOneProvider, "_post", post)
+    monkeypatch.setenv("CHARACTER_LAYA_ENDPOINT", "http://localhost:9999")
+    gateway = CharacterModelGateway(provider=CharacterModelProvider(provider_kind="laya"))
+    request = gateway.prepare_run_request(task_kind=kind, context=context, route_override="laya")
+    return gateway.complete_prepared_request(gateway.freeze_prepared_request(request)), packets
+
+
+def test_independent_noul_preserves_proposition_and_probability(monkeypatch):
+    context = _context("noul")
+    output, [wire] = _complete(monkeypatch, "noul", context, _reply("noul", {"noul": 0.1444}))
+    assert wire["questions"] == {
+        "noul": {"type": "noul", "instructions": context["proposition"]},
+    }
+    assert output["probability_true"] == 0.1444
+    assert output["request"] == context
+    assert output["usage"]["input_tokens"] == 84
+    assert output["provider_revision"] == LayaSystemOneProvider.PROVIDER_REVISION
+    assert "selected_intent" not in output
+
+
+def test_score_preserves_noninteger_expectation_and_distribution(monkeypatch):
+    scale = ["no fear", "mild fear", "noticeable fear", "strong fear", "overwhelming fear"]
+    probabilities = {"0": 0.1026, "1": 0.7774, "2": 0.1034, "3": 0.0106, "4": 0.0061}
+    reply = _reply("score", {"score": 1.0402, "legend": dict(zip(probabilities, scale)),
+                             "probabilities": probabilities})
+
+    output, [wire] = _complete(monkeypatch, "score", _context("score"), reply)
+
+    assert wire["questions"]["score"]["criteria"] == scale
+    assert output["score"] == 1.0402
+    assert output["probabilities"] == probabilities
+    assert output["request"]["target_field"] == "fear"
+
+
+@pytest.mark.parametrize("value", [True, "0.2", float("nan"), -0.1, 1.1, None])
+def test_invalid_noul_answer_is_rejected(monkeypatch, value):
+    with pytest.raises(ValueError, match="laya typed response invalid"):
+        _complete(monkeypatch, "noul", _context("noul"), _reply("noul", {"noul": value}))
+
+
+@pytest.mark.parametrize("usage", [None, {"truncated": True}, {"state_tokens_dropped": 1}])
+def test_typed_uses_existing_usage_validation(monkeypatch, usage):
+    reply = _reply("noul", {"noul": 0.1444})
+    if usage is None:
+        del reply["usage"]
+    else:
+        reply["usage"].update(usage)
+    with pytest.raises(ValueError, match="laya response (usage invalid|was truncated)"):
+        _complete(monkeypatch, "noul", _context("noul"), reply)
+
+
+def test_score_missing_prior_state_never_calls_provider(monkeypatch):
+    context = _context("score")
+    del context["prior_value"]
+    with pytest.raises(ValueError, match="prior_value"):
+        _complete(monkeypatch, "score", context, {})
+
+
+def test_noul_preserves_negative_polarity_without_complementing_probability(monkeypatch):
+    context = _context("noul")
+    context.update(proposition="The window is closed.", polarity="negative")
+    output, [wire] = _complete(monkeypatch, "noul", context, _reply("noul", {"noul": 0.7}))
+    assert wire["questions"]["noul"]["instructions"] == context["proposition"]
+    assert output["request"]["polarity"] == "negative"
+    assert output["probability_true"] == 0.7
+
+
+@pytest.mark.parametrize("input_tokens, output_tokens", [(8193, 0), (84, 1)])
+def test_typed_rejects_usage_outside_the_encoder_budget(monkeypatch, input_tokens, output_tokens):
+    reply = _reply("noul", {"noul": 0.7})
+    reply["usage"].update(input_tokens=input_tokens, output_tokens=output_tokens)
+    with pytest.raises(ValueError, match="laya typed response outside input or output budget"):
+        _complete(monkeypatch, "noul", _context("noul"), reply)

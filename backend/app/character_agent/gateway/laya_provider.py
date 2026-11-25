@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import hashlib
+from typing import Literal
 from pathlib import Path
 from collections.abc import Callable, Sequence
 from time import monotonic, monotonic_ns
@@ -9,6 +10,13 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from app.character_agent.models.typed_cognition import (
+    NoulRequest,
+    Probability,
+    ScoreRequest,
+    TYPED_LAYA_REQUESTS,
+)
 
 
 class LayaResponseUsage(BaseModel):
@@ -20,6 +28,28 @@ class LayaResponseUsage(BaseModel):
     state_tokens_dropped: int = Field(ge=0)
     truncated: bool
     truncated_questions: list[str]
+
+
+class LayaNoulAnswer(BaseModel):
+    model_config = ConfigDict(strict=True, allow_inf_nan=False)
+
+    type: Literal["noul"]
+    noul: Probability
+
+
+class LayaScoreAnswer(BaseModel):
+    model_config = ConfigDict(strict=True, allow_inf_nan=False)
+
+    type: Literal["score"]
+    score: float = Field(ge=0, le=4)
+    legend: dict[str, str]
+    probabilities: dict[str, Probability]
+
+
+S4_SCALES = {
+    "fear": ["no fear", "mild fear", "noticeable fear", "strong fear", "overwhelming fear"],
+    "stress_load": ["no stress", "mild stress", "noticeable stress", "strong stress", "overwhelming stress"],
+}
 
 
 class LayaSystemOneProvider:
@@ -258,17 +288,14 @@ class LayaSystemOneProvider:
         }
 
     def complete(self, request: dict[str, object]) -> dict[str, object]:
+        task_kind = request.get("task_kind")
+        if isinstance(task_kind, str) and task_kind in TYPED_LAYA_REQUESTS:
+            context = TYPED_LAYA_REQUESTS[task_kind].model_validate(request["context"])
+            return self._complete_typed(context)
         payload = self.build_wire_request(request)
         context = request["context"]
         candidates = list(payload["questions"]["choice"]["criteria"])
-        self.last_call = {"request": payload, "response": None, "latency_ms": None}
-        started = monotonic()
-        try:
-            response = self._post(payload)
-        except (HTTPError, URLError, TimeoutError, OSError) as exc:
-            raise ValueError(f"laya provider request failed: {exc.__class__.__name__}") from exc
-        elapsed_ms = round((monotonic() - started) * 1000.0, 3)
-        self.last_call.update(response=response, latency_ms=elapsed_ms)
+        response, elapsed_ms = self._call_wire(payload)
         answer = ((response.get("answers") or {}).get("choice") if isinstance(response, dict) else None)
         if not isinstance(answer, dict):
             raise ValueError("laya response missing choice answer")
@@ -279,12 +306,7 @@ class LayaSystemOneProvider:
         if not isinstance(probabilities, dict):
             probabilities = {}
         frame = self._active_goal_frame(context.get("active_goal_frame"))
-        try:
-            usage = LayaResponseUsage.model_validate(response.get("usage"))
-        except ValidationError as exc:
-            raise ValueError("laya response usage invalid") from exc
-        if usage.truncated or usage.state_tokens_dropped or usage.truncated_questions:
-            raise ValueError("laya response was truncated")
+        usage = self._validate_usage(response)
         decision_ready_ns = monotonic_ns()
         raw_state_tokens = self._measure_state_tokens(str(payload["state"]))
         raw_device = response.get("device") if isinstance(response, dict) else None
@@ -342,6 +364,71 @@ class LayaSystemOneProvider:
             "frozen_request": self._frozen_request_evidence(context, candidates),
         }
         return result
+
+    def _complete_typed(self, context: NoulRequest | ScoreRequest) -> dict[str, object]:
+        if isinstance(context, NoulRequest):
+            kind = "noul"
+            question = {"type": kind, "instructions": context.proposition}
+        else:
+            kind = "score"
+            subject = "fear" if context.target_field == "fear" else "stress"
+            question = {
+                "type": kind,
+                "instructions": f"How much {subject} is {context.actor_id} experiencing?",
+                "criteria": S4_SCALES[context.target_field],
+            }
+        response, elapsed_ms = self._call_wire({
+            "state": context.state,
+            "model": "multilingual",
+            "questions": {kind: question},
+            "max_len": self.SUPPORTED_MAX_LEN,
+            "head_max_len": self.OPTION_HEAD_MAX_LEN,
+        })
+        usage = self._validate_usage(response)
+        answers = response.get("answers")
+        if not 0 < usage.input_tokens <= self.SUPPORTED_MAX_LEN or usage.output_tokens != 0:
+            raise ValueError("laya typed response outside input or output budget")
+        answer = answers.get(kind) if isinstance(answers, dict) else None
+        try:
+            if kind == "noul":
+                value = {"probability_true": LayaNoulAnswer.model_validate(answer).noul}
+            else:
+                score = LayaScoreAnswer.model_validate(answer)
+                legend = {str(index): label for index, label in enumerate(question["criteria"])}
+                if score.legend != legend or score.probabilities.keys() != legend.keys():
+                    raise ValueError("laya typed response invalid score scale")
+                value = {"score": score.score, "probabilities": score.probabilities, "legend": score.legend}
+        except ValidationError as exc:
+            raise ValueError("laya typed response invalid") from exc
+        return {
+            "task_kind": kind,
+            "request": context.model_dump(mode="json"),
+            "provider_revision": self.PROVIDER_REVISION,
+            "usage": usage.model_dump(mode="json"),
+            "latency_ms": elapsed_ms,
+            **value,
+        }
+
+    def _call_wire(self, payload: dict[str, object]) -> tuple[dict[str, object], float]:
+        self.last_call = {"request": payload, "response": None, "latency_ms": None}
+        started = monotonic()
+        try:
+            response = self._post(payload)
+        except (HTTPError, URLError, TimeoutError, OSError) as exc:
+            raise ValueError(f"laya provider request failed: {exc.__class__.__name__}") from exc
+        elapsed_ms = round((monotonic() - started) * 1000.0, 3)
+        self.last_call.update(response=response, latency_ms=elapsed_ms)
+        return response, elapsed_ms
+
+    @staticmethod
+    def _validate_usage(response: dict[str, object]) -> LayaResponseUsage:
+        try:
+            usage = LayaResponseUsage.model_validate(response.get("usage"))
+        except ValidationError as exc:
+            raise ValueError("laya response usage invalid") from exc
+        if usage.truncated or usage.state_tokens_dropped or usage.truncated_questions:
+            raise ValueError("laya response was truncated")
+        return usage
 
     def _measure_state_tokens(self, state: str) -> int | None:
         if self.sequence_tokenizer is None or not self.tokenizer_sha256:

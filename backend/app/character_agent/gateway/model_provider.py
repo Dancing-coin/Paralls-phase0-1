@@ -10,6 +10,7 @@ from urllib.request import Request, urlopen
 
 from app.config import settings
 from app.character_agent.gateway.laya_provider import LayaSystemOneProvider
+from app.character_agent.models.typed_cognition import TYPED_LAYA_REQUESTS
 from app.character_agent.gateway.goal_proposal import validate_proposal_request
 from app.character_agent.models.deep_cognition import DEEP_COGNITION_CONTRACT, DeepModelConfiguration
 
@@ -92,7 +93,7 @@ class CharacterModelProvider:
         if provider_kind == "deepseek":
             return self._complete_strict(task_kind=task_kind, provider_kind=provider_kind, request=request)
         if provider_kind == "laya":
-            if task_kind != "l3_planning":
+            if task_kind != "l3_planning" and task_kind not in TYPED_LAYA_REQUESTS:
                 raise ValueError("laya provider only supports l3_planning")
             endpoint = os.getenv("CHARACTER_LAYA_ENDPOINT", "").strip() or self._endpoint_url
             if not endpoint:

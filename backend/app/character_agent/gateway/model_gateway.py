@@ -16,6 +16,7 @@ from app.character_agent.models.deep_cognition import (
     DeepCognitionJob,
     DeepModelCallEvidence,
 )
+from app.character_agent.models.typed_cognition import TYPED_LAYA_REQUESTS
 
 
 @dataclass(frozen=True)
@@ -50,6 +51,12 @@ class CharacterModelGateway:
         prepared_recall: MemoryRecallResult | None = None,
         output_contract: str | None = None,
     ) -> dict[str, object]:
+        if task_kind in TYPED_LAYA_REQUESTS:
+            route = self._router.resolve_route(route_override)
+            if route["provider_kind"] != "laya" or output_contract is not None:
+                raise ValueError("typed cognition requires the dedicated Laya route")
+            typed_context = TYPED_LAYA_REQUESTS[task_kind].model_validate(context)
+            return {"task_kind": task_kind, "route": route, "context": typed_context.model_dump(mode="json")}
         if output_contract is not None:
             if output_contract == DEEP_COGNITION_CONTRACT:
                 job = DeepCognitionJob.model_validate_json(json.dumps(context.get("job")))
@@ -204,7 +211,9 @@ class CharacterModelGateway:
         if not isinstance(request, dict):
             raise ValueError("character prepared request must be an object")
         task_kind = request.get("task_kind")
-        if not isinstance(task_kind, str) or task_kind not in {"l2_reasoning", "l3_planning", "dialogue_generation"}:
+        if not isinstance(task_kind, str) or task_kind not in {
+            "l2_reasoning", "l3_planning", "dialogue_generation", *TYPED_LAYA_REQUESTS,
+        }:
             raise ValueError("character prepared request has an unsupported task kind")
         if not isinstance(request.get("context"), dict):
             raise ValueError("character prepared request must contain a context object")
@@ -215,6 +224,10 @@ class CharacterModelGateway:
         """Provider 阶段仅还原隔离输入、调用模型并校验输出。"""
         request = self._restore_prepared_request(request_json)
         task_kind = request["task_kind"]
+        if task_kind in TYPED_LAYA_REQUESTS:
+            if request.get("route") != {"route_mode": "laya_systemone", "provider_kind": "laya"}:
+                raise ValueError("typed cognition requires the dedicated Laya route")
+            return self._provider.complete(request)
         output = self._provider.complete(request)
         context = request.get("context", {})
         cognition_policy = context.get("cognition_policy") if isinstance(context, dict) else None
