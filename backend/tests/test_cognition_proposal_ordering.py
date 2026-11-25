@@ -290,6 +290,33 @@ def test_l2_provider_retry_after_stage_commit_and_reopen_has_zero_writes(tmp_pat
         rt.close()
 
 
+def test_l2_acceptance_rechecks_read_set_inside_progress_transaction(tmp_path, monkeypatch):
+    rt, admissions, coordinator, child, handle = setup(tmp_path)
+    key = child.child_key
+    store = admissions.store
+    coordinator.begin_entry(key, activation=handle, now=110.0)
+    coordinator.resume_entry(key, activation=handle, now=111.0)
+    pending = coordinator.prepare_l2(key, activation=handle, now=112.0)
+    transaction = store.transaction
+
+    @contextmanager
+    def advance_timeline_before_transaction():
+        monkeypatch.setattr(store, 'transaction', transaction)
+        rt._append_session_event(child.actor_id, 'test_new_perception', 301, {})
+        with transaction():
+            yield
+
+    try:
+        monkeypatch.setattr(store, 'transaction', advance_timeline_before_transaction)
+        with pytest.raises(ValueError, match='cognition_provider_stale_pin'):
+            coordinator.accept_l2(key, activation=handle, now=113.0,
+                output={'interpreted_summary': 'Result for the preceding read set.'})
+        assert admissions.read_progress(key) == pending
+        assert store.read_receipt(child.actor_id, kind='cognition_stage', key=f'{key}/l2/effects') is None
+    finally:
+        rt.close()
+
+
 def test_concurrent_cognition_commits_cannot_both_claim_the_same_actor_revision(tmp_path):
     database_path = tmp_path / "sessions.sqlite3"
     first_store = CharacterAgentSessionStore(database_path=database_path)

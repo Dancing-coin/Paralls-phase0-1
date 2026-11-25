@@ -1120,24 +1120,25 @@ class CharacterCognitionCoordinator:
                 completion=dict(error=failure, fallback=fallback), now=now)
 
     def _accept_provider(self, key, *, activation, now, output, stage, model_ref=None):
-        entry = self._entry(key, activation, now)
-        progress = self.admissions.read_progress(key)
         completion = dict(output=output)
         if stage == 'l2' and model_ref is not None:
             completion['model_ref'] = model_ref.strip()
         replayable_statuses = {'result_ready'}
         if stage == 'l2':
             replayable_statuses.update({'commit_started', 'stage_ready', 'completed'})
-        if progress.stage == stage and progress.status in replayable_statuses:
-            if progress.completion != completion:
-                raise ValueError('cognition_progress_completion_conflict')
-            return progress
-        if progress.stage != stage or progress.status != 'provider_pending':
-            raise ValueError(f'cognition_{stage}_provider_not_pending')
-        self._validate_provider_pin(entry.actor_id, progress.frame)
-        self.validate_l2_attention_pending(progress, now=now)
-        return self.admissions.advance_progress(key=key, expected_revision=progress.revision,
-            stage=stage, status='result_ready', frame=progress.frame, completion=completion, now=now)
+        with self.admissions.store.transaction():
+            entry = self._entry(key, activation, now)
+            progress = self.admissions.read_progress(key)
+            if progress is not None and progress.stage == stage and progress.status in replayable_statuses:
+                if progress.completion != completion:
+                    raise ValueError('cognition_progress_completion_conflict')
+                return progress
+            if progress is None or progress.stage != stage or progress.status != 'provider_pending':
+                raise ValueError(f'cognition_{stage}_provider_not_pending')
+            self._validate_provider_pin(entry.actor_id, progress.frame)
+            self.validate_l2_attention_pending(progress, now=now)
+            return self.admissions.advance_progress(key=key, expected_revision=progress.revision,
+                stage=stage, status='result_ready', frame=progress.frame, completion=completion, now=now)
 
     def freeze_l2(self, key, *, activation, now):
         entry = self._entry(key, activation, now)
