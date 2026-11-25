@@ -2,7 +2,9 @@
 import math
 import json
 from app.character_agent.models.cognition_proposal import CognitionProposal
-from app.character_agent.models.typed_cognition import ScoreRequest, TYPED_LAYA_PROPOSALS, TYPED_LAYA_REQUESTS
+from app.character_agent.models.typed_cognition import (
+    ScoreCalibration, ScoreProposal, ScoreRequest, TYPED_LAYA_PROPOSALS, TYPED_LAYA_REQUESTS,
+)
 from .cognition_frame import freeze_fields, validate_cognition_contract
 from .cognition_admission import CharacterCognitionProgress, _digest
 
@@ -1140,7 +1142,7 @@ class CharacterCognitionCoordinator:
             return self.admissions.advance_progress(key=key, expected_revision=progress.revision,
                 stage=stage, status='result_ready', frame=progress.frame, completion=completion, now=now)
 
-    def freeze_l2(self, key, *, activation, now):
+    def freeze_l2(self, key, *, activation, now, score_calibrations=()):
         entry = self._entry(key, activation, now)
         progress = self.admissions.read_progress(key)
         if progress.stage == 'l2' and progress.status == 'commit_started':
@@ -1151,6 +1153,7 @@ class CharacterCognitionCoordinator:
             raise ValueError('cognition_l2_result_not_ready')
         self._validate_provider_pin(entry.actor_id, progress.frame)
         output = progress.completion.get('output')
+        replacements = {}
         if isinstance(output, dict):
             output = dict(output)
             draft = output.get('share_info_draft')
@@ -1160,6 +1163,28 @@ class CharacterCognitionCoordinator:
                     producer_task_ref=f'{key}/l2',
                     model_ref=progress.completion.get('model_ref'),
                 )
+            for item in score_calibrations:
+                calibration = ScoreCalibration.model_validate(item)
+                field = calibration.target_field
+                if field in replacements:
+                    raise ValueError('cognition_typed_proposal_calibration_conflict')
+                receipt_ref = f'{key}/typed/score/{field}/effects'
+                receipt = self.admissions.store.read_receipt(entry.actor_id, kind='cognition_stage', key=receipt_ref)
+                if receipt is None:
+                    continue
+                score = ScoreProposal.model_validate(receipt['plan']['after']['typed_proposal'])
+                if (score.request.read_set != dict(progress.frame['actor_pin'])
+                        or score.request.target_field != field or score.provider_revision != calibration.provider_revision
+                        or now >= score.request.expires_at):
+                    continue
+                replacements[field] = dict(receipt_ref=receipt_ref, calibration_revision=calibration.revision,
+                    expires_at=score.request.expires_at, value=calibration.project(score.score))
+            if replacements:
+                dynamic_delta = output.get('dynamic_state_delta')
+                output['dynamic_state_delta'] = {
+                    **(dynamic_delta if isinstance(dynamic_delta, dict) else {}),
+                    **{field: record['value'] for field, record in replacements.items()},
+                }
         events, interpretation = self.runtime._plan_l2_effects(progress.frame, output,
             fallback=progress.completion.get('fallback'))
         read_set = dict(progress.frame['actor_pin'])
@@ -1184,6 +1209,8 @@ class CharacterCognitionCoordinator:
         after = dict(progress.frame, interpretation=interpretation,
             cognition_proposal=proposal.model_dump(mode='json'),
             actor_pin=[list(pair) for pair in sorted(pins.items())])
+        if replacements:
+            after['typed_score_replacements'] = replacements
         plan = dict(expected_revision=revision, before=progress.frame, after=after, events=events, self_write_pin=own)
         return self.admissions.advance_progress(key=key, expected_revision=progress.revision, stage='l2',
             status='commit_started', frame=progress.frame, plan=plan, now=now)
@@ -1222,6 +1249,9 @@ class CharacterCognitionCoordinator:
                     raise ValueError('cognition_proposal_duplicate_evidence')
             if existing is None:
                 self._validate_entry_pin(entry.actor_id, plan, self_write=False)
+                if stage == 'l2' and any(now >= replacement['expires_at']
+                        for replacement in plan['after'].get('typed_score_replacements', {}).values()):
+                    raise ValueError('cognition_typed_proposal_expired')
             reservation = (
                 self.validate_l2_attention_pending(progress, now=now)
                 if stage == 'l2' and existing is None and 'output' in progress.completion else None

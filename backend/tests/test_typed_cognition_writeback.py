@@ -75,6 +75,62 @@ def test_score_without_committed_prior_is_rejected_before_admission(tmp_path):
         rt.close()
 
 
+@pytest.mark.parametrize('expire_before_commit', [False, True])
+def test_s4_replaces_only_calibrated_l2_dimension(tmp_path, expire_before_commit):
+    rt, admissions, coordinator, child, handle = setup(tmp_path)
+    key = child.child_key
+    actor = child.actor_id
+    try:
+        initial = rt.get_dynamic_state_record(actor).storage_dump()
+        initial['affect_state']['fear'] = 0.25
+        rt._session_append_event(actor_id=actor, producer_ts=299, event_type='dynamic_state_event', payload=initial)
+        coordinator.begin_entry(key, activation=handle, now=110.0)
+        coordinator.resume_entry(key, activation=handle, now=111.0)
+        pending = coordinator.prepare_l2(key, activation=handle, now=112.0)
+        request = {
+            'actor_id': actor, 'source_refs': [child.source_event['event_id']],
+            'read_set': dict(pending.frame['actor_pin']), 'created_at': 113.0, 'expires_at': 115.0,
+            'state': 'Ordinary observations.', 'target_field': 'fear', 'prior_value': 0.25,
+        }
+        coordinator.prepare_typed_proposal(key, activation=handle, now=113.0, task_kind='score', request=request)
+        proposal = {
+            'task_kind': 'score', 'request': request, 'provider_revision': LayaSystemOneProvider.PROVIDER_REVISION,
+            'usage': {'input_tokens': 48, 'output_tokens': 0}, 'latency_ms': 20.0,
+            'score': 2.0, 'probabilities': {str(i): float(i == 2) for i in range(5)},
+            'legend': {str(i): label for i, label in enumerate(
+                ('no fear', 'mild fear', 'noticeable fear', 'strong fear', 'overwhelming fear'))},
+        }
+        coordinator.record_typed_proposal(key, activation=handle, now=113.0, proposal=proposal)
+        coordinator.accept_l2(key, activation=handle, now=113.0, output={
+            'interpreted_summary': 'The actor evaluates the input.', 'interpretation_type': 'dialogue',
+            'dynamic_state_delta': {'fear': 0.7, 'stress_load': 0.6},
+        })
+        coordinator.freeze_l2(key, activation=handle, now=114.0, score_calibrations=[{
+            'target_field': 'fear', 'provider_revision': LayaSystemOneProvider.PROVIDER_REVISION,
+            'revision': 'fixture:fear:linear', 'anchors': [0.0, 0.25, 0.5, 0.75, 1.0],
+        }])
+        before = admissions.store.event_count(actor)
+        if expire_before_commit:
+            with pytest.raises(ValueError, match='cognition_typed_proposal_expired'):
+                coordinator.resume_l2(key, activation=handle, now=115.0)
+            assert admissions.store.event_count(actor) == before
+            assert rt.get_committed_affect(actor)['fear'] == 0.25
+        else:
+            committed = coordinator.resume_l2(key, activation=handle, now=114.5)
+            assert rt.get_committed_affect(actor) == {'fear': 0.5, 'stress_load': 0.6}
+            assert committed.frame['typed_score_replacements']['fear']['calibration_revision'] == 'fixture:fear:linear'
+            assert sum(event['event_type'] == 'dynamic_state_event' for event in committed.plan['events']) == 1
+    finally:
+        rt.close()
+    if not expire_before_commit:
+        rt, _, coordinator, _, handle = setup(tmp_path)
+        try:
+            assert rt.get_committed_affect(actor) == {'fear': 0.5, 'stress_load': 0.6}
+            assert coordinator.resume_l2(key, activation=handle, now=116.0) == committed
+        finally:
+            rt.close()
+
+
 @pytest.mark.parametrize('case,error', [
     ('actor', 'cognition_typed_proposal_source_mismatch'),
     ('source', 'cognition_typed_proposal_source_mismatch'),

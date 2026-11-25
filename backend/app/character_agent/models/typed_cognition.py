@@ -86,3 +86,28 @@ class ScoreProposal(TypedCognitionProposal):
 
 
 TYPED_LAYA_PROPOSALS = {"noul": NoulProposal, "score": ScoreProposal}
+
+
+class ScoreCalibration(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True, allow_inf_nan=False)
+
+    target_field: Literal["fear", "stress_load"]
+    provider_revision: NonEmptyText
+    revision: NonEmptyText
+    anchors: tuple[Probability, Probability, Probability, Probability, Probability]
+
+    @field_validator("anchors", mode="before")
+    @classmethod
+    def parse_anchors(cls, value: object) -> object:
+        return tuple(value) if isinstance(value, list) else value
+
+    @field_validator("anchors")
+    @classmethod
+    def order_anchors(cls, value: tuple[float, ...]) -> tuple[float, ...]:
+        if tuple(sorted(value)) != value:
+            raise ValueError("score calibration anchors must be nondecreasing")
+        return value
+
+    def project(self, score: float) -> float:
+        lower = min(int(score), 3)
+        return self.anchors[lower] + (score - lower) * (self.anchors[lower + 1] - self.anchors[lower])
