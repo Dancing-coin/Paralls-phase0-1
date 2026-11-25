@@ -161,3 +161,31 @@ def test_runtime_prefers_newest_tactile_capture_in_viewer_clock():
         assert rt.get_player_tactile_projection(now=4020, **query) is None
     finally:
         rt.close()
+
+
+def test_newer_undated_contact_hides_only_the_same_subject():
+    from test_cognition_completion_revision import perceived, runtime
+
+    rt = runtime()
+    try:
+        for source, subject, capture_tick, expiry in (
+            ("initial", "object:private", 4000, 380),
+            ("unrelated", "object:other", 4005, 362),
+            ("newer_without_ttl", "object:private", 4010, None),
+        ):
+            event = perceived(ts=350 + capture_tick - 4000).model_copy(update={
+                "percept_channel": "tactile",
+                "target_object_id": subject,
+                "source_candidate_event_id": source,
+                "tactile_intensity_band": "light",
+                "tactile_expires_at": expiry,
+                "monotonic_tick": capture_tick,
+                "clock_domain": "simulation",
+            })
+            rt.ingest_character_perceived_event(event)
+        query = dict(viewer_actor_id="char_a", clock_domain="simulation")
+        assert rt.get_player_tactile_projection(now=4009, **query).intensity_band == "light"
+        assert rt.get_player_tactile_projection(now=4011, **query).intensity_band == "light"
+        assert rt.get_player_tactile_projection(now=4012, **query) is None
+    finally:
+        rt.close()

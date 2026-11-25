@@ -4121,12 +4121,12 @@ class CharacterAgentRuntime:
         subject_ref = event.subject_ref or event.target_ref or event.target_actor_id or event.target_object_id or event.target_environment_id
         if subject_ref:
             percepts = self._external_percept_snapshots.setdefault(event.actor_id, [])
-            if (event.percept_channel == "tactile"
-                    and event.tactile_intensity_band is not None
-                    and event.tactile_expires_at is not None
-                    and event.tactile_expires_at > event.producer_ts
-                    and event.clock_domain):
-                known = event.tactile_intensity_band != "unknown"
+            if event.percept_channel == "tactile" and event.clock_domain:
+                intensity = event.tactile_intensity_band or "unknown"
+                expiry = event.tactile_expires_at
+                displayable = (event.tactile_intensity_band is not None
+                               and expiry is not None and expiry > event.producer_ts)
+                known = intensity != "unknown"
                 percept = TactilePerceptForPlayerProjection(
                     actor_id=event.actor_id,
                     subject_ref=subject_ref,
@@ -4134,14 +4134,14 @@ class CharacterAgentRuntime:
                     captured_at=event.producer_ts,
                     producer_ts=event.producer_ts,
                     revision=event.source_candidate_event_id,
-                    freshness="current",
+                    freshness="current" if displayable else "unknown",
                     visibility="actor_private",
                     uncertainty="known" if known else "unknown",
                     summary=event.perceived_summary,
-                    intensity_band=event.tactile_intensity_band,
+                    intensity_band=intensity,
                     knowability="known" if known else "unknown",
                     clock_domain=event.clock_domain,
-                    expires_at=event.tactile_expires_at,
+                    expires_at=expiry if displayable else None,
                     capture_tick=event.monotonic_tick,
                 )
             else:

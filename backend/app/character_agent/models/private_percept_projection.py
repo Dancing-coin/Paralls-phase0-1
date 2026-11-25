@@ -14,14 +14,14 @@ class TactilePerceptForPlayerProjection(ExternalPerceptSnapshot):
     intensity_band: TactileIntensityBand
     knowability: Literal["known", "unknown"]
     clock_domain: str = Field(min_length=1)
-    expires_at: int = Field(ge=0)
+    expires_at: int | None = Field(ge=0)
     capture_tick: int | None = None
 
     @model_validator(mode="after")
     def validate_projection_source(self) -> "TactilePerceptForPlayerProjection":
         if self.visibility != "actor_private":
             raise ValueError("tactile_player_projection_source_not_private")
-        if self.expires_at <= self.producer_ts:
+        if self.expires_at is not None and self.expires_at <= self.producer_ts:
             raise ValueError("tactile_player_projection_expiry_invalid")
         return self
 
@@ -40,7 +40,7 @@ def project_tactile_percept_for_player(
     now: int,
     clock_domain: str,
 ) -> PlayerTactileProjection | None:
-    if percept is None:
+    if percept is None or percept.expires_at is None:
         return None
     capture_tick = percept.producer_ts if percept.capture_tick is None else percept.capture_tick
     ttl = percept.expires_at - percept.producer_ts
