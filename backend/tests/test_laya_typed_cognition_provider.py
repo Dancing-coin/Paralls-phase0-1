@@ -97,6 +97,14 @@ def test_score_missing_prior_state_never_calls_provider(monkeypatch):
         _complete(monkeypatch, "score", context, {})
 
 
+@pytest.mark.parametrize("target_field", ["fear", "stress_load"])
+@pytest.mark.parametrize("prior_value", [-0.01, 1.01])
+def test_score_rejects_prior_state_outside_owner_scale(monkeypatch, target_field, prior_value):
+    context = {**_context("score"), "target_field": target_field, "prior_value": prior_value}
+    with pytest.raises(ValueError, match="prior_value"):
+        _complete(monkeypatch, "score", context, {})
+
+
 def test_typed_request_preserves_character_owner_revision_digests(monkeypatch):
     rt = runtime()
     try:

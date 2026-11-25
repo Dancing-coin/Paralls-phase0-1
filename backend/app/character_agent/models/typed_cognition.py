@@ -34,7 +34,7 @@ class NoulRequest(TypedCognitionRequest):
 
 class ScoreRequest(TypedCognitionRequest):
     target_field: Literal["fear", "stress_load"]
-    prior_value: float
+    prior_value: float = Field(ge=0, le=1)
 
 
 TYPED_LAYA_REQUESTS = {"noul": NoulRequest, "score": ScoreRequest}
