@@ -1212,8 +1212,10 @@ class CharacterCognitionCoordinator:
         if replacements:
             after['typed_score_replacements'] = replacements
         plan = dict(expected_revision=revision, before=progress.frame, after=after, events=events, self_write_pin=own)
-        return self.admissions.advance_progress(key=key, expected_revision=progress.revision, stage='l2',
-            status='commit_started', frame=progress.frame, plan=plan, now=now)
+        with self.admissions.store.transaction():
+            self._validate_provider_pin(entry.actor_id, progress.frame)
+            return self.admissions.advance_progress(key=key, expected_revision=progress.revision, stage='l2',
+                status='commit_started', frame=progress.frame, plan=plan, now=now)
 
     def resume_l2(self, key, *, activation, now):
         return self._resume_effects(key, activation=activation, now=now, stage='l2')
