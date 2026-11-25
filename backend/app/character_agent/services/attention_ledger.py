@@ -155,6 +155,10 @@ class AttentionLedgerOwner:
                 raise ValueError("attention_reservation_revision_conflict")
             if current["status"] in {"completed", "cancelled", "expired", "failed", "stale"}:
                 raise ValueError("attention_reservation_terminal")
+            if operation == "settle" and not current["test_only"]:
+                if (self.resource_policy is None
+                        or current["policy_revision"] != self.resource_policy.policy_revision):
+                    raise ValueError("attention_policy_revision_stale")
             if now >= current["expires_at"] and not (operation == "release" and outcome == "expired"):
                 raise ValueError("attention_reservation_expired")
             if operation == "release" and outcome == "expired" and now < current["expires_at"]:

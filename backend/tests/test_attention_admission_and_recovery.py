@@ -283,6 +283,9 @@ def test_production_policy_revision_change_does_not_reinterpret_persisted_energy
     revised_owner = AttentionLedgerOwner(
         store=reopened,
         registry=registry,
+        work_receipt_validator=lambda actor, job, receipt: (actor, job, receipt) == (
+            "actor-a", "job-a", "work:job-a"
+        ),
         resource_policy={
             "policy_revision": "attention-policy:authored-v2",
             "capacity": 12.0,
@@ -293,6 +296,19 @@ def test_production_policy_revision_change_does_not_reinterpret_persisted_energy
 
     with pytest.raises(ValueError, match="attention_policy_revision_stale"):
         revised_owner.snapshot("actor-a")
+    admitted = revised_owner.read_reservation("actor-a", "job-a")
+    with pytest.raises(ValueError, match="attention_policy_revision_stale"):
+        revised_owner.settle(
+            actor_id="actor-a", job_id="job-a", expected_revision=admitted["revision"],
+            outcome="completed", work_receipt_ref="work:job-a", now=20,
+        )
+    assert revised_owner.read_reservation("actor-a", "job-a") == admitted
+    released = revised_owner.release(
+        actor_id="actor-a", job_id="job-a", expected_revision=admitted["revision"],
+        reason="stale", now=20,
+    )
+    assert released["status"] == "stale"
+    assert released["spent_cost"] is None
     reopened.close()
 
 
