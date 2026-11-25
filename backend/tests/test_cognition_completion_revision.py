@@ -630,3 +630,23 @@ def test_fast_laya_risk_context_uses_only_committed_actor_affect(monkeypatch):
     assert "subjective risk" in choice["instructions"]
     assert any(choice["instructions"] in text for text in tokenized)
     assert list(choice["criteria"]) == known_candidates
+
+
+def test_serial_laya_decision_freezes_affect_from_the_completed_l2_write(monkeypatch):
+    monkeypatch.setenv("CHARACTER_LAYA_ENDPOINT", "http://127.0.0.1:1")
+    rt = CharacterAgentRuntime()
+    advance = rt.prepare_cognition_job(
+        source_kind="ingest_character_perceived_event",
+        payload=perceived(),
+        parallel_decision=False,
+    )
+    l2 = advance.next_job
+    assert l2.task_kind == "l2_reasoning"
+    output = rt._l2._gateway.complete_prepared_request(l2.request_json)
+    output.update(cognition_status="model", fallback_mode=None,
+                  dynamic_state_delta={"fear": 0.7, "stress_load": 0.4})
+    advance = rt.commit_cognition_result(l2, output=output)
+    l3 = advance.next_job
+    assert l3.task_kind == "l3_planning"
+    assert rt.get_committed_affect("char_a") == {"fear": 0.7, "stress_load": 0.4}
+    assert json.loads(l3.request_json)["context"]["committed_affect"] == rt.get_committed_affect("char_a")

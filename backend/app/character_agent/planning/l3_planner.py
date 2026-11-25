@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass, field
 import hashlib
@@ -400,11 +401,13 @@ class CharacterAgentL3Service:
         gateway: CharacterModelGateway | None = None,
         memory_recall_policy: CharacterMemoryRecallPolicy | None = None,
         semantic_recall_service: CharacterSemanticRecallService | None = None,
+        committed_affect_reader: Callable[[str], dict[str, float]] | None = None,
     ) -> None:
         self._gateway = gateway or CharacterModelGateway()
         self._triple_filter = CharacterTripleFilter()
         self._memory_recall_policy = memory_recall_policy or CharacterMemoryRecallPolicy()
         self._semantic_recall_service = semantic_recall_service
+        self._committed_affect_reader = committed_affect_reader
         self._consumed_behavior_policy_ids: set[str] = set()
 
     @staticmethod
@@ -701,7 +704,6 @@ class CharacterAgentL3Service:
         capability_envelope: dict[str, object] | None = None,
         cognition_policy: dict[str, object] | None = None,
         input_received_monotonic_ns: int | None = None,
-        committed_affect: dict[str, float] | None = None,
     ) -> PreparedCharacterIntentPlan:
         if frame is not None:
             if frame.actor_id != interpretation.actor_id:
@@ -903,8 +905,10 @@ class CharacterAgentL3Service:
         decision_context_payload: dict[str, object] = {}
         if laya_route:
             provider_context = request["context"]
-            if committed_affect:
-                provider_context["committed_affect"] = committed_affect
+            if self._committed_affect_reader is not None:
+                committed_affect = self._committed_affect_reader(interpretation.actor_id)
+                if committed_affect:
+                    provider_context["committed_affect"] = committed_affect
             projected_state = LayaSystemOneProvider._state(provider_context)
             try:
                 semantic_state = json.loads(projected_state)

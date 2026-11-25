@@ -219,7 +219,7 @@ class CharacterAgentRuntime:
         self._sync_activation_handles: dict[str, ActivationHandle] = {}
         self._l1 = CharacterAgentL1Service(target_catalog_resolver=target_catalog_resolver)
         self._l2 = CharacterAgentL2Service(profile_registry=self._profile_registry)
-        self._l3 = CharacterAgentL3Service()
+        self._l3 = CharacterAgentL3Service(committed_affect_reader=self.get_committed_affect)
         self._l4 = CharacterAgentL4Adapter()
         self._l4_executor = CharacterAgentL4Executor()
         self._skill_service = skill_service or CharacterSkillService(
@@ -1181,7 +1181,6 @@ class CharacterAgentRuntime:
                 cognition_policy=cognition_contract["cognition_policy"],
                 frame=self._restore_cognition_mind_frame(dict(cognition_contract, turn_context=source_turn)),
                 input_received_monotonic_ns=frozen["input_received_monotonic_ns"],
-                committed_affect=self.get_committed_affect(actor_id) if os.getenv("CHARACTER_LAYA_ENDPOINT", "").strip() else None,
             ),
         )
         self._consume_behavior_policy_for_turn(
