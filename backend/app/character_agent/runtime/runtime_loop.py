@@ -3932,6 +3932,7 @@ class CharacterAgentRuntime:
                     knowability="known" if known else "unknown",
                     clock_domain=event.clock_domain,
                     expires_at=event.tactile_expires_at,
+                    capture_tick=event.monotonic_tick,
                 )
             else:
                 percept = ExternalPerceptSnapshot(

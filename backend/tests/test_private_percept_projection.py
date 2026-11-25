@@ -102,3 +102,33 @@ def test_runtime_exposes_only_authorized_current_tactile_projection(tmp_path):
         assert rt.get_player_tactile_projection(viewer_actor_id="char_a", now=49, clock_domain="different") is None
     finally:
         rt.close()
+
+
+def test_runtime_uses_capture_clock_for_tactile_ttl(tmp_path):
+    from app.character_agent.storage.session_store import CharacterAgentSessionStore
+    from app.models.raw_fact import RawFactEvent
+    from app.services.candidate_percept_service import compile_candidate_percepts
+    from app.services.per_character_percept_filter import filter_candidate_for_actor
+    from test_cognition_completion_revision import runtime
+
+    raw = RawFactEvent.model_validate({
+        "fact_family": "tactile_fact", "fact_type": "contact_started",
+        "producer_ts": 350, "monotonic_tick": 4000, "clock_domain": "fixture_ms",
+        "ttl_ms": 30, "room_id": "room_demo", "scene_id": "scene_demo", "zone_id": "zone_focus",
+        "source": {"system": "fixture", "actor_id": "char_a"}, "targets": {"object_id": "obj:private"},
+        "world": {"state_after": "light"},
+    })
+    [candidate] = compile_candidate_percepts(raw)
+    event = filter_candidate_for_actor(candidate, actor_id="char_a")
+    assert event is not None
+    rt = runtime(session_store=CharacterAgentSessionStore(database_path=tmp_path / "session.db"))
+    try:
+        rt.ingest_character_perceived_event(event)
+        query = dict(viewer_actor_id="char_a", clock_domain="fixture_ms")
+        assert rt.get_player_tactile_projection(now=3999, **query) is None
+        projection = rt.get_player_tactile_projection(now=4029, **query)
+        assert projection is not None
+        assert projection.model_dump(mode="json") == {"intensity_band": "light", "knowability": "known"}
+        assert rt.get_player_tactile_projection(now=4030, **query) is None
+    finally:
+        rt.close()

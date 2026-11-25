@@ -15,6 +15,7 @@ class TactilePerceptForPlayerProjection(ExternalPerceptSnapshot):
     knowability: Literal["known", "unknown"]
     clock_domain: str = Field(min_length=1)
     expires_at: int = Field(ge=0)
+    capture_tick: int | None = None
 
     @model_validator(mode="after")
     def validate_projection_source(self) -> "TactilePerceptForPlayerProjection":
@@ -41,12 +42,13 @@ def project_tactile_percept_for_player(
 ) -> PlayerTactileProjection | None:
     if percept is None:
         return None
+    capture_tick = percept.producer_ts if percept.capture_tick is None else percept.capture_tick
+    ttl = percept.expires_at - percept.producer_ts
     if (
         percept.actor_id != viewer_actor_id
         or percept.visibility != "actor_private"
         or percept.freshness not in {"current", "recent"}
-        or now < percept.producer_ts
-        or percept.expires_at <= now
+        or not capture_tick <= now < capture_tick + ttl
         or percept.clock_domain != clock_domain
     ):
         return None
