@@ -66,6 +66,14 @@ class CharacterStructuredOutputValidator:
                         or result.round_id != request_context.get("round_id")
                         or list(job.source_refs) != list(allowed_evidence_refs or [])):
                     raise ValueError("deep cognition result does not match its frozen request")
+                if result.proposal is not None:
+                    validate_proposal_output(
+                        {
+                            "active_goal_frame": result.proposal.active_goal_frame.model_dump(mode="json"),
+                            "evidence_refs": list(result.proposal.evidence_refs),
+                        },
+                        list(job.source_refs),
+                    )
                 return result.model_dump(mode="json")
             if output_contract != GOAL_PROPOSAL_CONTRACT or task_kind != "l3_planning":
                 raise ValueError("unsupported character output contract")

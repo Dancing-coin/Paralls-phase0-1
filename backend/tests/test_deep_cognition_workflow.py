@@ -237,6 +237,41 @@ def test_deep_final_requires_citations_for_subjective_assessments(refs):
             turn.validate_for(job)
 
 
+@pytest.mark.parametrize(
+    "refs",
+    [["event-1"], ["continuity_floor"], ["event-1", "event-1"]],
+)
+def test_deep_gateway_validates_goal_portfolio_evidence(refs):
+    from app.character_agent.gateway.output_validator import CharacterStructuredOutputValidator
+
+    job, proposal = job_and_proposal()
+    payload = proposal.model_dump(mode="json")
+    payload["active_goal_frame"]["goal_portfolio"] = [{
+        "goal_id": "find-route",
+        "goal": "find another route",
+        "horizon": "short",
+        "source": "continuity_floor",
+        "supporting_evidence": refs,
+    }]
+    request = CharacterModelGateway().prepare_deep_cognition_request(
+        job, model_role="deep", round_history=(),
+    )
+    output = final_turn(job, payload).model_dump(mode="json")
+    validator = CharacterStructuredOutputValidator()
+    arguments = {
+        "task_kind": request["task_kind"],
+        "output_contract": request["output_contract"],
+        "request_context": request["context"],
+        "allowed_evidence_refs": list(job.source_refs),
+    }
+    if refs == ["event-1"]:
+        result = validator.validate(output=output, **arguments)
+        assert result["proposal"]["active_goal_frame"]["goal_portfolio"][0]["supporting_evidence"] == refs
+    else:
+        with pytest.raises(ValueError, match="goal proposal evidence refs"):
+            validator.validate(output=output, **arguments)
+
+
 def final_turn(job, proposal):
     return DeepCognitionTurnResult.model_validate_json(json.dumps({
         "job_id": job.job_id,
