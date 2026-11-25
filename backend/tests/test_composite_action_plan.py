@@ -314,7 +314,7 @@ def test_parallel_steps_cannot_have_an_indirect_sequential_dependency():
 
 def test_fallback_must_be_declared_and_available():
     result = resolve_composite_action_fallback(
-        _plan(), _projection(), failed_step_id="guard", now=20,
+        _plan(edges=[]), _projection(), failed_step_id="guard", now=20,
         cancellation_generation=0,
     )
 
@@ -418,6 +418,18 @@ def test_composite_rejects_completion_without_its_required_predecessor(operation
     assert "composite_step_completion_dependency_missing:guard" in result.errors
 
 
+def test_fallback_rejects_failure_of_step_that_could_not_start():
+    plan = _plan()
+    result = resolve_composite_action_fallback(
+        plan, _projection(), failed_step_id="guard", completed_step_ids=(),
+        now=20, cancellation_generation=0,
+    )
+
+    assert not result.accepted
+    assert result.selected_fallback_step_id is None
+    assert "composite_step_dependencies_pending:guard" in result.errors
+
+
 def test_cancellation_increments_only_inside_the_declared_window():
     cancelled = cancel_composite_action_plan(
         _plan(), now=40, cancellation_generation=0,
@@ -506,7 +518,7 @@ def test_parallel_steps_cannot_share_the_same_exclusive_claim():
 
 
 def test_start_and_fallback_recheck_live_claims_from_the_runtime_owner():
-    plan = _plan()
+    plan = _plan(edges=[])
     projection = _projection().model_copy(update={"conflicting_claim_pairs": (("locomotion", "root_motion"),)})
     step = validate_composite_step_start(
         plan, projection, step_id="move", completed_step_ids=(),

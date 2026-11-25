@@ -453,6 +453,15 @@ def _completed_step_errors(
     return errors
 
 
+def _step_dependencies_met(
+    plan: CompositeActionPlan, step_id: str, completed_step_ids: tuple[str, ...],
+) -> bool:
+    return all(
+        edge.source_step_id in completed_step_ids for edge in plan.edges
+        if edge.operator == "then" and edge.target_step_id == step_id
+    )
+
+
 def validate_composite_step_start(
     plan: CompositeActionPlan,
     projection: ActionCapabilityProjection,
@@ -473,12 +482,7 @@ def validate_composite_step_start(
     elif step_id in completed_step_ids:
         errors.append(f"composite_step_already_completed:{step_id}")
     errors.extend(_completed_step_errors(plan, set(steps), completed_step_ids))
-    dependencies = {
-        edge.source_step_id
-        for edge in plan.edges
-        if edge.operator == "then" and edge.target_step_id == step_id
-    }
-    if not dependencies.issubset(completed_step_ids):
+    if not _step_dependencies_met(plan, step_id, completed_step_ids):
         errors.append(f"composite_step_dependencies_pending:{step_id}")
     if step_id in steps:
         errors.extend(_occupied_claim_errors(steps[step_id], projection, occupied_claims))
@@ -518,6 +522,8 @@ def resolve_composite_action_fallback(
     else:
         if failed_step_id in completed_step_ids:
             errors.append(f"composite_step_outcome_conflict:{failed_step_id}")
+        if not _step_dependencies_met(plan, failed_step_id, completed_step_ids):
+            errors.append(f"composite_step_dependencies_pending:{failed_step_id}")
         fallback_id = failed_step.fallback_step_id
         if fallback_id is None:
             errors.append(f"composite_fallback_not_declared:{failed_step_id}")
@@ -525,12 +531,7 @@ def resolve_composite_action_fallback(
         errors.extend(_completed_step_errors(plan, set(steps), completed_step_ids))
         if fallback_id in completed_step_ids:
             errors.append(f"composite_fallback_already_completed:{fallback_id}")
-        dependencies = {
-            edge.source_step_id
-            for edge in plan.edges
-            if edge.operator == "then" and edge.target_step_id == fallback_id
-        }
-        if not dependencies.issubset(completed_step_ids):
+        if not _step_dependencies_met(plan, fallback_id, completed_step_ids):
             errors.append(f"composite_fallback_dependencies_pending:{fallback_id}")
         errors.extend(_validate_step(steps[fallback_id], projection))
         errors.extend(_occupied_claim_errors(steps[fallback_id], projection, occupied_claims))
