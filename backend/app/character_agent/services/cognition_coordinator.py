@@ -37,7 +37,7 @@ class CharacterCognitionCoordinator:
             return 'deep_cognition_attention_reservation_expired'
         if reservation['cancel_generation'] != job.cancel_generation:
             return 'deep_cognition_attention_reservation_cancelled'
-        if reservation['status'] not in {'admitted_test_only', 'partial'}:
+        if reservation['status'] not in {'admitted', 'admitted_test_only', 'partial'}:
             return 'deep_cognition_attention_reservation_inactive'
         return None
 

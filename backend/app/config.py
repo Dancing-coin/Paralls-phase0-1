@@ -101,6 +101,18 @@ class Settings(BaseModel):
     character_model_model: str | None = None
     character_model_timeout_seconds: float = Field(default=20.0, gt=0)
     character_model_require_online: bool = False
+    character_attention_policy_revision: str = "character-attention:trial-v1"
+    character_attention_profile_revision: str = "character-attention-profile:shared-trial-v1"
+    character_attention_capacity_units: float = Field(default=8.0, gt=0)
+    character_attention_max_concurrent_tasks: int = Field(default=2, ge=1)
+    character_attention_recovery_units_per_minute: float = Field(default=1.0, ge=0)
+    character_deep_ordinary_model_ref: str | None = None
+    character_deep_ordinary_reasoning_effort: Literal["low", "medium", "high"] | None = None
+    character_deep_model_ref: str | None = None
+    character_deep_reasoning_effort: Literal["low", "medium", "high"] | None = None
+    character_deep_max_model_calls: int = Field(default=3, ge=1)
+    character_deep_max_tool_calls: int = Field(default=2, ge=0)
+    character_deep_max_output_tokens: int = Field(default=1000, ge=1)
     character_suggestion_ttl_seconds: int = Field(
         default=DEFAULT_CHARACTER_SUGGESTION_TTL_SECONDS, gt=0, strict=True,
     )
@@ -333,6 +345,24 @@ settings = Settings(
     character_model_model=_env_optional("CHARACTER_MODEL_MODEL"),
     character_model_timeout_seconds=float(_env_value("CHARACTER_MODEL_TIMEOUT_SECONDS", "20.0") or "20.0"),
     character_model_require_online=_env_value("CHARACTER_MODEL_REQUIRE_ONLINE", "0") == "1",
+    character_attention_policy_revision=_env_value(
+        "CHARACTER_ATTENTION_POLICY_REVISION", "character-attention:trial-v1",
+    ) or "character-attention:trial-v1",
+    character_attention_profile_revision=_env_value(
+        "CHARACTER_ATTENTION_PROFILE_REVISION", "character-attention-profile:shared-trial-v1",
+    ) or "character-attention-profile:shared-trial-v1",
+    character_attention_capacity_units=float(_env_value("CHARACTER_ATTENTION_CAPACITY_UNITS", "8.0") or "8.0"),
+    character_attention_max_concurrent_tasks=int(_env_value("CHARACTER_ATTENTION_MAX_CONCURRENT_TASKS", "2") or "2"),
+    character_attention_recovery_units_per_minute=float(
+        _env_value("CHARACTER_ATTENTION_RECOVERY_UNITS_PER_MINUTE", "1.0") or "1.0",
+    ),
+    character_deep_ordinary_model_ref=_env_optional("CHARACTER_DEEP_ORDINARY_MODEL_REF"),
+    character_deep_ordinary_reasoning_effort=_env_optional("CHARACTER_DEEP_ORDINARY_REASONING_EFFORT"),
+    character_deep_model_ref=_env_optional("CHARACTER_DEEP_MODEL_REF"),
+    character_deep_reasoning_effort=_env_optional("CHARACTER_DEEP_REASONING_EFFORT"),
+    character_deep_max_model_calls=int(_env_value("CHARACTER_DEEP_MAX_MODEL_CALLS", "3") or "3"),
+    character_deep_max_tool_calls=int(_env_value("CHARACTER_DEEP_MAX_TOOL_CALLS", "2") or "2"),
+    character_deep_max_output_tokens=int(_env_value("CHARACTER_DEEP_MAX_OUTPUT_TOKENS", "1000") or "1000"),
     character_suggestion_ttl_seconds=int(_env_value(
         "CHARACTER_SUGGESTION_TTL_SECONDS", str(DEFAULT_CHARACTER_SUGGESTION_TTL_SECONDS),
     )),

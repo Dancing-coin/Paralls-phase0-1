@@ -499,6 +499,7 @@ def _build_conflict_cognition(world):
     from app.character_agent.services.cognition_coordinator import CharacterCognitionCoordinator
     from app.character_agent.services.cognition_driver import CharacterCognitionDriver
     from app.character_agent.services.attention_ledger import AttentionLedgerOwner
+    from app.character_agent.models.attention import AttentionResourcePolicy
     from app.population_continuity.conflict_activation import PopulationConflictSource, prepare_conflict_activation
     from app.population_continuity.conflict_cadence import PopulationConflictPump
     if runtime_execution is None:
@@ -577,7 +578,14 @@ def _build_conflict_cognition(world):
         )
 
     attention_owner = AttentionLedgerOwner(
-        store=rt._session_store, work_receipt_validator=validate_attention_work_receipt,
+        store=rt._session_store,
+        resource_policy=AttentionResourcePolicy(
+            policy_revision=settings.character_attention_policy_revision,
+            capacity=settings.character_attention_capacity_units,
+            max_concurrent_tasks=settings.character_attention_max_concurrent_tasks,
+            recovery_units_per_minute=settings.character_attention_recovery_units_per_minute,
+        ),
+        work_receipt_validator=validate_attention_work_receipt,
     )
     scheduled.admissions = admissions
     source = PopulationConflictSource(store=gameplay_event_store, world_ref=world.mode.world_ref,
@@ -658,6 +666,90 @@ def _build_conflict_cognition(world):
             runtime=rt, admissions=admissions, attention_owner=attention_owner,
         ),
         owner_call=owner_call, slots=_dialogue_provider_slots, begin_activation=begin, on_completed=completed)
+
+    def configured_deep_job(*, actor_id, source_event, trigger, context, now):
+        from app.character_agent.gateway.model_gateway import CharacterModelGateway
+        from app.character_agent.models.deep_cognition import (
+            DeepCognitionBudget,
+            DeepCognitionJob,
+            DeepModelConfiguration,
+            _digest,
+        )
+
+        ordinary_model_ref = settings.character_deep_ordinary_model_ref
+        ordinary_effort = settings.character_deep_ordinary_reasoning_effort
+        deep_model_ref = settings.character_deep_model_ref
+        deep_effort = settings.character_deep_reasoning_effort
+        if not all((ordinary_model_ref, ordinary_effort, deep_model_ref, deep_effort)):
+            return None
+        provider_kind = rt._l3._gateway._router.resolve_route(
+            route_override='online_default',
+        )['provider_kind']
+        if provider_kind != 'openai_compatible':
+            return None
+
+        refs = tuple(dict.fromkeys(context['evidence_refs']))
+        evidence_by_ref = {}
+        for ref in refs:
+            event = rt._session_store.read_event(actor_id, event_id=ref)
+            if event is not None:
+                evidence_by_ref[ref] = event['payload']
+        frozen_context = {
+            'actor_id': actor_id,
+            'evidence_refs': list(refs),
+            'evidence_by_ref': evidence_by_ref,
+            'context': context,
+        }
+        base_read_set = dict(rt._capture_cognition_pin(actor_id))
+        job_id = f"deep-goal:{actor_id}:{source_event['event_id']}"
+        expires_at = context['expires_at']
+        target_question = (
+            f"Compare the evidence for {trigger['trigger_kind']} and reassess the current goal, "
+            "strategy, affect, beliefs, relationships, and available action proposals."
+        )
+        job = DeepCognitionJob(
+            job_id=job_id,
+            actor_id=actor_id,
+            source_refs=refs,
+            target_question=target_question,
+            frozen_context_json=CharacterModelGateway.freeze_prepared_request(
+                frozen_context,
+            ).decode('utf-8'),
+            base_read_set=base_read_set,
+            read_set_digest=_digest(base_read_set),
+            allowed_tools=('read_frozen_evidence', 'read_frozen_goal_history'),
+            budget=DeepCognitionBudget(
+                max_model_calls=settings.character_deep_max_model_calls,
+                max_tool_calls=settings.character_deep_max_tool_calls,
+                max_output_tokens=settings.character_deep_max_output_tokens,
+            ),
+            ordinary_model=DeepModelConfiguration(
+                role='ordinary', provider_kind=provider_kind,
+                model_ref=ordinary_model_ref, reasoning_effort=ordinary_effort,
+            ),
+            deep_model=DeepModelConfiguration(
+                role='deep', provider_kind=provider_kind,
+                model_ref=deep_model_ref, reasoning_effort=deep_effort,
+            ),
+            created_at=now,
+            expires_at=expires_at,
+        )
+        reservation = attention_owner.admit(
+            actor_id=actor_id,
+            job_id=job.job_id,
+            source_ref=source_event['event_id'],
+            task_class='deep_reasoning',
+            profile_revision=settings.character_attention_profile_revision,
+            policy_revision=settings.character_attention_policy_revision,
+            priority='normal',
+            effort=deep_effort,
+            now=now,
+            expires_at=expires_at,
+        )
+        return job.model_copy(update={
+            'attention_reservation_ref': reservation['receipt_id'],
+        })
+
     def admit_goal_proposal(*, actor_id, producer_ts, source_event, trigger, frame, cognition_contract):
         from app.character_agent.models.mind_frame import CharacterMindFrame
 
@@ -694,11 +786,19 @@ def _build_conflict_cognition(world):
             'evidence_refs': list(dict.fromkeys([source_event['event_id'], *context['evidence_refs']])),
             'source_contract': {key: trigger[key] for key in ('trigger_kind', 'frame_digest', 'goal_revision')},
             'context': context}
-        admissions.admit(source_event=source_event, actor_id=actor_id,
-            delivery_id='goal-proposal:' + source_event['event_id'],
-            source_kind='goal_proposal_trigger', payload=payload, source_pins=pins,
-            now=time(), expires_at=context['expires_at'], producer_ts=producer_ts,
-            parent_effect_key='')
+        admitted_at = time()
+        with rt._session_store.transaction():
+            job = configured_deep_job(
+                actor_id=actor_id, source_event=source_event, trigger=trigger,
+                context=context, now=admitted_at,
+            )
+            if job is not None:
+                payload['deep_cognition_job'] = job.model_dump(mode='json')
+            admissions.admit(source_event=source_event, actor_id=actor_id,
+                delivery_id='goal-proposal:' + source_event['event_id'],
+                source_kind='goal_proposal_trigger', payload=payload, source_pins=pins,
+                now=admitted_at, expires_at=context['expires_at'], producer_ts=producer_ts,
+                parent_effect_key='')
     rt.set_slow_goal_trigger_handler(admit_goal_proposal)
     if _siming_cognition_driver is not None:
         _siming_cognition_driver.coordinator.character_admissions = admissions

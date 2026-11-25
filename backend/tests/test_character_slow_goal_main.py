@@ -55,7 +55,7 @@ async def run():
                     clarity_score=1.0, certainty_score=1.0,
                 ))
                 main.character_agent_runtime._l3._gateway._router.resolve_route = lambda route_override=None: {
-                    "route_mode": "online_default", "provider_kind": "deepseek"
+                    "route_mode": "online_default", "provider_kind": "openai_compatible"
                 }
                 main.character_agent_runtime._l3._gateway._provider = GenerativeProvider()
                 for index in range(3):
@@ -107,6 +107,18 @@ async def run():
                 await asyncio.sleep(0.02)
             assert terminal is not None
             assert progress.status == "completed", (progress.status, progress.reason, terminal)
+            def read_deep_admission_state():
+                coordinator = main._character_cognition_driver.coordinator
+                entry = coordinator.admissions.read(key)
+                attention_receipts = coordinator.attention_owner.store.list_receipts(
+                    "char_a", "attention_ledger",
+                )
+                return entry.payload, attention_receipts
+            admission_payload, attention_receipts = await asyncio.wrap_future(
+                main.runtime_execution.submit(read_deep_admission_state)
+            )
+            assert "deep_cognition_job" not in admission_payload
+            assert not attention_receipts
             def read_events():
                 events = main.character_agent_runtime._session_store.list_events("char_a")
                 return [event for event in events if event.get("event_type") == "goal_state_event"
@@ -273,7 +285,7 @@ def test_production_deep_proposal_commits_cognition_goal_and_receipt_atomically(
         encoding="utf-8",
     )
     code = r'''
-import asyncio, hashlib, json, sys, time
+import asyncio, sys, time
 from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
@@ -283,17 +295,11 @@ from scripts.verification.population_mixed_backend import configure
 from test_character_agent_activation_handoff import active_dialogue_decision
 from test_cognition_completion_revision import source_args
 from app.character_agent.gateway.model_provider import CharacterModelCallEvidence
-from app.character_agent.models.deep_cognition import (
-    DeepCognitionBudget, DeepCognitionJob, DeepModelConfiguration,
-)
-from app.character_agent.services.attention_ledger import AttentionLedgerOwner, AttentionTestBootstrapPolicy
+from app.character_agent.services.attention_ledger import AttentionLedgerOwner
 from app.character_agent.storage.session_store import CharacterAgentSessionStore
 from app.character_agent.models.turn_context import CharacterTurnContext
 from app.models.character_agent_runtime import CharacterIntentDecision
 from app.models.character_perceived import CharacterPerceivedEvent
-
-def digest(value):
-    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest()
 
 class DeepProvider:
     def __init__(self):
@@ -372,6 +378,12 @@ class DeepProvider:
 async def run():
     with ExitStack() as stack:
         main, _, _ = configure(Path(sys.argv[1]), stack, mode="one_x", provider_mode="local_probe")
+        main.settings = main.settings.model_copy(update={
+            "character_deep_ordinary_model_ref": "shared-model",
+            "character_deep_ordinary_reasoning_effort": "low",
+            "character_deep_model_ref": "shared-model",
+            "character_deep_reasoning_effort": "high",
+        })
         stack.enter_context(patch.object(main, "start_population_runtime", lambda: None))
         async with main.component_app.router.lifespan_context(main.component_app):
             provider = DeepProvider()
@@ -382,54 +394,7 @@ async def run():
             rt._l3._gateway._provider = provider
             admissions = main._character_cognition_driver.coordinator.admissions
             attention_owner = main._character_cognition_driver.coordinator.attention_owner
-            attention_owner.test_bootstrap_policy = AttentionTestBootstrapPolicy(
-                allowed_task_classes=frozenset({"deep_reasoning"}),
-            )
-            original_admit = admissions.admit
             goal_event_counts = []
-
-            def admit_with_deep_job(*, payload, **kwargs):
-                context = payload["context"]
-                goal_event_counts.append(sum(
-                    event["event_type"] == "goal_state_event"
-                    for event in rt._session_store.list_events(kwargs["actor_id"])
-                ))
-                read_set = dict(rt._capture_cognition_pin(kwargs["actor_id"]))
-                refs = tuple(dict.fromkeys(context["evidence_refs"]))
-                frozen_context = {
-                    "actor_id": kwargs["actor_id"], "evidence_refs": list(refs),
-                    "evidence_by_ref": {context["trigger_source_ref"]: rt._session_store.read_event(
-                        kwargs["actor_id"], event_id=context["trigger_source_ref"])["payload"]},
-                    "goal_state_history": context["goal_state_history"],
-                }
-                reservation = attention_owner.admit(
-                    actor_id=kwargs["actor_id"], job_id="deep-job:production",
-                    source_ref=context["trigger_source_ref"], task_class="deep_reasoning",
-                    profile_revision="test-profile", policy_revision="test-policy",
-                    priority="test", effort="high", now=kwargs["now"],
-                    expires_at=kwargs["expires_at"],
-                )
-                job = DeepCognitionJob(
-                    job_id="deep-job:production", actor_id=kwargs["actor_id"], source_refs=refs,
-                    target_question="Reassess the route and goal after repeated failure.",
-                    frozen_context_json=json.dumps(frozen_context), base_read_set=read_set,
-                    read_set_digest=digest(read_set),
-                    allowed_tools=("read_frozen_evidence", "read_frozen_goal_history"),
-                    budget=DeepCognitionBudget(max_model_calls=3, max_tool_calls=2, max_output_tokens=1000),
-                    ordinary_model=DeepModelConfiguration(
-                        role="ordinary", provider_kind="openai_compatible",
-                        model_ref="shared-model", reasoning_effort="low"),
-                    deep_model=DeepModelConfiguration(
-                        role="deep", provider_kind="openai_compatible",
-                        model_ref="shared-model", reasoning_effort="high"),
-                    attention_reservation_ref=reservation["receipt_id"],
-                    created_at=kwargs["now"], expires_at=kwargs["expires_at"],
-                )
-                return original_admit(
-                    **{**kwargs, "payload": {**payload, "deep_cognition_job": job.model_dump(mode="json")}}
-                )
-
-            admissions.admit = admit_with_deep_job
 
             def prepare():
                 payload = source_args(rt, "ingest_siming_output")["payload"].model_dump(mode="json")
@@ -455,6 +420,10 @@ async def run():
                     })
                 source = next(event for event in rt._session_store.list_events("char_a")
                     if event["event_type"] == "character_goal_proposal_trigger")
+                goal_event_counts.append(sum(
+                    event["event_type"] == "goal_state_event"
+                    for event in rt._session_store.list_events("char_a")
+                ))
                 return source
 
             source = await asyncio.wrap_future(main.runtime_execution.submit(prepare))
@@ -489,6 +458,7 @@ async def run():
             )))
             database_path, proposal_receipt, event_count = stored
             assert proposal_receipt["deep_proposal"]["proposal_id"] == "deep-proposal:production"
+            job_id = proposal_receipt["deep_proposal"]["job_id"]
             assert proposal_receipt["proposal"]["model_ref"] == "shared-model"
             assert proposal_receipt["round_history"][-1]["model_evidence"]["actual_model_ref"] == "shared-model"
             speech_draft = proposal_receipt["proposal"]["interpretation"]["share_info_draft"]
@@ -550,9 +520,9 @@ async def run():
 
             await asyncio.wrap_future(main.runtime_execution.submit(consume_deep_speech_through_l4))
             reservation = await asyncio.wrap_future(main.runtime_execution.submit(
-                lambda: attention_owner.read_reservation("char_a", "deep-job:production")
+                lambda: attention_owner.read_reservation("char_a", job_id)
             ))
-            assert reservation["test_only"] is True
+            assert reservation["test_only"] is False
             assert reservation["status"] == "completed"
             assert reservation["work_receipt_ref"] == f"{key}/progress:{progress.revision}"
             reopened = CharacterAgentSessionStore(database_path=database_path)
@@ -562,7 +532,7 @@ async def run():
                 assert reopened.event_count("char_a") == event_count
                 assert reopened.read_cognition_progress(key)["status"] == "completed"
                 reopened_attention = AttentionLedgerOwner(store=reopened)
-                assert reopened_attention.read_reservation("char_a", "deep-job:production")["status"] == "completed"
+                assert reopened_attention.read_reservation("char_a", job_id)["status"] == "completed"
             finally:
                 reopened.close()
 
