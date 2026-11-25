@@ -715,23 +715,7 @@ class CharacterAgentRuntime:
         if turn is None or job not in {turn.job, turn.parallel_job}:
             return CognitionAdvance("zero_write", reason="unknown_or_invalid_job")
         try:
-            reason = ""
-            if job.generation != self._cognition_generation:
-                reason = "generation_invalid"
-            elif monotonic() >= job.deadline_monotonic:
-                reason = "deadline_expired"
-            elif turn.activation_lock_ref and not turn.activation_is_current(turn.activation_lock_ref, turn.activation_token):
-                reason = "activation_invalid"
-            elif job.lane == "fast_decision" and self._capture_cognition_pin(
-                    job.actor_id, policy_id=job.policy_id
-            ) != job.source_revision_vector:
-                reason = "stale_context"
-            elif job.lane == "slow_analysis" and not self._parallel_source_is_current(turn, job):
-                reason = "stale_context"
-            elif job.lane == "serial" and self._capture_cognition_pin(
-                    job.actor_id, policy_id=turn.policy_id
-            ) != job.source_revision_vector:
-                reason = "stale_context"
+            reason = self._cognition_job_rejection(turn, job)
             if reason:
                 self._finish_cognition_turn(turn, reason)
                 advance = CognitionAdvance("requeued", reason=reason)
@@ -787,6 +771,27 @@ class CharacterAgentRuntime:
             )
         self._remember_cognition_receipt(job, fingerprint, advance)
         return deepcopy(advance)
+
+    def cognition_dispatch_rejection(self, job: PreparedCognitionJob) -> str:
+        self._assert_cognition_owner()
+        turn = self._pending_cognition.get(job.actor_id)
+        if turn is None or job not in {turn.job, turn.parallel_job}:
+            return "unknown_or_invalid_job"
+        return self._cognition_job_rejection(turn, job)
+
+    def _cognition_job_rejection(self, turn: PendingCognitionTurn, job: PreparedCognitionJob) -> str:
+        if job.generation != self._cognition_generation:
+            return "generation_invalid"
+        if monotonic() >= job.deadline_monotonic:
+            return "deadline_expired"
+        if turn.activation_lock_ref and not turn.activation_is_current(turn.activation_lock_ref, turn.activation_token):
+            return "activation_invalid"
+        if job.lane == "slow_analysis":
+            current = self._parallel_source_is_current(turn, job)
+        else:
+            policy_id = job.policy_id if job.lane == "fast_decision" else turn.policy_id
+            current = self._capture_cognition_pin(job.actor_id, policy_id=policy_id) == job.source_revision_vector
+        return "" if current else "stale_context"
 
     def cancel_cognition_turn(self, turn_id: str, *, reason: str = "cancelled") -> CognitionAdvance:
         self._assert_cognition_owner()

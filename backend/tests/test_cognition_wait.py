@@ -370,8 +370,12 @@ def test_failed_owner_call_returns_worker_slot_before_submission():
     asyncio.run(run())
 
 
-@pytest.mark.parametrize('invalidate', ['cancel', 'expire'])
-def test_turn_invalidated_before_dispatch_does_not_call_provider(invalidate, monkeypatch):
+@pytest.mark.parametrize(('invalidate', 'expected'), [
+    ('cancel', ('zero_write', 'unknown_or_invalid_job')),
+    ('expire', ('requeued', 'deadline_expired')),
+    ('stale', ('requeued', 'stale_context')),
+])
+def test_turn_invalidated_before_dispatch_does_not_call_provider(invalidate, expected, monkeypatch):
     async def run():
         rt = runtime()
         slots = DialogueProviderSlots()
@@ -379,7 +383,6 @@ def test_turn_invalidated_before_dispatch_does_not_call_provider(invalidate, mon
             source_kind='ingest_character_perceived_event', payload=perceived(),
         )
         job = advance.next_job
-        before = rt._session_store.list_events(job.actor_id)
         invalidated = False
 
         async def owner_call(command):
@@ -388,19 +391,19 @@ def test_turn_invalidated_before_dispatch_does_not_call_provider(invalidate, mon
                 invalidated = True
                 if invalidate == 'cancel':
                     rt.cancel_cognition_turn(job.turn_id)
-                else:
+                elif invalidate == 'expire':
                     monkeypatch.setattr('app.services.cognition_wait.monotonic', lambda: job.deadline_monotonic)
+                else:
+                    rt.set_background_mode(job.actor_id, 'off')
             return command()
 
         try:
+            before = rt._session_store.list_events(job.actor_id)
             result = await finish_cognition_wait(
                 runtime=rt, advance=advance, owner_call=owner_call, slots=slots,
             )
             assert rt._l2._gateway.requests == []
-            if invalidate == 'cancel':
-                assert (result.status, result.reason) == ('zero_write', 'unknown_or_invalid_job')
-            else:
-                assert (result.status, result.reason) == ('requeued', 'deadline_expired')
+            assert (result.status, result.reason) == expected
             assert rt._session_store.list_events(job.actor_id) == before
         finally:
             slots._executor.shutdown(wait=True)

@@ -60,8 +60,9 @@ async def finish_cognition_wait(*, runtime, advance, owner_call, slots, connecti
                 def prepare_gateway():
                     if connection_current is not None and not connection_current():
                         return None, 'connection_stale'
-                    if job not in runtime.pending_cognition_jobs():
-                        return None, 'unknown_or_invalid_job'
+                    rejection = runtime.cognition_dispatch_rejection(job)
+                    if rejection:
+                        return None, rejection
                     gateway = runtime._l2._gateway if job.task_kind == 'l2_reasoning' else runtime._l3._gateway
                     return gateway, None
 
