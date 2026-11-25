@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Literal
 import json
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator, model_serializer, model_validator
 
 
 class CognitionInputAdmission(BaseModel):
@@ -21,6 +21,14 @@ class CognitionInputAdmission(BaseModel):
     input_received_monotonic_ns: int = Field(gt=0)
     parallel_decision: bool
     activation_lock_ref: str = ''
+    expires_at_unix: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+
+    @model_serializer(mode='wrap')
+    def serialize_receipt(self, handler):
+        receipt = handler(self)
+        if self.expires_at_unix is None:
+            receipt.pop('expires_at_unix', None)
+        return receipt
 
     @model_validator(mode='after')
     def validate_source(self):

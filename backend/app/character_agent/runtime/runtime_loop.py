@@ -400,20 +400,26 @@ class CharacterAgentRuntime:
         else:
             raise ValueError("unsupported cognition source_kind")
         reason = ""
-        deadline = deadline_monotonic if deadline_monotonic is not None else monotonic() + 60.0
+        now_monotonic = monotonic()
+        deadline = deadline_monotonic if deadline_monotonic is not None else now_monotonic + 60.0
         if not math.isfinite(deadline):
             raise ValueError("cognition deadline must be finite")
+        expires_at_unix = (
+            time() + (deadline - now_monotonic)
+            if source_kind == "ingest_character_perceived_event" and deadline_monotonic is not None
+            else None
+        )
         held_activation = self._activation_handles.get(actor_id)
         if held_activation is not None and (
             activation_lock_ref != held_activation.lock_ref or activation_token != held_activation.token
         ):
             reason = "activation_invalid"
+        elif now_monotonic >= deadline:
+            reason = "deadline_expired"
         elif actor_id in self._pending_cognition:
             reason = "actor_busy"
         elif len(self._pending_cognition) >= 4:
             reason = "pending_capacity"
-        elif monotonic() >= deadline:
-            reason = "deadline_expired"
         elif activation_lock_ref and not activation_is_current(activation_lock_ref, activation_token):
             reason = "activation_invalid"
         if reason:
@@ -421,7 +427,7 @@ class CharacterAgentRuntime:
                     and reason in {"actor_busy", "pending_capacity"}):
                 admission, _ = self._admit_cognition_input(
                     event, parallel_decision=parallel_decision,
-                    activation_lock_ref=activation_lock_ref,
+                    activation_lock_ref=activation_lock_ref, expires_at_unix=expires_at_unix,
                 )
             steps.close()
             result = CharacterBackgroundCognitionResult(actor_id=actor_id, producer_ts=producer_ts,
@@ -432,7 +438,7 @@ class CharacterAgentRuntime:
         if source_kind == "ingest_character_perceived_event":
             admission, created = self._admit_cognition_input(
                 event, parallel_decision=parallel_decision,
-                activation_lock_ref=activation_lock_ref, admitted=_admission,
+                activation_lock_ref=activation_lock_ref, expires_at_unix=expires_at_unix, admitted=_admission,
             )
             terminal = self._session_store.read_receipt(
                 actor_id, kind="cognition_turn_terminal", key=admission.source_ref,
@@ -510,7 +516,9 @@ class CharacterAgentRuntime:
             receipt=checkpoint.model_dump(mode="json"),
         )
 
-    def _admit_cognition_input(self, event, *, parallel_decision, activation_lock_ref, admitted=None):
+    def _admit_cognition_input(
+        self, event, *, parallel_decision, activation_lock_ref, expires_at_unix, admitted=None,
+    ):
         source_ref = event.source_candidate_event_id
         turn_id = "cognition-input:" + hashlib.sha256(
             f"{event.actor_id}\0{source_ref}".encode("utf-8")
@@ -545,6 +553,7 @@ class CharacterAgentRuntime:
             input_received_monotonic_ns=monotonic_ns(),
             parallel_decision=parallel_decision,
             activation_lock_ref=activation_lock_ref,
+            expires_at_unix=expires_at_unix,
         )
         with self._session_store.transaction():
             existing = self._session_store.read_receipt(
@@ -651,6 +660,17 @@ class CharacterAgentRuntime:
                     or slow_checkpoint.source_ref != frozen.source_ref
                     or slow_checkpoint.turn_id != frozen.turn_id):
                 raise ValueError("cognition_slow_lane_checkpoint_conflict")
+        deadline = None
+        if frozen.expires_at_unix is not None:
+            remaining = frozen.expires_at_unix - time()
+            if remaining <= 0:
+                self._session_store.save_receipt(
+                    frozen.actor_id, kind="cognition_turn_terminal", key=frozen.source_ref,
+                    receipt={"schema_version": 1, "turn_id": frozen.turn_id,
+                        "status": "terminal", "reason": "deadline_expired"},
+                )
+                return CognitionAdvance("zero_write", reason="deadline_expired")
+            deadline = monotonic() + remaining
         handle = self._activation_handles.get(frozen.actor_id)
         if frozen.activation_lock_ref:
             if handle is None or handle.lock_ref != frozen.activation_lock_ref:
@@ -672,6 +692,7 @@ class CharacterAgentRuntime:
             payload=frozen.payload,
             producer_ts=frozen.producer_ts,
             parallel_decision=frozen.parallel_decision,
+            deadline_monotonic=deadline,
             _admission=frozen,
             _slow_lane_checkpoint=slow_checkpoint if fast_commit is not None else None,
             _fast_lane_commit=fast_commit,

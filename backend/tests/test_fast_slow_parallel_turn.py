@@ -318,6 +318,51 @@ def test_queued_ordinary_input_resumes_from_durable_admission_after_reopen(tmp_p
         rt.close()
 
 
+@pytest.mark.parametrize("resume_at", [1020, 1030])
+def test_queued_input_keeps_original_deadline_on_reopen(tmp_path, monkeypatch, resume_at):
+    module = "app.character_agent.runtime.runtime_loop"
+    monkeypatch.setattr(f"{module}.monotonic", lambda: 100)
+    monkeypatch.setattr(f"{module}.time", lambda: 1000)
+    db_path = tmp_path / "sessions.sqlite3"
+    first = runtime(session_store=CharacterAgentSessionStore(database_path=db_path))
+    event = perceived(ts=301)
+    try:
+        active = first.prepare_cognition_job(
+            source_kind="ingest_character_perceived_event", payload=perceived(ts=300),
+            parallel_decision=True,
+        )
+        assert active.status == "pending"
+        queued = first.prepare_cognition_job(
+            source_kind="ingest_character_perceived_event", payload=event,
+            deadline_monotonic=130, parallel_decision=True,
+        )
+        assert queued.reason == "actor_busy"
+        first.cancel_cognition_turn(active.next_job.turn_id, reason="test_cancel")
+    finally:
+        first.close()
+
+    # A machine restart changes the origin of the monotonic clock.
+    monkeypatch.setattr(f"{module}.monotonic", lambda: 5)
+    monkeypatch.setattr(f"{module}.time", lambda: resume_at)
+    reopened = runtime(session_store=CharacterAgentSessionStore(database_path=db_path))
+    try:
+        (admission,) = reopened.pending_cognition_input_admissions()
+        before = reopened.get_session_timeline("char_a")
+        result = reopened.resume_admitted_cognition_input(admission)
+
+        if resume_at < 1030:
+            assert result.status == "pending"
+            assert result.next_job.deadline_monotonic == 15
+            return
+        assert result.status == "zero_write"
+        assert result.reason == "deadline_expired"
+        assert result.next_job is None
+        assert reopened.get_session_timeline("char_a") == before
+        assert not reopened.pending_cognition_input_admissions()
+    finally:
+        reopened.close()
+
+
 def test_concurrent_duplicate_input_admission_keeps_one_durable_turn(tmp_path, monkeypatch):
     monkeypatch.setattr("app.character_agent.runtime.runtime_loop.monotonic_ns", lambda: 100)
     database_path = tmp_path / "sessions.sqlite3"
