@@ -74,6 +74,26 @@ def test_score_preserves_noninteger_expectation_and_distribution(monkeypatch):
     assert output["request"]["target_field"] == "fear"
 
 
+@pytest.mark.parametrize(
+    "masses,score,error",
+    [
+        ([0.0, 0.0, 0.0, 0.0, 0.0], 0.0, "probability mass"),
+        ([0.0, 0.5, 0.5, 0.5, 0.0], 3.0, "probability mass"),
+        ([0.0, 1.0, 0.0, 0.0, 0.0], 2.0, "expectation"),
+    ],
+)
+def test_score_rejects_inconsistent_distribution(monkeypatch, masses, score, error):
+    scale = ["no fear", "mild fear", "noticeable fear", "strong fear", "overwhelming fear"]
+    reply = _reply("score", {
+        "score": score,
+        "legend": {str(index): label for index, label in enumerate(scale)},
+        "probabilities": {str(index): value for index, value in enumerate(masses)},
+    })
+
+    with pytest.raises(ValueError, match=error):
+        _complete(monkeypatch, "score", _context("score"), reply)
+
+
 @pytest.mark.parametrize("value", [True, "0.2", float("nan"), -0.1, 1.1, None])
 def test_invalid_noul_answer_is_rejected(monkeypatch, value):
     with pytest.raises(ValueError, match="laya typed response invalid"):

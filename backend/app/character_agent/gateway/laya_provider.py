@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import hashlib
+from math import isclose
 from typing import Literal
 from pathlib import Path
 from collections.abc import Callable, Sequence
@@ -415,6 +416,16 @@ class LayaSystemOneProvider:
                 legend = {str(index): label for index, label in enumerate(question["criteria"])}
                 if score.legend != legend or score.probabilities.keys() != legend.keys():
                     raise ValueError("laya typed response invalid score scale")
+                # The pinned decoder independently rounds each probability and the score to four decimals.
+                roundoff = 0.00005
+                levels = range(len(legend))
+                if not isclose(sum(score.probabilities.values()), 1.0,
+                               abs_tol=len(legend) * roundoff + 1e-12, rel_tol=0.0):
+                    raise ValueError("laya typed response invalid score probability mass")
+                expectation = sum(index * score.probabilities[str(index)] for index in levels)
+                if not isclose(score.score, expectation,
+                               abs_tol=(1 + sum(levels)) * roundoff + 1e-12, rel_tol=0.0):
+                    raise ValueError("laya typed response invalid score expectation")
                 value = {"score": score.score, "probabilities": score.probabilities, "legend": score.legend}
         except ValidationError as exc:
             raise ValueError("laya typed response invalid") from exc
