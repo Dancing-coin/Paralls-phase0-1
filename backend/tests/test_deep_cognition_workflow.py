@@ -431,6 +431,37 @@ def test_provider_uses_the_frozen_model_and_requested_reasoning_effort():
     assert body["reasoning_effort"] == "high"
 
 
+@pytest.mark.parametrize("provider_kind", ["deepseek", "qwen", "seed_doubao", "openai_compatible"])
+def test_deep_provider_request_keeps_the_frozen_model_and_requested_effort(provider_kind):
+    provider = CharacterModelProvider(
+        provider_kind=provider_kind,
+        endpoint_url="https://models.example/v1",
+        api_key="test-key",
+        model_name="default-model",
+    )
+    request = {
+        "task_kind": "l3_planning",
+        "output_contract": "deep_cognition:v1",
+        "route": {"provider_kind": provider_kind, "route_mode": "deep_cognition"},
+        "context": {
+            "model_configuration": {
+                "role": "deep",
+                "provider_kind": provider_kind,
+                "model_ref": "pinned-model",
+                "reasoning_effort": "high",
+            },
+        },
+        "prompt": {"required_output_keys": [], "system_instruction": "", "user_instruction": ""},
+        "policy": {"max_tokens": 64},
+    }
+
+    body = provider._build_deepseek_request(request)
+
+    assert body["model"] == "pinned-model"
+    assert body["reasoning_effort"] == "high"
+    assert body["response_format"] == {"type": "json_object"}
+
+
 def test_gateway_keeps_provider_reported_usage_separate_from_model_output(monkeypatch):
     payload = job_payload()
     payload["ordinary_model"] = model_config("ordinary", effort="low").model_dump()

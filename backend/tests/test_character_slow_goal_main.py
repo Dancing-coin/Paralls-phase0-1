@@ -311,7 +311,7 @@ asyncio.run(run())
 
 @pytest.mark.parametrize("scenario", [
     "sufficient", "insufficient", "duplicate_trigger", "expired_before_dispatch", "final_requests_tool",
-    "unsupported_final", "ungrounded_action", "composite_draft", "output_limit",
+    "unsupported_final", "ungrounded_action", "composite_draft", "output_limit", "provider_qwen",
     "same_percept_evidence", "new_percept_evidence", "deep_commits_first",
 ])
 def test_production_deep_proposal_commits_cognition_goal_and_receipt_atomically(tmp_path, scenario):
@@ -356,7 +356,8 @@ class DeepProvider:
         self.roles.append(role)
         config = request["context"]["model_configuration"]
         self._evidence = CharacterModelCallEvidence(
-            task_kind="l3_planning", provider_kind="openai_compatible",
+            task_kind="l3_planning",
+            provider_kind="qwen" if sys.argv[2] == "provider_qwen" else "openai_compatible",
             model_name=config["model_ref"], endpoint_host="test-provider",
             transport_attempted=True, transport_succeeded=True, fallback_used=False,
             actual_model_ref=config["model_ref"], usage_output_tokens=24,
@@ -488,7 +489,8 @@ async def run():
             if scenario == "composite_draft":
                 rt.set_action_capability_reader(lambda actor_id: (_projection(), 20, 0))
             rt._l3._gateway._router.resolve_route = lambda route_override=None: {
-                "route_mode": "online_default", "provider_kind": "openai_compatible"
+                "route_mode": "online_default",
+                "provider_kind": "qwen" if scenario == "provider_qwen" else "openai_compatible",
             }
             rt._l3._gateway._provider = provider
             admissions = main._character_cognition_driver.coordinator.admissions

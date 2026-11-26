@@ -466,8 +466,6 @@ class CharacterModelProvider:
             raise ValueError("deep cognition provider configuration mismatch")
         if not model.model_ref or not model.reasoning_effort:
             raise ValueError("deep cognition model configuration is unknown")
-        if model.provider_kind != "openai_compatible":
-            raise ValueError("deep cognition provider does not support explicit reasoning effort")
         if model.reasoning_effort not in {"low", "medium", "high"}:
             raise ValueError("deep cognition reasoning effort is unsupported")
         return model.model_ref, model.reasoning_effort

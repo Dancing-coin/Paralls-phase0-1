@@ -709,7 +709,16 @@ def _build_conflict_cognition(world):
         provider_kind = rt._l3._gateway._router.resolve_route(
             route_override='online_default',
         )['provider_kind']
-        if provider_kind != 'openai_compatible':
+        try:
+            ordinary_model = DeepModelConfiguration(
+                role='ordinary', provider_kind=provider_kind,
+                model_ref=ordinary_model_ref, reasoning_effort=ordinary_effort,
+            )
+            deep_model = DeepModelConfiguration(
+                role='deep', provider_kind=provider_kind,
+                model_ref=deep_model_ref, reasoning_effort=deep_effort,
+            )
+        except ValueError:
             return None
 
         refs = tuple(dict.fromkeys(context['evidence_refs']))
@@ -767,14 +776,8 @@ def _build_conflict_cognition(world):
                 max_tool_calls=settings.character_deep_max_tool_calls,
                 max_output_tokens=settings.character_deep_max_output_tokens,
             ),
-            ordinary_model=DeepModelConfiguration(
-                role='ordinary', provider_kind=provider_kind,
-                model_ref=ordinary_model_ref, reasoning_effort=ordinary_effort,
-            ),
-            deep_model=DeepModelConfiguration(
-                role='deep', provider_kind=provider_kind,
-                model_ref=deep_model_ref, reasoning_effort=deep_effort,
-            ),
+            ordinary_model=ordinary_model,
+            deep_model=deep_model,
             created_at=now,
             expires_at=expires_at,
         )
