@@ -334,6 +334,33 @@ def test_deep_proposal_rejects_evidence_outside_its_frozen_job():
         DeepCognitionProposal.model_validate(payload)
 
 
+@pytest.mark.parametrize("speed, tick, generation, error", [
+    (1.0, 20, 0, None),
+    (3.0, 20, 0, "action_parameter_out_of_range"),
+    (1.0, 90, 0, "composite_action_expired"),
+    (1.0, 20, 1, "composite_action_cancelled"),
+])
+def test_deep_composite_draft_reuses_action_validation(speed, tick, generation, error):
+    from test_composite_action_plan import _plan, _projection
+
+    job, proposal = job_and_proposal()
+    projection = _projection().model_copy(update={"actor_id": job.actor_id})
+    context = json.loads(job.frozen_context_json)
+    context.update(action_capability_projection=projection.model_dump(mode="json"),
+                   action_capability_tick=tick, action_cancel_generation=generation)
+    job = job.model_copy(update={"frozen_context_json": json.dumps(context)})
+    payload = proposal.model_dump(mode="json")
+    plan = _plan(speed=speed).model_copy(update={"actor_id": job.actor_id})
+    payload["action_proposals"][0].update(step_refs=[step.step_id for step in plan.steps],
+                                          composite_plan=plan.model_dump(mode="json"))
+    parsed = DeepCognitionProposal.model_validate_json(json.dumps(payload))
+    if error:
+        with pytest.raises(ValueError, match=error):
+            parsed.validate_for(job)
+    else:
+        assert parsed.validate_for(job).action_proposals[0].composite_plan == plan
+
+
 def test_deep_round_only_allows_final_proposals_from_the_deep_role():
     job = DeepCognitionJob.model_validate(job_payload())
     partial = DeepCognitionTurnResult.model_validate_json(json.dumps({

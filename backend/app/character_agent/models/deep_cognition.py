@@ -5,8 +5,13 @@ import json
 import math
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer, model_validator
 
+from app.character_agent.models.action_capability import (
+    ActionCapabilityProjection,
+    CompositeActionPlan,
+    validate_composite_action_plan,
+)
 from app.character_agent.models.goal_runtime import CharacterActiveGoalFrame
 from app.models.character_agent_runtime import CharacterInterpretation
 
@@ -171,6 +176,14 @@ class DeepActionProposal(BaseModel):
     step_refs: tuple[str, ...] = ()
     evidence_refs: tuple[str, ...]
     execution_authorized: Literal[False] = False
+    composite_plan: CompositeActionPlan | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize_proposal(self, handler):
+        payload = handler(self)
+        if self.composite_plan is None:
+            payload.pop("composite_plan", None)
+        return payload
 
 
 class DeepCognitionProposal(BaseModel):
@@ -241,8 +254,6 @@ class DeepCognitionProposal(BaseModel):
             context = json.loads(job.frozen_context_json)
             # Existing durable jobs have no capability field in their frozen request.
             if "action_capability_projection" in context:
-                from app.character_agent.models.action_capability import ActionCapabilityProjection
-
                 raw_projection = context["action_capability_projection"]
                 if raw_projection is None:
                     raise ValueError("deep_action_capability_projection_unavailable")
@@ -256,6 +267,24 @@ class DeepCognitionProposal(BaseModel):
                 if any(not action.capability_refs or not available.issuperset(action.capability_refs)
                        for action in self.action_proposals):
                     raise ValueError("deep_action_capability_ref_unavailable")
+                for action in self.action_proposals:
+                    plan = action.composite_plan
+                    if plan is None:
+                        continue
+                    if (set(action.capability_refs) != {step.capability_ref for step in plan.steps}
+                            or action.step_refs != tuple(step.step_id for step in plan.steps)):
+                        raise ValueError("deep_action_composite_plan_refs_mismatch")
+                    tick = context.get("action_capability_tick")
+                    generation = context.get("action_cancel_generation")
+                    if type(tick) is not int or type(generation) is not int or min(tick, generation) < 0:
+                        raise ValueError("deep_action_composite_snapshot_missing")
+                    result = validate_composite_action_plan(
+                        plan, projection, now=tick, cancellation_generation=generation,
+                    )
+                    if not result.accepted:
+                        raise ValueError("deep_action_composite_plan_invalid:" + ",".join(result.errors))
+            elif any(action.composite_plan is not None for action in self.action_proposals):
+                raise ValueError("deep_action_capability_projection_unavailable")
         return self
 
 
