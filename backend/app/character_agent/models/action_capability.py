@@ -475,12 +475,27 @@ def _step_dependencies_met(
     )
 
 
+def _parallel_start_errors(
+    plan: CompositeActionPlan, step_id: str, active_step_ids: tuple[str, ...],
+) -> list[str]:
+    parallel_steps = {
+        edge.target_step_id if edge.source_step_id == step_id else edge.source_step_id
+        for edge in plan.edges
+        if edge.operator == "parallel" and step_id in (edge.source_step_id, edge.target_step_id)
+    }
+    return [
+        f"composite_step_parallel_not_declared:{step_id}:{active_step_id}"
+        for active_step_id in active_step_ids if active_step_id not in parallel_steps
+    ]
+
+
 def validate_composite_step_start(
     plan: CompositeActionPlan,
     projection: ActionCapabilityProjection,
     *,
     step_id: str,
     completed_step_ids: tuple[str, ...],
+    active_step_ids: tuple[str, ...] = (),
     occupied_claims: tuple[str, ...] = (),
     now: int,
     cancellation_generation: int,
@@ -498,6 +513,7 @@ def validate_composite_step_start(
     if not _step_dependencies_met(plan, step_id, completed_step_ids):
         errors.append(f"composite_step_dependencies_pending:{step_id}")
     if step_id in steps:
+        errors.extend(_parallel_start_errors(plan, step_id, active_step_ids))
         errors.extend(_occupied_claim_errors(steps[step_id], projection, occupied_claims))
     return CompositeActionValidation(
         accepted=not errors,
@@ -514,6 +530,7 @@ def resolve_composite_action_fallback(
     now: int,
     cancellation_generation: int,
     completed_step_ids: tuple[str, ...] = (),
+    active_step_ids: tuple[str, ...] = (),
     occupied_claims: tuple[str, ...] = (),
 ) -> CompositeActionValidation:
     errors = _plan_scope_errors(
@@ -527,7 +544,7 @@ def resolve_composite_action_fallback(
         errors.append(f"composite_step_missing:{failed_step_id}")
         fallback_id = None
     else:
-        if failed_step_id in completed_step_ids:
+        if failed_step_id in completed_step_ids or failed_step_id in active_step_ids:
             errors.append(f"composite_step_outcome_conflict:{failed_step_id}")
         if not _step_dependencies_met(plan, failed_step_id, completed_step_ids):
             errors.append(f"composite_step_dependencies_pending:{failed_step_id}")
@@ -541,6 +558,7 @@ def resolve_composite_action_fallback(
         if not _step_dependencies_met(plan, fallback_id, completed_step_ids):
             errors.append(f"composite_fallback_dependencies_pending:{fallback_id}")
         errors.extend(_validate_step(steps[fallback_id], projection))
+        errors.extend(_parallel_start_errors(plan, fallback_id, active_step_ids))
         errors.extend(_occupied_claim_errors(steps[fallback_id], projection, occupied_claims))
     return CompositeActionValidation(
         accepted=not errors,

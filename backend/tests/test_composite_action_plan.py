@@ -504,6 +504,37 @@ def test_cancelled_plan_cannot_run_at_its_new_generation_after_round_trip():
         cancel_composite_action_plan(restored, now=41, cancellation_generation=1)
 
 
+@pytest.mark.parametrize("parallel_declared", [False, True])
+def test_step_start_requires_declared_parallelism_with_an_active_step(parallel_declared):
+    edges = [{"source_step_id": "move", "target_step_id": "guard", "operator": "parallel"}]
+    result = validate_composite_step_start(
+        _plan(edges=edges if parallel_declared else []), _projection(),
+        step_id="guard", completed_step_ids=(), active_step_ids=("move",),
+        now=20, cancellation_generation=0,
+    )
+
+    assert result.accepted is parallel_declared
+    if not parallel_declared:
+        assert result.errors == ("composite_step_parallel_not_declared:guard:move",)
+
+
+def test_fallback_requires_declared_parallelism_with_an_active_step():
+    source_plan = _plan(edges=[])
+    active = source_plan.steps[1].model_copy(update={"step_id": "other", "fallback_step_id": None})
+    plan = CompositeActionPlan.model_validate({
+        **source_plan.model_dump(mode="python"),
+        "steps": (*source_plan.steps, active),
+    })
+
+    result = resolve_composite_action_fallback(
+        plan, _projection(), failed_step_id="guard", active_step_ids=("other",),
+        now=20, cancellation_generation=0,
+    )
+
+    assert result.errors == ("composite_step_parallel_not_declared:move:other",)
+    assert result.selected_fallback_step_id is None
+
+
 def test_parallel_steps_cannot_share_the_same_exclusive_claim():
     plan = _plan(edges=[
         {"source_step_id": "move", "target_step_id": "guard", "operator": "parallel"},
