@@ -3052,6 +3052,19 @@ class CharacterAgentRuntime:
                 if (event.get("event_type") == "character_agent_execution_dispatch_offered"
                         and event["payload"].get("execution_key") == contract.idempotency_key):
                     return deepcopy(event["payload"])
+            if contract.composite_action_plan is not None:
+                snapshot = self.read_action_capability_snapshot(contract.actor_id)
+                if snapshot is None:
+                    raise ValueError("composite_capability_snapshot_required")
+                projection, tick, generation = snapshot
+                validation = validate_composite_action_plan(
+                    contract.composite_action_plan,
+                    projection,
+                    now=tick,
+                    cancellation_generation=generation,
+                )
+                if not validation.accepted:
+                    raise ValueError(",".join(validation.errors))
             payload = dict(execution_key=contract.idempotency_key, source_event_ref=source,
                            process_epoch=process_epoch, offered_at_ms=now_ms, lease_ms=1000)
             self._append_session_event(actor_id=contract.actor_id,

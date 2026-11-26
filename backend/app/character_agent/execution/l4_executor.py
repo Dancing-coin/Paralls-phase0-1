@@ -4,6 +4,11 @@ from app.models.character_agent_runtime import (
 )
 from app.character_agent.models.private_world_snapshot import CharacterPrivateWorldSnapshot
 from app.character_agent.models.character_execution import CharacterExecutionContract
+from app.character_agent.models.action_capability import (
+    ActionCapabilityProjection,
+    CompositeActionPlan,
+    validate_composite_action_plan,
+)
 from app.character_agent.models.speech_lease import SpeechLease
 from app.character_agent.models.speech_content import ShareInfoContentProposal
 from app.character_agent.models.expression_regulation import DeviationEpisode, ExpressionRegulationFrame
@@ -195,6 +200,10 @@ class CharacterAgentL4Executor:
         available_recipient_relevance_refs: set[str] | frozenset[str] = frozenset(),
         now_monotonic: float | None = None,
         speech_lease: SpeechLease | None = None,
+        composite_action_plan: CompositeActionPlan | None = None,
+        action_capability_projection: ActionCapabilityProjection | None = None,
+        capability_tick: int | None = None,
+        cancellation_generation: int | None = None,
     ) -> CharacterExecutionContract:
         """Build the sole production-shaped L4 output for a canonical turn.
 
@@ -211,6 +220,20 @@ class CharacterAgentL4Executor:
             raise ValueError("execution contract requires an active canonical turn")
         if expression_regulation is not None and expression_regulation.intent != decision.selected_intent:
             raise ValueError("expression frame cannot change selected intent")
+        if composite_action_plan is not None:
+            if (action_capability_projection is None or capability_tick is None
+                    or cancellation_generation is None):
+                raise ValueError("composite_capability_snapshot_required")
+            validation = validate_composite_action_plan(
+                composite_action_plan,
+                action_capability_projection,
+                now=capability_tick,
+                cancellation_generation=cancellation_generation,
+            )
+            if not validation.accepted:
+                raise ValueError(",".join(validation.errors))
+            if composite_action_plan.actor_id != turn_context.actor_id:
+                raise ValueError("composite_action_actor_mismatch")
 
         plan = self.build_execution_plan(
             snapshot=snapshot,
@@ -357,6 +380,7 @@ class CharacterAgentL4Executor:
                 or expected_observation["semantic_action_id"]
             ),
             speech_lease=admitted_speech_lease,
+            composite_action_plan=composite_action_plan,
             source_id=semantic_proposal.source_id,
             intent_tags=tuple(semantic_proposal.intent_tags),
             context_tags=tuple(semantic_proposal.context_tags),

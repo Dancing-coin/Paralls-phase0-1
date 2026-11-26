@@ -16,7 +16,12 @@ from app.models.character_agent_runtime import (
 from app.character_agent.models.character_execution import (
     CharacterExecutionContract,
 )
+from app.character_agent.models.action_capability import (
+    ActionCapabilityProjection,
+    CompositeActionPlan,
+)
 from app.character_agent.models.speech_lease import SpeechLease
+from app.character_agent.runtime.runtime_loop import CharacterAgentRuntime
 
 
 def _turn() -> CharacterTurnContext:
@@ -734,3 +739,122 @@ def test_contract_admission_rejects_revoked_grant() -> None:
         _valid_contract(expected_observation={"grant_ref": "grant:combat", "target_refs": ["character:char_a"]})
     )
     assert contract.admission(revoked_grants={"grant:combat"}).reason == "revoked_grant"
+
+
+def test_l4_execution_contract_carries_only_live_validated_composite_plan(tmp_path) -> None:
+    projection = ActionCapabilityProjection.model_validate({
+        "actor_id": "char_b",
+        "runtime_id": "godot:runtime:1",
+        "revision": "capabilities:4",
+        "expires_at": 100,
+        "max_composite_steps": 2,
+        "composition_operators": ["then", "parallel"],
+        "capabilities": [{
+            "capability_ref": "capability:move",
+            "semantic_action_id": "action:move",
+            "action_family": "movement",
+            "version": "1",
+            "capability_revision": "capabilities:4",
+            "activation_mode": "active",
+            "effect_class": "gameplay",
+            "availability": "available",
+            "availability_reason": "",
+            "realization_status": "ready",
+            "realization_ref": "asset:move",
+            "claims": ["world_motion"],
+        }],
+    })
+    plan = CompositeActionPlan.model_validate({
+        "plan_id": "plan:1",
+        "actor_id": "char_b",
+        "runtime_id": "godot:runtime:1",
+        "capability_revision": "capabilities:4",
+        "expires_at": 90,
+        "cancellable_until": 80,
+        "cancel_generation": 0,
+        "steps": [{
+            "step_id": "move",
+            "capability_ref": "capability:move",
+            "capability_revision": "capabilities:4",
+        }],
+    })
+
+    contract = CharacterAgentL4Executor().build_execution_contract(
+        _snapshot(), _interpretation(), _decision().model_copy(
+            update={"selected_intent": "observe"}
+        ), _turn(),
+        composite_action_plan=plan,
+        action_capability_projection=projection,
+        capability_tick=10,
+        cancellation_generation=0,
+    )
+
+    assert contract.composite_action_plan == plan
+    assert CharacterExecutionContract.model_validate_json(
+        contract.model_dump_json()
+    ).composite_action_plan == plan
+    assert contract.admission().reason == "composite_capability_snapshot_required"
+    assert contract.admission(
+        current_action_capability_projection=projection,
+        action_capability_tick=10,
+        cancellation_generation=0,
+    ).accepted
+    adapter = CharacterAgentL4Adapter()
+    assert adapter.admit_execution_contract(contract).reason == (
+        "composite_capability_snapshot_required"
+    )
+    assert adapter.admit_execution_contract(
+        contract,
+        current_action_capability_projection=projection,
+        action_capability_tick=10,
+        cancellation_generation=0,
+    ).accepted
+    stale_projection = projection.model_copy(update={"revision": "capabilities:5"})
+    stale_admission = contract.admission(
+        current_action_capability_projection=stale_projection,
+        action_capability_tick=10,
+        cancellation_generation=0,
+    )
+    assert "composite_action_capability_revision_stale" in stale_admission.reason
+
+    runtime = CharacterAgentRuntime(storage_root=tmp_path)
+    try:
+        runtime._append_session_event(
+            actor_id="char_b",
+            event_type="character_agent_execution_request",
+            producer_ts=10,
+            payload={"execution_contract": contract.model_dump(mode="json")},
+        )
+        before_dispatch = runtime._session_store.event_count("char_b")
+        with pytest.raises(ValueError, match="composite_capability_snapshot_required"):
+            runtime.offer_execution_dispatch(
+                contract, process_epoch="process:1", now_ms=10,
+            )
+        runtime.set_action_capability_reader(
+            lambda actor_id: (stale_projection, 10, 0)
+        )
+        with pytest.raises(ValueError, match="composite_action_capability_revision_stale"):
+            runtime.offer_execution_dispatch(
+                contract, process_epoch="process:1", now_ms=10,
+            )
+        assert runtime._session_store.event_count("char_b") == before_dispatch
+        runtime.set_action_capability_reader(
+            lambda actor_id: (projection, 10, 0)
+        )
+        dispatch = runtime.offer_execution_dispatch(
+            contract, process_epoch="process:1", now_ms=10,
+        )
+        assert dispatch["execution_key"] == contract.idempotency_key
+        assert runtime._session_store.event_count("char_b") == before_dispatch + 1
+        runtime._session_store.close()
+        runtime = CharacterAgentRuntime(storage_root=tmp_path)
+        persisted_request = next(
+            event for event in runtime.get_session_timeline("char_b")
+            if event["event_type"] == "character_agent_execution_request"
+        )
+        persisted_contract = CharacterExecutionContract.model_validate(
+            persisted_request["payload"]["execution_contract"]
+        )
+        assert persisted_contract.composite_action_plan == plan
+    finally:
+        runtime._session_store.close()

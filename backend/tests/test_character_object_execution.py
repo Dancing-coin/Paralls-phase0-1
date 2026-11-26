@@ -131,6 +131,73 @@ def test_frozen_contract_commits_owner_and_writes_original_receipt_once(tmp_path
         assert sessions.event_count("char_a") == before and world.get_last_global_sequence() == 2
 
 
+def test_object_execution_owner_rejects_composite_contract_without_writes(tmp_path):
+    from app.character_agent.models.action_capability import (
+        ActionCapabilityProjection,
+        CompositeActionPlan,
+    )
+
+    with vertical(tmp_path) as (execution, runtime, owner, source, world, sessions, clock, contract):
+        plan = CompositeActionPlan.model_validate({
+            "plan_id": "plan:object-route",
+            "actor_id": "char_a",
+            "runtime_id": "runtime:godot:1",
+            "capability_revision": "capabilities:1",
+            "expires_at": 90,
+            "cancellable_until": 80,
+            "cancel_generation": 0,
+            "steps": [{
+                "step_id": "inspect",
+                "capability_ref": "capability:inspect",
+                "capability_revision": "capabilities:1",
+            }],
+        })
+        projection = ActionCapabilityProjection.model_validate({
+            "actor_id": "char_a",
+            "runtime_id": "runtime:godot:1",
+            "revision": "capabilities:1",
+            "expires_at": 100,
+            "max_composite_steps": 1,
+            "composition_operators": ["then"],
+            "capabilities": [{
+                "capability_ref": "capability:inspect",
+                "semantic_action_id": "action:inspect",
+                "action_family": "object_interaction",
+                "version": "1",
+                "capability_revision": "capabilities:1",
+                "activation_mode": "active",
+                "effect_class": "gameplay",
+                "availability": "available",
+                "availability_reason": "",
+                "realization_status": "ready",
+                "realization_ref": "asset:inspect",
+                "claims": [],
+            }],
+        })
+        runtime.set_action_capability_reader(lambda actor_id: (projection, 10, 0))
+        composite_contract = CharacterExecutionContract.model_validate({
+            **contract.model_dump(mode="json"),
+            "idempotency_key": "execution:a:composite",
+            "composite_action_plan": plan.model_dump(mode="json"),
+        })
+        runtime._append_session_event(
+            actor_id="char_a",
+            event_type="character_agent_execution_request",
+            producer_ts=10,
+            payload={"execution_contract": composite_contract.model_dump(mode="json")},
+        )
+        before_events = sessions.event_count("char_a")
+        before_world_sequence = world.get_last_global_sequence()
+
+        with pytest.raises(ValueError, match="composite_action_plan_unsupported_by_object_execution"):
+            execution.offer(composite_contract)
+        with pytest.raises(ValueError, match="composite_action_plan_unsupported_by_object_execution"):
+            execution.execute(composite_contract)
+
+        assert sessions.event_count("char_a") == before_events
+        assert world.get_last_global_sequence() == before_world_sequence
+
+
 @pytest.mark.parametrize("case", ["no_offer", "expired", "reversed", "hidden", "scope", "digest", "superseded"])
 def test_failed_admission_has_no_owner_or_outcome_write(tmp_path, case):
     with vertical(tmp_path) as (execution, runtime, owner, source, world, sessions, clock, contract):

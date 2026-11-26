@@ -24,6 +24,11 @@ from pydantic import (
     model_validator,
 )
 
+from app.character_agent.models.action_capability import (
+    ActionCapabilityProjection,
+    CompositeActionPlan,
+    validate_composite_action_plan,
+)
 from app.character_agent.models.speech_lease import SpeechLease
 
 
@@ -153,6 +158,7 @@ class CharacterExecutionContract(BaseModel):
         validation_alias=AliasChoices("semantic_action_id", "action_id", "action"),
     )
     speech_lease: SpeechLease | None = None
+    composite_action_plan: CompositeActionPlan | None = None
     source_id: str = Field(default="character_agent_l4", min_length=1)
     # Commitment policy is semantic metadata owned by the registered action
     # contract. It is never a body command and is deliberately kept alongside
@@ -210,6 +216,9 @@ class CharacterExecutionContract(BaseModel):
         current_revision_vector: Mapping[str, int] | None = None,
         current_snapshot_revision: int | None = None,
         revoked_grants: set[str] | None = None,
+        current_action_capability_projection: ActionCapabilityProjection | None = None,
+        action_capability_tick: int | None = None,
+        cancellation_generation: int | None = None,
     ) -> "ExecutionAdmission":
         """Check a frozen commitment without writing authority state."""
         if now_ts is not None and now_ts >= self.expires_at:
@@ -233,6 +242,19 @@ class CharacterExecutionContract(BaseModel):
         pinned_grant = str(self.expected_observation.get("grant_ref", "") or "")
         if pinned_grant and pinned_grant in revoked:
             return ExecutionAdmission(False, "revoked_grant")
+        if self.composite_action_plan is not None:
+            if (current_action_capability_projection is None
+                    or action_capability_tick is None
+                    or cancellation_generation is None):
+                return ExecutionAdmission(False, "composite_capability_snapshot_required")
+            validation = validate_composite_action_plan(
+                self.composite_action_plan,
+                current_action_capability_projection,
+                now=action_capability_tick,
+                cancellation_generation=cancellation_generation,
+            )
+            if not validation.accepted:
+                return ExecutionAdmission(False, ",".join(validation.errors))
         return ExecutionAdmission(True)
 
     @model_validator(mode="before")
@@ -308,6 +330,9 @@ class CharacterExecutionContract(BaseModel):
 
     @model_validator(mode="after")
     def validate_identity(self) -> "CharacterExecutionContract":
+        if (self.composite_action_plan is not None
+                and self.composite_action_plan.actor_id != self.actor_id):
+            raise ValueError("composite_action_actor_mismatch")
         if self.target_ref is not None and not self.target_refs:
             object.__setattr__(self, "target_refs", (self.target_ref,))
         elif self.target_ref is not None and self.target_ref not in self.target_refs:

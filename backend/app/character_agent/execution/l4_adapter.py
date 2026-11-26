@@ -16,6 +16,7 @@ from app.character_agent.models.character_execution import (
     ExecutionFeedbackAdmission,
     ExecutionLifecycleReceipt,
 )
+from app.character_agent.models.action_capability import ActionCapabilityProjection
 from app.character_agent.models.turn_context import CharacterTurnContext
 from app.character_agent.execution.l4_executor import CharacterAgentL4Executor
 from app.character_agent.profile.registry import CharacterProfileRegistry
@@ -119,6 +120,9 @@ class CharacterAgentL4Adapter:
         current_revision_vector: dict[str, int] | None = None,
         current_snapshot_revision: int | None = None,
         revoked_grants: set[str] | None = None,
+        current_action_capability_projection: ActionCapabilityProjection | None = None,
+        action_capability_tick: int | None = None,
+        cancellation_generation: int | None = None,
     ) -> ExecutionAdmission:
         """Admit one frozen contract idempotently before actor/authority ingress."""
         admission = contract.admission(
@@ -128,6 +132,9 @@ class CharacterAgentL4Adapter:
             current_revision_vector=current_revision_vector,
             current_snapshot_revision=current_snapshot_revision,
             revoked_grants=revoked_grants,
+            current_action_capability_projection=current_action_capability_projection,
+            action_capability_tick=action_capability_tick,
+            cancellation_generation=cancellation_generation,
         )
         if not admission.accepted:
             return admission

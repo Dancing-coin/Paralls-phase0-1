@@ -5,6 +5,7 @@ import time
 from threading import RLock
 from uuid import uuid4
 
+from app.character_agent.models.character_execution import CharacterExecutionContract
 from app.models.player_input import InteractIntent
 
 
@@ -27,8 +28,14 @@ class CharacterObjectExecution:
             raise ValueError("execution_dispatch_clock_invalid")
         return value
 
+    @staticmethod
+    def _require_single_action_contract(contract: CharacterExecutionContract) -> None:
+        if contract.composite_action_plan is not None:
+            raise ValueError("composite_action_plan_unsupported_by_object_execution")
+
     def offer(self, contract):
         """Called by backend egress only; ingress must never mint a lease."""
+        self._require_single_action_contract(contract)
         return self._runtime.offer_execution_dispatch(contract,
             process_epoch=self._epoch, now_ms=self._now())
 
@@ -62,6 +69,7 @@ class CharacterObjectExecution:
 
     def execute(self, contract):
         with self._lock:
+            self._require_single_action_contract(contract)
             self._runtime.verify_recorded_execution_contract(contract)
             observation = contract.expected_observation
             scope = observation.get("execution_scope", {})
