@@ -311,7 +311,7 @@ asyncio.run(run())
 
 @pytest.mark.parametrize("scenario", [
     "sufficient", "insufficient", "duplicate_trigger", "expired_before_dispatch", "final_requests_tool",
-    "unsupported_final", "output_limit",
+    "unsupported_final", "ungrounded_action", "output_limit",
     "same_percept_evidence", "new_percept_evidence", "deep_commits_first",
 ])
 def test_production_deep_proposal_commits_cognition_goal_and_receipt_atomically(tmp_path, scenario):
@@ -414,11 +414,13 @@ class DeepProvider:
             },
             "active_goal_frame": {"primary_goal": "find a viable route"},
             "strategy_reassessment": "Preserve the destination and seek a different route.",
-            "action_proposals": [{
+            "action_proposals": [],
+        }
+        if sys.argv[2] == "ungrounded_action":
+            proposal["action_proposals"] = [{
                 "proposal_id": "action:route-change", "semantic_action": "move_to_alternate_route",
                 "capability_refs": ["capability:move"], "evidence_refs": [evidence_ref],
-            }],
-        }
+            }]
         if sys.argv[2] == "unsupported_final":
             proposal["hypothesis_comparison"][0]["supporting_evidence_refs"] = []
         result = {
@@ -660,7 +662,7 @@ async def run():
                 ))
                 assert reservation["status"] == "expired"
                 return
-            if scenario in {"unsupported_final", "output_limit"}:
+            if scenario in {"unsupported_final", "ungrounded_action", "output_limit"}:
                 assert progress.status == "failed" and terminal["outcome"] == "failed", progress
                 expected_reason = ("deep_cognition_output_budget_exhausted" if scenario == "output_limit"
                                    else "provider_error:ValueError")

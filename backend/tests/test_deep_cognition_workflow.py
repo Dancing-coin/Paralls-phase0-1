@@ -290,6 +290,31 @@ def test_deep_proposal_keeps_full_interpretation_goal_and_composite_action_evide
     assert proposal.action_proposals[0].proposal_id == "action-proposal-1"
 
 
+def test_deep_final_rejects_action_draft_without_frozen_capabilities():
+    job, proposal = job_and_proposal()
+    context = json.loads(job.frozen_context_json)
+    context["action_capability_projection"] = None
+    job = job.model_copy(update={"frozen_context_json": json.dumps(context)})
+    with pytest.raises(ValueError, match="deep_action_capability_projection_unavailable"):
+        proposal.validate_for(job)
+    assert proposal.model_copy(update={"action_proposals": ()}).validate_for(job)
+
+
+def test_deep_final_accepts_only_available_refs_from_the_frozen_actor_projection():
+    from test_composite_action_plan import _projection
+
+    job, proposal = job_and_proposal()
+    projection = _projection().model_copy(update={"actor_id": job.actor_id})
+    context = json.loads(job.frozen_context_json)
+    context["action_capability_projection"] = projection.model_dump(mode="json")
+    job = job.model_copy(update={"frozen_context_json": json.dumps(context)})
+    assert proposal.validate_for(job) is proposal
+
+    invented_action = proposal.action_proposals[0].model_copy(update={"capability_refs": ("capability:invented",)})
+    with pytest.raises(ValueError, match="deep_action_capability_ref_unavailable"):
+        proposal.model_copy(update={"action_proposals": (invented_action,)}).validate_for(job)
+
+
 def test_deep_proposal_rejects_evidence_outside_its_frozen_job():
     job = DeepCognitionJob.model_validate(job_payload())
     payload = {

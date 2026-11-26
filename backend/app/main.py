@@ -733,6 +733,7 @@ def _build_conflict_cognition(world):
             'actor_id': actor_id,
             'evidence_refs': list(refs),
             'evidence_by_ref': evidence_by_ref,
+            'action_capability_projection': None,
             'context': context,
         }
         base_read_set = dict(rt._capture_cognition_pin(actor_id))

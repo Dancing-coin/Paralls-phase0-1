@@ -237,6 +237,25 @@ class DeepCognitionProposal(BaseModel):
                 raise ValueError("deep_resolved_hypothesis_evidence_required")
         if any(not item.evidence_refs for item in self.subjective_assessments):
             raise ValueError("deep_subjective_assessment_evidence_required")
+        if self.action_proposals:
+            context = json.loads(job.frozen_context_json)
+            # Existing durable jobs have no capability field in their frozen request.
+            if "action_capability_projection" in context:
+                from app.character_agent.models.action_capability import ActionCapabilityProjection
+
+                raw_projection = context["action_capability_projection"]
+                if raw_projection is None:
+                    raise ValueError("deep_action_capability_projection_unavailable")
+                projection = ActionCapabilityProjection.model_validate(raw_projection)
+                if projection.actor_id != job.actor_id:
+                    raise ValueError("deep_action_capability_actor_mismatch")
+                available = {
+                    item.capability_ref for item in projection.available_capabilities
+                    if item.activation_mode == "active"
+                }
+                if any(not action.capability_refs or not available.issuperset(action.capability_refs)
+                       for action in self.action_proposals):
+                    raise ValueError("deep_action_capability_ref_unavailable")
         return self
 
 

@@ -73,6 +73,8 @@ class CharacterPromptPolicy:
                 " Output schema: "
                 + json.dumps(DeepCognitionTurnResult.model_json_schema(), separators=(",", ":"))
             )
+            if "action_capability_projection" in context and context["action_capability_projection"] is None:
+                instruction += " No action capability projection is available. Return action_proposals as an empty array."
         required_keys = [
             "job_id", "actor_id", "round_id", "model_role", "status", "analysis_summary", "tool_calls",
             "proposal",
