@@ -762,6 +762,51 @@ async def run():
                 [draft] = proposal_receipt["deep_proposal"]["action_proposals"]
                 assert draft["execution_authorized"] is False
                 assert draft["composite_plan"] == _plan().model_dump(mode="json")
+                def review_choices():
+                    def read(actor_id="char_a", child_key=key, action_id="action:composite"):
+                        return rt.review_deep_composite_choice(
+                            actor_id=actor_id, child_key=child_key, action_proposal_id=action_id,
+                        )
+
+                    def rejects(expected, **choice):
+                        try:
+                            read(**choice)
+                        except ValueError as error:
+                            assert expected in str(error), error
+                        else:
+                            raise AssertionError(f"expected {expected}")
+
+                    assert read().model_dump(mode="json") == _plan().model_dump(mode="json")
+                    reopened = CharacterAgentSessionStore(database_path=database_path)
+                    try:
+                        with patch.object(rt, "_session_store", reopened):
+                            assert read().model_dump(mode="json") == draft["composite_plan"]
+                    finally:
+                        reopened.close()
+                    with patch("app.character_agent.runtime.runtime_loop.time",
+                               return_value=proposal_receipt["proposal"]["expires_at"]):
+                        rejects("deep_composite_proposal_expired")
+                    rejects("deep_composite_receipt_missing", child_key="uncommitted")
+                    rejects("deep_composite_receipt_missing", actor_id="char_b")
+                    rejects("deep_composite_choice_missing", action_id="action:unknown")
+                    for projection, tick, generation, reason in (
+                        (_projection().model_copy(update={"runtime_id": "other"}), 21, 0,
+                         "composite_action_runtime_mismatch"),
+                        (_projection().model_copy(update={"revision": "capabilities:8"}), 21, 0,
+                         "composite_action_capability_revision_stale"),
+                        (_projection(), 90, 0, "composite_action_expired"),
+                        (_projection(), 21, 1, "composite_action_cancelled"),
+                    ):
+                        rt.set_action_capability_reader(
+                            lambda actor_id: (projection, tick, generation)
+                        )
+                        rejects(reason)
+                    assert rt._session_store.event_count("char_a") == event_count
+                    assert rt._session_store.read_receipt(
+                        "char_a", kind="cognition_deep_proposal", key=key,
+                    ) == proposal_receipt
+
+                await asyncio.wrap_future(main.runtime_execution.submit(review_choices))
             job_id = proposal_receipt["deep_proposal"]["job_id"]
             assert proposal_receipt["proposal"]["model_ref"] == "shared-model"
             tool_results = proposal_receipt["round_history"][0]["tool_results"]

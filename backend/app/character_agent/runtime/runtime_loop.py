@@ -89,7 +89,11 @@ from app.character_agent.execution.l4_adapter import CharacterAgentL4Adapter
 from app.character_agent.execution.l4_executor import CharacterAgentL4Executor
 from app.character_agent.models.character_execution import CharacterExecutionContract
 from app.character_agent.models.speech_lease import SpeechLease
-from app.character_agent.models.action_capability import ActionCapabilityProjection
+from app.character_agent.models.action_capability import (
+    ActionCapabilityProjection,
+    CompositeActionPlan,
+    validate_composite_action_plan,
+)
 from app.character_agent.models.speech_content import ShareInfoContentProposal, SpeechRevisionPin
 from app.character_agent.models.speech_lifecycle import SpeechPlaybackReceipt
 from app.character_agent.models.turn_context import CharacterTurnContext
@@ -2924,6 +2928,39 @@ class CharacterAgentRuntime:
         if projection.actor_id != actor_id or tick >= projection.expires_at:
             return None
         return projection, tick, generation
+
+    def review_deep_composite_choice(
+        self, *, actor_id: str, child_key: str, action_proposal_id: str,
+    ) -> CompositeActionPlan:
+        """Review an explicit choice against the committed draft and the current host snapshot."""
+        self._assert_cognition_owner()
+        receipt = self._session_store.read_receipt(
+            actor_id, kind="cognition_deep_proposal", key=child_key,
+        )
+        if receipt is None:
+            raise ValueError("deep_composite_receipt_missing")
+        proposal = receipt["deep_proposal"]
+        if proposal["actor_id"] != actor_id:
+            raise ValueError("deep_composite_actor_mismatch")
+        if time() >= receipt["proposal"]["expires_at"]:
+            raise ValueError("deep_composite_proposal_expired")
+        choices = [
+            action for action in proposal["action_proposals"]
+            if action["proposal_id"] == action_proposal_id
+        ]
+        if len(choices) != 1 or choices[0].get("composite_plan") is None:
+            raise ValueError("deep_composite_choice_missing")
+        plan = CompositeActionPlan.model_validate(choices[0]["composite_plan"])
+        snapshot = self.read_action_capability_snapshot(actor_id)
+        if snapshot is None:
+            raise ValueError("deep_composite_capability_snapshot_unavailable")
+        projection, tick, generation = snapshot
+        result = validate_composite_action_plan(
+            plan, projection, now=tick, cancellation_generation=generation,
+        )
+        if not result.accepted:
+            raise ValueError(",".join(result.errors))
+        return plan
 
     def set_activation_authority(self, authority: ProfileActivationAuthority, *, world_ref: str | None = None) -> None:
         if world_ref is not None and not world_ref.startswith("world:"):
