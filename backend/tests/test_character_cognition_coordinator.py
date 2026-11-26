@@ -782,7 +782,7 @@ def test_l3_request_consumes_valid_deep_composite_from_original_receipt(tmp_path
         actor_id=actor_id, interpreted_summary="protect the player", interpretation_type="social_signal",
         salience_score=0.8, ambiguity_level="low", risk_level="low", opportunity_level="medium",
     )
-    read_set = {"turn": "turn:1"}
+    read_set = dict(runtime._capture_cognition_pin(actor_id))
     digest = hashlib.sha256(json.dumps(read_set, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     from test_composite_action_plan import _plan
     plan = _plan().model_copy(update={"actor_id": actor_id})
@@ -809,6 +809,27 @@ def test_l3_request_consumes_valid_deep_composite_from_original_receipt(tmp_path
         "proposal": identity.model_dump(mode="json"),
         "deep_proposal": deep_proposal.model_dump(mode="json"),
     })
+    stale_read_set = {**read_set, "timeline": "stale"}
+    stale_digest = hashlib.sha256(
+        json.dumps(stale_read_set, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    stale_identity = identity.model_copy(update={
+        "proposal_id": "proposal:deep:stale",
+        "base_read_set": stale_read_set,
+        "read_set_digest": stale_digest,
+    })
+    stale_proposal = deep_proposal.model_copy(update={
+        "proposal_id": "proposal:deep:stale",
+        "job_id": "job:deep:stale",
+        "base_read_set": stale_read_set,
+        "read_set_digest": stale_digest,
+    })
+    runtime._session_store.save_receipt(
+        actor_id, kind="cognition_deep_proposal", key="job:deep:stale", receipt={
+            "proposal": stale_identity.model_dump(mode="json"),
+            "deep_proposal": stale_proposal.model_dump(mode="json"),
+        },
+    )
     captured = {}
     monkeypatch.setattr(runtime._l3, "prepare_intent_plan", lambda **kwargs: captured.update(kwargs))
     snapshot = CharacterPrivateWorldSnapshot(
@@ -824,6 +845,7 @@ def test_l3_request_consumes_valid_deep_composite_from_original_receipt(tmp_path
     runtime._prepare_siming_l3_request(actor_id, snapshot, interpretation, context)
 
     assert captured["deep_action_proposals"][0]["proposal_ref"] == "job:deep:1"
+    assert len(captured["deep_action_proposals"]) == 1
     assert captured["deep_action_proposals"][0]["action_proposal"]["composite_plan"] == plan.model_dump(mode="json")
     mismatched_proposal = deep_proposal.model_copy(update={"job_id": "job:deep:1"})
     runtime._session_store.save_receipt(

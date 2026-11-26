@@ -2337,6 +2337,7 @@ class CharacterAgentRuntime:
         from app.character_agent.models.deep_cognition import DeepCognitionProposal
 
         deep_action_proposals = []
+        current_read_set = dict(self._capture_cognition_pin(actor_id))
         for child_key, receipt in self._session_store.list_receipts(
             actor_id, "cognition_deep_proposal",
         ).items():
@@ -2355,6 +2356,8 @@ class CharacterAgentRuntime:
                     or proposal_identity.producer != "deep_model"
                     or proposal_identity.task_class != "deep_reasoning"):
                 raise ValueError("deep_proposal_receipt_identity_mismatch")
+            if proposal_identity.base_read_set != current_read_set:
+                continue
             for action_proposal in proposal.action_proposals:
                 deep_action_proposals.append({
                     "proposal_ref": child_key,
