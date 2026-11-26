@@ -89,6 +89,7 @@ from app.character_agent.execution.l4_adapter import CharacterAgentL4Adapter
 from app.character_agent.execution.l4_executor import CharacterAgentL4Executor
 from app.character_agent.models.character_execution import CharacterExecutionContract
 from app.character_agent.models.speech_lease import SpeechLease
+from app.character_agent.models.action_capability import ActionCapabilityProjection
 from app.character_agent.models.speech_content import ShareInfoContentProposal, SpeechRevisionPin
 from app.character_agent.models.speech_lifecycle import SpeechPlaybackReceipt
 from app.character_agent.models.turn_context import CharacterTurnContext
@@ -184,6 +185,7 @@ class CharacterAgentRuntime:
             raise ValueError("learning_reader_world_binding_required")
         self._learning_authority = learning_authority
         self._suggestion_ttl_seconds = suggestion_ttl_seconds
+        self._action_capability_reader: Callable[[str], tuple[ActionCapabilityProjection, int, int] | None] | None = None
         self._learning_world_ref = learning_world_ref
         if os.getenv("CHARACTER_GRAPH_REQUIRE_CONTINUITY", "").strip() == "1" and continuity_store is None:
             raise ValueError("graph continuity store is required in production continuity mode")
@@ -2905,6 +2907,23 @@ class CharacterAgentRuntime:
 
     def set_target_catalog_resolver(self, resolver: Callable[[CharacterPrivateWorldSnapshot], list[dict[str, object]]]) -> None:
         self._l1._target_catalog_resolver = resolver
+
+    def set_action_capability_reader(
+        self, reader: Callable[[str], tuple[ActionCapabilityProjection, int, int] | None],
+    ) -> None:
+        """Bind a host reader for the projection, its clock tick and cancellation generation."""
+        self._action_capability_reader = reader
+
+    def read_action_capability_snapshot(self, actor_id: str) -> tuple[ActionCapabilityProjection, int, int] | None:
+        if self._action_capability_reader is None:
+            return None
+        snapshot = self._action_capability_reader(actor_id)
+        if snapshot is None:
+            return None
+        projection, tick, generation = snapshot
+        if projection.actor_id != actor_id or tick >= projection.expires_at:
+            return None
+        return projection, tick, generation
 
     def set_activation_authority(self, authority: ProfileActivationAuthority, *, world_ref: str | None = None) -> None:
         if world_ref is not None and not world_ref.startswith("world:"):

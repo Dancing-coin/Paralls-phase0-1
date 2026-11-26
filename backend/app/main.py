@@ -736,6 +736,14 @@ def _build_conflict_cognition(world):
             'action_capability_projection': None,
             'context': context,
         }
+        action_snapshot = rt.read_action_capability_snapshot(actor_id)
+        if action_snapshot is not None:
+            projection, tick, generation = action_snapshot
+            frozen_context.update(
+                action_capability_projection=projection.model_dump(mode='json'),
+                action_capability_tick=tick,
+                action_cancel_generation=generation,
+            )
         base_read_set = dict(rt._capture_cognition_pin(actor_id))
         job_id = f"deep-goal:{actor_id}:{source_event['event_id']}"
         expires_at = context['expires_at']

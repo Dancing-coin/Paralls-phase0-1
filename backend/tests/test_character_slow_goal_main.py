@@ -311,7 +311,7 @@ asyncio.run(run())
 
 @pytest.mark.parametrize("scenario", [
     "sufficient", "insufficient", "duplicate_trigger", "expired_before_dispatch", "final_requests_tool",
-    "unsupported_final", "ungrounded_action", "output_limit",
+    "unsupported_final", "ungrounded_action", "composite_draft", "output_limit",
     "same_percept_evidence", "new_percept_evidence", "deep_commits_first",
 ])
 def test_production_deep_proposal_commits_cognition_goal_and_receipt_atomically(tmp_path, scenario):
@@ -330,6 +330,7 @@ sys.path.insert(0, str(Path.cwd()))
 from scripts.verification.population_mixed_backend import configure
 from test_character_agent_activation_handoff import active_dialogue_decision
 from test_cognition_completion_revision import source_args
+from test_composite_action_plan import _plan, _projection
 from app.character_agent.gateway.model_provider import CharacterModelCallEvidence, CharacterModelProvider
 from app.character_agent.services.attention_ledger import AttentionLedgerOwner
 from app.character_agent.storage.session_store import CharacterAgentSessionStore
@@ -421,6 +422,16 @@ class DeepProvider:
                 "proposal_id": "action:route-change", "semantic_action": "move_to_alternate_route",
                 "capability_refs": ["capability:move"], "evidence_refs": [evidence_ref],
             }]
+        if sys.argv[2] == "composite_draft":
+            assert request["context"]["action_capability_projection"]["actor_id"] == actor_id
+            assert request["context"]["action_capability_tick"] == 20
+            plan = _plan()
+            proposal["action_proposals"] = [{
+                "proposal_id": "action:composite", "semantic_action": "move_then_guard",
+                "capability_refs": [step.capability_ref for step in plan.steps],
+                "step_refs": [step.step_id for step in plan.steps], "evidence_refs": [evidence_ref],
+                "composite_plan": plan.model_dump(mode="json"),
+            }]
         if sys.argv[2] == "unsupported_final":
             proposal["hypothesis_comparison"][0]["supporting_evidence_refs"] = []
         result = {
@@ -474,6 +485,8 @@ async def run():
         async with main.component_app.router.lifespan_context(main.component_app):
             provider = DeepProvider()
             rt = main.character_agent_runtime
+            if scenario == "composite_draft":
+                rt.set_action_capability_reader(lambda actor_id: (_projection(), 20, 0))
             rt._l3._gateway._router.resolve_route = lambda route_override=None: {
                 "route_mode": "online_default", "provider_kind": "openai_compatible"
             }
@@ -745,6 +758,10 @@ async def run():
             )))
             database_path, proposal_receipt, event_count = stored
             assert proposal_receipt["deep_proposal"]["proposal_id"] == "deep-proposal:production"
+            if scenario == "composite_draft":
+                [draft] = proposal_receipt["deep_proposal"]["action_proposals"]
+                assert draft["execution_authorized"] is False
+                assert draft["composite_plan"] == _plan().model_dump(mode="json")
             job_id = proposal_receipt["deep_proposal"]["job_id"]
             assert proposal_receipt["proposal"]["model_ref"] == "shared-model"
             tool_results = proposal_receipt["round_history"][0]["tool_results"]
