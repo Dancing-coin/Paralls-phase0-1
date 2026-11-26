@@ -2276,3 +2276,118 @@ def test_l3_preparing_another_plan_does_not_reserve_policy_before_finish():
     assert planner._consumed_behavior_policy_ids == set()
     planner.finish_intent_plan(first, planner._gateway.complete_prepared_request(first.request_json))
     assert planner.prepare_intent_plan(**kwargs).behavior_policy == {}
+
+
+def test_l3_freezes_matching_deep_composite_as_a_distinct_candidate(monkeypatch):
+    from test_composite_action_plan import _plan
+    from app.character_agent.models.deep_cognition import DeepActionProposal
+
+    planner = CharacterAgentL3Service()
+    interpretation = _interpretation()
+    profile = {"cognitive_capability_layer": {"hard_limits": {"max_candidate_intents": 10}}}
+    baseline = planner.prepare_intent_plan(
+        interpretation=interpretation, control_mode="agent_full_auto", profile=profile,
+    )
+    source_candidate = next(
+        candidate for candidate in baseline.candidate_mapping.values()
+        if candidate.get("semantic_intent_id") == "self_protect"
+    )
+    composite = _plan().model_copy(update={"actor_id": interpretation.actor_id})
+    action = DeepActionProposal(
+        proposal_id="deep-action:guard",
+        semantic_action=str(source_candidate["semantic_action_id"]),
+        capability_refs=tuple(step.capability_ref for step in composite.steps),
+        step_refs=tuple(step.step_id for step in composite.steps),
+        evidence_refs=("event:deep-source",),
+        composite_plan=composite,
+    )
+
+    prepared = planner.prepare_intent_plan(
+        interpretation=interpretation,
+        control_mode="agent_full_auto",
+        profile=profile,
+        deep_action_proposals=({
+            "proposal_ref": "deep-job:guard",
+            "expires_at": 9_999_999_999,
+            "action_proposal": action.model_dump(mode="json"),
+        },),
+    )
+
+    [label] = [
+        label for label, candidate in prepared.candidate_mapping.items()
+        if candidate.get("deep_action_proposal_ref") == "deep-job:guard:deep-action:guard"
+    ]
+    from app.character_agent.planning.l3_planner import PreparedCharacterIntentPlan
+    restored = PreparedCharacterIntentPlan.from_json_value(
+        json.loads(json.dumps(prepared.to_json_value()))
+    )
+    assert prepared.candidate_digest != baseline.candidate_digest
+    assert restored.candidate_digest == prepared.candidate_digest
+    assert restored.candidate_mapping == prepared.candidate_mapping
+    output = {
+        "selected_intent": label,
+        "candidate_intents": [label],
+        "candidate_digest": prepared.candidate_digest,
+    }
+    plan = planner.plan_intent_completion(restored, output)
+    decision = planner.decision_from_plan(plan, interpretation=interpretation)
+
+    assert decision.candidate_id == prepared.candidate_mapping[label]["candidate_id"]
+    assert decision.candidate_digest == prepared.candidate_digest
+    assert decision.deep_action_proposal_ref == "deep-job:guard:deep-action:guard"
+    assert decision.composite_action_plan == composite
+    monkeypatch.setattr("app.character_agent.planning.l3_planner.time", lambda: 10_000_000_000)
+    try:
+        planner.decision_from_plan(plan, interpretation=interpretation)
+    except ValueError as error:
+        assert str(error) == "deep_composite_proposal_expired"
+    else:
+        raise AssertionError("expired frozen Deep candidate was accepted")
+
+
+def test_l3_ignores_expired_or_semantically_unmatched_deep_composite_proposals():
+    from test_composite_action_plan import _plan
+    from app.character_agent.models.deep_cognition import DeepActionProposal
+
+    planner = CharacterAgentL3Service()
+    interpretation = _interpretation()
+    baseline = planner.prepare_intent_plan(
+        interpretation=interpretation, control_mode="agent_full_auto",
+    )
+    source_candidate = next(
+        candidate for candidate in baseline.candidate_mapping.values()
+        if candidate.get("semantic_intent_id") == "self_protect"
+    )
+    composite = _plan().model_copy(update={"actor_id": interpretation.actor_id})
+    action = DeepActionProposal(
+        proposal_id="deep-action:guard",
+        semantic_action=str(source_candidate["semantic_action_id"]),
+        capability_refs=tuple(step.capability_ref for step in composite.steps),
+        step_refs=tuple(step.step_id for step in composite.steps),
+        evidence_refs=("event:deep-source",),
+        composite_plan=composite,
+    )
+    proposals = (
+        {
+            "proposal_ref": "deep-job:expired",
+            "expires_at": 0,
+            "action_proposal": action.model_dump(mode="json"),
+        },
+        {
+            "proposal_ref": "deep-job:mismatch",
+            "expires_at": 9_999_999_999,
+            "action_proposal": action.model_copy(update={"semantic_action": "action:unregistered"}).model_dump(mode="json"),
+        },
+    )
+
+    prepared = planner.prepare_intent_plan(
+        interpretation=interpretation,
+        control_mode="agent_full_auto",
+        deep_action_proposals=proposals,
+    )
+
+    assert not any(
+        candidate.get("deep_action_proposal_ref")
+        for candidate in prepared.candidate_mapping.values()
+    )
+    assert prepared.candidate_digest == baseline.candidate_digest

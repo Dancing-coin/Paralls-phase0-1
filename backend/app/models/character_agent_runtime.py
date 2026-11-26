@@ -1,6 +1,7 @@
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from app.character_agent.models.action_capability import CompositeActionPlan
 from app.character_agent.models.decision_context import LayaEvidence
 
 from app.character_agent.models.cognition_delta import (
@@ -193,6 +194,10 @@ class CharacterIntentDecision(BaseModel):
     candidate_id: str | None = None
     candidate_digest: str | None = None
     candidate_revision_pins: dict[str, object] = Field(default_factory=dict)
+    deep_action_proposal_ref: str | None = None
+    deep_action_proposal_expires_at: float | None = None
+    deep_base_candidate_id: str | None = None
+    composite_action_plan: CompositeActionPlan | None = None
     owner_route: str = ""
     admission_status: Literal["admit", "admit_limited", "preserve_commitment", "reject"] | None = None
     admission_contract_ref: str | None = None

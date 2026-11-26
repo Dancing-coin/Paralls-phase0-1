@@ -2333,6 +2333,33 @@ class CharacterAgentRuntime:
         return request, frozen
 
     def _prepare_siming_l3_request(self, actor_id, snapshot, interpretation, context, *, memory_override=None):
+        from app.character_agent.models.cognition_proposal import CognitionProposal
+        from app.character_agent.models.deep_cognition import DeepCognitionProposal
+
+        deep_action_proposals = []
+        for child_key, receipt in self._session_store.list_receipts(
+            actor_id, "cognition_deep_proposal",
+        ).items():
+            proposal = DeepCognitionProposal.model_validate_json(
+                json.dumps(receipt["deep_proposal"]), strict=True,
+            )
+            proposal_identity = CognitionProposal.model_validate_json(
+                json.dumps(receipt["proposal"]), strict=True,
+            )
+            if (proposal.actor_id != actor_id or proposal_identity.actor_id != actor_id
+                    or proposal.proposal_id != proposal_identity.proposal_id
+                    or proposal.source_refs != proposal_identity.source_refs
+                    or proposal.base_read_set != proposal_identity.base_read_set
+                    or proposal.read_set_digest != proposal_identity.read_set_digest
+                    or proposal_identity.producer != "deep_model"
+                    or proposal_identity.task_class != "deep_reasoning"):
+                raise ValueError("deep_proposal_receipt_identity_mismatch")
+            for action_proposal in proposal.action_proposals:
+                deep_action_proposals.append({
+                    "proposal_ref": child_key,
+                    "expires_at": proposal_identity.expires_at,
+                    "action_proposal": action_proposal.model_dump(mode="json"),
+                })
         return self._l3.prepare_intent_plan(
             interpretation=interpretation, snapshot=snapshot.model_dump(), profile=self._profile_payload(actor_id),
             commitment_revision=self._active_execution_revision(actor_id),
@@ -2346,7 +2373,8 @@ class CharacterAgentRuntime:
                           if context.get('turn_context') else None),
             capability_envelope=context.get('capability_envelope'),
             cognition_policy=context.get('cognition_policy'),
-            frame=(self._restore_cognition_mind_frame(context)))
+            frame=(self._restore_cognition_mind_frame(context)),
+            deep_action_proposals=tuple(deep_action_proposals))
 
     @staticmethod
     def _restore_cognition_mind_frame(context):
@@ -3052,6 +3080,9 @@ class CharacterAgentRuntime:
                 if (event.get("event_type") == "character_agent_execution_dispatch_offered"
                         and event["payload"].get("execution_key") == contract.idempotency_key):
                     return deepcopy(event["payload"])
+            if (contract.deep_action_proposal_expires_at is not None
+                    and time() >= contract.deep_action_proposal_expires_at):
+                raise ValueError("deep_composite_proposal_expired")
             if contract.composite_action_plan is not None:
                 snapshot = self.read_action_capability_snapshot(contract.actor_id)
                 if snapshot is None:
@@ -6868,6 +6899,25 @@ class CharacterAgentRuntime:
             revision_pins=turn_context.input_revision_vector)
         if plan.get("execution_status") in {"admission_rejected", "stale_commitment_revision"}:
             return dict(execution_plan=plan, commands=[], events=[])
+        composite_arguments = {}
+        if decision.composite_action_plan is not None:
+            if (decision.deep_action_proposal_expires_at is None
+                    or time() >= decision.deep_action_proposal_expires_at):
+                plan.update(execution_status="admission_rejected",
+                            execution_rejection_reason="deep_composite_proposal_expired")
+                return dict(execution_plan=plan, commands=[], events=[])
+            capability_snapshot = self.read_action_capability_snapshot(actor_id)
+            if capability_snapshot is None:
+                plan.update(execution_status="admission_rejected",
+                            execution_rejection_reason="deep_composite_capability_snapshot_unavailable")
+                return dict(execution_plan=plan, commands=[], events=[])
+            projection, capability_tick, cancellation_generation = capability_snapshot
+            composite_arguments = {
+                "composite_action_plan": decision.composite_action_plan,
+                "action_capability_projection": projection,
+                "capability_tick": capability_tick,
+                "cancellation_generation": cancellation_generation,
+            }
         # Durable children must use the same canonical contract egress as the
         # direct ingest path.  Keep planning read-only; only the admission
         # coordinator commits the resulting execution event.
@@ -6885,6 +6935,7 @@ class CharacterAgentRuntime:
             ),
             now_monotonic=speech_validation.get('now_monotonic', monotonic()),
             speech_lease=speech_validation.get('speech_lease'),
+            **composite_arguments,
         )
         realization_metadata = self._l4.realization_metadata_from_execution_plan(plan)
         dumped_contract = contract.model_dump(mode='json')
@@ -6922,6 +6973,25 @@ class CharacterAgentRuntime:
             "admission_rejected", "stale_commitment_revision"
         }:
             return plan
+        composite_arguments = {}
+        if decision.composite_action_plan is not None:
+            if (decision.deep_action_proposal_expires_at is None
+                    or time() >= decision.deep_action_proposal_expires_at):
+                plan.update(execution_status="admission_rejected",
+                            execution_rejection_reason="deep_composite_proposal_expired")
+                return plan
+            capability_snapshot = self.read_action_capability_snapshot(actor_id)
+            if capability_snapshot is None:
+                plan.update(execution_status="admission_rejected",
+                            execution_rejection_reason="deep_composite_capability_snapshot_unavailable")
+                return plan
+            projection, capability_tick, cancellation_generation = capability_snapshot
+            composite_arguments = {
+                "composite_action_plan": decision.composite_action_plan,
+                "action_capability_projection": projection,
+                "capability_tick": capability_tick,
+                "cancellation_generation": cancellation_generation,
+            }
         if turn_context is not None and not plan.get("recovery_required"):
             speech_channel = plan.get("speech_channel", {})
             speech_channel = speech_channel if isinstance(speech_channel, dict) else {}
@@ -6979,6 +7049,7 @@ class CharacterAgentRuntime:
                 ),
                 now_monotonic=speech_validation.get("now_monotonic", monotonic()),
                 speech_lease=speech_lease,
+                **composite_arguments,
             )
             realization_metadata = self._l4.realization_metadata_from_execution_plan(plan)
             dumped_contract = execution_contract.model_dump(mode="json")

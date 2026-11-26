@@ -732,6 +732,164 @@ def test_auto_execution_plan_matches_original_without_writes(tmp_path):
     assert durable_event_payload == stored_event_payload
     rt.close()
 
+
+def test_composite_execution_without_live_capability_projection_is_zero_write(tmp_path):
+    from time import time
+    from test_composite_action_plan import _plan
+    from app.models.character_agent_runtime import CharacterInterpretation, CharacterIntentDecision
+    from app.character_agent.models.private_world_snapshot import CharacterPrivateWorldSnapshot
+
+    runtime = CharacterAgentRuntime(storage_root=tmp_path)
+    snapshot = CharacterPrivateWorldSnapshot(
+        actor_id="char_a", room_id="room_demo", scene_id="scene_demo", zone_id="zone_focus",
+        producer_ts=100, updated_at=100,
+    )
+    interpretation = CharacterInterpretation(
+        actor_id="char_a", interpreted_summary="protect the player", interpretation_type="social_signal",
+        salience_score=0.8, ambiguity_level="low", risk_level="low", opportunity_level="medium",
+    )
+    decision = CharacterIntentDecision(
+        actor_id="char_a", selected_intent="self_protect", persona_passed=True,
+        logic_passed=True, gain_loss_passed=True, rationale="use the reviewed proposal",
+        deep_action_proposal_ref="deep-job:action",
+        deep_action_proposal_expires_at=time() + 60,
+        deep_base_candidate_id="self_protect",
+        composite_action_plan=_plan(),
+    )
+    before = runtime._session_store.event_count("char_a")
+
+    plan = runtime._record_execution_plan(
+        "char_a", 100, snapshot, interpretation, decision,
+    )
+
+    assert plan["execution_status"] == "admission_rejected"
+    assert plan["execution_rejection_reason"] == "deep_composite_capability_snapshot_unavailable"
+    assert runtime._session_store.event_count("char_a") == before
+    runtime.close()
+
+
+def test_l3_request_consumes_valid_deep_composite_from_original_receipt(tmp_path, monkeypatch):
+    import hashlib
+    from app.character_agent.models.cognition_proposal import CognitionProposal
+    from app.character_agent.models.deep_cognition import DeepActionProposal, DeepCognitionProposal
+    from app.character_agent.models.goal_runtime import CharacterActiveGoalFrame
+    from app.character_agent.models.private_world_snapshot import CharacterPrivateWorldSnapshot
+    from app.models.character_agent_runtime import CharacterInterpretation
+
+    runtime = CharacterAgentRuntime(storage_root=tmp_path)
+    actor_id = "char_a"
+    interpretation = CharacterInterpretation(
+        actor_id=actor_id, interpreted_summary="protect the player", interpretation_type="social_signal",
+        salience_score=0.8, ambiguity_level="low", risk_level="low", opportunity_level="medium",
+    )
+    read_set = {"turn": "turn:1"}
+    digest = hashlib.sha256(json.dumps(read_set, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    from test_composite_action_plan import _plan
+    plan = _plan().model_copy(update={"actor_id": actor_id})
+    deep_proposal = DeepCognitionProposal(
+        proposal_id="proposal:deep:1", job_id="job:deep:1", actor_id=actor_id,
+        source_refs=("event:1",), base_read_set=read_set, read_set_digest=digest,
+        evidence_refs=("event:1",), hypothesis_comparison=(), subjective_assessments=(),
+        interpretation=interpretation, active_goal_frame=CharacterActiveGoalFrame(primary_goal="protect"),
+        strategy_reassessment="retain the current strategy",
+        action_proposals=(DeepActionProposal(
+            proposal_id="action:1", semantic_action="self_protect",
+            capability_refs=tuple(step.capability_ref for step in plan.steps),
+            step_refs=tuple(step.step_id for step in plan.steps), evidence_refs=("event:1",),
+            composite_plan=plan,
+        ),),
+    )
+    identity = CognitionProposal(
+        proposal_id=deep_proposal.proposal_id, actor_id=actor_id, source_refs=("event:1",),
+        producer="deep_model", task_class="deep_reasoning", base_read_set=read_set,
+        read_set_digest=digest, created_at=1.0, expires_at=9_999_999_999.0,
+        interpretation=interpretation.model_dump(mode="json"),
+    )
+    runtime._session_store.save_receipt(actor_id, kind="cognition_deep_proposal", key="job:deep:1", receipt={
+        "proposal": identity.model_dump(mode="json"),
+        "deep_proposal": deep_proposal.model_dump(mode="json"),
+    })
+    captured = {}
+    monkeypatch.setattr(runtime._l3, "prepare_intent_plan", lambda **kwargs: captured.update(kwargs))
+    snapshot = CharacterPrivateWorldSnapshot(
+        actor_id=actor_id, room_id="room_demo", scene_id="scene_demo", zone_id="zone_focus",
+        producer_ts=100, updated_at=100,
+    )
+    context = {
+        "memory_bundle": {}, "working_memory_state": {}, "current_goal_state": {},
+        "goal_state_history": [], "supervision_state": {}, "unresolved_tensions": [],
+        "background_agenda_state": [],
+    }
+
+    runtime._prepare_siming_l3_request(actor_id, snapshot, interpretation, context)
+
+    assert captured["deep_action_proposals"][0]["proposal_ref"] == "job:deep:1"
+    assert captured["deep_action_proposals"][0]["action_proposal"]["composite_plan"] == plan.model_dump(mode="json")
+    runtime.close()
+
+
+def test_durable_composite_execution_freezes_plan_through_original_l4_owner(tmp_path):
+    from time import time
+    from unittest.mock import patch
+    from test_composite_action_plan import _plan, _projection
+    from app.models.character_agent_runtime import CharacterInterpretation, CharacterIntentDecision
+    from app.character_agent.models.private_world_snapshot import CharacterPrivateWorldSnapshot
+
+    rt, _, coordinator, child, handle = setup(tmp_path)
+    coordinator.begin_entry(child.child_key, activation=handle, now=110.)
+    coordinator.resume_entry(child.child_key, activation=handle, now=111.)
+    for stage in ("l2", "l3"):
+        pending = getattr(coordinator, "prepare_" + stage)(child.child_key, activation=handle, now=112.)
+        output = rt._l2._gateway.complete_prepared_request(pending.request_json.encode())
+        getattr(coordinator, "accept_" + stage)(child.child_key, activation=handle, now=113., output=output)
+        getattr(coordinator, "freeze_" + stage)(child.child_key, activation=handle, now=114.)
+        ready = getattr(coordinator, "resume_" + stage)(child.child_key, activation=handle, now=115.)
+    original_decision = CharacterIntentDecision.model_validate(ready.frame["decision"])
+    composite = _plan()
+    decision = original_decision.model_copy(update={
+        "deep_action_proposal_ref": "deep-child:composite-action",
+        "deep_action_proposal_expires_at": time() + 60,
+        "deep_base_candidate_id": original_decision.candidate_id,
+        "composite_action_plan": composite,
+    })
+    frame = dict(ready.frame, decision=decision.model_dump(mode="json"))
+    rt.set_action_capability_reader(lambda actor_id: (_projection(), 10, 0))
+    writes = rt._session_store._connection.total_changes
+
+    planned = rt._plan_execution_effects(frame)
+
+    assert rt._session_store._connection.total_changes == writes
+    assert planned["execution_plan"]["execution_contract"]["composite_action_plan"] == composite.model_dump(mode="json")
+    assert planned["execution_plan"]["execution_contract"]["deep_action_proposal_ref"] == "deep-child:composite-action"
+    assert planned["execution_plan"]["execution_contract"]["deep_action_proposal_expires_at"] == decision.deep_action_proposal_expires_at
+    assert planned["events"][0]["event_type"] == "character_agent_execution_request"
+    from app.character_agent.models.character_execution import CharacterExecutionContract
+    contract = CharacterExecutionContract.model_validate(
+        planned["execution_plan"]["execution_contract"]
+    )
+    rt._append_session_event(
+        actor_id="char_a", event_type="character_agent_execution_request",
+        producer_ts=child.producer_ts,
+        payload={"execution_contract": contract.model_dump(mode="json")},
+    )
+    before_offer = rt._session_store.event_count("char_a")
+    expiry = decision.deep_action_proposal_expires_at
+    with patch("app.character_agent.runtime.runtime_loop.time", return_value=expiry):
+        try:
+            rt.offer_execution_dispatch(contract, process_epoch="process:1", now_ms=10)
+        except ValueError as error:
+            assert str(error) == "deep_composite_proposal_expired"
+        else:
+            raise AssertionError("expired Deep composite was offered for dispatch")
+    assert rt._session_store.event_count("char_a") == before_offer
+    with patch("app.character_agent.runtime.runtime_loop.time", return_value=expiry - 1):
+        offered = rt.offer_execution_dispatch(contract, process_epoch="process:1", now_ms=10)
+    with patch("app.character_agent.runtime.runtime_loop.time", return_value=expiry + 1):
+        replayed = rt.offer_execution_dispatch(contract, process_epoch="process:1", now_ms=10)
+    assert replayed == offered
+    assert rt._session_store.event_count("char_a") == before_offer + 1
+    rt.close()
+
 def test_execution_effects_resume_original_commands_after_reopen(tmp_path, monkeypatch):
     rt, admissions, coordinator, child, handle = setup(tmp_path)
     coordinator.begin_entry(child.child_key, activation=handle, now=110.)

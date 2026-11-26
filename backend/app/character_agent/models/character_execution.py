@@ -9,6 +9,7 @@ request settles and Godot only realizes the accepted result locally.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 import re
 from types import MappingProxyType
 from typing import Literal, Mapping
@@ -159,6 +160,8 @@ class CharacterExecutionContract(BaseModel):
     )
     speech_lease: SpeechLease | None = None
     composite_action_plan: CompositeActionPlan | None = None
+    deep_action_proposal_ref: str | None = Field(default=None, min_length=1)
+    deep_action_proposal_expires_at: float | None = Field(default=None, ge=0)
     source_id: str = Field(default="character_agent_l4", min_length=1)
     # Commitment policy is semantic metadata owned by the registered action
     # contract. It is never a body command and is deliberately kept alongside
@@ -330,6 +333,15 @@ class CharacterExecutionContract(BaseModel):
 
     @model_validator(mode="after")
     def validate_identity(self) -> "CharacterExecutionContract":
+        if ((self.deep_action_proposal_ref is None)
+                != (self.deep_action_proposal_expires_at is None)):
+            raise ValueError("deep_action_proposal_identity_incomplete")
+        if (self.deep_action_proposal_ref is not None
+                and self.composite_action_plan is None):
+            raise ValueError("deep_action_proposal_requires_composite_plan")
+        if (self.deep_action_proposal_expires_at is not None
+                and not math.isfinite(self.deep_action_proposal_expires_at)):
+            raise ValueError("deep_action_proposal_expiry_invalid")
         if (self.composite_action_plan is not None
                 and self.composite_action_plan.actor_id != self.actor_id):
             raise ValueError("composite_action_actor_mismatch")

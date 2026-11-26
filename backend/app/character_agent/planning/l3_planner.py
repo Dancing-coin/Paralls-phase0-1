@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+from time import time
 
 from pydantic import TypeAdapter
 
@@ -34,6 +35,8 @@ from app.character_agent.models.observation_memory import CharacterObservationMe
 from app.character_agent.models.social_memory import CharacterSocialMemoryRecord
 from app.character_agent.models.working_memory_state import CharacterWorkingMemoryState
 from app.character_agent.models.behavior_policy import BehaviorPolicyRecord
+from app.character_agent.models.action_capability import CompositeActionPlan
+from app.character_agent.models.deep_cognition import DeepActionProposal
 from app.character_agent.cognition.capability_envelope import CapabilityEnvelope
 from app.character_agent.cognition.cognition_policy import CognitionPolicy
 from app.config import settings
@@ -586,6 +589,45 @@ class CharacterAgentL3Service:
             ),
         )
 
+    @staticmethod
+    def _deep_composite_candidate_records(
+        *,
+        proposals: tuple[dict[str, object], ...] | None,
+        base_candidates: list[dict[str, object]],
+        actor_id: str,
+    ) -> list[dict[str, object]]:
+        records: list[dict[str, object]] = []
+        now = time()
+        for item in proposals or ():
+            if not isinstance(item, dict):
+                continue
+            proposal_ref = item.get("proposal_ref")
+            expires_at = item.get("expires_at")
+            raw_action = item.get("action_proposal")
+            if (not isinstance(proposal_ref, str) or not proposal_ref
+                    or isinstance(expires_at, bool) or not isinstance(expires_at, (int, float))
+                    or now >= expires_at or not isinstance(raw_action, dict)):
+                continue
+            action = DeepActionProposal.model_validate_json(json.dumps(raw_action), strict=True)
+            if action.composite_plan is None or action.composite_plan.actor_id != actor_id:
+                continue
+            for source in base_candidates:
+                if action.semantic_action != source.get("semantic_action_id"):
+                    continue
+                candidate_id = f"deep-composite:{proposal_ref}:{action.proposal_id}:{source['candidate_id']}"
+                record = deepcopy(source)
+                record.update(
+                    candidate_id=candidate_id,
+                    wire_label=candidate_id,
+                    deep_action_proposal_ref=f"{proposal_ref}:{action.proposal_id}",
+                    deep_action_proposal_expires_at=expires_at,
+                    deep_base_candidate_id=source["candidate_id"],
+                    deep_base_candidate_revision_pins=deepcopy(source.get("revision_pins", {})),
+                    composite_action_plan=action.composite_plan.model_dump(mode="json"),
+                )
+                records.append(record)
+        return records
+
     def _compile_capability_contracts(
         self,
         *,
@@ -703,6 +745,7 @@ class CharacterAgentL3Service:
         frame: CharacterMindFrame | None = None,
         capability_envelope: dict[str, object] | None = None,
         cognition_policy: dict[str, object] | None = None,
+        deep_action_proposals: tuple[dict[str, object], ...] | None = None,
         input_received_monotonic_ns: int | None = None,
     ) -> PreparedCharacterIntentPlan:
         if frame is not None:
@@ -845,6 +888,12 @@ class CharacterAgentL3Service:
             frame=frame,
             skill_affordance_summary=normalized_skill_affordance_summary,
         )
+        if control_mode == "agent_full_auto":
+            candidate_records.extend(self._deep_composite_candidate_records(
+                proposals=deep_action_proposals,
+                base_candidates=candidate_records,
+                actor_id=interpretation.actor_id,
+            ))
         compilation = CandidateCompiler().compile(
             candidates=candidate_records,
             envelope=capability_envelope,
@@ -1236,6 +1285,20 @@ class CharacterAgentL3Service:
         semantic_intent = str(selected_record.get("semantic_intent_id", chosen_candidate) or chosen_candidate)
         frozen_choice = bool(plan.get("model_output", {}).get("candidate_digest")) or bool(
             plan.get("model_output", {}).get("laya_evidence"))
+        deep_action_proposal_ref = selected_record.get("deep_action_proposal_ref")
+        composite_action_plan = None
+        deep_action_proposal_expires_at = None
+        deep_base_candidate_id = None
+        if deep_action_proposal_ref:
+            deep_action_proposal_expires_at = float(selected_record["deep_action_proposal_expires_at"])
+            if not frozen_choice:
+                raise ValueError("deep_composite_requires_frozen_l3_choice")
+            if time() >= deep_action_proposal_expires_at:
+                raise ValueError("deep_composite_proposal_expired")
+            composite_action_plan = CompositeActionPlan.model_validate_json(
+                json.dumps(selected_record["composite_action_plan"]), strict=True,
+            )
+            deep_base_candidate_id = str(selected_record["deep_base_candidate_id"])
         active_goal_frame = plan.get("active_goal_frame", {})
         typed_active_goal_frame = CharacterActiveGoalFrame(
             primary_goal=str(active_goal_frame.get("primary_goal", "") or ""),
@@ -1275,6 +1338,10 @@ class CharacterAgentL3Service:
             candidate_id=selected_candidate_id,
             candidate_digest=str(plan.get("candidate_digest", "") or "") or None,
             candidate_revision_pins=dict(selected_record.get("revision_pins", {})) if isinstance(selected_record.get("revision_pins", {}), dict) else {},
+            deep_action_proposal_ref=str(deep_action_proposal_ref) if deep_action_proposal_ref else None,
+            deep_action_proposal_expires_at=deep_action_proposal_expires_at,
+            deep_base_candidate_id=deep_base_candidate_id,
+            composite_action_plan=composite_action_plan,
             owner_route=str(selected_record.get("owner_route", "") or ""),
             admission_status=admission_status,
             admission_contract_ref=admission_contract_ref,

@@ -381,6 +381,12 @@ class CharacterAgentL4Executor:
             ),
             speech_lease=admitted_speech_lease,
             composite_action_plan=composite_action_plan,
+            deep_action_proposal_ref=(
+                decision.deep_action_proposal_ref if composite_action_plan is not None else None
+            ),
+            deep_action_proposal_expires_at=(
+                decision.deep_action_proposal_expires_at if composite_action_plan is not None else None
+            ),
             source_id=semantic_proposal.source_id,
             intent_tags=tuple(semantic_proposal.intent_tags),
             context_tags=tuple(semantic_proposal.context_tags),
