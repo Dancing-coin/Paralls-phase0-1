@@ -545,6 +545,26 @@ def test_ordinary_deep_workflow_prompt_only_advertises_partial_outputs():
     assert "share_info_draft" in deep
 
 
+def test_deep_prompt_requires_complete_cognition_proposal_not_one_action():
+    job = DeepCognitionJob.model_validate(job_payload())
+    instruction = CharacterModelGateway().prepare_deep_cognition_request(
+        job, model_role="deep", round_history=(),
+    )["prompt"]["system_instruction"]
+
+    assert "proposal must be a complete DeepCognitionProposal" in instruction
+    assert "hypothesis_comparison" in instruction
+    assert "interpretation" in instruction
+    assert "active_goal_frame" in instruction
+    assert "strategy_reassessment" in instruction
+    assert "action_proposals may be empty" in instruction
+    assert "For status final, proposal must be a non-null complete DeepCognitionProposal object." in instruction
+    assert "For status partial, proposal must be null." in instruction
+    assert "Copy proposal job_id, actor_id, source_refs, base_read_set and read_set_digest from the job." in instruction
+    assert "Include proposal_id, evidence_refs, hypothesis_comparison, interpretation, active_goal_frame" in instruction
+    assert "Do not return partial only because one assessment domain lacks evidence" in instruction
+    assert "Mark unsupported hypotheses uncertain and omit unsupported subjective assessments." in instruction
+
+
 @pytest.mark.parametrize("role", ["ordinary", "deep"])
 def test_deep_prompt_spells_out_only_the_job_tools_and_their_argument_shapes(role):
     payload = job_payload()
