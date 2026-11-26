@@ -825,6 +825,15 @@ def test_l3_request_consumes_valid_deep_composite_from_original_receipt(tmp_path
 
     assert captured["deep_action_proposals"][0]["proposal_ref"] == "job:deep:1"
     assert captured["deep_action_proposals"][0]["action_proposal"]["composite_plan"] == plan.model_dump(mode="json")
+    mismatched_proposal = deep_proposal.model_copy(update={"job_id": "job:deep:1"})
+    runtime._session_store.save_receipt(
+        actor_id, kind="cognition_deep_proposal", key="job:receipt-other", receipt={
+            "proposal": identity.model_dump(mode="json"),
+            "deep_proposal": mismatched_proposal.model_dump(mode="json"),
+        },
+    )
+    with pytest.raises(ValueError, match="deep_proposal_receipt_identity_mismatch"):
+        runtime._prepare_siming_l3_request(actor_id, snapshot, interpretation, context)
     runtime.close()
 
 

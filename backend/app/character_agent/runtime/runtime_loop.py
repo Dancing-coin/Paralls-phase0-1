@@ -2346,7 +2346,8 @@ class CharacterAgentRuntime:
             proposal_identity = CognitionProposal.model_validate_json(
                 json.dumps(receipt["proposal"]), strict=True,
             )
-            if (proposal.actor_id != actor_id or proposal_identity.actor_id != actor_id
+            if (proposal.actor_id != actor_id or proposal.job_id != child_key
+                    or proposal_identity.actor_id != actor_id
                     or proposal.proposal_id != proposal_identity.proposal_id
                     or proposal.source_refs != proposal_identity.source_refs
                     or proposal.base_read_set != proposal_identity.base_read_set
