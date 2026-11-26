@@ -292,19 +292,37 @@ class CharacterAgentSessionStore:
             if response_event is None or response_event["event_type"] != "character_agent_dialogue_response":
                 raise ValueError("speech_playback_response_unavailable")
 
-            previous = self.read_receipt(actor_id, kind="speech_playback", key=key)
-            if previous is not None:
-                if previous != receipt:
-                    raise ValueError("speech_playback_receipt_conflict")
+            response = response_event["payload"]
+            delivery_plan = response.get("expression_delivery_plan")
+            action_ref = delivery_plan.get("action_ref") if isinstance(delivery_plan, dict) else None
+            response_refs = dict.fromkeys(
+                ref for ref in (speech_ref, response.get("request_id"), response.get("idempotency_key"),
+                                action_ref) if isinstance(ref, str) and ref
+            )
+
+            def stage_receipts(playback_stage: str):
+                for ref in response_refs:
+                    receipt_key = f"{ref}:{receiver_actor_id}:{playback_stage}"
+                    existing = self.read_receipt(actor_id, kind="speech_playback", key=receipt_key)
+                    if existing is not None:
+                        yield receipt_key, existing
+
+            # Earlier receipts are keyed by the submitted reference. Reuse them across aliases.
+            previous_receipts = list(stage_receipts(stage))
+            for previous_key, previous in previous_receipts:
+                if previous != {**receipt, "speech_ref": previous["speech_ref"]}:
+                    continue
                 event = self.read_committed_event_for_receipt(
-                    actor_id, kind="speech_playback", key=key,
+                    actor_id, kind="speech_playback", key=previous_key,
                 )
                 if (event is None or event["event_type"] != "character_agent_speech_playback_receipt"
-                        or event["payload"] != receipt):
+                        or event["payload"] != previous):
                     raise ValueError("speech_playback_receipt_event_invalid")
                 return event
+            if previous_receipts:
+                raise ValueError("speech_playback_receipt_conflict")
 
-            audio = response_event["payload"].get("audio")
+            audio = response.get("audio")
             if (not isinstance(audio, dict) or audio.get("mode") != "clip"
                     or audio.get("status") != "ready"
                     or audio.get("content_type") != "audio/wav"
@@ -312,18 +330,12 @@ class CharacterAgentSessionStore:
                     or not audio.get("payload")):
                 raise ValueError("speech_playback_audio_unavailable")
 
-            started_key = f"{speech_ref}:{receiver_actor_id}:playback_started"
-            completed_key = f"{speech_ref}:{receiver_actor_id}:playback_completed"
-            interrupted_key = f"{speech_ref}:{receiver_actor_id}:playback_interrupted"
-            started = self.read_receipt(actor_id, kind="speech_playback", key=started_key)
-            completed = self.read_receipt(actor_id, kind="speech_playback", key=completed_key)
-            interrupted = self.read_receipt(actor_id, kind="speech_playback", key=interrupted_key)
             if stage == "playback_started":
-                if completed is not None or interrupted is not None:
+                if any(any(stage_receipts(terminal)) for terminal in terminal_stages):
                     raise ValueError("speech_playback_transition_invalid")
             elif stage in terminal_stages:
-                other_terminal = interrupted if stage == "playback_completed" else completed
-                if started is None or other_terminal is not None:
+                other_terminal = "playback_interrupted" if stage == "playback_completed" else "playback_completed"
+                if not any(stage_receipts("playback_started")) or any(stage_receipts(other_terminal)):
                     raise ValueError("speech_playback_transition_invalid")
             else:
                 raise ValueError("speech_playback_receipt_invalid")

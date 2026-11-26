@@ -203,6 +203,30 @@ def test_playback_receipt_requires_frozen_audience_and_started_before_terminal(t
     runtime.close()
 
 
+def test_playback_receipt_uses_one_lifecycle_across_response_refs_after_reopen(tmp_path):
+    runtime = CharacterAgentRuntime(storage_root=tmp_path)
+    payload = _response_payload()
+    payload["idempotency_key"] = "execution-key-1"
+    runtime.record_dialogue_response(actor_id="char_b", producer_ts=10, payload=payload)
+    started = runtime.record_speech_playback_receipt(_receipt("playback_started"))
+    runtime.close()
+
+    restored = CharacterAgentRuntime(storage_root=tmp_path)
+    try:
+        retry = {**_receipt("playback_started"), "speech_ref": "execution-key-1"}
+        assert restored.record_speech_playback_receipt(retry) == started
+        completed = {**retry, "stage": "playback_completed", "receipt_id": "engine-receipt-2"}
+        restored.record_speech_playback_receipt(completed)
+        before = restored.get_session_timeline("char_b")
+        with pytest.raises(ValueError, match="speech_playback_transition_invalid"):
+            restored.record_speech_playback_receipt(_receipt(
+                "playback_interrupted", receipt_id="engine-receipt-3",
+            ))
+        assert restored.get_session_timeline("char_b") == before
+    finally:
+        restored.close()
+
+
 @pytest.mark.parametrize(
     "audio",
     [
