@@ -127,10 +127,16 @@ def test_failed_context_initialization_can_retry(offline_http, monkeypatch, tmp_
         ca_path.write_text("not a certificate", encoding="ascii")
     monkeypatch.setenv("SSL_CERT_FILE", str(ca_path))
     if ca_error == "missing":
+        with pytest.raises(FileNotFoundError):
+            provider._post_json({"same": True})
+        assert offline_http.contexts == []
+        assert offline_http.requests == []
+
+        monkeypatch.delenv("SSL_CERT_FILE")
         provider._post_json({"same": True})
         assert len(offline_http.contexts) == 1
         assert len(offline_http.requests) == 1
-        assert offline_http.ca_options[0]["ssl_cert_file"] == str(ca_path)
+        assert offline_http.ca_options[0]["ssl_cert_file"] is None
         return
 
     with pytest.raises(ssl.SSLError):
