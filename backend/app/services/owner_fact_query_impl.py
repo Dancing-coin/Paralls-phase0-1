@@ -88,7 +88,14 @@ class OwnerFactQueryImpl:
                 frozenset(item for item in declared if isinstance(item, str))
                 if isinstance(declared, (list, tuple)) else frozenset()
             )
-            for fact_type in requested:
+            event_fact_types = requested
+            if not requested and source_event_ref is not None:
+                # 精确事件查询的空列表表示读取该事件的全部已注册事实。
+                event_fact_types = tuple(
+                    ref for value in sorted(declared_types | {event.event_type})
+                    if (ref := self._registry.from_event_type(value)) is not None
+                )
+            for fact_type in event_fact_types:
                 if event.event_type != fact_type.value and fact_type.value not in declared_types:
                     continue
                 revision = payload.get(

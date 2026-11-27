@@ -29,6 +29,7 @@ class InMemoryStorylineState:
                     status="active",
                     entity_refs=[state_tree.environment.node_id, state_tree.character.node_id],
                     reason="Established environment state has an eligible character visibility surface.",
+                    established_fact_id=str(state_tree.environment.summary["established_fact_id"]),
                 )
             )
         storyline = StorylineStateSnapshot(
@@ -88,6 +89,7 @@ class InMemoryNarrativeObligationLedger:
                 obligation_type="unresolved_reveal",
                 status="open",
                 reason=marker.reason,
+                established_fact_id=marker.established_fact_id,
             )
             for marker in storyline.markers
             if marker.status in {"active", "stalled"}

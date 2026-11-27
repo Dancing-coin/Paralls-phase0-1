@@ -100,6 +100,7 @@ class StorylineMarker(BaseModel):
     status: MarkerStatus
     entity_refs: list[str] = Field(default_factory=list)
     reason: str
+    established_fact_id: str | None = None
 
 
 class StorylineStateSnapshot(BaseModel):
@@ -125,6 +126,7 @@ class NarrativeObligation(BaseModel):
     obligation_type: str
     status: ObligationStatus
     reason: str
+    established_fact_id: str | None = None
 
 
 class NarrativeObligationLedgerSnapshot(BaseModel):

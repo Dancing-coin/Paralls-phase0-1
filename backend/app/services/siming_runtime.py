@@ -182,7 +182,7 @@ class SimingRuntime:
         self._obligation_ledger = (
             obligation_ledger or InMemoryNarrativeObligationLedger()
         )
-        self._storyline_projection = storyline_projection or RuleBasedStorylineProjection()
+        self._storyline_projection = storyline_projection or RuleBasedStorylineProjection(owner_query=owner_fact_query)
         if group_bridge is not None:
             self._group_bridge = group_bridge
         elif world_runtime is not None:

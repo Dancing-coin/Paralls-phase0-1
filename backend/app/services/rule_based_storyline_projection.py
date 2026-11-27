@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.contracts.owner_fact_query import OwnerFactQuery
 from app.models.siming_event import FairnessStateSnapshot
 from app.models.siming_runtime_state import (
     GroupSimulationBranchSnapshot, NarrativeObligation, NarrativeObligationLedgerSnapshot,
@@ -8,27 +9,36 @@ from app.models.siming_runtime_state import (
 
 
 class RuleBasedStorylineProjection:
-    def __init__(self, *, max_hints: int = 5) -> None:
+    def __init__(self, *, max_hints: int = 5, owner_query: OwnerFactQuery | None = None) -> None:
         if max_hints < 1:
             raise ValueError("storyline_projection_max_hints_invalid")
         self._max_hints = max_hints
+        self._owner_query = owner_query
 
     def project(self, *, state_tree: StateTreeSnapshot, fairness: FairnessStateSnapshot,
                 storyline: StorylineStateSnapshot, ledger: NarrativeObligationLedgerSnapshot) -> ProjectionRunSnapshot:
         open_obligations = [item for item in ledger.obligations if item.status == "open"]
         hints = []
+        blocked_hints = []
         for obligation in open_obligations:
             phase_match = self._phase_match(obligation.obligation_type, storyline.active_phase)
-            hints.append({
+            eligible = self._preconditions_met(obligation)
+            target_hints = hints if eligible else blocked_hints
+            target_hints.append({
                 "obligation_id": obligation.obligation_id,
                 "reason": obligation.reason,
                 "suggested_band": self._suggested_band(obligation.obligation_type, storyline.active_phase),
-                "weight": self._compute_weight(obligation, fairness, state_tree.group_simulation, phase_match),
+                "weight": (
+                    self._compute_weight(obligation, fairness, state_tree.group_simulation, phase_match)
+                    if eligible else 0.0
+                ),
                 "phase_match": phase_match,
-                "preconditions_met": True,
+                "preconditions_met": eligible,
             })
         hints.sort(key=lambda item: (-item["weight"], item["obligation_id"]))
-        hints = hints[: self._max_hints]
+        # 候选上限只限制可用提示，前置条件失败的提示留在末尾供审计。
+        blocked_hints.sort(key=lambda item: item["obligation_id"])
+        hints = hints[: self._max_hints] + blocked_hints
         return ProjectionRunSnapshot(
             projection_id=f"projection:{state_tree.room_id}:{state_tree.sim_tick_ts}",
             schema_version=1,
@@ -48,6 +58,15 @@ class RuleBasedStorylineProjection:
                 "group_simulation_status": state_tree.group_simulation.status,
             },
         )
+
+    def _preconditions_met(self, obligation: NarrativeObligation) -> bool:
+        if (self._owner_query is not None and obligation.obligation_type == "unresolved_reveal"
+                and obligation.established_fact_id):
+            return bool(self._owner_query.query_facts(
+                [], source_event_ref=obligation.established_fact_id, audience="siming_internal",
+            ))
+        # shortcut: 机会和冲突暂不检查角色存活，待 source_ref 携带 actor_ref 时升级。
+        return True
 
     @staticmethod
     def _phase_match(obligation_type: str, active_phase: str) -> bool:
