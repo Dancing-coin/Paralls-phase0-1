@@ -1,6 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
 from threading import Barrier, Event, Thread
 from types import SimpleNamespace
@@ -31,11 +32,16 @@ def offline_http(monkeypatch):
         monkeypatch.delenv(name, raising=False)
     state = SimpleNamespace(clients=[], verify=[], requests=[], contexts=[], ca_options=[], error=None)
     client_init = httpx.Client.__init__
-    context_factory = ssl.create_default_context
+    context_factory = httpx.create_ssl_context
 
     def create_context(*args, **kwargs):
         context = context_factory(*args, **kwargs)
-        state.ca_options.append(kwargs)
+        state.ca_options.append({
+            "verify": kwargs.get("verify"),
+            "trust_env": kwargs.get("trust_env"),
+            "ssl_cert_file": os.environ.get("SSL_CERT_FILE"),
+            "ssl_cert_dir": os.environ.get("SSL_CERT_DIR"),
+        })
         state.contexts.append(context)
         return context
 
@@ -53,7 +59,7 @@ def offline_http(monkeypatch):
             json={"accepted": True}, request=request)
 
     # 仅替换网络发送；真实 Client、transport、证书加载、cookie 处理和关闭仍执行。
-    monkeypatch.setattr(ssl, "create_default_context", create_context)
+    monkeypatch.setattr(httpx, "create_ssl_context", create_context)
     monkeypatch.setattr(httpx.Client, "__init__", create_client)
     monkeypatch.setattr(httpx.HTTPTransport, "handle_request", handle_request)
     return state
@@ -120,7 +126,14 @@ def test_failed_context_initialization_can_retry(offline_http, monkeypatch, tmp_
     if ca_error == "invalid":
         ca_path.write_text("not a certificate", encoding="ascii")
     monkeypatch.setenv("SSL_CERT_FILE", str(ca_path))
-    with pytest.raises(FileNotFoundError if ca_error == "missing" else ssl.SSLError):
+    if ca_error == "missing":
+        provider._post_json({"same": True})
+        assert len(offline_http.contexts) == 1
+        assert len(offline_http.requests) == 1
+        assert offline_http.ca_options[0]["ssl_cert_file"] == str(ca_path)
+        return
+
+    with pytest.raises(ssl.SSLError):
         provider._post_json({"same": True})
     assert offline_http.requests == []
 
@@ -138,18 +151,26 @@ def test_context_preserves_ca_environment_precedence(offline_http, monkeypatch, 
     provider = make_provider()
     if ca_source == "file_over_directory":
         monkeypatch.setenv("SSL_CERT_FILE", certifi.where())
-        monkeypatch.setenv("SSL_CERT_DIR", str(tmp_path / "ignored-directory"))
-        expected = {"cafile": certifi.where()}
+        ignored_directory = tmp_path / "ignored-directory"
+        monkeypatch.setenv("SSL_CERT_DIR", str(ignored_directory))
+        expected_environment = {
+            "ssl_cert_file": certifi.where(),
+            "ssl_cert_dir": str(ignored_directory),
+        }
     elif ca_source == "directory":
         monkeypatch.setenv("SSL_CERT_DIR", str(tmp_path))
-        expected = {"capath": str(tmp_path)}
+        expected_environment = {"ssl_cert_file": None, "ssl_cert_dir": str(tmp_path)}
     else:
-        expected = {"cafile": certifi.where()}
+        expected_environment = {"ssl_cert_file": None, "ssl_cert_dir": None}
 
     provider._post_json({"same": True})
     provider._post_json({"same": True})
 
-    assert offline_http.ca_options == [expected]
+    assert offline_http.ca_options == [{
+        "verify": True,
+        "trust_env": True,
+        **expected_environment,
+    }]
     context = offline_http.verify[0]
     assert isinstance(context, ssl.SSLContext)
     assert context.verify_mode == ssl.CERT_REQUIRED
@@ -168,7 +189,10 @@ def test_ca_environment_change_applies_when_provider_is_rebuilt(offline_http, mo
     replacement = make_provider()
     replacement._post_json({"same": True})
 
-    assert offline_http.ca_options == [{"cafile": certifi.where()}, {"cafile": str(replacement_ca)}]
+    assert offline_http.ca_options == [
+        {"verify": True, "trust_env": True, "ssl_cert_file": None, "ssl_cert_dir": None},
+        {"verify": True, "trust_env": True, "ssl_cert_file": str(replacement_ca), "ssl_cert_dir": None},
+    ]
     assert offline_http.verify[0] is offline_http.verify[1]
     assert offline_http.verify[0] is not offline_http.verify[2]
 
