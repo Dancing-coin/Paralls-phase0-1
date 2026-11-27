@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from app.contracts.owner_fact_query import OwnerFactQuery
+from app.models.fact_type import FactType
 from app.models.siming_event import FairnessStateSnapshot
 from app.models.siming_runtime_state import (
     GroupSimulationBranchSnapshot, NarrativeObligation, NarrativeObligationLedgerSnapshot,
@@ -65,7 +66,12 @@ class RuleBasedStorylineProjection:
             return bool(self._owner_query.query_facts(
                 [], source_event_ref=obligation.established_fact_id, audience="siming_internal",
             ))
-        # shortcut: 机会和冲突暂不检查角色存活，待 source_ref 携带 actor_ref 时升级。
+        if (self._owner_query is not None and obligation.obligation_type in {"open_opportunity", "rising_conflict"}
+                and obligation.actor_ref):
+            life_states = self._owner_query.query_facts(
+                [FactType.LIFESTATE_STATUS], actor_refs=[obligation.actor_ref], audience="siming_internal",
+            )
+            return not any(item.payload.get("to_state") == "dead" for item in life_states)
         return True
 
     @staticmethod

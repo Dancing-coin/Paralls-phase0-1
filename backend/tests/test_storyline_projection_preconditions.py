@@ -5,6 +5,7 @@ import pytest
 
 from app.contracts.owner_fact_query import OwnerProjection
 from app.models.fact_type import FactType
+from app.models.siming_runtime_state import NarrativeObligation
 from app.services.owner_fact_query_impl import OwnerFactQueryImpl
 from app.services.rule_based_storyline_projection import RuleBasedStorylineProjection
 from app.services.siming_storyline import InMemoryNarrativeObligationLedger, InMemoryStorylineState
@@ -25,6 +26,13 @@ def _hints(obligations, *, owner_query=None, max_hints=5):
     return RuleBasedStorylineProjection(owner_query=owner_query, max_hints=max_hints).project(
         state_tree=state_tree, fairness=fairness, storyline=storyline, ledger=ledger,
     ).candidate_hints
+
+
+def _obligation_with_actor(kind, actor_ref):
+    return NarrativeObligation(
+        obligation_id="opportunity", source_ref="event:1", obligation_type=kind,
+        status="open", reason="opportunity", actor_ref=actor_ref,
+    )
 
 
 def test_no_owner_query_all_true():
@@ -65,6 +73,38 @@ def test_unresolved_reveal_no_fact_id_returns_true():
     assert _hints([_obligation("reveal", "unresolved_reveal")],
                   owner_query=query)[0]["preconditions_met"] is True
     query.query_facts.assert_not_called()
+
+
+def test_opportunity_without_actor_ref_returns_true():
+    query = Mock(spec=OwnerFactQueryImpl)
+
+    assert _hints([_obligation("opportunity", "open_opportunity")], owner_query=query)[0]["preconditions_met"] is True
+    query.query_facts.assert_not_called()
+
+
+def test_opportunity_with_living_actor_returns_true():
+    query = Mock(spec=OwnerFactQueryImpl)
+    obligation = _obligation_with_actor("open_opportunity", "actor:a")
+    query.query_facts.return_value = [
+        OwnerProjection(FactType.LIFESTATE_STATUS, "actor:a", 1, "lifestate", "life:alive",
+                        FactType.LIFESTATE_STATUS.value, 1, "live", {"to_state": "alive"}),
+    ]
+
+    assert _hints([obligation], owner_query=query)[0]["preconditions_met"] is True
+    query.query_facts.assert_called_once_with(
+        [FactType.LIFESTATE_STATUS], actor_refs=["actor:a"], audience="siming_internal",
+    )
+
+
+def test_opportunity_with_dead_actor_returns_false():
+    query = Mock(spec=OwnerFactQueryImpl)
+    obligation = _obligation_with_actor("rising_conflict", "actor:a")
+    query.query_facts.return_value = [
+        OwnerProjection(FactType.LIFESTATE_STATUS, "actor:a", 1, "lifestate", "life:dead",
+                        FactType.LIFESTATE_STATUS.value, 1, "live", {"to_state": "dead"}),
+    ]
+
+    assert _hints([obligation], owner_query=query)[0]["preconditions_met"] is False
 
 
 @pytest.mark.parametrize("kind", ["open_opportunity", "rising_conflict", "other"])

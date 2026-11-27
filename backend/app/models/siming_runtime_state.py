@@ -127,6 +127,7 @@ class NarrativeObligation(BaseModel):
     status: ObligationStatus
     reason: str
     established_fact_id: str | None = None
+    actor_ref: str | None = None
 
 
 class NarrativeObligationLedgerSnapshot(BaseModel):
