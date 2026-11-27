@@ -18,6 +18,10 @@ class FactType(StrEnum):
     DAILY_RHYTHM_ACTIVITY_PHASE_STATE = "daily_rhythm.activity_phase_state"
     DAILY_RHYTHM_NEXT_DUE_TICK = "daily_rhythm.next_due_tick"
     DAILY_RHYTHM_LAST_UPDATE_TICK = "daily_rhythm.last_update_tick"
+    BODY_INJURY_APPLIED = "gameplay.body.injury_applied"
+    LIFESTATE_STATUS = "gameplay.character.life_state_changed"
+    SURVIVAL_NEED_TICK = "gameplay.survival.need_tick"
+    SURVIVAL_STATE_APPLIED = "gameplay.survival.state_applied"
 
     @classmethod
     def from_event_type(cls, event_type: str) -> "FactType | None":
@@ -44,6 +48,10 @@ _DOMAINS = {
     FactType.DAILY_RHYTHM_ACTIVITY_PHASE_STATE: "daily_rhythm",
     FactType.DAILY_RHYTHM_NEXT_DUE_TICK: "daily_rhythm",
     FactType.DAILY_RHYTHM_LAST_UPDATE_TICK: "daily_rhythm",
+    FactType.BODY_INJURY_APPLIED: "body",
+    FactType.LIFESTATE_STATUS: "lifestate",
+    FactType.SURVIVAL_NEED_TICK: "survival",
+    FactType.SURVIVAL_STATE_APPLIED: "survival",
 }
 
 FACT_TYPE_TO_OWNER: dict[FactType, str] = {
@@ -60,6 +68,10 @@ FACT_TYPE_TO_OWNER: dict[FactType, str] = {
     FactType.DAILY_RHYTHM_ACTIVITY_PHASE_STATE: "daily_rhythm_runtime",
     FactType.DAILY_RHYTHM_NEXT_DUE_TICK: "daily_rhythm_runtime",
     FactType.DAILY_RHYTHM_LAST_UPDATE_TICK: "daily_rhythm_runtime",
+    FactType.BODY_INJURY_APPLIED: "body",
+    FactType.LIFESTATE_STATUS: "lifestate",
+    FactType.SURVIVAL_NEED_TICK: "survival",
+    FactType.SURVIVAL_STATE_APPLIED: "survival",
 }
 
 _GAMEPLAY_FACT_DOMAINS = {

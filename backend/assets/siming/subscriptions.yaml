@@ -13,6 +13,8 @@ subscriptions:
   audience: siming_internal
 - event_type: gameplay.character.life_state_changed
   audience: siming_internal
+- event_type: gameplay.body.injury_applied
+  audience: siming_internal
 - event_type: gameplay.construction_production.construction_job_completed@1
   audience: siming_internal
 - event_type: gameplay.construction_production.construction_job_failed@1
@@ -231,7 +233,11 @@ subscriptions:
   audience: siming_internal
 - event_type: gameplay.survival.body_changed
   audience: siming_internal
+- event_type: gameplay.survival.need_tick
+  audience: siming_internal
 - event_type: gameplay.survival.obligation_settled
+  audience: siming_internal
+- event_type: gameplay.survival.state_applied
   audience: siming_internal
 - event_type: gameplay.work.finish_work
   audience: siming_internal
