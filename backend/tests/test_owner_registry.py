@@ -26,3 +26,25 @@ def test_all_fact_types_have_owner_in_registry():
     for fact_type in FactType:
         owner_id = FACT_TYPE_TO_OWNER[fact_type]
         assert OWNER_REGISTRY.get(owner_id).owner_ref == owner_id
+
+
+def test_registered_owners_without_fact_type_are_explicit():
+    from app.models.fact_type import FACT_TYPE_TO_OWNER
+
+    owners_without_fact_type = set(OWNER_REGISTRY._declarations) - set(FACT_TYPE_TO_OWNER.values())
+    assert owners_without_fact_type == {
+        # 这些领域通过事件模式注册 FactTypeRef，未进入 FactType 枚举映射。
+        "construction_production", "ecology", "economy", "government", "inventory",
+        "organization", "ownership", "presence", "resource_scene",
+        # 角色激活与存活期限使用各自的运行时权限声明。
+        "activation_survival_expiry", "profile_activation",
+        # 这些注册名用于权限或运行时装配，当前没有同名事实类型映射。
+        # 领域事件可能以其他域名注册，例如生命状态事件归入 character。
+        "ability", "action_consequence", "action_window", "adventure_basic_mirror",
+        "bakery_reference", "body", "civilization_capability", "contract", "credential",
+        "debt", "ecology_platform", "econ1_economy", "economy_platform", "economy_runtime",
+        "equipment", "frost_farm", "gift", "government_treasury", "inventory_platform",
+        "land_right", "life_state", "lifestate", "modifier", "organization_government",
+        "organization_government_social_platform", "patch", "reference_data", "resource_body",
+        "soul", "soul_effect", "soul_fact", "survival",
+    }
