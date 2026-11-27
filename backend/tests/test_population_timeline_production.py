@@ -5,6 +5,8 @@ from dataclasses import replace
 import pytest
 
 from test_combat_faction_admin_application import runtime
+from app.population_continuity.runtime_publication import RuntimeCadencePublisher
+from app.world_runtime.temporal_contracts import verify_temporal_authorization
 
 
 @pytest.mark.asyncio
@@ -77,3 +79,159 @@ async def test_runtime_timeline_is_owned_and_resumes_confirmed_cadence(runtime):
     # Startup can confirm another legitimate cadence; it cannot rewind.
     assert cursor >= confirmed
     assert reopened.current_step == cursor
+
+
+@pytest.mark.asyncio
+async def test_confirmed_cadence_has_a_dedicated_attention_recovery_grant(runtime):
+    main, _payload, _start = runtime
+
+    async def command(fn):
+        return await asyncio.wrap_future(main.runtime_execution.submit(fn))
+
+    def advance_and_read_pins():
+        driver = main._population_runtime_driver
+        result = driver.tick(driver.current_tick + driver.window_size)
+        assert result.published_cadence_ids and not result.rejected_windows
+        return driver, driver.publish_window.confirmed_time_pins()
+
+    driver, pins = await command(advance_and_read_pins)
+    cutoff = pins["confirmation_boundary"]
+    timeline = driver.clock.timeline.timeline_id
+
+    assert verify_temporal_authorization(
+        pins=pins,
+        expected_participant="actor_gameplay.character_attention",
+        expected_cutoff=cutoff,
+        expected_timeline=timeline,
+        grant_key="attention",
+    )
+    assert not verify_temporal_authorization(
+        pins=pins,
+        expected_participant="actor_gameplay.character_cognition",
+        expected_cutoff=cutoff,
+        expected_timeline=timeline,
+        grant_key="attention",
+    )
+    assert not verify_temporal_authorization(
+        pins=pins,
+        expected_participant="actor_gameplay.resource_domain",
+        expected_cutoff=cutoff,
+        expected_timeline=timeline,
+        grant_key="attention",
+    )
+
+
+@pytest.mark.asyncio
+async def test_durable_attention_consumes_confirmed_cadence_and_reopens_idempotently(runtime):
+    main, _payload, start = runtime
+    await main._stop_population_runtime_on_shutdown()
+    main.settings = main.settings.model_copy(update={"character_attention_durable_l2_enabled": True})
+    await start()
+
+    runtime_loop = main.character_agent_runtime
+    owner, _profile_revision = runtime_loop._perceived_l2_attention
+
+    async def command(fn):
+        return await asyncio.wrap_future(main.runtime_execution.submit(fn))
+
+    def skip_two_recovery_callbacks():
+        driver = main._population_runtime_driver
+        callback = driver.on_confirmed_time
+        driver.on_confirmed_time = None
+        revoked_cadence_id = None
+        try:
+            for index in range(2):
+                result = driver.tick(driver.current_tick + driver.window_size)
+                assert result.published_cadence_ids and not result.rejected_windows
+                if index == 0:
+                    revoked_cadence_id = driver.world_runtime.latest_confirmation.cadence_id
+                    result = driver.publish_window.revoke_cadence(
+                        cadence_id=revoked_cadence_id,
+                        reason_code="attention_recovery_test_revocation",
+                        caller_principal_ref=RuntimeCadencePublisher.CADENCE_REVOCATION_PRINCIPAL,
+                    )
+                    assert result.committed
+        finally:
+            driver.on_confirmed_time = callback
+        main.attention_temporal_consumer.advance(
+            driver,
+            owner=owner,
+            actor_ids=driver.world_runtime.roster.actor_ids,
+        )
+        cadence_id = driver.world_runtime.latest_confirmation.cadence_id
+        record = owner.store.read_receipt(
+            driver.world_runtime.roster.actor_ids[0],
+            kind="attention_recovery_tick",
+            key=cadence_id,
+        )
+        actor_id = driver.world_runtime.roster.actor_ids[0]
+        receipts = owner.store.list_receipts(actor_id, "attention_recovery_tick")
+        revoked_receipt = owner.store.read_receipt(
+            actor_id, kind="attention_recovery_tick", key=revoked_cadence_id,
+        )
+        return driver, cadence_id, record, receipts, revoked_cadence_id, revoked_receipt
+
+    _driver, cadence_id, receipt, receipts, revoked_cadence_id, revoked_receipt = await command(
+        skip_two_recovery_callbacks,
+    )
+    assert receipt is not None
+    assert receipt["tick_id"] == cadence_id
+    assert receipt["source_kind"] == "world_tick"
+    assert receipt["test_only"] is False
+    assert receipt["game_time_start"] < receipt["game_time_end"]
+    assert receipt["revision"] == len(receipts)
+    assert len(receipts) >= 2
+    assert revoked_receipt is None
+    consumer = main.attention_temporal_consumer
+    actor_id = main._population_runtime_driver.world_runtime.roster.actor_ids[0]
+    assert consumer.validate_recovery_tick(
+        actor_id, cadence_id, "world_tick", receipt["game_time_start"], receipt["game_time_end"],
+    )
+    assert not consumer.validate_recovery_tick(
+        actor_id, cadence_id, "provider_wait", receipt["game_time_start"], receipt["game_time_end"],
+    )
+    assert not consumer.validate_recovery_tick(
+        actor_id, "cadence:unconfirmed:86400", "world_tick", 86400, 172800,
+    )
+    revoked_receipt_source = main.gameplay_event_store.get_by_idempotency(
+        "world_runtime.cadence", f"population-runtime:{revoked_cadence_id}",
+    )
+    revoked_record = main.gameplay_event_store.get_event(
+        revoked_receipt_source.committed_event_ids[0],
+    ).payload
+    assert not consumer.validate_recovery_tick(
+        actor_id, revoked_cadence_id, "world_tick",
+        revoked_record["cadence"]["window_start"], revoked_record["cadence"]["window_end"],
+    )
+    assert consumer.last_errors == ()
+    assert owner.apply_recovery_tick(
+        actor_id=actor_id,
+        tick_id=cadence_id,
+        source_kind="world_tick",
+        game_time_start=receipt["game_time_start"],
+        game_time_end=receipt["game_time_end"],
+        expected_revision=receipt["expected_revision"],
+    ) == receipt
+    before_unconfirmed = owner.store.list_receipts(actor_id, "attention_recovery_tick")
+    with pytest.raises(ValueError, match="attention_recovery_source_unverified"):
+        owner.apply_recovery_tick(
+            actor_id=actor_id,
+            tick_id="cadence:unconfirmed:86400",
+            source_kind="world_tick",
+            game_time_start=86400,
+            game_time_end=172800,
+            expected_revision=owner.snapshot(actor_id)["recovery_revision"],
+        )
+    assert owner.store.list_receipts(actor_id, "attention_recovery_tick") == before_unconfirmed
+
+    await main._stop_population_runtime_on_shutdown()
+    await start()
+    reopened_owner, _profile_revision = main.character_agent_runtime._perceived_l2_attention
+
+    def read_reopened_receipt():
+        actor_id = main._population_runtime_driver.world_runtime.roster.actor_ids[0]
+        return reopened_owner.store.read_receipt(
+            actor_id, kind="attention_recovery_tick", key=cadence_id,
+        )
+
+    assert await command(read_reopened_receipt) == receipt

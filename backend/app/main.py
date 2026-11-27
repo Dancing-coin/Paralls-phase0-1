@@ -314,6 +314,7 @@ status_tag_service: StatusTagAuthorityService | None = None
 status_temporal_consumer: StatusTemporalConsumer | None = None
 ecology_temporal_consumer: EcologyTemporalConsumer | None = None
 economy_temporal_consumer: EconomyTemporalConsumer | None = None
+attention_temporal_consumer = None
 economy_random_caller: PopulationEconomyRandomCaller | None = None
 social_delivery_caller: GovernmentPublicMillingSocialDeliveryCaller | None = None
 resource_recovery_caller = None
@@ -494,13 +495,14 @@ async def _shutdown_siming_cognition():
 
 def _build_conflict_cognition(world):
     """真实 owner 装配同世界来源、持久子入站与原 activation，不注入 project 感知。"""
-    global _character_cognition_driver, _scheduled_cognition_source
+    global _character_cognition_driver, _scheduled_cognition_source, attention_temporal_consumer
     from app.character_agent.services.cognition_admission import (
         CharacterCognitionAdmissionService, GoalAdmissionDenial, GoalDelegationReceipt,
     )
     from app.character_agent.services.cognition_coordinator import CharacterCognitionCoordinator
     from app.character_agent.services.cognition_driver import CharacterCognitionDriver
     from app.character_agent.services.attention_ledger import AttentionLedgerOwner
+    from app.character_agent.services.attention_temporal_consumer import AttentionTemporalConsumer
     from app.character_agent.models.attention import AttentionResourcePolicy
     from app.population_continuity.conflict_activation import PopulationConflictSource, prepare_conflict_activation
     from app.population_continuity.conflict_cadence import PopulationConflictPump
@@ -593,6 +595,14 @@ def _build_conflict_cognition(world):
             and job.get('actor_id') == actor_id
         )
 
+    attention_enabled = (
+        settings.character_attention_durable_l2_enabled
+        or settings.character_attention_durable_laya_enabled
+    )
+    attention_temporal_consumer = (
+        AttentionTemporalConsumer(store=gameplay_event_store, world_ref=world.mode.world_ref)
+        if attention_enabled else None
+    )
     attention_owner = AttentionLedgerOwner(
         store=rt._session_store,
         resource_policy=AttentionResourcePolicy(
@@ -600,6 +610,10 @@ def _build_conflict_cognition(world):
             capacity=settings.character_attention_capacity_units,
             max_concurrent_tasks=settings.character_attention_max_concurrent_tasks,
             recovery_units_per_minute=settings.character_attention_recovery_units_per_minute,
+        ),
+        recovery_tick_validator=(
+            attention_temporal_consumer.validate_recovery_tick
+            if attention_temporal_consumer is not None else None
         ),
         work_receipt_validator=validate_attention_work_receipt,
     )
@@ -1057,6 +1071,15 @@ def _build_population_driver() -> PopulationCadenceDriver | None:
         status_temporal_consumer.advance(driver)
         ecology_temporal_consumer.advance(driver)
         economy_temporal_consumer.advance(driver)
+        attention = character_agent_runtime._perceived_l2_attention
+        if attention is None:
+            attention = character_agent_runtime._perceived_laya_attention
+        if attention_temporal_consumer is not None and attention is not None:
+            attention_temporal_consumer.advance(
+                driver,
+                owner=attention[0],
+                actor_ids=driver.world_runtime.roster.actor_ids,
+            )
         # Recovery consumes only the boundary just committed by Population.
         # A missing complete period is normal; conflicts remain diagnosable and
         # are retried at the next confirmed boundary by the same owner.
@@ -2977,7 +3000,7 @@ def _population_digest(value: object) -> str:
 
 
 def _close_status_runtime():
-    global status_tag_registry, status_tag_service, status_temporal_consumer, ecology_temporal_consumer, economy_temporal_consumer, economy_random_caller
+    global status_tag_registry, status_tag_service, status_temporal_consumer, ecology_temporal_consumer, economy_temporal_consumer, economy_random_caller, attention_temporal_consumer
     if status_temporal_consumer is not None:
         status_temporal_consumer.close()
     status_temporal_consumer = status_tag_service = status_tag_registry = None
@@ -2987,6 +3010,7 @@ def _close_status_runtime():
     if economy_temporal_consumer is not None:
         economy_temporal_consumer.close()
     economy_temporal_consumer = None
+    attention_temporal_consumer = None
     economy_random_caller = None
 
 

@@ -162,6 +162,7 @@ class PopulationCadenceDriver:
             # Its grant authorizes wake admission only; it never authorizes
             # cognition writeback or world-fact mutation.
             ("character", "actor_gameplay.character_cognition"),
+            ("attention", "actor_gameplay.character_attention"),
             ("social", "authority:p5:social-delivery"),
             # Resource recovery is a distinct admitted participant.  It uses
             # the same Population cadence issuer, but never inherits custody
