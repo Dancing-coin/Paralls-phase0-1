@@ -40,8 +40,12 @@ class AttentionTemporalConsumer:
                 )):
             return False
         revocations = self.store.read_stream(f"population-cadence-revocation:{self.world_ref}")
-        return not any(event.payload.get("source_cadence_event_id") == source_event_id
-                       for event in revocations)
+        if any(event.payload.get("source_cadence_event_id") == source_event_id
+               for event in revocations):
+            return False
+        # Cadence proves elapsed world time, not the actor's recovery condition.
+        # No durable activity-state source currently covers the full interval.
+        return False
 
     def advance(self, driver, *, owner, actor_ids) -> None:
         if driver.world_runtime.is_paused():
@@ -75,7 +79,7 @@ class AttentionTemporalConsumer:
                 if not self.validate_recovery_tick(
                     actor_id, tick_id, "world_tick", game_time_start, game_time_end,
                 ):
-                    errors.append((actor_id, "attention_recovery_source_unverified"))
+                    errors.append((actor_id, "attention_recovery_activity_state_unverified"))
                     break
                 previous = applied_by_end.get(game_time_end)
                 if previous is not None:
