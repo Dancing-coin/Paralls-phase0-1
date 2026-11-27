@@ -259,6 +259,9 @@ class CharacterCognitionDriver:
         if c.admissions.read_progress(key).status in {'completed', 'stale', 'cancelled', 'failed'}:
             return True
         entry = c.admissions.read(key)
+        if stage == 'goal_proposal' and self.clock() >= entry.expires_at:
+            self._stale(key, ValueError('cognition_admission_expired'))
+            return True
         handle = self._handles.get(key)
         if handle is None:
             handle = self.begin_activation(entry)

@@ -130,7 +130,7 @@ def test_driver_accepts_goal_proposal_result_before_owner_commit():
 
     progress = SimpleNamespace(status="provider_pending", stage="goal_proposal", frame={})
     calls = []
-    entry = SimpleNamespace(child_key="child:goal", actor_id="char_a", source_kind="goal_proposal_trigger")
+    entry = SimpleNamespace(child_key="child:goal", actor_id="char_a", source_kind="goal_proposal_trigger", expires_at=30.0)
 
     class Admissions:
         def read(self, _key):
@@ -148,7 +148,7 @@ def test_driver_accepts_goal_proposal_result_before_owner_commit():
 
     driver = CharacterCognitionDriver(
         coordinator=Coordinator(), owner_call=lambda fn: fn(), slots=SimpleNamespace(),
-        begin_activation=lambda _entry: object(), on_completed=lambda *_args: None,
+        begin_activation=lambda _entry: object(), on_completed=lambda *_args: None, clock=lambda: 1.0,
     )
     driver._handles["child:goal"] = object()
     future = SimpleNamespace(result=lambda: {"active_goal_frame": {"primary_goal": "open"}, "evidence_refs": []})
@@ -161,7 +161,7 @@ def test_driver_accepts_goal_proposal_result_before_owner_commit():
 def test_driver_keeps_goal_result_pending_until_actor_activation_is_available():
     from app.character_agent.services.cognition_driver import CharacterCognitionDriver
 
-    entry = SimpleNamespace(child_key="child:goal", actor_id="char_a", source_kind="goal_proposal_trigger")
+    entry = SimpleNamespace(child_key="child:goal", actor_id="char_a", source_kind="goal_proposal_trigger", expires_at=30.0)
     progress = SimpleNamespace(status="provider_pending", stage="goal_proposal", frame={})
     activations = iter((None, object()))
     accepted = []
@@ -185,7 +185,7 @@ def test_driver_keeps_goal_result_pending_until_actor_activation_is_available():
 
     driver = CharacterCognitionDriver(
         coordinator=Coordinator(), owner_call=lambda fn: fn(), slots=SimpleNamespace(),
-        begin_activation=lambda _entry: next(activations), on_completed=lambda *_args: None,
+        begin_activation=lambda _entry: next(activations), on_completed=lambda *_args: None, clock=lambda: 1.0,
     )
     future = SimpleNamespace(result=lambda: {"active_goal_frame": {"primary_goal": "open"}, "evidence_refs": []})
     driver._active["child:goal"] = ("goal_proposal", future, SimpleNamespace(close=lambda: None), None)
@@ -199,7 +199,7 @@ def test_driver_keeps_goal_result_pending_until_actor_activation_is_available():
 def test_driver_terminates_failed_goal_proposal_without_fast_loop_fallback():
     from app.character_agent.services.cognition_driver import CharacterCognitionDriver
 
-    entry = SimpleNamespace(child_key="child:goal", actor_id="char_a", source_kind="goal_proposal_trigger")
+    entry = SimpleNamespace(child_key="child:goal", actor_id="char_a", source_kind="goal_proposal_trigger", expires_at=30.0)
     progress = SimpleNamespace(status="provider_pending", stage="goal_proposal", frame={})
     terminal = []
 
@@ -222,7 +222,7 @@ def test_driver_terminates_failed_goal_proposal_without_fast_loop_fallback():
 
     driver = CharacterCognitionDriver(
         coordinator=Coordinator(), owner_call=lambda fn: fn(), slots=SimpleNamespace(),
-        begin_activation=lambda _entry: object(), on_completed=lambda *_args: None,
+        begin_activation=lambda _entry: object(), on_completed=lambda *_args: None, clock=lambda: 1.0,
     )
     driver._active["child:goal"] = ("goal_proposal", SimpleNamespace(result=lambda: (_ for _ in ()).throw(RuntimeError("offline"))),
         SimpleNamespace(close=lambda: None), None)
