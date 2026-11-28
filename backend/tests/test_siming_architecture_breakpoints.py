@@ -90,6 +90,80 @@ def test_read_from_owner_query():
     }
 
 
+def test_state_tree_mirrors_narrative_evidence_for_the_selected_targets_and_scope():
+    from app.services.siming_observe import SimingObservePipeline
+    from app.services.siming_state_tree import InMemorySimingStateTree
+    from test_siming_agent_loop_runtime import make_visual_fact_event
+
+    def fact(payload, **envelope):
+        return make_visual_fact_event(event_type="world_fact_event", payload_overrides=payload, **envelope)
+
+    events = [
+        fact({"is_alive": True, "can_act": False, "health": 0.8,
+              "interactive_objects": ["stall"], "interactive_object_refs": ["stall"],
+              "hostile_unit_count": 1, "hostile_unit_refs": ["guard"], "conflict_resolved": False}),
+        fact({"target_actor_id": "other", "health": 0.0, "target_environment_id": "elsewhere",
+              "goal_near": True}),
+        fact({"is_alive": False, "goal_near": True}, zone_id="another_zone"),
+        fact({"hostile_unit_count": 0, "hostile_unit_refs": [], "conflict_resolved": True}),
+    ]
+    tree = InMemorySimingStateTree().plan_from_observed(
+        SimingObservePipeline().observe(events), sim_tick_ts=301)
+
+    assert tree.character.summary == {
+        "target_actor_id": "char_b", "is_alive": True, "can_act": False, "health": 0.8}
+    assert tree.environment.summary["interactive_objects"] == ["stall"]
+    assert tree.environment.summary["interactive_object_refs"] == ["stall"]
+    assert tree.environment.summary["hostile_unit_count"] == 0
+    assert tree.environment.summary["hostile_unit_refs"] == []
+    assert tree.environment.summary["conflict_resolved"] is True
+    assert "goal_near" not in tree.environment.summary
+    assert "active_phase" not in tree.storyline.summary
+
+
+def test_state_tree_plans_from_committed_evidence_for_each_target_and_scope():
+    from app.services.siming_observe import SimingObservePipeline
+    from app.services.siming_state_tree import InMemorySimingStateTree
+    from test_siming_agent_loop_runtime import make_visual_fact_event
+    tree = InMemorySimingStateTree()
+
+    def plan(payload, **scope):
+        event = make_visual_fact_event(event_type="world_fact_event", payload_overrides=payload, **scope)
+        return tree.plan_from_observed(SimingObservePipeline().observe([event]), sim_tick_ts=301)
+
+    tree.install_snapshot(plan({"is_alive": True, "interactive_objects": ["stall"]}))
+    for scope in ({"room_id": "other"}, {"scene_id": "other"}, {"zone_id": "other"}):
+        separate = plan({}, **scope)
+        assert "is_alive" not in separate.character.summary
+        assert "interactive_objects" not in separate.environment.summary
+        tree.install_snapshot(separate)
+    other = plan({"target_actor_id": "other", "target_environment_id": "elsewhere"})
+    assert "is_alive" not in other.character.summary
+    assert "interactive_objects" not in other.environment.summary
+    tree.install_snapshot(other)
+    cleared = plan({"is_alive": False, "interactive_objects": []})
+    pending = plan({})
+    assert pending.character.summary["is_alive"] is True
+    assert pending.environment.summary["interactive_objects"] == ["stall"]
+    tree.install_snapshot(cleared)
+    after = plan({})
+    assert after.character.summary["is_alive"] is False
+    assert after.environment.summary["interactive_objects"] == []
+
+
+@pytest.mark.parametrize("field,value", [
+    ("is_alive", "false"), ("can_act", 0), ("health", True), ("health", 1.5),
+    ("hostile_unit_count", -1), ("hostile_unit_refs", [5]), ("interactive_objects", "stall"),
+])
+def test_state_tree_rejects_invalid_narrative_evidence(field, value):
+    from app.services.siming_observe import SimingObservePipeline
+    from app.services.siming_state_tree import InMemorySimingStateTree
+    from test_siming_agent_loop_runtime import make_visual_fact_event
+    event = make_visual_fact_event(event_type="world_fact_event", payload_overrides={field: value})
+    with pytest.raises(ValueError, match=field):
+        InMemorySimingStateTree().plan_from_observed(SimingObservePipeline().observe([event]), sim_tick_ts=301)
+
+
 def test_s1_state_tree_does_not_guess_undeclared_gameplay_payload_fields():
     from app.models.siming_runtime_state import ObservedSimingEvent
     from app.services.siming_state_tree import InMemorySimingStateTree

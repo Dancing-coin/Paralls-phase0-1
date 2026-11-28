@@ -106,6 +106,7 @@ class SimingReadModelBuilder:
         checkpoint_summary: dict[str, object] | None = None,
     ) -> NarrativeReadModel:
         narrative_surface = {
+            "active_phase": storyline.active_phase,
             "projection_status": projection.status,
             "candidate_hint_count": len(projection.candidate_hints),
         }

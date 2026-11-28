@@ -10,6 +10,7 @@ from app.models.siming_runtime_state import (
 class InMemoryStorylineState:
     def __init__(self) -> None:
         self._latest_snapshot: StorylineStateSnapshot | None = None
+        self._phases: dict[str, str] = {}
 
     def update_from_state_tree(self, state_tree: StateTreeSnapshot) -> StorylineStateSnapshot:
         snapshot = self.plan_from_state_tree(state_tree)
@@ -18,6 +19,7 @@ class InMemoryStorylineState:
 
     def install_snapshot(self, snapshot: StorylineStateSnapshot) -> None:
         self._latest_snapshot = snapshot
+        self._phases[snapshot.room_id] = snapshot.active_phase
 
     def plan_from_state_tree(self, state_tree: StateTreeSnapshot) -> StorylineStateSnapshot:
         markers: list[StorylineMarker] = []
@@ -32,6 +34,9 @@ class InMemoryStorylineState:
                     established_fact_id=str(state_tree.environment.summary["established_fact_id"]),
                 )
             )
+        action = self._action_marker(state_tree)
+        if action is not None:
+            markers.append(action)
         storyline = StorylineStateSnapshot(
             snapshot_id=f"storyline:{state_tree.snapshot_id}",
             schema_version=1,
@@ -41,7 +46,7 @@ class InMemoryStorylineState:
             sim_tick_ts=state_tree.sim_tick_ts,
             causation_id=state_tree.causation_id,
             correlation_id=state_tree.correlation_id,
-            active_phase=str(state_tree.storyline.summary.get("active_phase", "rising")),
+            active_phase=self._compute_active_phase(state_tree),
             markers=markers,
         )
         return storyline
@@ -49,6 +54,48 @@ class InMemoryStorylineState:
     @property
     def latest_snapshot(self) -> StorylineStateSnapshot | None:
         return self._latest_snapshot
+
+    def _action_marker(self, tree: StateTreeSnapshot) -> StorylineMarker | None:
+        if tree.environment.status != "fresh" or tree.character.status != "fresh":
+            return None
+        character = tree.character.summary
+        actor = character.get("target_actor_id")
+        if not actor or character.get("is_alive") is not True or character.get("can_act") is False:
+            return None
+        environment = tree.environment.summary
+        if environment.get("hostile_unit_count", 0) > 0:
+            if character.get("health", 1.0) <= 0.1:
+                return None
+            kind = "conflict"
+            refs = environment.get("hostile_unit_refs", [])
+            reason = "Detected rising conflict requiring character response."
+        elif environment.get("interactive_objects"):
+            kind = "opportunity"
+            refs = environment.get("interactive_object_refs", [])
+            reason = "Detected explorable opportunity for active character."
+        else:
+            return None
+        return StorylineMarker(
+            marker_id=f"marker:{tree.snapshot_id}:{kind}",
+            marker_type=kind,
+            status="active",
+            entity_refs=[actor, *refs],
+            reason=reason,
+        )
+
+    def _compute_active_phase(self, tree: StateTreeSnapshot) -> str:
+        previous = self._phases.get(tree.room_id, "setup")
+        environment = tree.environment.summary if tree.environment.status == "fresh" else {}
+        character = tree.character.summary if tree.character.status == "fresh" else {}
+        if previous == "epilogue" or character.get("is_alive") is False or environment.get("conflict_resolved"):
+            return "epilogue"
+        if previous == "resolution" or character.get("health", 1.0) <= 0.1 or environment.get("goal_near"):
+            return "resolution"
+        if previous == "rising" or environment.get("hostile_unit_count", 0) > 0 or environment.get("interactive_objects"):
+            return "rising"
+        if previous == "pressure" or str(environment.get("established_fact_id") or "").strip():
+            return "pressure"
+        return "setup"
 
     def _has_complete_visibility_surface(self, state_tree: StateTreeSnapshot) -> bool:
         established_fact_id = state_tree.environment.summary.get("established_fact_id")
@@ -82,18 +129,27 @@ class InMemoryNarrativeObligationLedger:
         self,
         storyline: StorylineStateSnapshot,
     ) -> NarrativeObligationLedgerSnapshot:
-        obligations = [
-            NarrativeObligation(
+        obligations = []
+        for marker in storyline.markers:
+            if marker.status not in {"active", "stalled"}:
+                continue
+            actor_ref = None
+            if marker.marker_type == "information_visibility":
+                obligation_type = "unresolved_reveal"
+            elif marker.marker_type in {"opportunity", "conflict"} and marker.entity_refs and marker.entity_refs[0]:
+                obligation_type = "open_opportunity" if marker.marker_type == "opportunity" else "rising_conflict"
+                actor_ref = marker.entity_refs[0]
+            else:
+                continue
+            obligations.append(NarrativeObligation(
                 obligation_id=f"obligation:{marker.marker_id}",
                 source_ref=marker.marker_id,
-                obligation_type="unresolved_reveal",
+                obligation_type=obligation_type,
                 status="open",
                 reason=marker.reason,
                 established_fact_id=marker.established_fact_id,
-            )
-            for marker in storyline.markers
-            if marker.status in {"active", "stalled"}
-        ]
+                actor_ref=actor_ref,
+            ))
         ledger = NarrativeObligationLedgerSnapshot(
             ledger_id=f"ledger:{storyline.snapshot_id}",
             schema_version=1,

@@ -42,7 +42,7 @@ def make_state_tree() -> StateTreeSnapshot:
             owner_system="siming",
             authority="editable",
             status="fresh",
-            summary={"active_phase": "rising"},
+            summary={},
         ),
         group_simulation=GroupSimulationBranchSnapshot(status="unavailable", summary={}),
     )
@@ -52,7 +52,7 @@ def test_storyline_state_builds_runtime_markers_from_state_tree() -> None:
     state_tree = make_state_tree()
     storyline = InMemoryStorylineState().update_from_state_tree(state_tree)
 
-    assert storyline.active_phase == "rising"
+    assert storyline.active_phase == "pressure"
     assert storyline.markers[0].marker_type == "information_visibility"
     assert storyline.markers[0].entity_refs == ["environment:env_lamp", "character:char_b"]
 
@@ -130,7 +130,7 @@ def test_partial_environment_produces_no_markers_or_obligations() -> None:
     storyline = InMemoryStorylineState().update_from_state_tree(state_tree)
     ledger = InMemoryNarrativeObligationLedger().update_from_storyline(storyline)
 
-    assert storyline.active_phase == "rising"
+    assert storyline.active_phase == "setup"
     assert storyline.markers == []
     assert ledger.obligations == []
 
@@ -142,7 +142,7 @@ def test_partial_character_produces_no_markers_or_obligations() -> None:
     storyline = InMemoryStorylineState().update_from_state_tree(state_tree)
     ledger = InMemoryNarrativeObligationLedger().update_from_storyline(storyline)
 
-    assert storyline.active_phase == "rising"
+    assert storyline.active_phase == "pressure"
     assert storyline.markers == []
     assert ledger.obligations == []
 
@@ -154,7 +154,7 @@ def test_empty_fact_id_produces_no_markers_or_obligations() -> None:
     storyline = InMemoryStorylineState().update_from_state_tree(state_tree)
     ledger = InMemoryNarrativeObligationLedger().update_from_storyline(storyline)
 
-    assert storyline.active_phase == "rising"
+    assert storyline.active_phase == "setup"
     assert storyline.markers == []
     assert ledger.obligations == []
 
@@ -166,7 +166,7 @@ def test_none_fact_id_produces_no_markers_or_obligations() -> None:
     storyline = InMemoryStorylineState().update_from_state_tree(state_tree)
     ledger = InMemoryNarrativeObligationLedger().update_from_storyline(storyline)
 
-    assert storyline.active_phase == "rising"
+    assert storyline.active_phase == "setup"
     assert storyline.markers == []
     assert ledger.obligations == []
 
@@ -178,6 +178,6 @@ def test_missing_fact_id_produces_no_markers_or_obligations() -> None:
     storyline = InMemoryStorylineState().update_from_state_tree(state_tree)
     ledger = InMemoryNarrativeObligationLedger().update_from_storyline(storyline)
 
-    assert storyline.active_phase == "rising"
+    assert storyline.active_phase == "setup"
     assert storyline.markers == []
     assert ledger.obligations == []

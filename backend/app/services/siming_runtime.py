@@ -2123,7 +2123,6 @@ class SimingRuntime:
             for seed in narrative.seeds[:5]
         ]
         return {
-            "active_phase": narrative.state.active_phase,
             "pressure_level": narrative.state.pressure_level,
             "open_obligation_count": len(narrative.ledger.obligations),
             "intervention_seed_count": len(narrative.seeds),

@@ -1,5 +1,10 @@
 from collections.abc import Iterable, Mapping
+from copy import deepcopy
 from dataclasses import dataclass
+from typing import Annotated
+
+from pydantic import Field, StringConstraints, TypeAdapter
+from typing_extensions import TypedDict
 
 from app.contracts.owner_fact_query import FactTypeValue, OwnerFactQuery
 from app.models.fact_type import FACT_TYPE_REGISTRY, FactType, FactTypeRef
@@ -19,6 +24,28 @@ class SimingPayloadSchema:
     object_key: str = "target_object_id"
 
 
+_Reference = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class _CharacterEvidence(TypedDict, total=False):
+    is_alive: bool
+    can_act: bool
+    health: Annotated[float, Field(ge=0, le=1)]
+
+
+class _EnvironmentEvidence(TypedDict, total=False):
+    interactive_objects: list[_Reference | dict[str, object]]
+    interactive_object_refs: list[_Reference]
+    hostile_unit_count: Annotated[int, Field(ge=0)]
+    hostile_unit_refs: list[_Reference]
+    goal_near: bool
+    conflict_resolved: bool
+
+
+_CHARACTER_EVIDENCE = TypeAdapter(_CharacterEvidence)
+_ENVIRONMENT_EVIDENCE = TypeAdapter(_EnvironmentEvidence)
+
+
 # S1: aggregate event contracts; unknown gameplay payloads require a declaration.
 # Phase 2: load these bindings from Owner FactType schemas when available.
 _PAYLOAD_SCHEMAS = {fact: SimingPayloadSchema() for fact in (
@@ -33,6 +60,7 @@ class InMemorySimingStateTree:
                  payload_schemas: Mapping[FactType | FactTypeRef, SimingPayloadSchema] | None = None) -> None:
         self._owner_query = owner_query
         self._latest_snapshot: StateTreeSnapshot | None = None
+        self._evidence: dict[tuple[str, str, str, str], dict[str, object]] = {}
         self._payload_schemas = dict(_PAYLOAD_SCHEMAS if payload_schemas is None else payload_schemas)
 
     def get_state(self, actor_id: str, fact_types: Iterable[FactTypeValue]) -> dict[FactTypeValue, Mapping[str, object]]:
@@ -54,6 +82,14 @@ class InMemorySimingStateTree:
         return snapshot
 
     def install_snapshot(self, snapshot: StateTreeSnapshot) -> None:
+        scope = (snapshot.room_id, snapshot.scene_id, snapshot.zone_id)
+        for node, fields in (
+            (snapshot.character, _CharacterEvidence.__annotations__),
+            (snapshot.environment, _EnvironmentEvidence.__annotations__),
+        ):
+            evidence = {field: node.summary[field] for field in fields if field in node.summary}
+            if evidence and node.status == "fresh":
+                self._evidence[(*scope, node.node_id)] = deepcopy(evidence)
         self._latest_snapshot = snapshot
 
     def plan_from_observed(
@@ -66,6 +102,10 @@ class InMemorySimingStateTree:
             raise ValueError("at least one observed event is required")
 
         current_event = observed_events[-1]
+        scope = (current_event.room_id, current_event.scene_id, current_event.zone_id)
+        scoped_events = [
+            event for event in observed_events if (event.room_id, event.scene_id, event.zone_id) == scope
+        ]
         environment_id = self._latest_non_empty_payload_value(
             observed_events, "environment_key"
         )
@@ -74,6 +114,23 @@ class InMemorySimingStateTree:
         established_fact_id = self._latest_non_empty_payload_value(
             observed_events, "fact_key"
         )
+        # Legacy visibility aggregates the whole batch. Actionable evidence needs a local target.
+        scoped_actor = self._latest_non_empty_payload_value(scoped_events, "actor_key")
+        scoped_environment = self._latest_non_empty_payload_value(scoped_events, "environment_key")
+        character_evidence = {}
+        environment_evidence = {}
+        if actor_id and scoped_actor == actor_id:
+            character_evidence = deepcopy(self._evidence.get((*scope, f"character:{actor_id}"), {}))
+        if environment_id and scoped_environment == environment_id:
+            environment_evidence = deepcopy(self._evidence.get((*scope, f"environment:{environment_id}"), {}))
+        for event in scoped_events:
+            schema = self._payload_schemas.get(FACT_TYPE_REGISTRY.from_event_type(event.event_type))
+            if schema is None:
+                continue
+            if actor_id and event.payload.get(schema.actor_key) == actor_id:
+                character_evidence.update(_CHARACTER_EVIDENCE.validate_python(event.payload, strict=True))
+            if environment_id and event.payload.get(schema.environment_key) == environment_id:
+                environment_evidence.update(_ENVIRONMENT_EVIDENCE.validate_python(event.payload, strict=True))
 
         from app.services.siming_visual_protocol import SimingVisualFactProtocol
         visual = SimingVisualFactProtocol.project(current_event.authority_event, self._latest_snapshot)
@@ -97,6 +154,7 @@ class InMemorySimingStateTree:
                 summary={
                     "target_environment_id": environment_id,
                     "target_object_id": object_id,
+                    **environment_evidence,
                     **visual,
                     "established_fact_id": (visual["established_fact_id"]
                         if current_event.payload.get("fact_type") == "visual_evidence_projection"
@@ -108,14 +166,14 @@ class InMemorySimingStateTree:
                 owner_system="character_agent",
                 authority="mirror",
                 status="fresh" if actor_id else "partial",
-                summary={"target_actor_id": actor_id},
+                summary={"target_actor_id": actor_id, **character_evidence},
             ),
             storyline=StateTreeNode(
                 node_id="storyline:main",
                 owner_system="siming",
                 authority="editable",
                 status="fresh",
-                summary={"active_phase": "rising"},
+                summary={},
             ),
             group_simulation=GroupSimulationBranchSnapshot(status="unavailable", summary={}),
         )

@@ -61,6 +61,28 @@ class RejectingGuardrails:
         return GuardrailResult(seed=seed, accepted=False, reasons=["phase2_projection_required"])
 
 
+def test_tick_projects_trade_opportunity_for_the_observed_actor() -> None:
+    runtime = SimingRuntime()
+    arrival = make_visual_fact_event(payload_overrides={"is_alive": True})
+    runtime.tick([SimingInput(input_type=arrival.event_type, source_event=arrival)])
+    event = make_visual_fact_event(event_id="visual_fact:301:merchant", producer_ts=301, payload_overrides={
+        "interactive_objects": ["merchant"],
+        "interactive_object_refs": ["merchant"],
+        "hostile_unit_count": 0,
+    })
+
+    result = runtime.tick([SimingInput(input_type=event.event_type, source_event=event)])
+
+    ledger = runtime._obligation_ledger.latest_snapshot
+    assert ledger is not None
+    assert [(item.obligation_type, item.actor_ref) for item in ledger.obligations] == [
+        ("unresolved_reveal", None), ("open_opportunity", "char_b")
+    ]
+    assert result.read_model is not None
+    assert result.read_model.narrative_surface["active_phase"] == "rising"
+    assert result.read_model.narrative_surface["candidate_hint_count"] == 2
+
+
 def test_tick_returns_state_tree_storyline_checkpoint_and_read_model() -> None:
     runtime = SimingRuntime()
 
@@ -127,7 +149,8 @@ def test_tick_places_narrative_seed_quality_and_guardrail_summaries_in_read_mode
     )
 
     assert result.read_model is not None
-    assert result.read_model.narrative_surface["active_phase"] == "rising"
+    assert result.read_model.narrative_surface["active_phase"] == "pressure"
+    assert result.read_model.current_state["active_phase_marker"] == "pressure"
     assert result.read_model.narrative_surface["intervention_seed_count"] >= 1
     assert result.read_model.narrative_surface["obligations"] == [
         {
