@@ -448,7 +448,13 @@ class CharacterModelProvider:
         if reasoning_effort is not None:
             payload["reasoning_effort"] = reasoning_effort
         if self._provider_kind == "deepseek":
-            payload["thinking"] = {"type": "disabled"}
+            context = request.get("context", {})
+            thinking = (
+                request.get("output_contract") == DEEP_COGNITION_CONTRACT
+                and context.get("deepseek_v4_compact") is True
+                and context.get("model_role") == "deep"
+            )
+            payload["thinking"] = {"type": "enabled" if thinking else "disabled"}
         return payload
 
     def _request_model_configuration(self, request: dict[str, object]) -> tuple[str, str | None]:

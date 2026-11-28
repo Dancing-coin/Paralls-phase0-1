@@ -115,6 +115,17 @@ def test_gateway_uses_remaining_output_budget_after_prior_model_rounds():
     assert request["policy"]["max_tokens"] == 500
 
 
+def test_deepseek_v4_deep_round_uses_the_explicit_remaining_job_budget():
+    payload = job_payload()
+    payload["deep_model"] = model_config("deep", model_ref="deepseek-v4-pro", effort="high")
+    payload["budget"] = DeepCognitionBudget(max_model_calls=3, max_tool_calls=2, max_output_tokens=6500)
+    request = CharacterModelGateway().prepare_deep_cognition_request(
+        DeepCognitionJob.model_validate(payload), model_role="deep",
+        round_history=({"model_evidence": {"usage_output_tokens": 500}},),
+    )
+    assert request["policy"]["max_tokens"] == 6000
+
+
 def test_model_call_evidence_keeps_unreported_model_and_effort_unknown():
     from app.character_agent.models.deep_cognition import DeepModelCallEvidence
 
@@ -460,6 +471,64 @@ def test_deep_provider_request_keeps_the_frozen_model_and_requested_effort(provi
     assert body["model"] == "pinned-model"
     assert body["reasoning_effort"] == "high"
     assert body["response_format"] == {"type": "json_object"}
+
+
+@pytest.mark.parametrize("variant", ["compact", "legacy", "conflict"])
+def test_deepseek_v4_binds_compact_reply_to_the_frozen_request(monkeypatch, variant):
+    job, proposal = job_and_proposal()
+    job = job.model_copy(update={
+        "deep_model": model_config("deep", model_ref="deepseek-v4-pro", effort="high"),
+    })
+    turn = final_turn(job, proposal.model_dump(mode="json")).model_dump(mode="json")
+    for field in ("job_id", "actor_id", "source_refs", "base_read_set", "read_set_digest"):
+        del turn["proposal"][field]
+    if variant == "conflict":
+        turn["proposal"]["actor_id"] = "other"
+    sent = []
+
+    class Response:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self):
+            return json.dumps({
+                "model": "deepseek-v4-pro",
+                "usage": {"completion_tokens": 70},
+                "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(turn)}}],
+            }).encode()
+
+    def urlopen(request, **_kwargs):
+        sent.append(json.loads(request.data))
+        return Response()
+
+    monkeypatch.setattr("app.character_agent.gateway.model_provider.urlopen", urlopen)
+    gateway = CharacterModelGateway(provider=CharacterModelProvider(
+        provider_kind="deepseek", endpoint_url="https://models.example/v1", api_key="test-key",
+    ))
+    request = gateway.prepare_deep_cognition_request(job, model_role="deep", round_history=())
+    if variant == "legacy":
+        request["context"].pop("deepseek_v4_compact", None)
+    frozen = gateway.freeze_prepared_request(request)
+    if variant != "compact":
+        with pytest.raises(ValueError):
+            gateway.complete_prepared_request(frozen)
+        assert sent[0]["thinking"]["type"] == ("disabled" if variant == "legacy" else "enabled")
+        return
+    result = gateway.complete_prepared_request(frozen)
+    assert sent[0]["thinking"] == {"type": "enabled"}
+    assert job.read_set_digest not in sent[0]["messages"][1]["content"]
+    assert '"proposition_key"' in sent[0]["messages"][0]["content"]
+    from app.character_agent.models.knowledge_state import KnowledgeState
+
+    states = ", ".join(state.value for state in KnowledgeState)
+    assert f"Allowed belief states: {states}." in sent[0]["messages"][0]["content"]
+    assert result["turn"]["proposal"]["base_read_set"] == job.base_read_set
+    assert result["turn"]["proposal"]["interpretation"]["belief_deltas"]
 
 
 def test_gateway_keeps_provider_reported_usage_separate_from_model_output(monkeypatch):

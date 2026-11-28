@@ -149,6 +149,9 @@ class CharacterModelGateway:
         if configuration is None:
             raise ValueError("deep cognition model role is required")
         context["model_configuration"] = configuration.model_dump(mode="json")
+        if (configuration.provider_kind == "deepseek"
+                and job.deep_model.model_ref == "deepseek-v4-pro"):
+            context["deepseek_v4_compact"] = True
         route = {"route_mode": "deep_cognition", "provider_kind": configuration.provider_kind}
         request = {
             "task_kind": "l3_planning",
@@ -168,9 +171,12 @@ class CharacterModelGateway:
         remaining_output_tokens = job.budget.max_output_tokens - used_output_tokens
         if remaining_output_tokens <= 0:
             raise ValueError("deep cognition output budget exhausted")
-        request["policy"]["max_tokens"] = min(
-            int(request["policy"]["max_tokens"]), remaining_output_tokens,
-        )
+        if context.get("deepseek_v4_compact") is True and role == "deep":
+            request["policy"]["max_tokens"] = remaining_output_tokens
+        else:
+            request["policy"]["max_tokens"] = min(
+                int(request["policy"]["max_tokens"]), remaining_output_tokens,
+            )
         validate_proposal_request(request)
         return request
 
@@ -242,6 +248,20 @@ class CharacterModelGateway:
             return proposal.model_dump(mode="json")
         output = self._provider.complete(request)
         context = request.get("context", {})
+        if (request.get("output_contract") == DEEP_COGNITION_CONTRACT
+                and context.get("deepseek_v4_compact") is True and isinstance(output, dict)):
+            proposal = output.get("proposal")
+            if isinstance(proposal, dict):
+                job = context["job"]
+                identity = {key: context[key] for key in ("actor_id", "round_id", "model_role")}
+                identity["job_id"] = job["job_id"]
+                if any(output.get(key) != value for key, value in identity.items()):
+                    raise ValueError("deep cognition result does not match its frozen request")
+                bindings = {
+                    key: job[key]
+                    for key in ("job_id", "actor_id", "source_refs", "base_read_set", "read_set_digest")
+                }
+                output = dict(output, proposal={**bindings, **proposal})
         cognition_policy = context.get("cognition_policy") if isinstance(context, dict) else None
         frozen_candidates = context.get("frozen_candidates", []) if isinstance(context, dict) else []
         frozen_labels = [

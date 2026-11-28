@@ -6,6 +6,8 @@ from app.character_agent.models.cognition_delta import CharacterDynamicStateDelt
 from app.character_agent.models.goal_runtime import CharacterGoalPortfolioEntry
 from app.character_agent.models.goal_runtime import CharacterActiveGoalFrame
 from app.character_agent.models.deep_cognition import DeepCognitionTurnResult
+from app.character_agent.models.knowledge_state import KnowledgeState
+from app.models.character_agent_runtime import CharacterInterpretation
 
 
 class CharacterPromptPolicy:
@@ -38,6 +40,7 @@ class CharacterPromptPolicy:
             "Every evidence reference must come from the frozen job source refs."
         )
         job = context["job"]
+        compact = context.get("deepseek_v4_compact") is True
         last_round = len(context.get("round_history", [])) + 1 >= job["budget"]["max_model_calls"]
         allowed_tools = () if last_round else job["allowed_tools"]
         if allowed_tools:
@@ -68,7 +71,6 @@ class CharacterPromptPolicy:
                 "The proposal must be a complete DeepCognitionProposal, not one DeepActionProposal. "
                 "For status final, proposal must be a non-null complete DeepCognitionProposal object. "
                 "For status partial, proposal must be null. "
-                "Copy proposal job_id, actor_id, source_refs, base_read_set and read_set_digest from the job. "
                 "Include proposal_id, evidence_refs, hypothesis_comparison, interpretation, active_goal_frame "
                 "and strategy_reassessment as required by the schema. "
                 "Do not return partial only because one assessment domain lacks evidence. "
@@ -78,10 +80,47 @@ class CharacterPromptPolicy:
                 "Mark hypotheses without evidence uncertain. Cite frozen evidence for any subjective assessment. "
                 "Keep action proposals unexecuted. The final proposal may include an "
                 "optional source-backed share_info_draft under interpretation, using only frozen job evidence."
-                " If the frozen evidence cannot support a final proposal, return partial and name the missing evidence."
-                " Output schema: "
-                + json.dumps(DeepCognitionTurnResult.model_json_schema(), separators=(",", ":"))
+                " If the frozen evidence cannot support a final proposal, return partial and name the missing evidence. "
             )
+            if compact:
+                belief_states = ", ".join(state.value for state in KnowledgeState)
+                instruction += (
+                    "The server binds the proposal to the frozen job. Omit proposal job_id, actor_id, "
+                    "source_refs, base_read_set and read_set_digest. "
+                    "Each hypothesis has hypothesis, disposition (retain/reject/uncertain), "
+                    "supporting_evidence_refs and contradicting_evidence_refs. "
+                    "Each subjective assessment has domain (affect/need/belief/relationship/higher_order_belief), "
+                    "interpretation, confidence (0..1) and evidence_refs. "
+                    "The interpretation requires actor_id, interpreted_summary, interpretation_type, salience_score "
+                    "(0..1), ambiguity_level, risk_level and opportunity_level. It may include evidence-backed "
+                    "belief_deltas, social_deltas, higher_order_deltas, dynamic_state_delta, goal_hints and share_info_draft. "
+                    f"Allowed belief states: {belief_states}. "
+                    "The active_goal_frame requires primary_goal and may include mid_term_strategy and immediate_goal. "
+                    "Each goal_portfolio supporting_evidence entry must be an exact string from source_refs. "
+                    "Historical goal sources and historical supporting_evidence outside source_refs cannot be cited. "
+                    "Set dominant_goal_id, preserved_goal_ids and suppressed_goal_ids only to IDs in the "
+                    "proposed goal_portfolio. Omit those fields if the proposed portfolio is empty. "
+                    "Use a unique string for proposal_id and one concise string for strategy_reassessment. "
+                    "Omit optional fields without evidence. In particular, omit dynamic_state_delta when there is "
+                    "no change, and use an object when there is a supported change. Keep analysis_summary to one "
+                    "sentence. Leave enough output budget for the final JSON. "
+                )
+                if context.get("action_capability_projection"):
+                    instruction += "Full proposal schema for action and optional fields: " + json.dumps(
+                        DeepCognitionTurnResult.model_json_schema(), separators=(",", ":"),
+                    )
+                else:
+                    instruction += "Interpretation schema: " + json.dumps(
+                        CharacterInterpretation.model_json_schema(), separators=(",", ":"),
+                    )
+                    instruction += " Active goal frame schema: " + json.dumps(
+                        CharacterActiveGoalFrame.model_json_schema(), separators=(",", ":"),
+                    )
+            else:
+                instruction += (
+                    "Copy proposal job_id, actor_id, source_refs, base_read_set and read_set_digest from the job. "
+                    "Output schema: " + json.dumps(DeepCognitionTurnResult.model_json_schema(), separators=(",", ":"))
+                )
             if "action_capability_projection" in context and context["action_capability_projection"] is None:
                 instruction += " No action capability projection is available. Return action_proposals as an empty array."
         required_keys = [
@@ -91,12 +130,45 @@ class CharacterPromptPolicy:
         prompt_job = dict(job)
         del prompt_job["frozen_context_json"]
         prompt_context = {**context, "job": prompt_job}
+        if compact:
+            prompt_context = self._compact_deep_context(context)
         return {
             "task_kind": "l3_planning",
             "system_instruction": instruction,
             "user_instruction": json.dumps(prompt_context, ensure_ascii=False, allow_nan=False, separators=(",", ":")),
             "required_output_keys": required_keys,
             "response_format": "json_object",
+        }
+
+    @staticmethod
+    def _compact_deep_context(context: dict[str, object]) -> dict[str, object]:
+        job = context["job"]
+        goal_context = context.get("context", {})
+        frame = goal_context.get("frame", {})
+        evidence = {}
+        for ref, payload in context.get("evidence_by_ref", {}).items():
+            if isinstance(payload, dict) and "action_settlement_result" in payload:
+                payload = {key: payload[key] for key in (
+                    "result_type", "settlement_status", "action_profile",
+                    "constraint_summary", "action_settlement_result",
+                ) if key in payload}
+            evidence[ref] = payload
+        return {
+            "job_id": job["job_id"], "actor_id": job["actor_id"],
+            "round_id": context["round_id"], "model_role": context["model_role"],
+            "question": job["target_question"], "source_refs": job["source_refs"],
+            "evidence": evidence or context.get("evidence", []),
+            "current_goal": goal_context.get("current_goal_state"),
+            "goal_history": goal_context.get("goal_state_history"),
+            "interpretation_summary": goal_context.get("interpretation_summary"),
+            "cognition_workspace": frame.get("cognition_workspace"),
+            "action_capabilities": context.get("action_capability_projection"),
+            "action_capability_tick": context.get("action_capability_tick"),
+            "action_cancel_generation": context.get("action_cancel_generation"),
+            "round_history": [
+                {key: item[key] for key in ("model_role", "analysis_summary", "tool_results") if key in item}
+                for item in context.get("round_history", [])
+            ],
         }
 
     def build_prompt(
