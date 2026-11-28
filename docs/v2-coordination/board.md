@@ -383,3 +383,7 @@
 ### M3-3 Organization work contribution replay receipt validation (2026-11-28)
 
 - Code/test commit `0863c824` validates the complete durable receipt before contribution-acceptance replay and preserves retries with a new command ID. RED reproduced a corrupt committed-event vector returning `committed=True`; the retry now rejects with `organization_work_contribution_idempotency_key_reused` and no writes. Focused tests `16 passed, 2 warnings`; registered selection `1/0/0`; frozen five selections `24/12/87/56/990`, all zero differences. Evidence `docs/verification/m3-3-work-contribution-replay-20261128.md`; raw output `F:/paralls-verification/thread-a/m3-3-work-contribution-replay-20261128-03/`. Full suite not run; M3-3 remains in progress.
+
+### M3-3 Legacy Domain Acceptance Marker replay receipt validation (2026-11-28)
+
+- Code/test commit `6751d3d9` validates the complete durable receipt on the legacy source-event recovery path. RED reproduced a corrupt committed-event vector returning `committed=True`; the retry now rejects with `idempotency_key_reused` and no writes. Focused tests `22 passed, 2 warnings`; registered selection `1/0/0`; frozen five selections `24/12/87/56/990`, all zero differences. Evidence `docs/verification/m3-3-domain-marker-legacy-replay-20261128.md`; raw output `F:/paralls-verification/thread-a/m3-3-domain-marker-legacy-replay-20261128-03/`. Full suite not run; M3-3 remains in progress.
