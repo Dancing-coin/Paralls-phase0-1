@@ -1716,3 +1716,9 @@
 - Code/test commit `08283bf91b53c494e8efb0bab6b577bbc60e2778` validates the complete Facility transaction receipt on the legacy Presence source path. The regression reproduced a truncated receipt containing only the breach event being accepted; the fixed reader rejects before writing.
 - Fresh focused tests returned `82 passed, 6 warnings`; six registered selections returned `36/5/2/5/26/6` selected with zero differences; frozen selections returned `24/12/87/56/990`, all zero differences. Python `3.12.2`, SQLite `3.43.1`, and the A-worktree import path verified.
 - Evidence: `docs/verification/m3-3-presence-legacy-source-receipt-20261129.md`; raw output: `F:/paralls-verification/thread-a/m3-3-presence-legacy-source-final-20261129-01/`. Full backend was not run. M3-3 remains in progress; `integration` was not modified.
+
+### H-A-253 | M3-3 Presence v2 impact-source receipt validation | 2026-11-29
+
+- Code/test commit `0d8a7e3d9a54f62fb3ad3b1e984dd64790623d9f` validates the complete physical-input receipt before using a v2 Gate impact event as Presence evidence. TDD RED confirmed that an empty committed-event vector could still produce a Presence write; the fixed path rejects with no writes.
+- Focused tests returned `83 passed, 6 warnings`; registered selections returned `36/5/3/5/26/6` selected with zero differences; frozen selections returned `24/12/87/56/990`, all zero differences. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import path verified.
+- Evidence: `docs/verification/m3-3-presence-v2-source-receipt-20261129.md`; raw output: `F:/paralls-verification/thread-a/m3-3-presence-v2-source-final-20261129-01/`. Full backend was not run. M3-3 remains in progress; `integration` was not modified.
