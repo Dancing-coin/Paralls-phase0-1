@@ -110,3 +110,32 @@ def test_weather_front_organization_supply_edge_replays_full_and_checkpoint_tail
     store, ecology, organization = _setup()
     assert _settle(store, organization, _intent(ecology)).committed
     assert organization.commerce_commitment_projection(organization_ref=ORGANIZATION)["projection_hash"] == organization.commerce_commitment_projection(organization_ref=ORGANIZATION, checkpoint_at=1)["projection_hash"]
+
+
+def test_weather_front_organization_supply_edge_rejects_corrupt_receipt_without_writing(
+    monkeypatch,
+) -> None:
+    store, ecology, organization = _setup()
+    intent = _intent(ecology)
+    first = _settle(store, organization, intent, key="weather-response-corrupt-receipt")
+    assert first.committed
+    before = store.export_snapshot()
+    original_get = store.get_by_idempotency
+
+    def corrupted_get(principal_ref: str, key: str):
+        result = original_get(principal_ref, key)
+        if result is not None and key == "weather-response-corrupt-receipt":
+            return result.model_copy(
+                update={"committed_event_ids": ["evt:missing"]}, deep=True
+            )
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_get)
+    duplicate = _settle(
+        store, organization, intent, key="weather-response-corrupt-receipt"
+    )
+
+    assert not duplicate.committed
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "idempotency_key_reused"
+    assert store.export_snapshot() == before

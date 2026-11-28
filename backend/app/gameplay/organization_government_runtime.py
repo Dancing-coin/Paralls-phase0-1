@@ -6440,9 +6440,31 @@ class OrganizationAuthority:
         target_stream = f"gameplay:organization:{organization_ref}"
         existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
         if existing is not None:
-            if not existing.committed or len(existing.committed_event_ids) != 1:
+            record = self._store.get_idempotency_record(self._PRINCIPAL, idempotency_key)
+            try:
+                if record is None:
+                    raise ValueError("idempotency_key_reused")
+                replay = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=idempotency_key,
+                    payload_digest=record.payload_digest,
+                    error_factory=ValueError,
+                    missing_result_code="idempotency_key_reused",
+                    transaction_mismatch_code="idempotency_key_reused",
+                    event_count_mismatch_code="idempotency_key_reused",
+                    event_missing_code="idempotency_key_reused",
+                    expected_event_types=(
+                        "gameplay.organization.commerce_commitment_accepted",
+                    ),
+                    expected_command_id=command_id,
+                    expected_transaction_id=f"transaction:{command_id}",
+                )
+            except ValueError:
                 return self._weather_front_supply_rejected(command_id, "idempotency_key_reused")
-            prior = self._store.get_event(existing.committed_event_ids[0])
+            if replay is None:
+                return self._weather_front_supply_rejected(command_id, "idempotency_key_reused")
+            prior = self._store.get_event(replay.committed_event_ids[0])
             if (
                 prior.stream_id != target_stream
                 or prior.event_type != "gameplay.organization.commerce_commitment_accepted"
@@ -6451,7 +6473,7 @@ class OrganizationAuthority:
                 or prior.payload.get("source_organization_revision") != expected_revision
             ):
                 return self._weather_front_supply_rejected(command_id, "idempotency_key_reused")
-            return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+            return replay
         admission_check = EcologyConsumerAdmissionCheck.verify(
             store=self._store,
             contract_ref="inf:weather-front-organization-supply@1",

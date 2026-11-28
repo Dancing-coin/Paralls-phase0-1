@@ -1,5 +1,11 @@
 # 迁移任务账本
 
+### M3-3 Organization weather-front single-response replay receipt validation (2026-11-29)
+
+- The single-response `settle_canonical_weather_front_supply` duplicate path now validates the durable transaction and committed event before semantic checks. The regression injects a same-cardinality dangling event reference; it now returns `idempotency_key_reused` with no writes.
+- Focused weather-front edge/fanout tests returned `11 passed, 2 warnings`. The current selection sweep contains 85 registered selections plus the five frozen selections, 90 runs total, all with zero problems and improvements. Full backend was run at parent `a2412742` before this increment: `10,878 passed, 6 failed, 2 skipped, 2 xfailed, 227 warnings`, exit 1. The same six IDs reproduced at that parent under inherited environment; after clearing malformed injected `GIT_CONFIG_*` variables, five remain failed and one passes. Current increment full backend was not run.
+- Evidence: `docs/verification/m3-3-weather-front-single-replay-20261129.md`; raw outputs under `F:/paralls-verification/thread-a/m3-3-weather-front-single-replay-20261129-01/`, `F:/paralls-verification/thread-a/m3-3-weather-front-single-replay-20261129-02/`, `F:/paralls-verification/thread-a/m3-3-weather-front-single-replay-selections-20261129-01/`, and `F:/paralls-verification/thread-a/weather-front-single-parent-a241-recheck-20261129-02/` / `-03/`. M3-3 remains in progress; `integration` is unchanged.
+
 ### M3-3 Organization weather-front fanout replay receipt validation (2026-11-29)
 
 - Code/test commit `42474331` validates the full durable receipt in `settle_canonical_weather_front_supply_fanout` before reading its committed events. RED reproduced `KeyError('evt:missing')` with a same-cardinality corrupted event vector; the retry now returns `idempotency_key_reused` without writes.

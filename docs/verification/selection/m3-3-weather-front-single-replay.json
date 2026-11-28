@@ -1,0 +1,11 @@
+{
+  "head": "a2412742",
+  "description": "Organization weather-front supply retries reject corrupted committed-event receipts",
+  "tests": [
+    {
+      "test_name": "tests/test_infra_ecology_weather_front_organization_supply_edge.py::test_weather_front_organization_supply_edge_rejects_corrupt_receipt_without_writing",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
