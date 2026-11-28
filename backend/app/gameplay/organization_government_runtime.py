@@ -5118,7 +5118,26 @@ class OrganizationAuthority:
         correlation_id: str,
     ):
         assigned = self.assign_role(role, existing_character_refs=existing_character_refs)
-        existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
+        idempotency_record = self._store.get_idempotency_record(self._PRINCIPAL, idempotency_key)
+        try:
+            existing = replay_duplicate(
+                self._store,
+                principal=self._PRINCIPAL,
+                idempotency_key=idempotency_key,
+                payload_digest=(
+                    idempotency_record.payload_digest if idempotency_record is not None else ""
+                ),
+                error_factory=ValueError,
+                missing_result_code="idempotency_key_reused",
+                transaction_mismatch_code="idempotency_key_reused",
+                event_count_mismatch_code="idempotency_key_reused",
+                event_missing_code="idempotency_key_reused",
+                expected_event_types=("gameplay.organization.role_assigned",),
+                expected_command_id=command_id,
+                expected_transaction_id=f"transaction:{command_id}",
+            )
+        except ValueError:
+            return self._organization_window_rejected(command_id, "idempotency_key_reused")
         if existing is not None:
             prior_events = tuple(self._store.get_event(event_id) for event_id in existing.committed_event_ids)
             exact = (
@@ -5130,7 +5149,7 @@ class OrganizationAuthority:
                 and prior_events[0].payload == assigned.model_dump(mode="json")
             )
             if not exact:
-                return self._rejected_append(command_id, "idempotency_key_reused")
+                return self._organization_window_rejected(command_id, "idempotency_key_reused")
             return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
         stream_id = f"gameplay:organization:{assigned.organization_ref}"
         batch = build_atomic_event_batch(
