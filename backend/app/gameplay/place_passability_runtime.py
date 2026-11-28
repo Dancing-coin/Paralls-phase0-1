@@ -389,11 +389,7 @@ class PlacePassabilityAuthority:
             and event.payload.get("fact_type") == event.stream_id
             and event.payload.get("threshold_ref") == "breach"
             and event.payload.get("direction") == "enter"
-            and self.store.transaction_owns_event(
-                transaction_id=event.transaction_id,
-                event_id=event.event_id,
-                principal_ref=_FACILITY_PRINCIPAL,
-            )
+            and self._valid_source_receipt(event, _FACILITY_PRINCIPAL)
         )
 
     def _valid_evidence_source(self, event: GameplayEvent) -> bool:
@@ -401,12 +397,31 @@ class PlacePassabilityAuthority:
         return (
             principal is not None
             and event.visibility_policy in {"project", "authority_only"}
-            and self.store.transaction_owns_event(
-                transaction_id=event.transaction_id,
-                event_id=event.event_id,
-                principal_ref=principal,
-            )
+            and self._valid_source_receipt(event, principal)
         )
+
+    def _valid_source_receipt(self, event: GameplayEvent, principal: str) -> bool:
+        try:
+            transaction = self.store.get_transaction(event.transaction_id)
+            if transaction is None:
+                return False
+            idempotency = transaction.idempotency_record
+            if idempotency.principal_ref != principal:
+                return False
+            result = replay_duplicate(
+                self.store,
+                principal=principal,
+                idempotency_key=idempotency.idempotency_key,
+                payload_digest=idempotency.payload_digest,
+                error_factory=ValueError,
+                missing_result_code="place_source_replay_missing_result",
+                transaction_mismatch_code="place_source_replay_transaction_mismatch",
+                event_count_mismatch_code="place_source_replay_event_count_mismatch",
+                event_missing_code="place_source_replay_event_missing",
+            )
+        except (KeyError, TypeError, ValueError):
+            return False
+        return result is not None and event.event_id in result.committed_event_ids
 
     @staticmethod
     def _reject(command_id: str, code: str) -> AppendBatchResult:

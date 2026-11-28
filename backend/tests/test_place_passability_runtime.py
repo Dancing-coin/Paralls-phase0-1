@@ -171,6 +171,93 @@ def test_legacy_presence_retry_rejects_incomplete_receipt_without_writing():
     assert store.export_snapshot() == before
 
 
+def test_place_assessment_rejects_incomplete_breach_transaction_receipt_without_writing():
+    store = _store()
+    breach = _breach(store)
+    presence_input = _presence_evidence(store)
+    transaction = store.get_transaction(breach.transaction_id)
+    assert transaction is not None
+    assert len(transaction.events) == 2
+    idempotency = transaction.idempotency_record
+    receipt_key = (idempotency.principal_ref, idempotency.idempotency_key)
+    original_result = store.get_by_idempotency(*receipt_key)
+    assert original_result is not None
+    store._idempotency_results[receipt_key] = original_result.model_copy(
+        update={"committed_event_ids": [breach.event_id]}, deep=True
+    )
+    decision = PlacePassabilityAssessment(
+        state="passable",
+        assessment_ref="resolver:gate-clearance@1",
+        read_stream_revisions={
+            INTEGRITY: store.get_stream_head(INTEGRITY),
+            presence_input.stream_id: presence_input.stream_revision,
+        },
+        source_event_ids=(breach.event_id, presence_input.event_id),
+    )
+    authority = _authority(
+        store,
+        decision,
+        evidence_event_principals={
+            "population.presence.spawned": "population.presence_authority",
+        },
+    )
+    before = store.export_snapshot()
+
+    result = authority.commit_assessment(
+        gate_ref=GATE,
+        breach_event_id=breach.event_id,
+        expected_revision=0,
+    )
+
+    assert not result.committed
+    assert result.failure is not None
+    assert result.failure.error_code == "place_breach_source_invalid"
+    assert store.export_snapshot() == before
+
+
+def test_place_assessment_rejects_incomplete_presence_evidence_receipt_without_writing():
+    store = _store()
+    breach = _breach(store)
+    presence_input = _presence_evidence(store)
+    transaction = store.get_transaction(presence_input.transaction_id)
+    assert transaction is not None
+    idempotency = transaction.idempotency_record
+    receipt_key = (idempotency.principal_ref, idempotency.idempotency_key)
+    original_result = store.get_by_idempotency(*receipt_key)
+    assert original_result is not None
+    store._idempotency_results[receipt_key] = original_result.model_copy(
+        update={"committed_event_ids": []}, deep=True
+    )
+    decision = PlacePassabilityAssessment(
+        state="passable",
+        assessment_ref="resolver:gate-clearance@1",
+        read_stream_revisions={
+            INTEGRITY: store.get_stream_head(INTEGRITY),
+            presence_input.stream_id: presence_input.stream_revision,
+        },
+        source_event_ids=(breach.event_id, presence_input.event_id),
+    )
+    authority = _authority(
+        store,
+        decision,
+        evidence_event_principals={
+            "population.presence.spawned": "population.presence_authority",
+        },
+    )
+    before = store.export_snapshot()
+
+    result = authority.commit_assessment(
+        gate_ref=GATE,
+        breach_event_id=breach.event_id,
+        expected_revision=0,
+    )
+
+    assert not result.committed
+    assert result.failure is not None
+    assert result.failure.error_code == "place_assessment_evidence_invalid"
+    assert store.export_snapshot() == before
+
+
 def test_missing_presence_assessment_returns_unknown_without_writing():
     store = _store()
     breach = _breach(store)
