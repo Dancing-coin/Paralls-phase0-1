@@ -1,0 +1,11 @@
+{
+  "head": "ffb86023",
+  "description": "Organization branch supply promotion retries reject corrupted committed-event receipts",
+  "tests": [
+    {
+      "test_name": "tests/test_infra_organization_supply_promotion.py::test_organization_supply_promotion_rejects_corrupt_receipt_without_writing",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

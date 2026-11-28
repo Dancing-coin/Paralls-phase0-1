@@ -1,5 +1,11 @@
 # 迁移任务账本
 
+### M3-3 Organization branch supply promotion replay receipt validation (2026-11-29)
+
+- Code/test commit `ffb86023` validates the durable transaction/event vector before reconstructing duplicate supply-promotion receipts. A dangling event ID now returns `idempotency_key_reused` with no writes.
+- Python 3.12.2, SQLite 3.43.1, and A-worktree import path verified. Focused tests returned `9 passed, 2 warnings`; registered selection `1/0/0`; frozen selections Ownership/Modifier/Equipment/Inventory/shared-replay returned `24/12/87/56/990`, all zero problems and improvements. P-1 code/test scan returned zero credential-pattern hits. Full backend suite was not run.
+- Evidence: `docs/verification/m3-3-organization-supply-promotion-replay-20261129.md`; raw output under `F:/paralls-verification/thread-a/m3-3-organization-supply-promotion-replay-20261129-02/` and `F:/paralls-verification/thread-a/m3-3-organization-supply-promotion-replay-20261129-selections-01/`. B was notified in comms. M3-3 remains in progress; `integration` is unchanged.
+
 ### M3-3 Government failed branch inspection promotion replay receipt validation (2026-11-29)
 
 - Code/test commit `012f796f` validates the durable transaction/event vector before duplicate success in `promote_failed_branch_inspection`, using its distinct failed-promotion command identity. Corrupt event references now reject with `idempotency_key_reused` and no writes.
