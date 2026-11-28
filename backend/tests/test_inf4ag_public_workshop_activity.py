@@ -88,6 +88,33 @@ def test_inf4ag_activity_duplicate_changed_duplicate_and_private_source_are_zero
     assert store.list_outbox() == outbox_before
 
 
+def test_inf4ag_activity_duplicate_rejects_corrupt_event_vector_without_writing() -> None:
+    store, _economy = _setup()
+    authority = OrganizationAuthority(store=store)
+    fulfilled = _fulfilled(store)
+    request = _request(store, fulfilled)
+    first = authority.record_public_workshop_activity(**request)
+    assert first.committed
+
+    transaction = store.get_transaction(first.transaction_id)
+    assert transaction is not None
+    key = ("actor_gameplay.organization_domain", request["idempotency_key"])
+    store._idempotency_results[key] = first.model_copy(
+        update={
+            "committed_event_ids": [*first.committed_event_ids, "missing:public-workshop-activity"]
+        },
+        deep=True,
+    )
+    before = store.export_snapshot()
+
+    duplicate = authority.record_public_workshop_activity(**request)
+
+    assert not duplicate.committed
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "public_workshop_activity_idempotency_key_reused"
+    assert store.export_snapshot() == before
+
+
 def test_inf4ag_activity_full_and_checkpoint_tail_replay_match() -> None:
     store, _economy = _setup()
     authority = OrganizationAuthority(store=store)
