@@ -334,9 +334,28 @@ class SiegePhysicalInputAuthority:
         ):
             return False
         impact = GateImpactReceiptV2.model_validate(event.payload["receipt"])
-        facility = self._store.get_by_idempotency(
-            FACILITY_GATE_PRINCIPAL, facility_impact_command_id(event.event_id)
+        facility_command_id = facility_impact_command_id(event.event_id)
+        facility_record = self._store.get_idempotency_record(
+            FACILITY_GATE_PRINCIPAL, facility_command_id
         )
+        if facility_record is None:
+            return False
+        try:
+            facility = replay_duplicate(
+                self._store,
+                principal=FACILITY_GATE_PRINCIPAL,
+                idempotency_key=facility_command_id,
+                payload_digest=facility_record.payload_digest,
+                error_factory=ValueError,
+                missing_result_code="facility_replay_missing_result",
+                transaction_mismatch_code="facility_replay_transaction_mismatch",
+                event_count_mismatch_code="facility_replay_event_count_mismatch",
+                event_missing_code="facility_replay_event_missing",
+                expected_command_id=facility_command_id,
+                expected_transaction_id=f"transaction:{facility_command_id}",
+            )
+        except ValueError:
+            return False
         return (
             facility is not None
             and facility.committed

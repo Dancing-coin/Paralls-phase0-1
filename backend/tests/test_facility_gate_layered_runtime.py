@@ -693,6 +693,36 @@ def test_presence_assessment_uses_signed_revisions_and_confirms_unchanged_state(
     assert [entry.status for entry in runtime.impact_gate_obligations()] == ["settled", "settled"]
 
 
+def test_presence_input_rejects_corrupt_facility_receipt_without_writing():
+    store, _, facility = _authorities()
+    runtime = build_m6_5_siege_runtime(
+        store=store,
+        morale_definitions=DEFAULT_MORALE_DEFINITIONS,
+        physical_authority_secrets={AUTHORITY: SECRET},
+        layered_facility=facility,
+    )
+    evidence, facility_result, _ = runtime.record_gate_impact_v2(
+        _receipt("impact:corrupt-facility-result")
+    )
+    assert facility_result.committed
+    impact = store.get_event(evidence.committed_event_ids[0])
+    facility_key = (FACILITY_PRINCIPAL, facility_result.command_id)
+    store._idempotency_results[facility_key] = facility_result.model_copy(
+        update={"committed_event_ids": []}, deep=True
+    )
+    before = store.export_snapshot()
+    assessment = PresenceAssessmentReceiptV2.model_validate(
+        _presence_input(store, impact, "presence:corrupt-facility-result")
+    )
+
+    input_result, place_result = runtime.record_presence_assessment(assessment)
+
+    assert not input_result.committed
+    assert input_result.failure.error_code == "siege_presence_evidence_invalid"
+    assert place_result is None
+    assert store.export_snapshot() == before
+
+
 @pytest.mark.parametrize("unchanged", [False, True])
 def test_presence_rejects_corrupt_replay_receipt_without_writing(unchanged):
     store, _, facility = _authorities()
