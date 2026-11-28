@@ -363,3 +363,7 @@
 ### M3-3 Domain Acceptance Marker replay receipt validation (2026-11-28)
 
 - Code/test commit `d9d3f92e` makes the generic marker recovery path validate the transaction and complete committed-event vector before replay success. RED reproduced a corrupt vector returning `committed=True`; the retry now returns the existing reused-key rejection with no writes. Focused tests `37 passed, 2 warnings`; registered selection `1/0/0`; frozen five selections `24/12/87/56/990`, all zero differences. Evidence `docs/verification/m3-3-domain-acceptance-marker-replay-20261128.md`; raw output `F:/paralls-verification/thread-a/m3-3-domain-acceptance-marker-replay-20261128-04/`. Full suite not run; M3-3 remains in progress.
+
+### M3-3 Organization role assignment replay receipt validation (2026-11-28)
+
+- Code/test commit `880cb39b` validates the durable transaction and event references before role-assignment replay. RED reproduced an uncaught `KeyError` for a missing committed-event ID; the retry now returns `idempotency_key_reused` without writes. Focused tests `22 passed, 2 warnings`; registered selection `1/0/0`; frozen five selections `24/12/87/56/990`, all zero differences. Evidence `docs/verification/m3-3-organization-role-assignment-replay-20261128.md`; raw output `F:/paralls-verification/thread-a/m3-3-organization-role-assignment-replay-20261128-04/`. Full suite not run; M3-3 remains in progress.

@@ -1,0 +1,11 @@
+{
+  "head": "880cb39b",
+  "description": "Role assignment retries reject receipts with missing committed-event references without writes",
+  "tests": [
+    {
+      "test_name": "tests/test_organization_government_operations.py::test_settle_role_assignment_rejects_missing_event_in_replay_receipt_without_writing",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
