@@ -1,5 +1,13 @@
 # 迁移任务账本
 
+### M3-3 Information read-chain receipt validation | 2026-11-29
+
+- Information delivery and knowledge readers now validate complete durable transaction receipts through `replay_duplicate`. RED reproduced both paths returning private knowledge after a mismatch between the persisted transaction event and indexed event. Focused tests returned `34 passed, 6 warnings`; M3-3 Information selection `3/0/0`; Information selection `28/0/0`; frozen five `24/12/87/56/990`, all zero differences. Evidence: `docs/verification/m6-5-information-frozen-selection-20261129.md`; raw outputs under `F:/paralls-verification/thread-a/information-delivery-read-red-20261129-01/`, `information-knowledge-transaction-red-20261129-01/`, `information-receipt-consumer-focused-20261129-01/`, and `information-receipt-consumer-selections-20261129-01/`. Full backend not run; M3-3 remains in progress.
+
+### M6-5 Information frozen-selection current-tip recheck | 2026-11-29
+
+- At A code tip `53def9d5`, the Information selection and frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections returned `26/24/12/87/56/990`, all with zero problems and improvements. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import path were verified. B's `e185cfa8` delivery was already patch-equivalent on A; no cherry-pick or merge was needed. Evidence: `docs/verification/m6-5-information-frozen-selection-20261129.md`; raw outputs: `F:/paralls-verification/thread-a/information-a-tip-frozen-20261129-01/`. Full backend, production Gate values, deployment target, live Unreal transport, and complete siege run remain unverified. M6-5 remains in progress.
+
 ### M3-3 Facility source receipt validation for Presence | 2026-11-29
 
 - `SiegePhysicalInputAuthority._valid_impact_source` previously accepted a committed Facility result without validating its transaction and event references. The fix uses `replay_duplicate`; a malformed source now rejects before the signed Presence input writes. Focused tests returned `81 passed, 6 warnings`; facility/presence and physical-input selections returned `5/0/0` and `1/0/0`; frozen selections returned `24/12/87/56/990`, all zero differences. Evidence: `docs/verification/m3-3-presence-facility-source-receipt-20261129.md`; raw logs: `F:/paralls-verification/thread-a/m3-3-facility-source-receipt-red-20261129-01/`, `F:/paralls-verification/thread-a/m3-3-facility-source-receipt-green-20261129-01/`, and `F:/paralls-verification/thread-a/m3-3-facility-source-receipt-selections-20261129-01/`. Full backend not run; M3-3 remains in progress.

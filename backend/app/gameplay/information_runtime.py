@@ -466,9 +466,26 @@ class InformationAuthority:
 
         transaction = self._store.get_transaction(knowledge.transaction_id)
         if (transaction is None
-                or transaction.idempotency_record.principal_ref != _INFORMATION_PRINCIPAL
-                or len(transaction.events) != 1
-                or transaction.events[0].event_id != knowledge.event_id
+                or transaction.idempotency_record.principal_ref != _INFORMATION_PRINCIPAL):
+            return None
+        try:
+            receipt = replay_duplicate(
+                self._store,
+                principal=_INFORMATION_PRINCIPAL,
+                idempotency_key=transaction.idempotency_record.idempotency_key,
+                payload_digest=transaction.idempotency_record.payload_digest,
+                error_factory=ValueError,
+                missing_result_code="knowledge_read_missing_result",
+                transaction_mismatch_code="knowledge_read_transaction_mismatch",
+                event_count_mismatch_code="knowledge_read_event_count_mismatch",
+                event_missing_code="knowledge_read_event_missing",
+                expected_event_types=(INFORMATION_KNOWLEDGE_EVENT_TYPE,),
+                expected_command_id=knowledge.command_id,
+                expected_transaction_id=knowledge.transaction_id,
+            )
+        except ValueError:
+            return None
+        if (receipt is None or receipt.committed_event_ids != [knowledge.event_id]
                 or transaction.read_stream_revisions != {
                     delivery.stream_id: delivery.stream_revision,
                     report.stream_id: report.stream_revision,
@@ -651,19 +668,26 @@ class InformationAuthority:
 
     def _has_committed_delivery(self, event: GameplayEvent) -> bool:
         batch = self._store.get_transaction(event.transaction_id)
-        if (batch is None or len(batch.events) != 1
-                or batch.events[0].event_id != event.event_id
-                or batch.idempotency_record.principal_ref != _DELIVERY_PRINCIPAL):
+        if batch is None or batch.idempotency_record.principal_ref != _DELIVERY_PRINCIPAL:
             return False
-        receipt = self._store.get_by_idempotency(
-            batch.idempotency_record.principal_ref,
-            batch.idempotency_record.idempotency_key,
-        )
-        return bool(
-            receipt is not None and receipt.committed
-            and receipt.transaction_id == batch.transaction_id
-            and receipt.committed_event_ids == [event.event_id]
-        )
+        try:
+            receipt = replay_duplicate(
+                self._store,
+                principal=_DELIVERY_PRINCIPAL,
+                idempotency_key=batch.idempotency_record.idempotency_key,
+                payload_digest=batch.idempotency_record.payload_digest,
+                error_factory=ValueError,
+                missing_result_code="delivery_replay_missing_result",
+                transaction_mismatch_code="delivery_replay_transaction_mismatch",
+                event_count_mismatch_code="delivery_replay_event_count_mismatch",
+                event_missing_code="delivery_replay_event_missing",
+                expected_event_types=(_DELIVERY_EVENT,),
+                expected_command_id=event.command_id,
+                expected_transaction_id=event.transaction_id,
+            )
+        except ValueError:
+            return False
+        return receipt is not None and receipt.committed_event_ids == [event.event_id]
 
     def _event(self, event_id: str) -> GameplayEvent | None:
         try:

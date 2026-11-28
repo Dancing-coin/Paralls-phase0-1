@@ -1,9 +1,19 @@
 {
-  "head": "33a1c38ac8f209721f57195955a5391d3ff7ccda",
+  "head": "53def9d5b173598fcfdb7202942e92b2559cd56f",
   "description": "Information knowledge-update retries validate the durable receipt before returning the committed result",
   "tests": [
     {
       "test_name": "tests/test_siege_information_runtime.py::test_information_update_retry_rejects_incomplete_receipt_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_siege_information_runtime.py::test_information_knowledge_read_rejects_delivery_transaction_event_mismatch",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_siege_information_runtime.py::test_information_knowledge_read_rejects_knowledge_transaction_event_mismatch",
       "outcome": "passed",
       "failures": []
     }

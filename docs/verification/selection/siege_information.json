@@ -1,5 +1,5 @@
 {
-  "head": "a1719826dab56621de89174c5ee981166e2f07db",
+  "head": "53def9d5b173598fcfdb7202942e92b2559cd56f",
   "description": "Signed Information report publication, recipient visibility, Gateway/L5 dispatch, durable replay and checkpoint-tail reconstruction",
   "tests": [
     {"test_name": "tests/test_siege_information_runtime.py::test_committed_delivery_updates_only_its_recipient_knowledge", "outcome": "passed", "failures": []},
@@ -27,6 +27,8 @@
     {"test_name": "tests/test_siege_information_runtime.py::test_information_owner_rejects_missing_and_stale_report_sources_without_writes", "outcome": "passed", "failures": []},
     {"test_name": "tests/test_siege_information_runtime.py::test_information_owner_rejects_changed_receipt_content_without_writes", "outcome": "passed", "failures": []},
     {"test_name": "tests/test_siege_information_runtime.py::test_information_report_retry_recovers_delivery_at_committed_tick", "outcome": "passed", "failures": []},
-    {"test_name": "tests/test_information_replay_checkpoint.py::test_information_checkpoint_tail_replay_matches_durable_full_replay", "outcome": "passed", "failures": []}
+    {"test_name": "tests/test_information_replay_checkpoint.py::test_information_checkpoint_tail_replay_matches_durable_full_replay", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_siege_information_runtime.py::test_information_knowledge_read_rejects_delivery_transaction_event_mismatch", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_siege_information_runtime.py::test_information_knowledge_read_rejects_knowledge_transaction_event_mismatch", "outcome": "passed", "failures": []}
   ]
 }
