@@ -4755,17 +4755,38 @@ class OrganizationAuthority:
         """Accept one completed Production contribution authorized by one org schedule."""
         if not organization_ref.startswith("org:") or expected_source_stream_revision < 1 or expected_organization_stream_revision < 0:
             return self._work_contribution_rejected(command_id, "organization_work_contribution_reference_invalid")
-        existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
+        idempotency_record = self._store.get_idempotency_record(self._PRINCIPAL, idempotency_key)
+        try:
+            existing = replay_duplicate(
+                self._store,
+                principal=self._PRINCIPAL,
+                idempotency_key=idempotency_key,
+                payload_digest=(
+                    idempotency_record.payload_digest if idempotency_record is not None else ""
+                ),
+                error_factory=ValueError,
+                missing_result_code="organization_work_contribution_idempotency_key_reused",
+                transaction_mismatch_code="organization_work_contribution_idempotency_key_reused",
+                event_count_mismatch_code="organization_work_contribution_idempotency_key_reused",
+                event_missing_code="organization_work_contribution_idempotency_key_reused",
+                expected_event_types=(
+                    "gameplay.organization.production_work_contribution_accepted",
+                ),
+            )
+        except ValueError:
+            return self._work_contribution_rejected(
+                command_id, "organization_work_contribution_idempotency_key_reused"
+            )
         if existing is not None:
-            prior = next((event for event in self._store.read_events() if event.event_id in set(existing.committed_event_ids)), None)
-            if prior is not None and prior.event_type == "gameplay.organization.production_work_contribution_accepted" and (
+            prior = self._store.get_event(existing.committed_event_ids[0])
+            if (
                 prior.payload.get("organization_ref") == organization_ref
                 and prior.payload.get("source_evidence_event_id") == source_evidence_event_id
                 and prior.payload.get("source_evidence_revision") == expected_source_stream_revision
                 and prior.causation_id == causation_id
                 and prior.correlation_id == correlation_id
             ):
-                return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+                return existing
             return self._work_contribution_rejected(command_id, "organization_work_contribution_idempotency_key_reused")
         try:
             source_event = self._store.get_event(source_evidence_event_id)

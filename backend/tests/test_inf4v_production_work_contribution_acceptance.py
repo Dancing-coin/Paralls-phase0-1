@@ -205,6 +205,48 @@ def test_inf4v_replays_exact_duplicate_and_rejects_changed_duplicate() -> None:
     assert store.export_snapshot() == before
 
 
+def test_inf4v_duplicate_rejects_corrupt_event_vector_without_writing() -> None:
+    store, organization, source, schedule = _prepared_case(visibility_scope="organization:summary")
+    idempotency_key = (
+        f"organization:production-work-contribution:org:inf4v:edge:{source.event_id}:"
+        f"{source.stream_revision}:{schedule.event_id}:{schedule.stream_revision}:v1"
+    )
+    request = {
+        "organization_ref": "org:inf4v:edge",
+        "source_evidence_event_id": source.event_id,
+        "expected_source_stream_revision": source.stream_revision,
+        "expected_organization_stream_revision": store.get_stream_head(
+            "gameplay:organization:org:inf4v:edge"
+        ),
+        "command_id": "inf4v:corrupt:accept",
+        "idempotency_key": idempotency_key,
+        "causation_id": "cause",
+        "correlation_id": "corr",
+    }
+    first = organization.accept_production_work_contribution(**request)
+    assert first.committed
+
+    transaction = store.get_transaction(first.transaction_id)
+    assert transaction is not None
+    key = ("actor_gameplay.organization_domain", idempotency_key)
+    store._idempotency_results[key] = first.model_copy(
+        update={
+            "committed_event_ids": [*first.committed_event_ids, "missing:work-contribution"]
+        },
+        deep=True,
+    )
+    before = store.export_snapshot()
+
+    duplicate = organization.accept_production_work_contribution(
+        **{**request, "command_id": "inf4v:corrupt:retry"}
+    )
+
+    assert not duplicate.committed
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "organization_work_contribution_idempotency_key_reused"
+    assert store.export_snapshot() == before
+
+
 def test_inf4v_rejects_private_schedule_access_and_preserves_zero_write() -> None:
     store, organization, source, schedule = _prepared_case(visibility_scope="actor:character:inf4v:edge")
     before = store.export_snapshot()
