@@ -4229,11 +4229,36 @@ class OrganizationAuthority:
         """Record only the fixed district milling service activity."""
         if expected_contract_revision < 1 or expected_organization_revision < 0 or not contract_fulfilled_event_id:
             return self._public_workshop_activity_rejected(command_id, "public_milling_activity_reference_invalid")
-        existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
+        idempotency_record = self._store.get_idempotency_record(self._PRINCIPAL, idempotency_key)
+        try:
+            existing = replay_duplicate(
+                self._store,
+                principal=self._PRINCIPAL,
+                idempotency_key=idempotency_key,
+                payload_digest=(
+                    idempotency_record.payload_digest if idempotency_record is not None else ""
+                ),
+                error_factory=ValueError,
+                missing_result_code="public_milling_activity_idempotency_key_reused",
+                transaction_mismatch_code="public_milling_activity_idempotency_key_reused",
+                event_count_mismatch_code="public_milling_activity_idempotency_key_reused",
+                event_missing_code="public_milling_activity_idempotency_key_reused",
+                expected_event_types=("gameplay.organization.public_milling_activity_recorded",),
+                expected_command_id=command_id,
+                expected_transaction_id=f"transaction:{command_id}",
+            )
+        except ValueError:
+            return self._public_workshop_activity_rejected(
+                command_id, "public_milling_activity_idempotency_key_reused"
+            )
         if existing is not None:
-            prior = next((event for event in self._store.read_events() if event.event_id in set(existing.committed_event_ids)), None)
-            if prior is not None and prior.event_type == "gameplay.organization.public_milling_activity_recorded" and prior.payload.get("source_contract_fulfilled_event_id") == contract_fulfilled_event_id and prior.causation_id == causation_id and prior.correlation_id == correlation_id:
-                return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+            prior = self._store.get_event(existing.committed_event_ids[0])
+            if (
+                prior.payload.get("source_contract_fulfilled_event_id") == contract_fulfilled_event_id
+                and prior.causation_id == causation_id
+                and prior.correlation_id == correlation_id
+            ):
+                return existing
             return self._public_workshop_activity_rejected(command_id, "public_milling_activity_idempotency_key_reused")
         try:
             fulfilled = self._store.get_event(contract_fulfilled_event_id)
