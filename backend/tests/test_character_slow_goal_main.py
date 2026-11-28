@@ -499,6 +499,16 @@ async def run():
             shared_source = []
             held_completion = []
 
+            if scenario == "sufficient":
+                finish_projections = rt._finish_session_projections
+
+                def check_committed_projection(actor_id, **kwargs):
+                    if rt._session_store.list_receipts(actor_id, "cognition_deep_proposal"):
+                        assert not rt._session_store._connection.in_transaction, "Deep projection must run after session commit"
+                    return finish_projections(actor_id, **kwargs)
+
+                rt._finish_session_projections = check_committed_projection
+
             def prepare():
                 payload = source_args(rt, "ingest_siming_output")["payload"].model_dump(mode="json")
                 rt._l1.apply_siming_output(rt._plan_siming_entry(payload)["normalized_payload"])

@@ -505,9 +505,13 @@ class CharacterCognitionCoordinator:
                     return self.terminate_goal_proposal(
                         key, activation=activation, now=now, status=status, reason=reason,
                     )
-                return self._commit_deep_goal_proposal(
-                    entry, progress, activation=activation, now=now, context=context,
+                result = self._commit_deep_goal_proposal(
+                    entry, progress, now=now, context=context,
                 )
+            # The graph projection uses a separate SQLite connection.
+            self.runtime._finish_session_projections(entry.actor_id)
+            self.runtime._install_recovery_state(entry.actor_id)
+            return result
         context = GoalProposalContext.model_validate(json.loads(progress.request_json)['context'])
         planned = self.runtime._plan_goal_proposal_event(context, progress.completion['output'])
         before = dict(progress.frame)
@@ -532,7 +536,7 @@ class CharacterCognitionCoordinator:
         self.runtime._install_recovery_state(entry.actor_id)
         return result
 
-    def _commit_deep_goal_proposal(self, entry, progress, *, activation, now, context):
+    def _commit_deep_goal_proposal(self, entry, progress, *, now, context):
         from app.character_agent.models.cognition_proposal import CognitionProposal
         from app.character_agent.models.deep_cognition import DeepCognitionJob, DeepCognitionProposal
         from app.models.character_agent_runtime import CharacterInterpretation
@@ -612,17 +616,14 @@ class CharacterCognitionCoordinator:
         terminal_progress = terminal_progress.model_copy(update={
             'progress_digest': _digest(terminal_progress.model_dump(mode='json', exclude={'progress_digest'})),
         })
-        with self.admissions.store.transaction():
-            result = self.admissions.store.commit_cognition_goal_proposal(
-                actor_id=entry.actor_id, key=entry.child_key, expected_revision=expected_revision,
-                events=events, before=before, after=after,
-                progress=terminal_progress.model_dump(mode='json'),
-                expected_progress_revision=progress.revision,
-                proposal_evidence=proposal_evidence,
-            )
-            self._settle_deep_attention(job, result['progress'], outcome='completed', now=now)
-        self.runtime._finish_session_projections(entry.actor_id)
-        self.runtime._install_recovery_state(entry.actor_id)
+        result = self.admissions.store.commit_cognition_goal_proposal(
+            actor_id=entry.actor_id, key=entry.child_key, expected_revision=expected_revision,
+            events=events, before=before, after=after,
+            progress=terminal_progress.model_dump(mode='json'),
+            expected_progress_revision=progress.revision,
+            proposal_evidence=proposal_evidence,
+        )
+        self._settle_deep_attention(job, result['progress'], outcome='completed', now=now)
         return result
 
     def _deep_interpretation_writeback(self, actor_id, proposal):
