@@ -3692,20 +3692,40 @@ class OrganizationAuthority:
                 ),
                 None,
             )
-            prior_result = self._store.get_by_idempotency(
-                self._PRINCIPAL,
+            prior_key = (
                 prior_batch.idempotency_record.idempotency_key
                 if prior_batch is not None
-                else "",
+                else ""
             )
+            prior_record = self._store.get_idempotency_record(
+                self._PRINCIPAL, prior_key,
+            )
+            try:
+                prior_result = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=prior_key,
+                    payload_digest=(
+                        prior_record.payload_digest if prior_record is not None else ""
+                    ),
+                    error_factory=ValueError,
+                    missing_result_code="domain_acceptance_marker_idempotency_key_reused",
+                    transaction_mismatch_code="domain_acceptance_marker_idempotency_key_reused",
+                    event_count_mismatch_code="domain_acceptance_marker_idempotency_key_reused",
+                    event_missing_code="domain_acceptance_marker_idempotency_key_reused",
+                    expected_event_types=(event_type,),
+                )
+            except ValueError:
+                return self._grain_intake_rejected(
+                    typed_intent.command_id,
+                    "domain_acceptance_marker_idempotency_key_reused",
+                )
             if (
                 prior_result is not None
                 and prior_event.correlation_id == typed_intent.correlation_id
+                and prior_event.event_id in prior_result.committed_event_ids
             ):
-                return prior_result.model_copy(
-                    update={"idempotency_status": "duplicate_replayed"},
-                    deep=True,
-                )
+                return prior_result
             return self._grain_intake_rejected(
                 typed_intent.command_id,
                 "domain_acceptance_marker_idempotency_key_reused",

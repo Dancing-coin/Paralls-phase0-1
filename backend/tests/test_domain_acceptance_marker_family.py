@@ -452,3 +452,43 @@ def test_domain_acceptance_marker_generic_adapter_replays_tail_and_changed_dupli
         checkpoint_at=source.global_sequence,
     )
     assert full == tail
+
+
+def test_domain_acceptance_marker_generic_replay_rejects_corrupt_event_vector_without_writing() -> None:
+    store, source = _generic_custody(
+        species="grain:barley",
+        project_ref="project:domain-acceptance-corrupt-replay",
+        plot_ref="plot:domain-acceptance-corrupt-replay",
+    )
+    authority, _registry = _domain_authority(store)
+    intent = DomainAcceptanceMarkerIntent(
+        source_event_id=source.event_id,
+        command_id="command:domain-acceptance:corrupt-replay",
+        correlation_id="corr:domain-acceptance:corrupt-replay",
+    )
+    first = authority.settle_domain_acceptance_marker(intent=intent)
+    assert first.committed, first.failure
+
+    transaction = store.get_transaction(first.transaction_id)
+    assert transaction is not None
+    key = (
+        "actor_gameplay.organization_domain",
+        transaction.idempotency_record.idempotency_key,
+    )
+    store._idempotency_results[key] = first.model_copy(
+        update={
+            "committed_event_ids": [
+                *first.committed_event_ids,
+                "missing:domain-acceptance-marker",
+            ]
+        },
+        deep=True,
+    )
+    before = store.export_snapshot()
+
+    duplicate = authority.settle_domain_acceptance_marker(intent=intent)
+
+    assert not duplicate.committed
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "domain_acceptance_marker_idempotency_key_reused"
+    assert store.export_snapshot() == before
