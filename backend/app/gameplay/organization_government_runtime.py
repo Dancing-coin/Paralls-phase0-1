@@ -3504,12 +3504,38 @@ class OrganizationAuthority:
                 (batch for batch in self._store.read_transactions() if any(event.event_id == prior_event.event_id for event in batch.events)),
                 None,
             )
-            prior_result = self._store.get_by_idempotency(
-                self._PRINCIPAL,
-                prior_batch.idempotency_record.idempotency_key if prior_batch is not None else "",
+            idempotency_key = (
+                prior_batch.idempotency_record.idempotency_key
+                if prior_batch is not None
+                else ""
             )
-            if prior_event.correlation_id == typed_intent.correlation_id and prior_result is not None:
-                return prior_result.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+            try:
+                prior_result = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=idempotency_key,
+                    payload_digest=(
+                        prior_batch.idempotency_record.payload_digest
+                        if prior_batch is not None
+                        else ""
+                    ),
+                    error_factory=ValueError,
+                    missing_result_code="idempotency_key_reused",
+                    transaction_mismatch_code="idempotency_key_reused",
+                    event_count_mismatch_code="idempotency_key_reused",
+                    event_missing_code="idempotency_key_reused",
+                    expected_event_types=("gameplay.organization.grain_intake_recorded@1",),
+                )
+            except ValueError:
+                return self._grain_intake_rejected(
+                    typed_intent.command_id, "idempotency_key_reused"
+                )
+            if (
+                prior_event.correlation_id == typed_intent.correlation_id
+                and prior_result is not None
+                and prior_event.event_id in prior_result.committed_event_ids
+            ):
+                return prior_result
             return self._grain_intake_rejected(typed_intent.command_id, "idempotency_key_reused")
         return self.record_grain_intake_from_inventory(
             inventory_event_id=source.event_id,

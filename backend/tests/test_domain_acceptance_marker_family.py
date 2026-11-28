@@ -109,6 +109,49 @@ def test_domain_acceptance_marker_replays_duplicate_and_matches_tail() -> None:
     assert full == tail
 
 
+def test_domain_acceptance_marker_legacy_replay_rejects_corrupt_event_vector_without_writing() -> None:
+    store, source = _source()
+    inventory = _inventory(store)
+    custody = inventory.record_grain_harvest_custody_receipt(
+        harvest_event_id=source.event_id,
+        expected_harvest_revision=source.stream_revision,
+        expected_inventory_stream_revision=store.get_stream_head(
+            "gameplay:inventory:organization:district-milling-cooperative"
+        ),
+        command_id="command:legacy-corrupt-harvest",
+        idempotency_key=f"inventory:grain-harvest-custody:{source.event_id}:{source.stream_revision}:1:v1",
+        causation_id=source.event_id,
+        correlation_id="corr:legacy-corrupt-harvest",
+    )
+    assert custody.committed
+    authority = OrganizationAuthority(store=store)
+    intent = DomainAcceptanceMarkerIntent(
+        source_event_id=custody.committed_event_ids[0],
+        command_id="command:legacy-corrupt-marker",
+        correlation_id="corr:legacy-corrupt-marker",
+    )
+    first = authority.settle_domain_acceptance_marker(intent=intent)
+    assert first.committed
+
+    transaction = store.get_transaction(first.transaction_id)
+    assert transaction is not None
+    key = ("actor_gameplay.organization_domain", transaction.idempotency_record.idempotency_key)
+    store._idempotency_results[key] = first.model_copy(
+        update={
+            "committed_event_ids": [*first.committed_event_ids, "missing:legacy-domain-marker"]
+        },
+        deep=True,
+    )
+    before = store.export_snapshot()
+
+    duplicate = authority.settle_domain_acceptance_marker(intent=intent)
+
+    assert not duplicate.committed
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "idempotency_key_reused"
+    assert store.export_snapshot() == before
+
+
 def test_domain_acceptance_marker_blocker_records_the_single_org_grain_row() -> None:
     assert DOMAIN_ACCEPTANCE_MARKER_BLOCKER.family_ref == "domain_acceptance_marker@1"
     assert any("grain" in value for value in DOMAIN_ACCEPTANCE_MARKER_BLOCKER.candidate_values)
