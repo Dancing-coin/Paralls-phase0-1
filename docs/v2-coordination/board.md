@@ -1,5 +1,11 @@
 # 迁移任务账本
 
+### M3-3 Organization operating-window due batch replay receipt validation (2026-11-29)
+
+- Code/test commit `d9578e4c` validates the stored transaction/event vector before splitting a duplicate batch result by stream. Corrupt receipt references now return per-request `idempotency_key_reused` with `append_count=0` and no writes.
+- Python 3.12.2, SQLite 3.43.1, and A-worktree import path verified. Related tests returned `25 passed, 2 warnings`; registered selection `1/0/0`; frozen selections Ownership/Modifier/Equipment/Inventory/shared-replay returned `24/12/87/56/990`, all zero problems and improvements. P-1 code/test scan returned zero credential-pattern hits. Full backend suite was not run.
+- Evidence: `docs/verification/m3-3-operating-window-batch-replay-20261129.md`; raw output under `F:/paralls-verification/thread-a/m3-3-operating-window-batch-replay-20261129-03/` and `F:/paralls-verification/thread-a/m3-3-operating-window-batch-replay-20261129-selections-01/`. B was notified in comms. M3-3 remains in progress; `integration` is unchanged.
+
 ### M3-3 Organization operating-window replay receipt validation (2026-11-29)
 
 - Code/test commit `64230527` validates complete durable receipts before duplicate success in `close_operating_window` and `record_operating_window_due`. Corrupt event references reject with no event or transaction writes; the due event-recovery path is unchanged.
