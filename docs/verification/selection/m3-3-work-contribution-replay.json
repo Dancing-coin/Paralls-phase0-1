@@ -1,0 +1,11 @@
+{
+  "head": "0863c824",
+  "description": "Contribution acceptance retries reject corrupt committed-event vectors without writes",
+  "tests": [
+    {
+      "test_name": "tests/test_inf4v_production_work_contribution_acceptance.py::test_inf4v_duplicate_rejects_corrupt_event_vector_without_writing",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

@@ -379,3 +379,7 @@
 ### M3-3 Organization work order fulfillment replay receipt validation (2026-11-28)
 
 - Code/test commit `9d165634` validates the complete durable receipt before work-order fulfillment replay and preserves the API's retry with a new command ID. RED reproduced a corrupt committed-event vector returning `committed=True`; the retry now rejects with `organization_work_order_fulfillment_idempotency_key_reused` and no writes. Focused tests `15 passed, 2 warnings`; registered selection `1/0/0`; frozen five selections `24/12/87/56/990`, all zero differences. Evidence `docs/verification/m3-3-work-order-fulfillment-replay-20261128.md`; raw output `F:/paralls-verification/thread-a/m3-3-work-order-fulfillment-replay-20261128-04/`. Full suite not run; M3-3 remains in progress.
+
+### M3-3 Organization work contribution replay receipt validation (2026-11-28)
+
+- Code/test commit `0863c824` validates the complete durable receipt before contribution-acceptance replay and preserves retries with a new command ID. RED reproduced a corrupt committed-event vector returning `committed=True`; the retry now rejects with `organization_work_contribution_idempotency_key_reused` and no writes. Focused tests `16 passed, 2 warnings`; registered selection `1/0/0`; frozen five selections `24/12/87/56/990`, all zero differences. Evidence `docs/verification/m3-3-work-contribution-replay-20261128.md`; raw output `F:/paralls-verification/thread-a/m3-3-work-contribution-replay-20261128-03/`. Full suite not run; M3-3 remains in progress.
