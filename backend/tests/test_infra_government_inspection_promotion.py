@@ -268,3 +268,44 @@ def test_government_promotion_emits_scoped_outbox_and_replays_production_checkpo
         entry.topic == "world.government.inspection_projection" and entry.audience == "project"
         for entry in store.list_outbox()
     )
+
+
+def test_government_promotion_rejects_corrupt_duplicate_receipt_without_writing(
+    monkeypatch,
+) -> None:
+    store, admission_event_id, scenario_event_id = _setup()
+    government = GovernmentAuthority(store=store)
+    idempotency_key = "promotion:government:inspection:corrupt-receipt"
+    first = government.promote_branch_inspection(
+        admission_event_id=admission_event_id,
+        scenario_event_id=scenario_event_id,
+        expected_production_revision=0,
+        idempotency_key=idempotency_key,
+        privacy_scope="project",
+    )
+    assert first.accepted
+    before_events = store.read_events()
+    before_transactions = store.read_transactions()
+    original_get = store.get_by_idempotency
+
+    def corrupted_get(principal_ref: str, key: str):
+        result = original_get(principal_ref, key)
+        if result is not None and key == idempotency_key:
+            return result.model_copy(
+                update={"committed_event_ids": ["evt:missing"]}, deep=True
+            )
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_get)
+    retry = government.promote_branch_inspection(
+        admission_event_id=admission_event_id,
+        scenario_event_id=scenario_event_id,
+        expected_production_revision=0,
+        idempotency_key=idempotency_key,
+        privacy_scope="project",
+    )
+
+    assert not retry.accepted
+    assert retry.error_code == "idempotency_key_reused"
+    assert store.read_events() == before_events
+    assert store.read_transactions() == before_transactions
