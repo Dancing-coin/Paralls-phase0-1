@@ -1099,8 +1099,34 @@ class GovernmentAuthority:
         ).hexdigest()
         existing = self._store.get_by_idempotency(self._PRINCIPAL, intent.idempotency_key)
         if existing is not None:
-            if len(existing.committed_event_ids) == 1:
-                prior = self._store.get_event(existing.committed_event_ids[0])
+            record = self._store.get_idempotency_record(
+                self._PRINCIPAL, intent.idempotency_key
+            )
+            try:
+                if record is None:
+                    raise ValueError("idempotency_key_reused")
+                replay = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=intent.idempotency_key,
+                    payload_digest=record.payload_digest,
+                    error_factory=ValueError,
+                    missing_result_code="idempotency_key_reused",
+                    transaction_mismatch_code="idempotency_key_reused",
+                    event_count_mismatch_code="idempotency_key_reused",
+                    event_missing_code="idempotency_key_reused",
+                    expected_event_types=(
+                        "gameplay.government.drought_assessment_acknowledged",
+                    ),
+                    expected_command_id=intent.command_id,
+                    expected_transaction_id=f"transaction:{intent.command_id}",
+                )
+            except ValueError:
+                return self._rejected_append(
+                    intent.command_id, "idempotency_key_reused"
+                )
+            if replay is not None:
+                prior = self._store.get_event(replay.committed_event_ids[0])
                 if (
                     prior.event_type == "gameplay.government.drought_assessment_acknowledged"
                     and prior.command_id == intent.command_id
@@ -1109,7 +1135,7 @@ class GovernmentAuthority:
                     and prior.payload.get("certificate_event_id") == intent.certificate_event_id
                     and prior.payload.get("acknowledgment_request_digest") == request_digest
                 ):
-                    return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+                    return replay
             return self._rejected_append(intent.command_id, "idempotency_key_reused")
         try:
             certificate = self._store.get_event(intent.certificate_event_id)

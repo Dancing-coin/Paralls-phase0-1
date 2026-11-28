@@ -156,3 +156,35 @@ def test_acknowledgment_rejects_stale_government_head_before_append() -> None:
 
     assert not result.committed and result.failure is not None
     assert store.export_snapshot() == before
+
+
+def test_acknowledgment_duplicate_rejects_corrupt_receipt_without_writing(monkeypatch) -> None:
+    store, advisory_event_id = _setup_completed_assessment()
+    certificate = OwnershipAuthorityService(store=store).grant_municipal_drought_assessment_certificate(
+        _intent_for(store, advisory_event_id)
+    )
+    assert certificate.committed
+    request = _request(store, certificate.committed_event_ids[0], advisory_event_id)
+    government = GovernmentAuthority(store=store)
+    first = government.acknowledge_municipal_drought_assessment_certificate(request)
+    assert first.committed
+    before_events = store.read_events()
+    before_transactions = store.read_transactions()
+    original_get = store.get_by_idempotency
+
+    def corrupted_get(principal_ref: str, idempotency_key: str):
+        result = original_get(principal_ref, idempotency_key)
+        if result is not None and idempotency_key == request.idempotency_key:
+            return result.model_copy(
+                update={"committed_event_ids": ["evt:missing"]}, deep=True
+            )
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_get)
+    retry = government.acknowledge_municipal_drought_assessment_certificate(request)
+
+    assert not retry.committed
+    assert retry.failure is not None
+    assert retry.failure.error_code == "idempotency_key_reused"
+    assert store.read_events() == before_events
+    assert store.read_transactions() == before_transactions
