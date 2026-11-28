@@ -416,6 +416,83 @@ def test_presence_receipt_rejects_a_breach_without_independent_source_evidence()
     ) == []
 
 
+def test_presence_receipt_rejects_incomplete_breach_transaction_receipt_without_writing():
+    store = _store()
+    authority = SiegePhysicalInputAuthority(
+        store=store,
+        authority_secrets={AUTHORITY: SECRET},
+        evidence_event_principals={GATE_IMPACT_INPUT_EVENT: SIEGE_PHYSICAL_INPUT_PRINCIPAL},
+    )
+    impact = _signed(GateImpactReceipt(
+        authority_ref=AUTHORITY,
+        receipt_id="impact:corrupt-breach-receipt",
+        gate_ref="gate-03",
+        impact_kind_ref="impact_kind:battering-ram@1",
+        physics_tick=489,
+        target_incarnation_ref="gate-03:incarnation-2",
+        contact_source_digest="sha256:" + "c" * 64,
+        expected_integrity_revision=1,
+        signature="0" * 64,
+    ))
+    impact_result = authority.record_gate_impact(impact)
+    impact_event = store.get_event(impact_result.committed_event_ids[0])
+    facility = _facility(store)
+    facility.initialize(
+        gate_ref="gate-03",
+        command_id="facility:init",
+        idempotency_key="facility:init",
+        causation_id="siege:setup",
+        correlation_id="siege:east",
+    )
+    damaged = facility.apply_delta(
+        gate_ref="gate-03",
+        delta=Decimal("-61"),
+        reason_code="damage",
+        command_id="facility:impact",
+        idempotency_key="facility:impact",
+        expected_revision=1,
+        causation_id=impact_event.event_id,
+        correlation_id="siege:east",
+    )
+    breach_event = next(
+        store.get_event(event_id)
+        for event_id in damaged.committed_event_ids
+        if store.get_event(event_id).event_type == "gameplay.pool.threshold_crossed"
+    )
+    assert len(damaged.committed_event_ids) == 2
+    transaction = store.get_transaction(damaged.transaction_id)
+    assert transaction is not None
+    receipt_key = (
+        transaction.idempotency_record.principal_ref,
+        transaction.idempotency_record.idempotency_key,
+    )
+    store._idempotency_results[receipt_key] = damaged.model_copy(
+        update={"committed_event_ids": [breach_event.event_id]}, deep=True
+    )
+    receipt = _signed(PresenceAssessmentReceipt(
+        authority_ref=AUTHORITY,
+        receipt_id="assessment:corrupt-breach-receipt",
+        gate_ref="gate-03",
+        breach_event_id=breach_event.event_id,
+        assessment_ref="assessment:ue-gate-clearance@1",
+        state="passable",
+        source_event_ids=(breach_event.event_id, impact_event.event_id),
+        source_stream_revisions={
+            breach_event.stream_id: store.get_stream_head(breach_event.stream_id),
+            impact_event.stream_id: store.get_stream_head(impact_event.stream_id),
+        },
+        physics_tick=490,
+        signature="0" * 64,
+    ))
+    before = store.export_snapshot()
+
+    result = authority.record_presence_assessment(receipt)
+
+    assert not result.committed
+    assert result.failure.error_code == "siege_presence_evidence_invalid"
+    assert store.export_snapshot() == before
+
+
 def _facility(store, *, impact_profiles=None):
     return FacilityIntegrityAuthority(
         store=store,

@@ -379,11 +379,6 @@ class SiegePhysicalInputAuthority:
                 and breach.stream_id == f"fact:facility:{receipt.gate_ref}:integrity"
                 and breach.payload.get("threshold_ref") == "breach"
                 and breach.payload.get("direction") == "enter"
-                and self._store.transaction_owns_event(
-                    transaction_id=breach.transaction_id,
-                    event_id=breach.event_id,
-                    principal_ref="actor_gameplay.construction_production_domain",
-                )
             ):
                 return False
             for event_id in receipt.source_event_ids:
@@ -395,18 +390,35 @@ class SiegePhysicalInputAuthority:
                     != source.stream_revision
                 ):
                     return False
-                if source.event_id == breach.event_id:
-                    continue
-                principal = self._evidence_event_principals.get(source.event_type)
+                principal = (
+                    FACILITY_GATE_PRINCIPAL
+                    if source.event_id == breach.event_id
+                    else self._evidence_event_principals.get(source.event_type)
+                )
                 if (
                     principal is None
                     or source.visibility_policy not in {"project", "authority_only"}
-                    or not self._store.transaction_owns_event(
-                        transaction_id=source.transaction_id,
-                        event_id=source.event_id,
-                        principal_ref=principal,
-                    )
                 ):
+                    return False
+                transaction = self._store.get_transaction(source.transaction_id)
+                if transaction is None:
+                    return False
+                idempotency = transaction.idempotency_record
+                try:
+                    committed = replay_duplicate(
+                        self._store,
+                        principal=principal,
+                        idempotency_key=idempotency.idempotency_key,
+                        payload_digest=idempotency.payload_digest,
+                        error_factory=ValueError,
+                        missing_result_code="source_replay_missing_result",
+                        transaction_mismatch_code="source_replay_transaction_mismatch",
+                        event_count_mismatch_code="source_replay_event_count_mismatch",
+                        event_missing_code="source_replay_event_missing",
+                    )
+                except ValueError:
+                    return False
+                if committed is None or source.event_id not in committed.committed_event_ids:
                     return False
             return True
         except (GameplayEventStoreSnapshotError, KeyError, TypeError, ValueError):
