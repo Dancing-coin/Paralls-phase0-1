@@ -278,3 +278,44 @@ def test_organization_supply_promotion_full_and_checkpoint_tail_replay_match() -
         and entry.audience == "project"
         for entry in store.list_outbox()
     )
+
+
+def test_organization_supply_promotion_rejects_corrupt_receipt_without_writing(
+    monkeypatch,
+) -> None:
+    store, _, admission_event_id, scenario_event_id = _authority()
+    organization = OrganizationAuthority(store=store)
+    idempotency_key = "promotion:organization:supply:corrupt-receipt"
+    first = organization.promote_branch_supply(
+        admission_event_id=admission_event_id,
+        scenario_event_id=scenario_event_id,
+        expected_production_revision=1,
+        idempotency_key=idempotency_key,
+        privacy_scope="project",
+    )
+    assert first.accepted
+    before_events = store.read_events()
+    before_transactions = store.read_transactions()
+    original_get = store.get_by_idempotency
+
+    def corrupted_get(principal_ref: str, key: str):
+        result = original_get(principal_ref, key)
+        if result is not None and key == idempotency_key:
+            return result.model_copy(
+                update={"committed_event_ids": ["evt:missing"]}, deep=True
+            )
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_get)
+    retry = organization.promote_branch_supply(
+        admission_event_id=admission_event_id,
+        scenario_event_id=scenario_event_id,
+        expected_production_revision=1,
+        idempotency_key=idempotency_key,
+        privacy_scope="project",
+    )
+
+    assert not retry.accepted
+    assert retry.error_code == "idempotency_key_reused"
+    assert store.read_events() == before_events
+    assert store.read_transactions() == before_transactions

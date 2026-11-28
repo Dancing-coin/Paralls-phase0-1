@@ -6972,11 +6972,42 @@ class OrganizationAuthority:
                 )
             existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
             if existing is not None:
-                if not existing.committed or len(existing.committed_event_ids) != 1:
+                record = self._store.get_idempotency_record(
+                    self._PRINCIPAL, idempotency_key
+                )
+                try:
+                    if record is None:
+                        raise ValueError("idempotency_key_reused")
+                    replay = replay_duplicate(
+                        self._store,
+                        principal=self._PRINCIPAL,
+                        idempotency_key=idempotency_key,
+                        payload_digest=record.payload_digest,
+                        error_factory=ValueError,
+                        missing_result_code="idempotency_key_reused",
+                        transaction_mismatch_code="idempotency_key_reused",
+                        event_count_mismatch_code="idempotency_key_reused",
+                        event_missing_code="idempotency_key_reused",
+                        expected_event_types=(
+                            "gameplay.organization.commerce_commitment_accepted",
+                        ),
+                        expected_command_id=(
+                            f"branch-promotion:{branch_ref}:{admission['commitment_ref']}"
+                        ),
+                        expected_transaction_id=(
+                            "transaction:"
+                            f"branch-promotion:{branch_ref}:{admission['commitment_ref']}"
+                        ),
+                    )
+                except ValueError:
                     return self._organization_branch_promotion_rejected(
                         "idempotency_key_reused"
                     )
-                prior_event = self._store.get_event(existing.committed_event_ids[0])
+                if replay is None:
+                    return self._organization_branch_promotion_rejected(
+                        "idempotency_key_reused"
+                    )
+                prior_event = self._store.get_event(replay.committed_event_ids[0])
                 if (
                     expected_production_revision != source_revision
                     or prior_event.stream_id != production_stream
@@ -6990,13 +7021,10 @@ class OrganizationAuthority:
                     return self._organization_branch_promotion_rejected(
                         "idempotency_key_reused"
                     )
-                replayed = existing.model_copy(
-                    update={"idempotency_status": "duplicate_replayed"}, deep=True
-                )
                 return OrganizationBranchPromotionResult(
                     accepted=True,
                     receipt=self._organization_branch_promotion_receipt(
-                        result=replayed,
+                        result=replay,
                         admission_event_id=admission_event_id,
                         scenario_event_id=scenario_event_id,
                     ),
