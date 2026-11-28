@@ -370,6 +370,59 @@ def test_inf4w_exact_duplicate_replays_receipt_and_changed_duplicate_is_zero_wri
     assert store.export_snapshot() == before
 
 
+def test_inf4w_duplicate_rejects_corrupt_event_vector_without_writing() -> None:
+    store, organization, source, schedule = _prepared_case(visibility_scope="organization:summary")
+    accepted_key = f"organization:production-work-contribution:org:inf4v:edge:{source.event_id}:{source.stream_revision}:{schedule.event_id}:{schedule.stream_revision}:v1"
+    accepted = organization.accept_production_work_contribution(
+        organization_ref="org:inf4v:edge",
+        source_evidence_event_id=source.event_id,
+        expected_source_stream_revision=source.stream_revision,
+        expected_organization_stream_revision=store.get_stream_head("gameplay:organization:org:inf4v:edge"),
+        command_id="inf4w:corrupt:accept",
+        idempotency_key=accepted_key,
+        causation_id="cause",
+        correlation_id="corr",
+    )
+    assert accepted.committed
+    accepted_event = store.get_event(accepted.committed_event_ids[0])
+    idempotency_key = (
+        f"organization:production-work-order-fulfillment:{accepted_event.event_id}:"
+        f"{accepted_event.stream_revision}:v1"
+    )
+    request = {
+        "organization_ref": "org:inf4v:edge",
+        "accepted_event_id": accepted_event.event_id,
+        "expected_accepted_revision": accepted_event.stream_revision,
+        "expected_organization_stream_revision": store.get_stream_head(
+            "gameplay:organization:org:inf4v:edge"
+        ),
+        "command_id": "inf4w:corrupt:fulfill",
+        "idempotency_key": idempotency_key,
+        "causation_id": "cause",
+        "correlation_id": "corr",
+    }
+    first = organization.fulfill_production_work_order(**request)
+    assert first.committed
+
+    transaction = store.get_transaction(first.transaction_id)
+    assert transaction is not None
+    key = ("actor_gameplay.organization_domain", idempotency_key)
+    store._idempotency_results[key] = first.model_copy(
+        update={
+            "committed_event_ids": [*first.committed_event_ids, "missing:work-order-fulfillment"]
+        },
+        deep=True,
+    )
+    before = store.export_snapshot()
+
+    duplicate = organization.fulfill_production_work_order(**request)
+
+    assert not duplicate.committed
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "organization_work_order_fulfillment_idempotency_key_reused"
+    assert store.export_snapshot() == before
+
+
 def test_inf4w_full_and_checkpoint_tail_fulfillment_projection_match() -> None:
     store, organization, source, schedule = _prepared_case(visibility_scope="organization:summary")
     accepted_key = f"organization:production-work-contribution:org:inf4v:edge:{source.event_id}:{source.stream_revision}:{schedule.event_id}:{schedule.stream_revision}:v1"
