@@ -39,3 +39,32 @@ def test_settle_permit_tax_and_failed_inspection_append_government_events() -> N
         "gameplay.government.permit_activated", "gameplay.government.inspection_recorded",
         "gameplay.government.inspection_obligation_created", "gameplay.government.tax_assessed",
     ]
+
+
+def test_government_settlement_rejects_corrupt_duplicate_receipt_without_writing() -> None:
+    store = GameplayEventStore()
+    authority = GovernmentAuthority(store=store)
+    assessment = authority.assess_tax(
+        "period:replay", "org:replay", revenue=100, rate=0.1, policy_revision="policy:v1",
+    )
+    request = {
+        "command_id": "command:government:tax:replay",
+        "idempotency_key": "idem:government:tax:replay",
+        "causation_id": "cause:government:tax:replay",
+        "correlation_id": "corr:government:replay",
+    }
+    first = authority.settle_tax(assessment, **request)
+    assert first.committed
+
+    key = ("actor_gameplay.government_domain", request["idempotency_key"])
+    store._idempotency_results[key] = first.model_copy(
+        update={"committed_event_ids": [*first.committed_event_ids, "missing:tax-event"]},
+        deep=True,
+    )
+    before = store.export_snapshot()
+
+    duplicate = authority.settle_tax(assessment, **request)
+
+    assert not duplicate.committed
+    assert duplicate.failure and duplicate.failure.error_code == "idempotency_key_reused"
+    assert store.export_snapshot() == before

@@ -3104,23 +3104,37 @@ class GovernmentAuthority:
         correlation_id: str,
         event_specs: list[tuple[str, dict[str, object]]],
     ):
-        existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
-        if existing is not None:
-            prior_events = tuple(self._store.get_event(event_id) for event_id in existing.committed_event_ids)
-            exact = (
-                len(prior_events) == len(event_specs)
-                and all(
-                    event.event_type == event_type
-                    and event.command_id == command_id
-                    and event.causation_id == causation_id
-                    and event.correlation_id == correlation_id
-                    and event.payload == payload
-                    for event, (event_type, payload) in zip(prior_events, event_specs)
-                )
+        record = self._store.get_idempotency_record(self._PRINCIPAL, idempotency_key)
+        try:
+            prior = replay_duplicate(
+                self._store,
+                principal=self._PRINCIPAL,
+                idempotency_key=idempotency_key,
+                payload_digest=record.payload_digest if record is not None else "",
+                error_factory=ValueError,
+                missing_result_code="idempotency_key_reused",
+                transaction_mismatch_code="idempotency_key_reused",
+                event_count_mismatch_code="idempotency_key_reused",
+                event_missing_code="idempotency_key_reused",
+                expected_event_types=tuple(event_type for event_type, _ in event_specs),
+                expected_command_id=command_id,
+                expected_transaction_id=f"transaction:{command_id}",
+            )
+        except ValueError:
+            return self._rejected_append(command_id, "idempotency_key_reused")
+        if prior is not None:
+            prior_events = tuple(self._store.get_event(event_id) for event_id in prior.committed_event_ids)
+            exact = all(
+                event.event_type == event_type
+                and event.command_id == command_id
+                and event.causation_id == causation_id
+                and event.correlation_id == correlation_id
+                and event.payload == payload
+                for event, (event_type, payload) in zip(prior_events, event_specs)
             )
             if not exact:
                 return self._rejected_append(command_id, "idempotency_key_reused")
-            return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+            return prior
         batch = build_atomic_event_batch(
             command_id=command_id,
             principal_ref=self._PRINCIPAL,

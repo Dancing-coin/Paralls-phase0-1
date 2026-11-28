@@ -1,0 +1,11 @@
+{
+  "head": "",
+  "description": "Government settlements reject corrupt duplicate receipts without writes",
+  "tests": [
+    {
+      "test_name": "tests/test_organization_government_regulation.py::test_government_settlement_rejects_corrupt_duplicate_receipt_without_writing",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

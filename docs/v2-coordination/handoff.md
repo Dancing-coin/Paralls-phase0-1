@@ -1535,6 +1535,12 @@
 - Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified. Focused related tests returned `47 passed, 3 warnings`; registered selection `1/0/0`; frozen selections Ownership/Modifier/Equipment/Inventory/shared-replay returned `24/12/87/56/990`, all with zero problems and improvements. P-1 found zero credential-pattern hits. Full backend suite not run.
 - Evidence: `docs/verification/m3-3-organization-grain-intake-replay-20261128.md`; raw output: `F:/paralls-verification/thread-a/m3-3-organization-grain-intake-replay-20261128-01/`. M3-3 remains in progress; `integration` was not modified.
 
+### H-A-227 | M3-3 Government shared settlement replay receipt validation | 2026-11-28
+
+- `GovernmentAuthority._settle` serves permit activation, inspection, tax, and permit verification. It previously dereferenced stored receipt IDs before validating the transaction and allowed a corrupt event reference to escape as `KeyError`. The shared helper now runs `replay_duplicate` first, using the persisted command digest, then applies the existing event field checks.
+- TDD RED reproduced the uncaught dangling-reference `KeyError`. Focused regulation/Economy/municipal tests returned `26 passed, 2 warnings`; registered selection `1/0/0`; frozen selections Ownership/Modifier/Equipment/Inventory/shared-replay `24/12/87/56/990`, all zero differences. P-1 returned five scanned families and zero hits. Python `3.12.2`, SQLite `3.43.1`, and the A-worktree import path were verified.
+- Evidence: `docs/verification/m3-3-government-settle-replay-20261128.md`; raw output: `F:/paralls-verification/thread-a/m3-3-government-settle-replay-20261128-01/`. Full backend suite not run. M3-3 remains in progress; `integration` unchanged.
+
 ### H-A-223 | M3-3 Organization public project execution replay receipt validation | 2026-11-28
 
 - Code/test/selection commit `956fbe67689d893f61ce2e3d4d8e6d21710e4db8` replaces the custom receipt lookup in `record_public_project_execution` with shared `replay_duplicate` validation before existing request-specific matching. TDD RED reproduced successful duplicate replay with a missing event ID appended to the durable receipt; the retry now rejects with the existing reused-key failure and the store snapshot remains unchanged.
