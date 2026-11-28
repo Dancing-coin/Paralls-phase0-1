@@ -3877,12 +3877,26 @@ class OrganizationAuthority:
         ).hexdigest()
         existing = self._store.get_idempotency_record(self._PRINCIPAL, idempotency_key)
         if existing is not None:
-            prior = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
-            if prior is not None and existing.payload_digest == request_digest:
-                return prior.model_copy(
-                    update={"idempotency_status": "duplicate_replayed"},
-                    deep=True,
+            try:
+                prior = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=idempotency_key,
+                    payload_digest=request_digest,
+                    error_factory=ValueError,
+                    missing_result_code="domain_acceptance_marker_idempotency_key_reused",
+                    transaction_mismatch_code="domain_acceptance_marker_idempotency_key_reused",
+                    event_count_mismatch_code="domain_acceptance_marker_idempotency_key_reused",
+                    event_missing_code="domain_acceptance_marker_idempotency_key_reused",
+                    expected_event_types=(event_type,),
                 )
+            except ValueError:
+                return self._grain_intake_rejected(
+                    typed_intent.command_id,
+                    "domain_acceptance_marker_idempotency_key_reused",
+                )
+            if prior is not None:
+                return prior
             return self._grain_intake_rejected(
                 typed_intent.command_id,
                 "domain_acceptance_marker_idempotency_key_reused",
@@ -5817,6 +5831,22 @@ class OrganizationAuthority:
                 )
         results: dict[str, AppendBatchResult] = {}
         events_by_transaction: dict[str, dict[str, list[GameplayEvent]]] = {}
+        if existing_batch is not None:
+            transaction = self._store.get_transaction(existing_batch.transaction_id)
+            if transaction is None:
+                return OperatingWindowDueBatchResult(
+                    results={
+                        request.command_id: self._organization_window_rejected(
+                            request.command_id, "idempotency_key_reused"
+                        )
+                        for request in ordered
+                    },
+                    append_count=0,
+                )
+            by_stream: dict[str, list[GameplayEvent]] = {}
+            for event in transaction.events:
+                by_stream.setdefault(event.stream_id, []).append(event)
+            events_by_transaction[transaction.transaction_id] = by_stream
 
         def result_for_stream(
             result: AppendBatchResult,

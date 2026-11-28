@@ -1,9 +1,14 @@
 {
   "head": "d9578e4c",
-  "description": "Operating-window due batch retries reject corrupted committed-event receipts",
+  "description": "Operating-window due batch retries validate receipts and read each committed event once",
   "tests": [
     {
       "test_name": "tests/test_infra_payroll_operating_window_closure.py::test_payroll_window_due_batch_rejects_corrupt_duplicate_receipt_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_population_batch_settlement_equivalence.py::test_batch_result_reads_each_committed_event_once_on_commit_and_replay",
       "outcome": "passed",
       "failures": []
     }

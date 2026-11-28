@@ -535,3 +535,37 @@ def test_domain_acceptance_marker_generic_replay_rejects_corrupt_event_vector_wi
     assert duplicate.failure is not None
     assert duplicate.failure.error_code == "domain_acceptance_marker_idempotency_key_reused"
     assert store.export_snapshot() == before
+
+
+def test_domain_acceptance_marker_generic_retry_rejects_corrupt_stored_event_without_writing() -> None:
+    store, source = _generic_custody(
+        species="grain:barley",
+        project_ref="project:domain-acceptance-corrupt-event",
+        plot_ref="plot:domain-acceptance-corrupt-event",
+    )
+    authority, _registry = _domain_authority(store)
+    intent = DomainAcceptanceMarkerIntent(
+        source_event_id=source.event_id,
+        command_id="command:domain-acceptance:corrupt-event",
+        correlation_id="corr:domain-acceptance:corrupt-event",
+    )
+    first = authority.settle_domain_acceptance_marker(intent=intent)
+    assert first.committed, first.failure
+
+    event_id = first.committed_event_ids[0]
+    event = store.get_event(event_id)
+    store._events_by_id.pop(event_id)
+    store._events_by_stream[event.stream_id] = [
+        stored_event
+        for stored_event in store._events_by_stream[event.stream_id]
+        if stored_event.event_id != event_id
+    ]
+    store._stream_heads[event.stream_id] = event.stream_revision - 1
+    before = store.export_snapshot()
+
+    duplicate = authority.settle_domain_acceptance_marker(intent=intent)
+
+    assert not duplicate.committed
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "domain_acceptance_marker_idempotency_key_reused"
+    assert store.export_snapshot() == before

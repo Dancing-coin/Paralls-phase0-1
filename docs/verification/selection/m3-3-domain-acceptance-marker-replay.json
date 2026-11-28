@@ -6,6 +6,11 @@
       "test_name": "tests/test_domain_acceptance_marker_family.py::test_domain_acceptance_marker_generic_replay_rejects_corrupt_event_vector_without_writing",
       "outcome": "passed",
       "failures": []
+    },
+    {
+      "test_name": "tests/test_domain_acceptance_marker_family.py::test_domain_acceptance_marker_generic_retry_rejects_corrupt_stored_event_without_writing",
+      "outcome": "passed",
+      "failures": []
     }
   ]
 }
