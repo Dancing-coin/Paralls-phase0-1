@@ -1,5 +1,9 @@
 # 迁移任务账本
 
+### M3-3 Presence legacy-source receipt validation | 2026-11-29
+
+- Code/test commit `08283bf91b53c494e8efb0bab6b577bbc60e2778` closes the legacy Presence path that accepted a truncated Facility transaction receipt. Fresh focused tests returned `82 passed, 6 warnings`; six registered M1-3/M3-3/M6-5 selections returned zero differences; frozen Ownership/Modifier/Equipment/Inventory/shared-replay returned `24/12/87/56/990`, all zero differences. Evidence: `docs/verification/m3-3-presence-legacy-source-receipt-20261129.md`; raw output: `F:/paralls-verification/thread-a/m3-3-presence-legacy-source-final-20261129-01/`. M3-3 remains in progress; full backend not run.
+
 ### M3-3 Information read-chain receipt validation | 2026-11-29
 
 - Information delivery and knowledge readers now validate complete durable transaction receipts through `replay_duplicate`. RED reproduced both paths returning private knowledge after a mismatch between the persisted transaction event and indexed event. Focused tests returned `34 passed, 6 warnings`; M3-3 Information selection `3/0/0`; Information selection `28/0/0`; frozen five `24/12/87/56/990`, all zero differences. Evidence: `docs/verification/m6-5-information-frozen-selection-20261129.md`; raw outputs under `F:/paralls-verification/thread-a/information-delivery-read-red-20261129-01/`, `information-knowledge-transaction-red-20261129-01/`, `information-receipt-consumer-focused-20261129-01/`, and `information-receipt-consumer-selections-20261129-01/`. Full backend not run; M3-3 remains in progress.
