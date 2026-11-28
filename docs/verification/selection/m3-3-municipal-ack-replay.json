@@ -1,0 +1,11 @@
+{
+  "head": "777e1090",
+  "description": "Government certificate acknowledgment retries reject corrupted committed-event receipts",
+  "tests": [
+    {
+      "test_name": "tests/test_inf3u_municipal_certificate_government_acknowledgment.py::test_acknowledgment_duplicate_rejects_corrupt_receipt_without_writing",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
