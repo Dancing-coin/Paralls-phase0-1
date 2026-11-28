@@ -183,6 +183,19 @@ class SimingRuntime:
             obligation_ledger or InMemoryNarrativeObligationLedger()
         )
         self._storyline_projection = storyline_projection or RuleBasedStorylineProjection(owner_query=owner_fact_query)
+        if storyline_projection is None:
+            from app.services.http_storyline_projection_ranker import HttpStorylineProjectionRanker
+            from app.services.llm_storyline_projection import LLMStorylineProjection
+            from app.services.siming_llm_provider import HttpSimingLlmCandidateProvider, SimingLlmProviderRouter
+
+            providers = (self._llm_provider.providers if isinstance(self._llm_provider, SimingLlmProviderRouter)
+                         else [self._llm_provider])
+            http_provider = next((provider for provider in providers
+                                  if isinstance(provider, HttpSimingLlmCandidateProvider)), None)
+            if http_provider is not None:
+                self._storyline_projection = LLMStorylineProjection(
+                    self._storyline_projection, HttpStorylineProjectionRanker(http_provider),
+                )
         if group_bridge is not None:
             self._group_bridge = group_bridge
         elif world_runtime is not None:
