@@ -262,6 +262,90 @@ def test_v2_presence_input_is_registered_and_reconstructed_with_physical_inputs(
     ]
 
 
+def test_v2_presence_rejects_incomplete_impact_receipt_without_writing():
+    store = _store()
+    authority = SiegePhysicalInputAuthority(
+        store=store,
+        authority_secrets={AUTHORITY: SECRET},
+    )
+    impact = _signed(GateImpactReceiptV2(
+        authority_ref=AUTHORITY,
+        receipt_id="impact:corrupt-v2-source",
+        gate_ref="gate-03",
+        impact_kind_ref="impact_kind:battering-ram@1",
+        physics_tick=520,
+        target_incarnation_ref="gate-03:incarnation-2",
+        contact_source_digest="sha256:" + "2" * 64,
+        expected_layer_revisions={
+            "fact:facility:gate-03:durability": 1,
+            "fact:facility:gate-03:latch-durability": 1,
+            "fact:facility:gate-03:integrity": 1,
+        },
+        signature="0" * 64,
+    ))
+    impact_result = authority.record_gate_impact_v2(impact)
+    impact_event = store.get_event(impact_result.committed_event_ids[0])
+    facility = FacilityGateLayeredAuthority(
+        store=store,
+        definitions={"gate-03": {
+            "fact:facility:gate-03:durability": PoolDefinition(
+                fact_type="fact:facility:gate-03:durability",
+                lower=Decimal("0"), upper=Decimal("100"), initial=Decimal("100")),
+            "fact:facility:gate-03:latch-durability": PoolDefinition(
+                fact_type="fact:facility:gate-03:latch-durability",
+                lower=Decimal("0"), upper=Decimal("100"), initial=Decimal("100")),
+            "fact:facility:gate-03:integrity": PoolDefinition(
+                fact_type="fact:facility:gate-03:integrity",
+                lower=Decimal("0"), upper=Decimal("100"), initial=Decimal("100"),
+                thresholds=(PoolThreshold("breach", Decimal("40"), Decimal("45")),)),
+        }},
+        impact_magnitudes={"gate-03": {"impact_kind:battering-ram@1": Decimal("20")}},
+    )
+    facility.initialize(
+        gate_ref="gate-03", command_prefix="facility:corrupt-v2-source",
+        causation_id=impact_event.event_id, correlation_id="siege:gate-03",
+    )
+    applied = facility.apply_signed_impact(
+        input_authority=authority,
+        authority_ref=AUTHORITY,
+        receipt_id=impact.receipt_id,
+    )
+    assert applied.committed
+
+    transaction = store.get_transaction(impact_result.transaction_id)
+    assert transaction is not None
+    receipt_key = (
+        transaction.idempotency_record.principal_ref,
+        transaction.idempotency_record.idempotency_key,
+    )
+    store._idempotency_results[receipt_key] = impact_result.model_copy(
+        update={"committed_event_ids": []}, deep=True
+    )
+    receipt = _signed(PresenceAssessmentReceiptV2(
+        authority_ref=AUTHORITY,
+        receipt_id="assessment:corrupt-v2-source",
+        gate_ref="gate-03",
+        impact_event_id=impact_event.event_id,
+        target_incarnation_ref=impact.target_incarnation_ref,
+        assessment_ref="assessment:ue-gate-clearance@1",
+        state="passable",
+        expected_layer_revisions={
+            stream: store.get_stream_head(stream)
+            for stream in impact.expected_layer_revisions
+        },
+        expected_place_revision=0,
+        physics_tick=521,
+        signature="0" * 64,
+    ))
+    before = store.export_snapshot()
+
+    result = authority.record_presence_assessment(receipt)
+
+    assert not result.committed
+    assert result.failure.error_code == "siege_presence_evidence_invalid"
+    assert store.export_snapshot() == before
+
+
 def test_forged_gate_impact_evidence_is_rejected_without_a_write():
     store = _store()
     authority = SiegePhysicalInputAuthority(

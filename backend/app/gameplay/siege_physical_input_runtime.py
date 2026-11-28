@@ -325,15 +325,46 @@ class SiegePhysicalInputAuthority:
     def _valid_impact_source(self, receipt: PresenceAssessmentReceiptV2) -> bool:
         try:
             event = self._store.get_event(receipt.impact_event_id)
-        except KeyError:
+            if event.event_type != GATE_IMPACT_INPUT_EVENT_V2:
+                return False
+            impact = GateImpactReceiptV2.model_validate(event.payload["receipt"])
+            idempotency_key = self._idempotency_key(
+                impact.authority_ref, impact.receipt_id
+            )
+            command_id = f"siege-input:{idempotency_key.removeprefix('siege-input:')}"
+            transaction = self._store.get_transaction(event.transaction_id)
+        except (GameplayEventStoreSnapshotError, KeyError, TypeError, ValueError):
             return False
-        if event.event_type != GATE_IMPACT_INPUT_EVENT_V2 or not self._store.transaction_owns_event(
-            transaction_id=event.transaction_id,
-            event_id=event.event_id,
-            principal_ref=SIEGE_PHYSICAL_INPUT_PRINCIPAL,
+        if transaction is None:
+            return False
+        idempotency = transaction.idempotency_record
+        if (
+            idempotency.principal_ref != SIEGE_PHYSICAL_INPUT_PRINCIPAL
+            or idempotency.idempotency_key != idempotency_key
         ):
             return False
-        impact = GateImpactReceiptV2.model_validate(event.payload["receipt"])
+        try:
+            impact_result = replay_duplicate(
+                self._store,
+                principal=SIEGE_PHYSICAL_INPUT_PRINCIPAL,
+                idempotency_key=idempotency_key,
+                payload_digest=idempotency.payload_digest,
+                error_factory=ValueError,
+                missing_result_code="impact_replay_missing_result",
+                transaction_mismatch_code="impact_replay_transaction_mismatch",
+                event_count_mismatch_code="impact_replay_event_count_mismatch",
+                event_missing_code="impact_replay_event_missing",
+                expected_event_types=(GATE_IMPACT_INPUT_EVENT_V2,),
+                expected_command_id=command_id,
+                expected_transaction_id=f"transaction:{command_id}",
+            )
+        except ValueError:
+            return False
+        if (
+            impact_result is None
+            or event.event_id not in impact_result.committed_event_ids
+        ):
+            return False
         facility_command_id = facility_impact_command_id(event.event_id)
         facility_record = self._store.get_idempotency_record(
             FACILITY_GATE_PRINCIPAL, facility_command_id
