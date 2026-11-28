@@ -1667,3 +1667,9 @@
 - Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` verified. Focused tests returned `50 passed, 2 warnings`; marker and batch selections returned `2/0/0` each; frozen selections returned `24/12/87/56/990`, all zero differences. P-1 addition scan returned zero hits and `git diff --check` passed.
 - Final backend full suite returned `10,881 passed, 5 failed, 2 skipped, 2 xfailed, 227 warnings`, exit 1. The five failures were the optional tokenizer dependency, Task45 Godot parser, out-of-scope `cold_ready`, recovery measurement, and Task8 Godot parser nodes. No parent full suite was run in this turn. Full raw output: `F:/paralls-verification/thread-a/organization-m3-3-final-full-20261129-01/full.log`.
 - Evidence: `docs/verification/m3-3-organization-marker-batch-replay-20261129.md`; raw RED and focused outputs: `F:/paralls-verification/thread-a/organization-m3-3-red-parent-20261129-01/` and `organization-m3-3-combined-focused-20261129-01/`; final selection outputs under `organization-marker-receipt-final-selection-20261129-01/`, `organization-window-batch-final-selection-20261129-01/`, and the five `organization-m3-3-final-*` directories. M3-3 remains in progress.
+
+### H-A-245 | M3-3 Organization idempotency entry static audit | 2026-11-29
+
+- At A tip `a39e07a2`, all 11 `get_by_idempotency` call sites in `organization_government_runtime.py` were traced. Duplicate success validates the durable receipt through `replay_duplicate` before returning or dereferencing events, or delegates to the validated `record_operating_window_due` method. No uncovered path or reproducible defect was found.
+- Static-only. No code or tests changed, pytest and selections were not run, and repository-wide M3-3 remains in progress.
+- Evidence: `docs/verification/m3-3-organization-idempotency-entry-audit-20261129.md`. `integration` was not modified.
