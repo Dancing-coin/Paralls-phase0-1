@@ -1,5 +1,5 @@
 {
-  "head": "53def9d5b173598fcfdb7202942e92b2559cd56f",
+  "head": "98273465",
   "description": "Information knowledge-update retries validate the durable receipt before returning the committed result",
   "tests": [
     {

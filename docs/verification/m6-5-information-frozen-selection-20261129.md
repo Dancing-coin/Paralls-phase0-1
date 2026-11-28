@@ -38,6 +38,8 @@ Raw logs and per-batch JSON/JUnit results are under `F:\paralls-verification\thr
 
 ## Information consumer receipt hardening increment
 
+- Implementation commit: `98273465` (`fix(information): validate durable read receipts`).
+
 The initial A-tip comparison above preceded two new regression cases. Static inspection found that the Information read path compared delivery and knowledge transaction event IDs but did not compare the complete event vector and transaction receipt. Two RED tests reproduced private knowledge being returned after the persisted transaction copy's payload was changed while the event index retained the original event.
 
 `InformationAuthority._has_committed_delivery` and `read_knowledge_for_recipient` now use `replay_duplicate` to validate the durable result, transaction, event vector, command identity, and event type before trusting the chain. The change does not modify event schemas, payloads, Owners, or storage core.

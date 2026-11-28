@@ -1706,6 +1706,7 @@
 
 ### H-A-251 | M3-3 Information read-chain receipt validation | 2026-11-29
 
+- Code/test commit `98273465`.
 - `InformationAuthority._has_committed_delivery` and `read_knowledge_for_recipient` now validate complete durable receipts with `replay_duplicate`. RED reproduced private knowledge being returned when the persisted transaction event payload differed from the event-index copy. Corrupt delivery and knowledge chains now both return no knowledge.
 - Focused tests returned `34 passed, 6 warnings`; M3-3 Information selection `3/0/0`; `siege_information` `28/0/0`; frozen five `24/12/87/56/990`, all with zero differences. The change does not alter Owner declarations, event schemas or payloads, or storage core. Full backend was not run and `integration` was not modified.
 - Evidence: `docs/verification/m6-5-information-frozen-selection-20261129.md`; raw outputs under `F:/paralls-verification/thread-a/information-delivery-read-red-20261129-01/`, `information-knowledge-transaction-red-20261129-01/`, `information-receipt-consumer-focused-20261129-01/`, and `information-receipt-consumer-selections-20261129-01/`.
