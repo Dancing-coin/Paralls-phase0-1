@@ -675,3 +675,23 @@ def test_last_deep_round_does_not_solicit_another_tool_round():
     assert "Use an empty tool_calls array" in instruction
     assert "request an available read-only tool" not in instruction
     assert request["context"]["job"]["allowed_tools"] == list(job.allowed_tools)
+
+
+@pytest.mark.parametrize("remaining_tools", [0, 1])
+def test_deep_prompt_respects_remaining_tool_budget(remaining_tools):
+    payload = job_payload()
+    payload["budget"] = DeepCognitionBudget(max_model_calls=4, max_tool_calls=1, max_output_tokens=1200)
+    job = DeepCognitionJob.model_validate(payload)
+    history = ({
+        "model_role": "ordinary",
+        "model_evidence": {"usage_output_tokens": 100},
+        "tool_results": [{"call_id": "first"}] if remaining_tools == 0 else [],
+    },)
+    instruction = CharacterModelGateway().prepare_deep_cognition_request(
+        job, model_role="deep", round_history=history,
+    )["prompt"]["system_instruction"]
+    if remaining_tools == 0:
+        assert "Use an empty tool_calls array." in instruction
+        assert "Allowed tools and exact argument shapes" not in instruction
+    else:
+        assert "At most 1 tool call(s) remain." in instruction

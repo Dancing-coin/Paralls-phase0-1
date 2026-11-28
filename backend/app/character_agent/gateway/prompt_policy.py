@@ -41,8 +41,12 @@ class CharacterPromptPolicy:
         )
         job = context["job"]
         compact = context.get("deepseek_v4_compact") is True
-        last_round = len(context.get("round_history", [])) + 1 >= job["budget"]["max_model_calls"]
-        allowed_tools = () if last_round else job["allowed_tools"]
+        history = context.get("round_history", [])
+        last_round = len(history) + 1 >= job["budget"]["max_model_calls"]
+        remaining_tools = job["budget"]["max_tool_calls"] - sum(
+            len(round_record.get("tool_results", [])) for round_record in history
+        )
+        allowed_tools = job["allowed_tools"] if not last_round and remaining_tools > 0 else ()
         if allowed_tools:
             tool_arguments = {
                 "read_frozen_evidence": '{"evidence_ref":"<source ref>"}',
@@ -50,6 +54,7 @@ class CharacterPromptPolicy:
             }
             instruction += (
                 " Return a partial result with registered read-only tool calls when more evidence is needed. "
+                f"At most {remaining_tools} tool call(s) remain. "
                 "Each tool call has call_id, tool_id and arguments. Allowed tools and exact argument shapes: "
             )
             instruction += "; ".join(f"{tool_id} arguments: {tool_arguments[tool_id]}" for tool_id in allowed_tools)
