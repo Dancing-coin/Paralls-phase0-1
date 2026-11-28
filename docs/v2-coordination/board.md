@@ -2,7 +2,7 @@
 
 ### M3-3 Organization weather-front fanout replay receipt validation (2026-11-29)
 
-- Code/test increment validates the full durable receipt in `settle_canonical_weather_front_supply_fanout` before reading its committed events. RED reproduced `KeyError('evt:missing')` with a same-cardinality corrupted event vector; the retry now returns `idempotency_key_reused` without writes.
+- Code/test commit `42474331` validates the full durable receipt in `settle_canonical_weather_front_supply_fanout` before reading its committed events. RED reproduced `KeyError('evt:missing')` with a same-cardinality corrupted event vector; the retry now returns `idempotency_key_reused` without writes.
 - Focused related tests returned `11 passed, 2 warnings`. The new selection and all 83 pre-existing registered selections plus five frozen selections returned zero problems and improvements, 89 comparison runs total. Full backend suite returned `10,877 passed, 6 failed, 2 skipped, 2 xfailed, 227 warnings`, exit 1; all six failures reproduced on parent `d441548d`.
 - Evidence: `docs/verification/m3-3-weather-front-fanout-replay-20261129.md`; raw output under `F:/paralls-verification/thread-a/m3-3-weather-front-fanout-replay-20261129-03/`, `F:/paralls-verification/thread-a/m3-3-weather-front-fanout-replay-selections-20261129-02/`, `F:/paralls-verification/thread-a/m3-3-weather-front-fanout-replay-full-20261129-01/`, and `F:/paralls-verification/thread-a/m3-3-weather-front-fanout-replay-parent-20261129-02/`. B was notified in comms. M3-3 remains in progress; `integration` is unchanged.
 

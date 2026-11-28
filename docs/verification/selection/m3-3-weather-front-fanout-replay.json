@@ -1,5 +1,5 @@
 {
-  "head": "d441548d43560ae4b59b9c1cdb044816e3207cba",
+  "head": "42474331",
   "description": "Organization weather-front fanout retries reject corrupted committed-event receipts",
   "tests": [
     {
