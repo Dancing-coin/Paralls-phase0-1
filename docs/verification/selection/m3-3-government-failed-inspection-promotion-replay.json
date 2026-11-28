@@ -1,0 +1,11 @@
+{
+  "head": "012f796f",
+  "description": "Failed branch inspection promotion retries reject corrupted committed-event receipts",
+  "tests": [
+    {
+      "test_name": "tests/test_infra_government_failed_inspection_promotion.py::test_government_failed_inspection_promotion_rejects_corrupt_receipt_without_writing",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
