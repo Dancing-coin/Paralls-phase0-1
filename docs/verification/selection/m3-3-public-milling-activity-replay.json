@@ -1,0 +1,11 @@
+{
+  "head": "e4f66c3f",
+  "description": "Public milling activity retries reject corrupt committed-event vectors without writes",
+  "tests": [
+    {
+      "test_name": "tests/test_inf4al_public_milling_activity.py::test_inf4al_duplicate_rejects_corrupt_event_vector_without_writing",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+# M3-3 Organization Public Milling Activity Replay Receipt Validation
+
+## Change
+
+Code/test commit `e4f66c3f` routes `OrganizationAuthority.record_public_milling_activity` retries through `replay_duplicate` before checking the fulfilled source, causation, and correlation. Previously, duplicate recovery searched the receipt IDs for any resolvable matching event, so appending a missing event ID still returned `committed=True`. TDD RED reproduced this result. The retry now rejects the corrupt receipt with `public_milling_activity_idempotency_key_reused` and leaves the event-store snapshot unchanged.
+
+No event schema, payload, command contract, or storage-core behavior changed.
+
+## Verification
+
+- Python `3.12.2`; SQLite `3.43.1`; `app.__file__` resolved under the A worktree backend.
+- Focused public milling activity, notice, and session tests returned `14 passed, 2 warnings`.
+- Registered selection returned `selected=1 problems=0 improvements=0`.
+- Frozen Ownership, Modifier, Equipment, Inventory, and shared-replay selections returned 24/12/87/56/990 nodes, all with zero problems and improvements.
+- P-1 code/test scan covered 50 added lines and returned `patterns-scanned=5 credential-pattern-hits=0`; documentation/selection scan covered 38 staged added lines and returned the same. Raw scan logs are `p1-code-scan.log` and `p1-docs-final.log` in the raw output directory. `git diff --check` passed.
+- Full backend suite was not run.
+- Raw output: `F:\paralls-verification\thread-a\m3-3-public-milling-activity-replay-20261128-03\`.
+
+## Status
+
+This closes the `record_public_milling_activity` receipt-validation path only. `organization_government_runtime.py` is a shared fourth-wave boundary; B was notified in `comms/2026-11-28-thread-a.md`. M3-3 remains in progress; `integration` was not modified.
