@@ -359,3 +359,7 @@
 ### M3-3 Government settlement replay receipt validation (2026-11-28)
 
 - Code/test increment validates shared `GovernmentAuthority._settle` retries via `replay_duplicate` while preserving the persisted digest and per-event semantic checks. A corrupted tax receipt previously raised uncaught `KeyError`; it now rejects with `idempotency_key_reused` and no writes. Focused tests `26 passed, 2 warnings`; registered selection `1/0/0`; frozen selections Ownership/Modifier/Equipment/Inventory/shared-replay `24/12/87/56/990`, all zero differences. Evidence `docs/verification/m3-3-government-settle-replay-20261128.md`; raw outputs `F:/paralls-verification/thread-a/m3-3-government-settle-replay-20261128-01/`. Full suite not run; M3-3 remains in progress.
+
+### M3-3 Domain Acceptance Marker replay receipt validation (2026-11-28)
+
+- Code/test commit `d9d3f92e` makes the generic marker recovery path validate the transaction and complete committed-event vector before replay success. RED reproduced a corrupt vector returning `committed=True`; the retry now returns the existing reused-key rejection with no writes. Focused tests `37 passed, 2 warnings`; registered selection `1/0/0`; frozen five selections `24/12/87/56/990`, all zero differences. Evidence `docs/verification/m3-3-domain-acceptance-marker-replay-20261128.md`; raw output `F:/paralls-verification/thread-a/m3-3-domain-acceptance-marker-replay-20261128-04/`. Full suite not run; M3-3 remains in progress.

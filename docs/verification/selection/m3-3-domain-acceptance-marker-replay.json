@@ -1,0 +1,11 @@
+{
+  "head": "d9d3f92e",
+  "description": "Domain Acceptance Marker retries reject corrupt event receipts without writes",
+  "tests": [
+    {
+      "test_name": "tests/test_domain_acceptance_marker_family.py::test_domain_acceptance_marker_generic_replay_rejects_corrupt_event_vector_without_writing",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

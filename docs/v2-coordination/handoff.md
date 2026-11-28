@@ -1541,6 +1541,12 @@
 - TDD RED reproduced the uncaught dangling-reference `KeyError`. Focused regulation/Economy/municipal tests returned `26 passed, 2 warnings`; registered selection `1/0/0`; frozen selections Ownership/Modifier/Equipment/Inventory/shared-replay `24/12/87/56/990`, all zero differences. P-1 returned five scanned families and zero hits. Python `3.12.2`, SQLite `3.43.1`, and the A-worktree import path were verified.
 - Evidence: `docs/verification/m3-3-government-settle-replay-20261128.md`; raw output: `F:/paralls-verification/thread-a/m3-3-government-settle-replay-20261128-01/`. Full backend suite not run. M3-3 remains in progress; `integration` unchanged.
 
+### H-A-228 | M3-3 Domain Acceptance Marker replay receipt validation | 2026-11-28
+
+- Code/test commit `d9d3f92e` updates the generic marker source-event recovery branch. It now runs the indexed receipt through `replay_duplicate` before success. TDD RED reproduced acceptance of a committed-event vector containing a missing ID; the regression now rejects with `domain_acceptance_marker_idempotency_key_reused` and confirms no writes.
+- Focused Domain Acceptance Marker, closed generic family, and grain-intake tests returned `37 passed, 2 warnings`; registered selection `1/0/0`; frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections `24/12/87/56/990`, all zero differences. Python `3.12.2`, SQLite `3.43.1`, A-worktree import path verified. P-1 zero hits in five scanned credential-pattern families. Full backend suite not run.
+- `organization_government_runtime.py` is a shared fourth-wave boundary. B was notified in `comms/2026-11-28-thread-a.md`; no reply is recorded yet. Evidence: `docs/verification/m3-3-domain-acceptance-marker-replay-20261128.md`; raw output: `F:/paralls-verification/thread-a/m3-3-domain-acceptance-marker-replay-20261128-04/`. M3-3 remains in progress; `integration` unchanged.
+
 ### H-A-223 | M3-3 Organization public project execution replay receipt validation | 2026-11-28
 
 - Code/test/selection commit `956fbe67689d893f61ce2e3d4d8e6d21710e4db8` replaces the custom receipt lookup in `record_public_project_execution` with shared `replay_duplicate` validation before existing request-specific matching. TDD RED reproduced successful duplicate replay with a missing event ID appended to the durable receipt; the retry now rejects with the existing reused-key failure and the store snapshot remains unchanged.
