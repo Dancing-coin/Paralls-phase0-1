@@ -5,7 +5,11 @@ from app.gameplay import econ1_economy_runtime
 from app.gameplay.economy_runtime import EconomyAuthorityService, EconomyProjector, EconomyRuntimeError
 from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.governed_contract_catalog import GovernedAuthorityContractError, GovernedAuthorityContractCatalog
-from app.gameplay.organization_government_runtime import AttendanceEvidence, OrganizationAuthority
+from app.gameplay.organization_government_runtime import (
+    AttendanceEvidence,
+    OperatingWindowDueRequest,
+    OrganizationAuthority,
+)
 from app.gameplay.replay import GameplayProjectionReplay
 from app.gameplay.settlement_plan import build_atomic_event_batch
 from app.gameplay.shared_contracts import GameplayCommandEnvelope
@@ -835,6 +839,65 @@ def test_payroll_window_due_rejects_corrupt_duplicate_receipt_without_writing(mo
     assert not retry.committed
     assert retry.failure is not None
     assert retry.failure.error_code == "idempotency_key_reused"
+    assert store.read_events() == before_events
+    assert store.read_transactions() == before_transactions
+
+
+def test_payroll_window_due_batch_rejects_corrupt_duplicate_receipt_without_writing(
+    monkeypatch,
+) -> None:
+    store = GameplayEventStore()
+    organization = OrganizationAuthority(store=store)
+    assert organization.open_operating_window(
+        command_id="command:window:open",
+        idempotency_key="window:open",
+        causation_id="cause:window:open",
+        correlation_id="corr:window:open",
+        window=_window(),
+        visibility_scope="project",
+    ).committed
+    assert organization.close_operating_window(
+        command_id="command:window:close",
+        idempotency_key="window:close",
+        causation_id="cause:window:close",
+        correlation_id="corr:window:close",
+        organization_ref=ORG,
+        window_ref=WINDOW,
+        expected_stream_revision=1,
+        visibility_scope="project",
+    ).committed
+    request = OperatingWindowDueRequest(
+        command_id="command:window:due:batch",
+        idempotency_key="window:due:batch",
+        causation_id="cause:window:due:batch",
+        correlation_id="corr:window:due:batch",
+        organization_ref=ORG,
+        window_ref=WINDOW,
+        expected_stream_revision=2,
+        visibility_scope="project",
+    )
+    first = organization.record_operating_windows_due_batch((request,))
+    assert first.append_count == 1
+    assert first.results[request.command_id].committed
+    before_events = store.read_events()
+    before_transactions = store.read_transactions()
+    original_get = store.get_by_idempotency
+
+    def corrupted_get(principal_ref: str, idempotency_key: str):
+        result = original_get(principal_ref, idempotency_key)
+        if result is not None:
+            return result.model_copy(
+                update={"committed_event_ids": ["evt:missing"]}, deep=True
+            )
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_get)
+    retry = organization.record_operating_windows_due_batch((request,))
+
+    assert retry.append_count == 0
+    assert not retry.results[request.command_id].committed
+    assert retry.results[request.command_id].failure is not None
+    assert retry.results[request.command_id].failure.error_code == "idempotency_key_reused"
     assert store.read_events() == before_events
     assert store.read_transactions() == before_transactions
 

@@ -5679,6 +5679,42 @@ class OrganizationAuthority:
         existing_batch = self._store.get_by_idempotency(
             self._PRINCIPAL, batch_idempotency_key
         )
+        if existing_batch is not None:
+            record = self._store.get_idempotency_record(
+                self._PRINCIPAL, batch_idempotency_key
+            )
+            try:
+                if record is None:
+                    raise ValueError("idempotency_key_reused")
+                replay = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=batch_idempotency_key,
+                    payload_digest=record.payload_digest,
+                    error_factory=ValueError,
+                    missing_result_code="idempotency_key_reused",
+                    transaction_mismatch_code="idempotency_key_reused",
+                    event_count_mismatch_code="idempotency_key_reused",
+                    event_missing_code="idempotency_key_reused",
+                    expected_event_types=(
+                        "gameplay.organization.operating_window_due_recorded",
+                    ) * len(existing_batch.committed_event_ids),
+                    expected_command_id=batch_command_id,
+                    expected_transaction_id=f"transaction:{batch_command_id}",
+                )
+                if replay is None:
+                    raise ValueError("idempotency_key_reused")
+                existing_batch = replay
+            except ValueError:
+                return OperatingWindowDueBatchResult(
+                    results={
+                        request.command_id: self._organization_window_rejected(
+                            request.command_id, "idempotency_key_reused"
+                        )
+                        for request in ordered
+                    },
+                    append_count=0,
+                )
         results: dict[str, AppendBatchResult] = {}
         events_by_transaction: dict[str, dict[str, list[GameplayEvent]]] = {}
 
