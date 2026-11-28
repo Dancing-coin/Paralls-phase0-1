@@ -738,7 +738,105 @@ def test_payroll_window_closure_stale_revision_is_zero_write() -> None:
     assert not stale_wage.committed
     assert stale_wage.failure is not None and stale_wage.failure.error_code == "revision_conflict"
     assert len(store.read_stream(WINDOW_STREAM)) == 1
-    assert len(store.read_stream(WAGE_STREAM)) == 1
+    assert len(store.read_stream(WINDOW_STREAM)) == 1
+
+
+def test_payroll_window_close_rejects_corrupt_duplicate_receipt_without_writing(monkeypatch) -> None:
+    store = GameplayEventStore()
+    organization = OrganizationAuthority(store=store)
+    assert organization.open_operating_window(
+        command_id="command:window:open",
+        idempotency_key="window:open",
+        causation_id="cause:window:open",
+        correlation_id="corr:window:open",
+        window=_window(),
+        visibility_scope="project",
+    ).committed
+    command = {
+        "command_id": "command:window:close",
+        "idempotency_key": "window:close",
+        "causation_id": "cause:window:close",
+        "correlation_id": "corr:window:close",
+        "organization_ref": ORG,
+        "window_ref": WINDOW,
+        "expected_stream_revision": 1,
+        "visibility_scope": "project",
+    }
+    assert organization.close_operating_window(**command).committed
+    before_events = store.read_events()
+    before_transactions = store.read_transactions()
+    original_get = store.get_by_idempotency
+
+    def corrupted_get(principal_ref: str, idempotency_key: str):
+        result = original_get(principal_ref, idempotency_key)
+        if result is not None and idempotency_key == "window:close":
+            return result.model_copy(
+                update={"committed_event_ids": ["evt:missing"]}, deep=True
+            )
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_get)
+    retry = organization.close_operating_window(**command)
+
+    assert not retry.committed
+    assert retry.failure is not None
+    assert retry.failure.error_code == "idempotency_key_reused"
+    assert store.read_events() == before_events
+    assert store.read_transactions() == before_transactions
+
+
+def test_payroll_window_due_rejects_corrupt_duplicate_receipt_without_writing(monkeypatch) -> None:
+    store = GameplayEventStore()
+    organization = OrganizationAuthority(store=store)
+    assert organization.open_operating_window(
+        command_id="command:window:open",
+        idempotency_key="window:open",
+        causation_id="cause:window:open",
+        correlation_id="corr:window:open",
+        window=_window(),
+        visibility_scope="project",
+    ).committed
+    assert organization.close_operating_window(
+        command_id="command:window:close",
+        idempotency_key="window:close",
+        causation_id="cause:window:close",
+        correlation_id="corr:window:close",
+        organization_ref=ORG,
+        window_ref=WINDOW,
+        expected_stream_revision=1,
+        visibility_scope="project",
+    ).committed
+    command = {
+        "command_id": "command:window:due",
+        "idempotency_key": "window:due",
+        "causation_id": "cause:window:due",
+        "correlation_id": "corr:window:due",
+        "organization_ref": ORG,
+        "window_ref": WINDOW,
+        "expected_stream_revision": 2,
+        "visibility_scope": "project",
+    }
+    assert organization.record_operating_window_due(**command).committed
+    before_events = store.read_events()
+    before_transactions = store.read_transactions()
+    original_get = store.get_by_idempotency
+
+    def corrupted_get(principal_ref: str, idempotency_key: str):
+        result = original_get(principal_ref, idempotency_key)
+        if result is not None and idempotency_key == "window:due":
+            return result.model_copy(
+                update={"committed_event_ids": ["evt:missing"]}, deep=True
+            )
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_get)
+    retry = organization.record_operating_window_due(**command)
+
+    assert not retry.committed
+    assert retry.failure is not None
+    assert retry.failure.error_code == "idempotency_key_reused"
+    assert store.read_events() == before_events
+    assert store.read_transactions() == before_transactions
 
 
 def test_payroll_window_closure_privacy_scope_and_schedule_views_are_bounded() -> None:

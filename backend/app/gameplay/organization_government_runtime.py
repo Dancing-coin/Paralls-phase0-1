@@ -5486,6 +5486,27 @@ class OrganizationAuthority:
                 ]
             },
         )
+        try:
+            replay = replay_duplicate(
+                self._store,
+                principal=self._PRINCIPAL,
+                idempotency_key=idempotency_key,
+                payload_digest=batch.idempotency_record.payload_digest,
+                error_factory=ValueError,
+                missing_result_code="idempotency_key_reused",
+                transaction_mismatch_code="idempotency_key_reused",
+                event_count_mismatch_code="idempotency_key_reused",
+                event_missing_code="idempotency_key_reused",
+                expected_event_types=("gameplay.organization.operating_window_closed",),
+                expected_command_id=command_id,
+                expected_transaction_id=f"transaction:{command_id}",
+            )
+        except ValueError:
+            return self._organization_window_rejected(
+                command_id, "idempotency_key_reused"
+            )
+        if replay is not None:
+            return replay
         return self._store.append_batch(batch)
 
     def record_operating_window_due(
@@ -5614,6 +5635,27 @@ class OrganizationAuthority:
             },
             deep=True,
         )
+        try:
+            replay = replay_duplicate(
+                self._store,
+                principal=self._PRINCIPAL,
+                idempotency_key=idempotency_key,
+                payload_digest=batch.idempotency_record.payload_digest,
+                error_factory=ValueError,
+                missing_result_code="idempotency_key_reused",
+                transaction_mismatch_code="idempotency_key_reused",
+                event_count_mismatch_code="idempotency_key_reused",
+                event_missing_code="idempotency_key_reused",
+                expected_event_types=("gameplay.organization.operating_window_due_recorded",),
+                expected_command_id=command_id,
+                expected_transaction_id=f"transaction:{command_id}",
+            )
+        except ValueError:
+            return self._organization_window_rejected(
+                command_id, "idempotency_key_reused"
+            )
+        if replay is not None:
+            return replay
         return self._store.append_batch(batch)
 
     def record_operating_windows_due_batch(
