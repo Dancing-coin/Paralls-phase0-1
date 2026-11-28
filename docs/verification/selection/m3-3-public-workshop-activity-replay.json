@@ -1,0 +1,11 @@
+{
+  "head": "81b1f657",
+  "description": "Public workshop activity retries reject corrupt committed-event vectors without writes",
+  "tests": [
+    {
+      "test_name": "tests/test_inf4ag_public_workshop_activity.py::test_inf4ag_activity_duplicate_rejects_corrupt_event_vector_without_writing",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

@@ -367,3 +367,7 @@
 ### M3-3 Organization role assignment replay receipt validation (2026-11-28)
 
 - Code/test commit `880cb39b` validates the durable transaction and event references before role-assignment replay. RED reproduced an uncaught `KeyError` for a missing committed-event ID; the retry now returns `idempotency_key_reused` without writes. Focused tests `22 passed, 2 warnings`; registered selection `1/0/0`; frozen five selections `24/12/87/56/990`, all zero differences. Evidence `docs/verification/m3-3-organization-role-assignment-replay-20261128.md`; raw output `F:/paralls-verification/thread-a/m3-3-organization-role-assignment-replay-20261128-04/`. Full suite not run; M3-3 remains in progress.
+
+### M3-3 Organization public workshop activity replay receipt validation (2026-11-28)
+
+- Code/test commit `81b1f657` validates the full durable receipt before workshop-activity replay. RED reproduced a corrupt committed-event vector returning `committed=True`; the retry now returns `public_workshop_activity_idempotency_key_reused` without writes. Focused tests `11 passed, 2 warnings`; registered selection `1/0/0`; frozen five selections `24/12/87/56/990`, all zero differences. Evidence `docs/verification/m3-3-public-workshop-activity-replay-20261128.md`; raw output `F:/paralls-verification/thread-a/m3-3-public-workshop-activity-replay-20261128-03/`. Full suite not run; M3-3 remains in progress.
