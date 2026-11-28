@@ -1,0 +1,11 @@
+{
+  "head": "d441548d43560ae4b59b9c1cdb044816e3207cba",
+  "description": "Organization weather-front fanout retries reject corrupted committed-event receipts",
+  "tests": [
+    {
+      "test_name": "tests/test_infra_ecology_weather_front_organization_supply_fanout.py::test_weather_front_organization_supply_fanout_rejects_corrupt_receipt_without_writing",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

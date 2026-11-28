@@ -228,3 +228,33 @@ def test_weather_front_organization_supply_fanout_duplicate_privacy_and_replay_a
     full = replay.full_replay(store.read_events())
     tail = replay.checkpoint_plus_tail_replay(replay.create_checkpoint(()), store.read_events())
     assert full.succeeded and tail.succeeded and full.projection_hash == tail.projection_hash
+
+
+def test_weather_front_organization_supply_fanout_rejects_corrupt_receipt_without_writing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store, ecology, organization = _setup()
+    intent = _intent(ecology)
+    first = _settle(store, organization, intent, key="weather-fanout-corrupt-receipt")
+    assert first.committed
+    before = store.export_snapshot()
+    original_get = store.get_by_idempotency
+
+    def corrupted_get(principal_ref: str, key: str):
+        result = original_get(principal_ref, key)
+        if result is not None and key == "weather-fanout-corrupt-receipt":
+            return result.model_copy(
+                update={
+                    "committed_event_ids": ["evt:missing", *result.committed_event_ids[1:]]
+                },
+                deep=True,
+            )
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_get)
+    duplicate = _settle(store, organization, intent, key="weather-fanout-corrupt-receipt")
+
+    assert not duplicate.committed
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "idempotency_key_reused"
+    assert store.export_snapshot() == before

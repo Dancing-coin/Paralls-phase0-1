@@ -6638,9 +6638,32 @@ class OrganizationAuthority:
             )
         existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
         if existing is not None:
-            if not existing.committed or len(existing.committed_event_ids) != 2:
+            record = self._store.get_idempotency_record(self._PRINCIPAL, idempotency_key)
+            try:
+                if record is None:
+                    raise ValueError("idempotency_key_reused")
+                replay = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=idempotency_key,
+                    payload_digest=record.payload_digest,
+                    error_factory=ValueError,
+                    missing_result_code="idempotency_key_reused",
+                    transaction_mismatch_code="idempotency_key_reused",
+                    event_count_mismatch_code="idempotency_key_reused",
+                    event_missing_code="idempotency_key_reused",
+                    expected_event_types=(
+                        "gameplay.organization.commerce_commitment_accepted",
+                        "gameplay.organization.commerce_commitment_accepted",
+                    ),
+                    expected_command_id=command_id,
+                    expected_transaction_id=f"transaction:{command_id}",
+                )
+            except ValueError:
                 return self._weather_front_supply_rejected(command_id, "idempotency_key_reused")
-            prior_events = [self._store.get_event(event_id) for event_id in existing.committed_event_ids]
+            if replay is None:
+                return self._weather_front_supply_rejected(command_id, "idempotency_key_reused")
+            prior_events = [self._store.get_event(event_id) for event_id in replay.committed_event_ids]
             prior_refs = tuple(
                 sorted(str(event.payload.get("organization_ref", "")) for event in prior_events)
             )
@@ -6674,9 +6697,7 @@ class OrganizationAuthority:
                     for organization_ref in organization_refs
                 }
             ):
-                return existing.model_copy(
-                    update={"idempotency_status": "duplicate_replayed"}, deep=True
-                )
+                return replay
             return self._weather_front_supply_rejected(command_id, "idempotency_key_reused")
         if (
             source_event.event_type != "gameplay.ecology.weather_front.propagated"
