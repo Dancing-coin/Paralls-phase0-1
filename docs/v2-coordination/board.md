@@ -1,5 +1,9 @@
 # 迁移任务账本
 
+### M6-5 Information checkpoint-tail current-code recheck (2026-11-29)
+
+- At A code tip `a39e07a2` (documentation tip `6cc6c837`), the Information checkpoint/replay, runtime, and production-wiring tests returned `32 passed, 6 warnings`; `siege_information` returned `26/0/0`. Python `3.12.2`, SQLite `3.43.1`, and the A-worktree import path were verified. A contains patch-equivalent code/tests for B `e185cfa8`, so no B merge or cherry-pick was needed. Evidence: `docs/verification/information-replay-a-current-tip-20261128.md`; raw output: `F:/paralls-verification/thread-a/information-a-tip-20261129-01/`. Frozen five selections and full backend were not run; M6-5 remains in progress.
+
 ### M3-3 Organization marker and batch replay integrity (2026-11-29)
 
 - Code/test commit `25e78206` validates the generic Domain Acceptance Marker idempotency fallback through `replay_duplicate` and reuses validated transaction events during operating-window batch replay. Parent RED reproduced a dangling marker receipt returning `committed=True` and duplicate batch event reads; both regressions now pass.

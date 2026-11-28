@@ -1673,3 +1673,9 @@
 - At A tip `a39e07a2`, all 11 `get_by_idempotency` call sites in `organization_government_runtime.py` were traced. Duplicate success validates the durable receipt through `replay_duplicate` before returning or dereferencing events, or delegates to the validated `record_operating_window_due` method. No uncovered path or reproducible defect was found.
 - Static-only. No code or tests changed, pytest and selections were not run, and repository-wide M3-3 remains in progress.
 - Evidence: `docs/verification/m3-3-organization-idempotency-entry-audit-20261129.md`. `integration` was not modified.
+
+### H-A-246 | M6-5 Information current-code replay recheck | 2026-11-29
+
+- A code tip `a39e07a2` includes the effective Information checkpoint-tail and event-time changes from B `e185cfa8`; no cherry-pick or branch merge was needed. Current A focused tests returned `32 passed, 6 warnings`; `siege_information` returned `26/0/0`.
+- Python `3.12.2`, SQLite `3.43.1`, and A-worktree import path were verified. Raw output: `F:/paralls-verification/thread-a/information-a-tip-20261129-01/`. Full backend and frozen five selections were not run. Production Gate values, live Unreal transport, complete siege execution, and M2-2/U7 remain unverified; `integration` was not modified.
+- Evidence: `docs/verification/information-replay-a-current-tip-20261128.md`.

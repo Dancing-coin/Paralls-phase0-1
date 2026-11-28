@@ -35,3 +35,12 @@ Raw output: `F:\paralls-verification\thread-a\information-current-tip-20261128-0
 - The frozen five selections and full backend suite were not run in this recheck.
 - This verifies Information checkpoint-tail persistence and its current production wiring only. It does not complete M2-2/U7, generic selector qualification, full visibility enforcement, production Gate configuration, live Unreal transport or the complete siege flow.
 - M6-5 remains in progress. `integration` was not modified.
+
+## A current-code follow-up (2026-11-29)
+
+- A documentation tip: `6cc6c837be59e7e19c990cad6d8952cb0c316d6d`; tested code tip: `a39e07a2a4a210117365e6175b3ad7dd65dbdd94`.
+- Python `3.12.2`, SQLite `3.43.1`, and `app.__file__ = F:\codex-temp\paralls-v2-thread-a-bond-20261121\backend\app\__init__.py` were verified. The F-drive interpreter copy was used so verification output and temp files stayed on F.
+- `test_information_replay_checkpoint.py`, `test_siege_information_runtime.py`, and `test_information_production_wiring.py`: `32 passed, 6 warnings in 2.89s`, exit 0.
+- The registered `siege_information` comparison returned `selected=26 problems=0 improvements=0`, exit 0.
+- Raw outputs are under `F:\paralls-verification\thread-a\information-a-tip-20261129-01\`, including `focused.log` and `siege-information\batch-0000.log`.
+- This recheck is against A's code, which already contains patch-equivalent Information changes from B `e185cfa8`; no B merge or cherry-pick was performed. The frozen five selections and full backend suite were not run. M2-2/U7, production Gate values, live Unreal transport, and the complete siege flow remain unverified.
