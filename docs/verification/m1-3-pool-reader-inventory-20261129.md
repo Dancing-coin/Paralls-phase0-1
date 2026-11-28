@@ -28,6 +28,16 @@ Environment: Python `3.12.2`, SQLite `3.43.1`, and `app.__file__ = F:\codex-temp
 
 Focused command covered Pool, Facility, Morale, siege obligation, Place, signed physical-input, L5 dispatch, graph projection, event schema registry, and rule-pack validation tests. Result: `319 passed, 6 warnings in 11.60s`, exit 0.
 
+```powershell
+$env:PYTHONPATH = 'F:\codex-temp\paralls-v2-thread-a-bond-20261121\backend'
+$env:TEMP = 'F:\paralls-verification\thread-a\m1-3-reader-audit-20261129-01\temp'
+$env:TMP = $env:TEMP
+$env:TMPDIR = $env:TEMP
+& 'F:\codex-temp\thread-a-python312\Scripts\python.exe' -B -m pytest -q -p no:cacheprovider --basetemp 'F:\paralls-verification\thread-a\m1-3-reader-audit-20261129-01\pytest-temp' backend/tests/test_pool_runtime.py backend/tests/test_facility_gate_layered_runtime.py backend/tests/test_facility_integrity_runtime.py backend/tests/test_morale_refold_runtime.py backend/tests/test_m6_5_siege_runtime.py backend/tests/test_place_passability_runtime.py backend/tests/test_siege_physical_input_runtime.py backend/tests/test_l5_dispatch_runtime.py backend/tests/test_l5_reaction.py backend/tests/test_authority_graph_projection.py backend/tests/test_gameplay_event_schema_registry.py backend/tests/test_rule_pack_validator.py
+```
+
+The three registered selections and five frozen selections were run serially with `docs/verification/absorb-main-3bf3418e/compare_selection.py`; each exact summary is retained in the raw output directory.
+
 | Selection | Selected | Problems | Improvements |
 |---|---:|---:|---:|
 | M1-3 Pool | 35 | 0 | 0 |
