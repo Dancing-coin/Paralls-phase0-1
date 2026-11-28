@@ -1,5 +1,11 @@
 # 迁移任务账本
 
+### M3-3 Organization marker and batch replay integrity (2026-11-29)
+
+- Code/test commit `25e78206` validates the generic Domain Acceptance Marker idempotency fallback through `replay_duplicate` and reuses validated transaction events during operating-window batch replay. Parent RED reproduced a dangling marker receipt returning `committed=True` and duplicate batch event reads; both regressions now pass.
+- Focused tests returned `50 passed, 2 warnings`; registered selections returned `2/0/0` for marker and `2/0/0` for batch. Frozen selections Ownership/Modifier/Equipment/Inventory/shared-replay returned `24/12/87/56/990`, all zero differences.
+- Current-code full backend returned `10,881 passed, 5 failed, 2 skipped, 2 xfailed`, exit 1. Failures are the recorded tokenizer, Task45, `cold_ready`, recovery-measurement, and Task8 nodes; no parent full run was performed this turn. Evidence: `docs/verification/m3-3-organization-marker-batch-replay-20261129.md`; raw output: `F:/paralls-verification/thread-a/organization-m3-3-final-full-20261129-01/full.log`. M3-3 remains in progress; `integration` is unchanged.
+
 ### M3-3 Organization lifecycle replay receipt validation (2026-11-29)
 
 - `GovernmentAuthority._append_platform_organization_lifecycle` now validates its durable duplicate receipt before reading the event. A same-length missing event reference previously raised `KeyError`; the retry now returns `ogs_organization_lifecycle_idempotency_reused` without writes.
