@@ -1,5 +1,11 @@
 # 迁移任务账本
 
+### M3-3 Organization lifecycle replay receipt validation (2026-11-29)
+
+- `GovernmentAuthority._append_platform_organization_lifecycle` now validates its durable duplicate receipt before reading the event. A same-length missing event reference previously raised `KeyError`; the retry now returns `ogs_organization_lifecycle_idempotency_reused` without writes.
+- Focused Organization descriptor-binding and platform runtime tests returned `22 passed, 3 warnings`. The registered selection returned `1/0/0`; frozen selections Ownership/Modifier/Equipment/Inventory/shared-replay returned `24/12/87/56/990`, all with zero problems and improvements. Full backend was not run for this increment.
+- Evidence: `docs/verification/m3-3-organization-lifecycle-replay-20261129.md`; raw RED, focused, and frozen-selection outputs are under `F:/paralls-verification/thread-a/organization-lifecycle-replay-red-20261129-01/`, `F:/paralls-verification/thread-a/organization-lifecycle-replay-focused-20261129-01/`, and `F:/paralls-verification/thread-a/organization-lifecycle-replay-selections-20261129-01/`. M3-3 remains in progress; `integration` is unchanged.
+
 ### M3-3 Organization weather-front single-response replay receipt validation (2026-11-29)
 
 - The single-response `settle_canonical_weather_front_supply` duplicate path now validates the durable transaction and committed event before semantic checks. The regression injects a same-cardinality dangling event reference; it now returns `idempotency_key_reused` with no writes.

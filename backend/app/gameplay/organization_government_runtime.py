@@ -3031,13 +3031,32 @@ class GovernmentAuthority:
             return self._organization_window_rejected(command_id, str(exc))
         existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
         if existing is not None:
-            if existing.committed and len(existing.committed_event_ids) == 1:
-                previous = self._store.get_event(existing.committed_event_ids[0])
-                if (
-                    previous.event_type == "gameplay.organization.lifecycle_transitioned@1"
-                    and previous.payload == typed.model_dump(mode="json", exclude_none=True)
-                ):
-                    return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+            record = self._store.get_idempotency_record(self._PRINCIPAL, idempotency_key)
+            try:
+                if record is None:
+                    raise ValueError("idempotency_key_reused")
+                replay = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=idempotency_key,
+                    payload_digest=record.payload_digest,
+                    error_factory=ValueError,
+                    missing_result_code="ogs_organization_lifecycle_idempotency_reused",
+                    transaction_mismatch_code="ogs_organization_lifecycle_idempotency_reused",
+                    event_count_mismatch_code="ogs_organization_lifecycle_idempotency_reused",
+                    event_missing_code="ogs_organization_lifecycle_idempotency_reused",
+                    expected_event_types=("gameplay.organization.lifecycle_transitioned@1",),
+                    expected_command_id=command_id,
+                    expected_transaction_id=f"transaction:{command_id}",
+                )
+            except ValueError:
+                return self._organization_window_rejected(
+                    command_id, "ogs_organization_lifecycle_idempotency_reused"
+                )
+            if replay is not None:
+                previous = self._store.get_event(replay.committed_event_ids[0])
+                if previous.payload == typed.model_dump(mode="json", exclude_none=True):
+                    return replay
             return self._organization_window_rejected(command_id, "ogs_organization_lifecycle_idempotency_reused")
         if self._store.get_stream_head(stream_id) != expected_revision:
             return self._organization_window_rejected(command_id, "ogs_organization_lifecycle_revision_conflict")

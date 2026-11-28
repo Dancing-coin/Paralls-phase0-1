@@ -1,0 +1,11 @@
+{
+  "head": "d1f0571e",
+  "description": "Organization lifecycle retries reject corrupted committed-event receipts",
+  "tests": [
+    {
+      "test_name": "tests/test_organization_government_social_descriptor_binding.py::test_ogs_organization_lifecycle_rejects_corrupt_duplicate_receipt_without_writes",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

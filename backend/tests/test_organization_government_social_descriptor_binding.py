@@ -267,6 +267,50 @@ def test_ogs_organization_append_derives_all_activation_pins_from_exact_binding(
     assert event.payload["active_set_digest_pin"] == binding.active_patch_set_revision
 
 
+def test_ogs_organization_lifecycle_rejects_corrupt_duplicate_receipt_without_writes(monkeypatch) -> None:
+    registry = GameplayPatchRegistry(trusted_authors=frozenset({"author:repo"}))
+    registry.install(_manifest())
+    registry.activate((PACKAGE_REVISION,))
+    store = GameplayEventStore()
+    authority = OrganizationAuthority(store=store, package_registry=registry)
+    request = {
+        "intent": OrganizationLifecycleIntent(
+            organization_ref="organization:millers@1",
+            provenance_ref="provenance:ogs-lifecycle@1",
+            source_revision_pin=0,
+            from_state="draft",
+            to_state="active",
+        ),
+        "binding_ref": BINDING_REF,
+        "command_id": "command:ogs-lifecycle-corrupt-replay",
+        "idempotency_key": "idempotency:ogs-lifecycle-corrupt-replay",
+        "causation_id": "cause:ogs-lifecycle-corrupt-replay",
+        "correlation_id": "corr:ogs-lifecycle-corrupt-replay",
+        "expected_revision": 0,
+    }
+    first = authority.transition_admitted_platform_organization_lifecycle(**request)
+    assert first.committed
+    before = store.export_snapshot()
+    original_get = store.get_by_idempotency
+
+    def corrupted_get(principal_ref: str, key: str):
+        result = original_get(principal_ref, key)
+        if result is not None and key == request["idempotency_key"]:
+            return result.model_copy(
+                update={"committed_event_ids": ["event:missing-organization-lifecycle"]},
+                deep=True,
+            )
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_get)
+    duplicate = authority.transition_admitted_platform_organization_lifecycle(**request)
+
+    assert not duplicate.committed
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "ogs_organization_lifecycle_idempotency_reused"
+    assert store.export_snapshot() == before
+
+
 def test_ogs_government_policy_append_requires_its_own_exact_active_binding() -> None:
     registry = GameplayPatchRegistry(trusted_authors=frozenset({"author:repo"}))
     manifest = _manifest(family_ref="government_jurisdiction_policy@1")
