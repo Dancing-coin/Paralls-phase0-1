@@ -1679,3 +1679,9 @@
 - A code tip `a39e07a2` includes the effective Information checkpoint-tail and event-time changes from B `e185cfa8`; no cherry-pick or branch merge was needed. Current A focused tests returned `32 passed, 6 warnings`; `siege_information` returned `26/0/0`.
 - Python `3.12.2`, SQLite `3.43.1`, and A-worktree import path were verified. Raw output: `F:/paralls-verification/thread-a/information-a-tip-20261129-01/`. Full backend and frozen five selections were not run. Production Gate values, live Unreal transport, complete siege execution, and M2-2/U7 remain unverified; `integration` was not modified.
 - Evidence: `docs/verification/information-replay-a-current-tip-20261128.md`.
+
+### H-A-247 | M1-3 Pool/Morale current A-code replay revalidation | 2026-11-29
+
+- At A code tip `a39e07a2`, Pool/Morale/RulePack focused tests returned `205 passed, 6 warnings`. M1-3 Pool/domain-owner and Morale R2 selections returned `35/0/0`, `1/0/0`, and `1/0/0`; frozen selections returned `24/12/87/56/990`, all zero differences.
+- R1 exact retries and R2 corrupted-receipt rejection have focused coverage. R3 durable checkpoint-free rebuild digest coverage passes, but no test creates and deletes a populated checkpoint. U5 remains partial against the formal R3 criterion. U1/U6/U7/U9 and production Pool scheduling remain open.
+- Evidence and raw outputs: `docs/verification/m1-3-morale-rulepack-20261128.md`, `F:/paralls-verification/thread-a/m1-3-r1-r3-current-tip-20261129-01/`. Full backend was not run; `integration` was not modified.

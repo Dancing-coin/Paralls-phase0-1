@@ -134,3 +134,25 @@ Additional evidence files are `docs/verification/m1-3-morale-rulepack-20261128.m
 - This verifies the Morale package declaration and M6-5 assembly path. It does not complete M1-3 or Architecture v2.
 - Pool integration scheduling, non-zero rate-bearing production Pool content, full Owner classification, complete reader inventory, P-3, R3, and the declaration-only probe remain open or unverified. This increment does not satisfy M1-3 U1-U11 as a whole.
 - Production siege Gate values remain unconfigured. No deployment manifest or `integration` branch was changed.
+
+## Current A-Code Revalidation (2026-11-29)
+
+The focused Pool/Morale/RulePack suite was rerun against A code tip `a39e07a2a4a210117365e6175b3ad7dd65dbdd94` (A documentation tip `ff4bca65967bbfe12517ea775771cae7a7c2db88`). Environment was Python `3.12.2`, SQLite `3.43.1`, and `app.__file__ = F:\codex-temp\paralls-v2-thread-a-bond-20261121\backend\app\__init__.py`. The F-drive Python copy and F-drive temp/output paths were used.
+
+Focused command:
+
+```powershell
+& 'F:\codex-temp\thread-a-python312\Scripts\python.exe' -B -m pytest -q -p no:cacheprovider --basetemp 'F:\paralls-verification\thread-a\m1-3-r1-r3-current-tip-20261129-01\pytest-temp' backend/tests/test_pool_runtime.py backend/tests/test_morale_refold_runtime.py backend/tests/test_m6_5_siege_runtime.py backend/tests/test_rule_pack_validator.py
+```
+
+Result: `205 passed, 6 warnings in 7.48s`, exit 0. Raw output: `F:\paralls-verification\thread-a\m1-3-r1-r3-current-tip-20261129-01\focused.log`.
+
+The registered M1-3 Pool selection returned `35/0/0`, M1-3 domain-owner selection `1/0/0`, and Morale R2 selection `1/0/0`. Frozen selections returned Ownership `24/0/0`, Modifier `12/0/0`, Equipment `87/0/0`, Inventory `56/0/0`, and shared-replay `990/0/0`. All eight comparisons completed serially with zero differences. Raw outputs are under `F:\paralls-verification\thread-a\m1-3-r1-r3-current-tip-20261129-01\`.
+
+### Replay evidence assessment
+
+- R1: Pool and Morale exact retries return the original committed receipt; covered by `test_pool_window_adjustment_rejects_duplicate_and_exact_retry_replays` and `test_morale_refold_uses_historical_roster_and_life_states_at_death`.
+- R2: corrupted Pool and Morale receipts reject without writes; covered by `test_pool_duplicate_rejects_unresolvable_committed_event_id_without_writes` and `test_morale_duplicate_rejects_incomplete_committed_event_receipt`.
+- R3: `test_morale_pool_rebuild_digest_matches_after_durable_reopen_without_checkpoint` rebuilds the Pool projection from durable events and matches the pre-close digest. It verifies the checkpoint-free rebuild path, but does not create and then delete a populated checkpoint. U5 therefore remains partial against the formal deletion-specific R3 criterion.
+
+The frozen five selection evidence and focused tests do not close U1, U5's explicit checkpoint-deletion case, U6 outside the inspected A-side trees, U7, or U9's post-freeze declaration-only probe. M1-3 remains in progress; no full backend suite was run.
