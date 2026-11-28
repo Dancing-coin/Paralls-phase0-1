@@ -1,5 +1,11 @@
 # 迁移任务账本
 
+### M3-3 Government branch inspection promotion replay receipt validation (2026-11-29)
+
+- Code/test commit `c61240a8` validates the transaction/event vector before reconstructing duplicate branch-inspection receipts. A dangling event ID now returns `idempotency_key_reused` with no writes.
+- Python 3.12.2, SQLite 3.43.1, and A-worktree import path verified. Focused tests returned `9 passed, 2 warnings`; registered selection `1/0/0`; frozen selections Ownership/Modifier/Equipment/Inventory/shared-replay returned `24/12/87/56/990`, all zero problems and improvements. P-1 code/test scan returned zero credential-pattern hits. Full backend suite was not run.
+- Evidence: `docs/verification/m3-3-government-inspection-promotion-replay-20261129.md`; raw output under `F:/paralls-verification/thread-a/m3-3-government-inspection-replay-20261129-02/` and `F:/paralls-verification/thread-a/m3-3-government-inspection-replay-20261129-selections-01/`. B was notified in comms. M3-3 remains in progress; `integration` is unchanged.
+
 ### M3-3 Government municipal certificate acknowledgment replay receipt validation (2026-11-29)
 
 - Code/test commit `777e1090` validates the transaction and event vector before duplicate success in the Government certificate acknowledgment path. A corrupt event reference now returns `idempotency_key_reused` with no writes.
