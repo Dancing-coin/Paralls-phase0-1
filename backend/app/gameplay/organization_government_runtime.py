@@ -3320,12 +3320,25 @@ class OrganizationAuthority:
                 separators=(",", ":"),
             ).encode("utf-8")
         ).hexdigest()
-        existing = self._store.get_idempotency_record(self._PRINCIPAL, idempotency_key)
-        if existing is not None:
-            prior = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
-            if prior is not None and existing.payload_digest == request_digest:
-                return prior.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+        try:
+            prior = replay_duplicate(
+                self._store,
+                principal=self._PRINCIPAL,
+                idempotency_key=idempotency_key,
+                payload_digest=request_digest,
+                error_factory=ValueError,
+                missing_result_code="idempotency_key_reused",
+                transaction_mismatch_code="idempotency_key_reused",
+                event_count_mismatch_code="idempotency_key_reused",
+                event_missing_code="idempotency_key_reused",
+                expected_event_types=(event_type,),
+                expected_command_id=command_id,
+                expected_transaction_id=f"transaction:{command_id}",
+            )
+        except ValueError:
             return self._grain_intake_rejected(command_id, "idempotency_key_reused")
+        if prior is not None:
+            return prior
         try:
             inventory_event = self._store.get_event(inventory_event_id)
         except KeyError:

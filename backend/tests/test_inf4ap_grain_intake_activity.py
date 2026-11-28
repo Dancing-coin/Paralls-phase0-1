@@ -78,6 +78,27 @@ def test_inf4ap_duplicate_and_changed_duplicate_are_zero_write() -> None:
     assert store.export_snapshot() == before
 
 
+def test_inf4ap_duplicate_rejects_corrupt_receipt_event_vector_without_writing() -> None:
+    store, custody = _custody()
+    authority = OrganizationAuthority(store=store)
+    request = _request_org(store, custody)
+    first = authority.record_grain_intake_from_inventory(**request)
+    assert first.committed
+
+    key = ("actor_gameplay.organization_domain", request["idempotency_key"])
+    store._idempotency_results[key] = first.model_copy(
+        update={"committed_event_ids": [*first.committed_event_ids, "missing:grain-intake"]},
+        deep=True,
+    )
+    before = store.export_snapshot()
+
+    duplicate = authority.record_grain_intake_from_inventory(**request)
+
+    assert not duplicate.committed
+    assert duplicate.failure and duplicate.failure.error_code == "idempotency_key_reused"
+    assert store.export_snapshot() == before
+
+
 def test_inf4ap_rejects_private_or_stale_inventory_source() -> None:
     store, custody = _custody()
     authority = OrganizationAuthority(store=store)
