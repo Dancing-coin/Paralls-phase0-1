@@ -10,7 +10,14 @@ from app.models.authority_event import (
 )
 from app.models.siming_catalyst import validate_siming_authority_event
 from app.models.siming_event import SimingOutput
+from app.models.siming_influence_contract import (
+    InfluenceKind,
+    InfluenceReceipt,
+    InfluenceRequest,
+    InfluenceVerdict,
+)
 from app.services.authority_event_bus import AuthorityEventBusPort
+from app.services.siming_influence_gate import InfluenceGate
 
 
 class SimingEventProducer:
@@ -20,28 +27,38 @@ class SimingEventProducer:
         *,
         authority_event_bus: AuthorityEventBusPort | None = None,
         proposal_tracker: SimingProposalTracker | None = None,
+        influence_gate: InfluenceGate | None = None,
     ) -> None:
         self._bus = bus or authority_event_bus
         if self._bus is None:
             raise ValueError("SimingEventProducer requires an authority event bus")
         self.proposal_tracker = proposal_tracker or SimingProposalTracker()
+        self._influence_gate = influence_gate or InfluenceGate()
+        self._influence_receipts: list[tuple[AuthorityEvent, InfluenceReceipt]] = []
+        self._known_actor_refs: frozenset[str] | None = None
 
     def publish_outputs(self, outputs: list[SimingOutput]) -> list[AuthorityEvent]:
         return self.publish_events(self.materialize_outputs(outputs))
 
     def materialize_outputs(self, outputs: list[SimingOutput]) -> list[AuthorityEvent]:
+        self._influence_receipts = []
         events: list[AuthorityEvent] = []
         for output in outputs:
             event = (self._proposal_event(output) if output.selected_path == "environment_change_path"
                 and output.output_type == "dispatch_intent" and not output.payload.get("proposal_ref")
                 and self._use_proposal_protocol() else self._to_authority_event(output))
             validate_siming_authority_event(event)
-            events.append(event)
+            gated = self._gate_event(event)
+            if gated is not None:
+                events.append(gated)
         return events
 
     def publish_events(self, events: list[AuthorityEvent]) -> list[AuthorityEvent]:
         published_events: list[AuthorityEvent] = []
         for event in events:
+            event = self._gate_event(event)
+            if event is None:
+                continue
             if event.event_type == "siming.environment_proposal":
                 proposal = EnvironmentProposal.model_validate(event.payload)
                 if not self.proposal_tracker.register_proposal(proposal.proposal_id, event):
@@ -49,6 +66,69 @@ class SimingEventProducer:
             self._bus.publish(event)
             published_events.append(event)
         return published_events
+
+    def _gate_event(self, event: AuthorityEvent) -> AuthorityEvent | None:
+        kinds = {
+            "siming.environment_request": InfluenceKind.environment,
+            "siming.environment_proposal": InfluenceKind.environment,
+            "siming.visual_observability_request": InfluenceKind.visual,
+            "siming.presentation_highlight_request": InfluenceKind.presentation,
+            "siming.impulse": InfluenceKind.impulse,
+            "siming.opportunity": InfluenceKind.opportunity,
+            "siming.fact_reveal": InfluenceKind.fact_reveal,
+        }
+        kind = kinds.get(event.event_type)
+        if kind is None:
+            return event
+        payload = event.payload
+        if kind == InfluenceKind.environment:
+            targets = [str(payload.get("target_environment_id", "") or "").strip()]
+        elif kind == InfluenceKind.visual:
+            targets = [str(payload.get("established_fact_id", "") or "").strip()]
+        elif kind == InfluenceKind.presentation:
+            targets = [str(payload.get(key, "") or "").strip()
+                       for key in ("target_actor_id", "target_object_id")]
+            targets = [target for target in targets if target]
+        else:
+            targets = [str(payload.get("target_actor_id", "") or "").strip()]
+        targets = [target for target in targets if target]
+        version = payload.get("contract_version", 1)
+        request = InfluenceRequest(
+            request_id=event.event_id,
+            contract_version=version,
+            kind=kind,
+            room_id=event.room_id,
+            source_system=event.source.system,
+            initiator_id=event.source.actor_id or event.source.system,
+            causation_id=event.causation_id,
+            correlation_id=event.correlation_id,
+            target_refs=targets,
+            audience=event.routing.audience_mode,
+            issued_at=event.producer_ts,
+            expires_at=event.producer_ts + event.ttl if event.ttl is not None else None,
+            payload=dict(payload),
+            authority_claim=payload.get("authority_claim", "siming"),
+        )
+        known_targets = self._known_actor_refs if kind in {
+            InfluenceKind.impulse, InfluenceKind.opportunity, InfluenceKind.fact_reveal,
+        } else None
+        receipt = self._influence_gate.check(
+            request, current_ts=event.producer_ts, known_target_refs=known_targets
+        )
+        self._influence_receipts.append((event, receipt))
+        if receipt.verdict == InfluenceVerdict.rejected:
+            return None
+        if receipt.verdict == InfluenceVerdict.degraded:
+            kept = [target for target in event.routing.target_ids
+                    if target in receipt.accepted_target_refs or target == "frontend_projector"]
+            return event.model_copy(update={
+                "routing": event.routing.model_copy(update={"target_ids": kept})
+            })
+        return event
+
+    def drain_influence_receipts(self) -> list[tuple[AuthorityEvent, InfluenceReceipt]]:
+        receipts, self._influence_receipts = self._influence_receipts, []
+        return receipts
 
     def emit_environment_proposal(self, output: SimingOutput) -> AuthorityEvent:
         event = self._proposal_event(output)

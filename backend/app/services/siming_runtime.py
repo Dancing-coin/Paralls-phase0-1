@@ -153,6 +153,8 @@ class SimingRuntime:
         conflict_generator: SimingConflictGenerator | None = None,
     ) -> None:
         self._feature_registry = feature_registry or SimingFeatureRegistry()
+        from app.services.siming_influence_gate import InfluenceGate
+        self._influence_gate = InfluenceGate()
         self.proposal_tracker = SimingProposalTracker()
         self._environment_constraint_states = OrderedDict()
         self._llm_provider = llm_provider or DisabledSimingLlmCandidateProvider()

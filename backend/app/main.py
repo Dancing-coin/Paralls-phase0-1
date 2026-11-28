@@ -2412,7 +2412,11 @@ def _handle_siming_environment_request(event: AuthorityEvent) -> None:
     if tracker is not None and not tracker.claim_execution(event):
         logging.getLogger(__name__).warning("protocol_09_rejected: repeated_or_invalid_formal_request")
         return
-    request, resolution, environment_result = SimingEnvironmentProtocol().resolve(
+    pipeline = globals().get("siming_event_pipeline")
+    runtime = getattr(pipeline, "_runtime", None)
+    request, resolution, environment_result = SimingEnvironmentProtocol(
+        gate=getattr(runtime, "_influence_gate", None)
+    ).resolve(
         event, esm=esm_service, now_ts=event.producer_ts if proposal_ref else None)
     if tracker is not None:
         tracker.complete_execution(proposal_ref, success=environment_result is not None)

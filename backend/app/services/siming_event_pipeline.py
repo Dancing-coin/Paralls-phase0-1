@@ -4,6 +4,7 @@ from threading import RLock
 
 from app.models.authority_event import AuthorityEvent
 from app.models.siming_event import SimingAuditRecord, SimingTickResult
+from app.models.siming_influence_contract import InfluenceVerdict
 from app.services.authority_event_bus import (
     AuthorityEventBusPort,
     AuthorityRecoveryLedger,
@@ -42,6 +43,8 @@ class SimingEventPipeline:
         self._consumer = consumer
         self._runtime = runtime
         self._producer = producer
+        if hasattr(runtime, "_influence_gate"):
+            self._producer._influence_gate = runtime._influence_gate
         tracker = getattr(runtime, "proposal_tracker", None)
         if tracker is not None:
             self._producer.proposal_tracker = tracker
@@ -154,14 +157,33 @@ class SimingEventPipeline:
             self._audit_writer.record_checkpoint(checkpoint)
         if result.read_model is not None:
             self._audit_writer.record_read_model(result.read_model)
-        materialized_events = (
-            self._producer.materialize_outputs(result.outputs)
-            if result.outputs
-            else []
-        )
+        materialized_pairs = []
+        roster_resolver = getattr(self._runtime, "_actor_roster_resolver", None)
+        known_actor_refs = frozenset(roster_resolver(event)) if roster_resolver is not None else None
+        for output in result.outputs:
+            self._producer._known_actor_refs = known_actor_refs
+            events = self._producer.materialize_outputs([output])
+            for rejected_event, receipt in self._producer.drain_influence_receipts():
+                if receipt.verdict == InfluenceVerdict.rejected:
+                    status, reason = "no_action", f"influence_gate:{receipt.reason}"
+                else:
+                    status, reason = "degraded", f"influence_gate:{receipt.reason}"
+                self._audit_writer.record(SimingAuditRecord(
+                    audit_id=f"audit_{receipt.request_id}_influence_{receipt.verdict.value}",
+                    room_id=rejected_event.room_id,
+                    correlation_id=rejected_event.correlation_id,
+                    causation_id=rejected_event.causation_id,
+                    source_event_id=rejected_event.causation_id,
+                    status=status,
+                    reason=reason,
+                ))
+            if events:
+                materialized_pairs.append((output, events[0]))
+        self._producer._known_actor_refs = None
+        materialized_events = [authority_event for _, authority_event in materialized_pairs]
         graph_dispatches = [
             published_event
-            for output, published_event in zip(result.outputs, materialized_events)
+            for output, published_event in materialized_pairs
             if (
                 output.output_type == "dispatch_intent"
                 and output.payload.get("siming_graph_owned") is True

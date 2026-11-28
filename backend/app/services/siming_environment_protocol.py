@@ -2,9 +2,14 @@
 from app.models.authority_event import AuthorityEvent
 from app.models.environment_request import EnvironmentRequest
 from app.models.world_result import ActionResolutionResult, ConstraintStateResult, EnvironmentStateResult
+from app.models.siming_influence_contract import InfluenceKind, InfluenceRequest, InfluenceVerdict
+from app.services.siming_influence_gate import InfluenceGate
 
 
 class SimingEnvironmentProtocol:
+    def __init__(self, gate: InfluenceGate | None = None) -> None:
+        self._gate = gate or InfluenceGate()
+
     def resolve(self, event: AuthorityEvent, *, esm, now_ts: int | None = None):
         payload = event.payload
         target = payload.get('target_environment_id')
@@ -23,15 +28,34 @@ class SimingEnvironmentProtocol:
             causation_id=event.causation_id, correlation_id=event.correlation_id,
         )
         reason = None
-        if event.event_type != 'siming.environment_request' or event.source.layer != 'L2' or not event.source.system.startswith('siming'):
-            reason = 'invalid_environment_source'
-        elif not request.target_entity_refs['environment_ids']:
-            reason = 'missing_environment_target'
-        elif event.ttl is not None and (event.ttl <= 0 or (now_ts is not None and now_ts > event.producer_ts + event.ttl)):
-            reason = 'expired_ttl'
-        elif event.ttl is not None and now_ts is None:
-            # Godot 使用启动后毫秒，不能与 Unix 时钟比较。
-            reason = 'ttl_clock_unavailable'
+        influence_receipt = self._gate.check(InfluenceRequest(
+            request_id=event.event_id,
+            contract_version=payload.get("contract_version", 1),
+            kind=InfluenceKind.environment,
+            room_id=event.room_id,
+            source_system=event.source.system,
+            initiator_id=event.source.actor_id or event.source.system,
+            causation_id=event.causation_id,
+            correlation_id=event.correlation_id,
+            target_refs=[target] if target else [],
+            issued_at=event.producer_ts,
+            expires_at=event.producer_ts + event.ttl if event.ttl is not None else None,
+            payload=dict(payload),
+            authority_claim=payload.get("authority_claim", "siming"),
+        ), current_ts=now_ts if now_ts is not None else event.producer_ts)
+        if influence_receipt.verdict == InfluenceVerdict.rejected:
+            reason = ("expired_ttl" if influence_receipt.reason.startswith("expired:")
+                      else f"influence_gate:{influence_receipt.reason}")
+        if reason is None:
+            if event.event_type != 'siming.environment_request' or event.source.layer != 'L2' or not event.source.system.startswith('siming'):
+                reason = 'invalid_environment_source'
+            elif not request.target_entity_refs['environment_ids']:
+                reason = 'missing_environment_target'
+            elif event.ttl is not None and (event.ttl <= 0 or (now_ts is not None and now_ts > event.producer_ts + event.ttl)):
+                reason = 'expired_ttl'
+            elif event.ttl is not None and now_ts is None:
+                # Godot 使用启动后毫秒，不能与 Unix 时钟比较。
+                reason = 'ttl_clock_unavailable'
         if reason is None:
             try:
                 resolution, state = esm.resolve_environment_request(request)
