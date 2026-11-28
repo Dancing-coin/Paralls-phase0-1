@@ -1685,3 +1685,9 @@
 - At A code tip `a39e07a2`, Pool/Morale/RulePack focused tests returned `205 passed, 6 warnings`. M1-3 Pool/domain-owner and Morale R2 selections returned `35/0/0`, `1/0/0`, and `1/0/0`; frozen selections returned `24/12/87/56/990`, all zero differences.
 - R1 exact retries and R2 corrupted-receipt rejection have focused coverage. R3 durable checkpoint-free rebuild digest coverage passes, but no test creates and deletes a populated checkpoint. U5 remains partial against the formal R3 criterion. U1/U6/U7/U9 and production Pool scheduling remain open.
 - Evidence and raw outputs: `docs/verification/m1-3-morale-rulepack-20261128.md`, `F:/paralls-verification/thread-a/m1-3-r1-r3-current-tip-20261129-01/`. Full backend was not run; `integration` was not modified.
+
+### H-A-248 | M1-3 Pool/Morale A-repository reader inventory | 2026-11-29
+
+- Static search covered `backend/app`, `backend/tests`, `scripts`, and `packs`. It enumerated Pool and Facility/Morale projectors, Impact obligation reconstruction, Place and signed-input breach validation, L5 reaction dispatch, graph discovery, rule-pack declaration parsing, and test-only event fixtures. No additional A-repository Pool event consumer was found under `scripts`.
+- Python `3.12.2`, SQLite `3.43.1`, and the A-worktree `app.__file__` were verified. Focused reader tests returned `319 passed, 6 warnings`; M1-3/domain-owner/Morale replay and frozen five selections returned zero differences for 1,169 frozen nodes and the three registered selections.
+- Evidence: `docs/verification/m1-3-pool-reader-inventory-20261129.md`; raw output: `F:/paralls-verification/thread-a/m1-3-reader-audit-20261129-01/`. This completes the static inventory for inspected A-repository paths only. Unreal/Godot and deployment readers were not inspected, so cross-repository U6 remains partial. Full backend was not run; `integration` was not modified.
