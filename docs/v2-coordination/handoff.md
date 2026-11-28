@@ -1528,6 +1528,13 @@
 - RED reproduced three accepted invalid values: an unknown string, `None`, and an integer. GREEN FactType registry and RulePack validator tests returned `169 passed, 2 warnings`; new and existing M5-5 selections returned `3/0/0` and `38/0/0`; frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections returned `24/12/87/56/990`, all with zero differences.
 - Python `3.12.2`, SQLite `3.43.1`, and A-worktree import path were verified. Full backend suite was not run. Evidence: `docs/verification/m5-5-process-kind-20261128.md`; raw outputs: `F:/paralls-verification/thread-a/m5-5-process-kind-20261128-01/`. M5-5 remains in progress.
 
+### H-A-226 | M3-3 Organization grain-intake replay receipt validation | 2026-11-28
+
+- Commit `2cf41e18` replaces the digest-only duplicate return in `record_grain_intake_from_inventory` with shared `replay_duplicate` validation. RED reproduced corrupt committed-event references returning success; the regression now rejects with `idempotency_key_reused` and confirms no writes.
+- `organization_government_runtime.py` is a shared fourth-wave boundary. A notified B in `comms/2026-11-28-thread-a.md`; no reply is recorded yet. The project lead's continuing cross-domain authorization covers this narrow M3-3 path. No schema, payload, command contract, or storage-core changes were made.
+- Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified. Focused related tests returned `47 passed, 3 warnings`; registered selection `1/0/0`; frozen selections Ownership/Modifier/Equipment/Inventory/shared-replay returned `24/12/87/56/990`, all with zero problems and improvements. P-1 found zero credential-pattern hits. Full backend suite not run.
+- Evidence: `docs/verification/m3-3-organization-grain-intake-replay-20261128.md`; raw output: `F:/paralls-verification/thread-a/m3-3-organization-grain-intake-replay-20261128-01/`. M3-3 remains in progress; `integration` was not modified.
+
 ### H-A-223 | M3-3 Organization public project execution replay receipt validation | 2026-11-28
 
 - Code/test/selection commit `956fbe67689d893f61ce2e3d4d8e6d21710e4db8` replaces the custom receipt lookup in `record_public_project_execution` with shared `replay_duplicate` validation before existing request-specific matching. TDD RED reproduced successful duplicate replay with a missing event ID appended to the durable receipt; the retry now rejects with the existing reused-key failure and the store snapshot remains unchanged.

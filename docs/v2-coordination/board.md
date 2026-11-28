@@ -351,3 +351,7 @@
 ### M2-2 Organization qualification source audit (2026-11-28)
 
 - Static review found Organization membership/delegation history can be reconstructed at `global_sequence`, but its event has no effective world tick and does not define faction membership or a complete membership roster. It cannot establish selector qualification at `read_as(as_of_tick)` without an Organization-owned temporal qualification contract. Evidence: `docs/verification/m2-2-selector-qualification-source-audit-20261128.md`; no tests ran. M2-2 remains incomplete.
+
+### M3-3 Organization grain-intake replay receipt validation (2026-11-28)
+
+- Code/test commit `2cf41e18` routes `record_grain_intake_from_inventory` retries through `replay_duplicate`. TDD RED reproduced a corrupted committed-event vector returning `committed=True`; the new path rejects with the existing reused-key error and leaves the store snapshot unchanged. Focused related tests returned `47 passed, 3 warnings`; registered selection `1/0/0`; frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections returned `24/12/87/56/990`, all with zero differences. Evidence: `docs/verification/m3-3-organization-grain-intake-replay-20261128.md`; raw outputs: `F:/paralls-verification/thread-a/m3-3-organization-grain-intake-replay-20261128-01/`. Full backend suite not run. M3-3 remains in progress; `integration` unchanged.
