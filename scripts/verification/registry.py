@@ -65,6 +65,10 @@ def load_profile_registry(project_root: Path) -> ProfileRegistry:
             timeout = payload["timeout_seconds"]
             if type(timeout) not in (int, float) or not math.isfinite(timeout) or timeout <= 0:
                 raise ValueError(f"{path} timeout_seconds must be a finite positive number")
+        if "pytest_workers" in payload:
+            workers = payload["pytest_workers"]
+            if workers != "auto" and (type(workers) is not int or workers < 0):
+                raise ValueError(f"{path} pytest_workers must be auto or a non-negative integer")
         profiles[name] = payload
     profile_order = [
         str(profile["name"])

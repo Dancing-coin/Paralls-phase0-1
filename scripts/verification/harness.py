@@ -126,16 +126,21 @@ def _execute_profile(project_root, run, profile, config, python_exe, godot_exe, 
                 outcome = run_command(command, project_root, directory / "command.log",
                                       timeout_seconds=float(config.get("timeout_seconds", 900)),
                                       **({"cancel": cancel} if cancel is not None else {}))
-                if outcome.returncode == 0 and cache_db is not None and profile == "backend-contract":
+                workers = config.get("pytest_workers")
+                if outcome.returncode == 0 and profile == "backend-contract" and (cache_db is not None or workers is not None):
+                    pytest_args = ["-q", "-p", "no:cacheprovider", "--basetemp", str(directory / "pytest"), "backend/tests"]
                     report = directory / "pytest-cache.json"
-                    pytest_command = [
-                        python_exe, "-m", "scripts.verification.run_cached_pytest",
-                        "--cache-db", str(cache_db), "--profile", profile, "--report", str(report),
-                        "--revision", revision,
-                        "--", "-q", "-p", "no:cacheprovider", "--basetemp", str(directory / "pytest"),
-                        "backend/tests",
-                    ]
-                    outcome = run_command(pytest_command, project_root, directory / "pytest.log",
+                    if cache_db is not None:
+                        pytest_command = [
+                            python_exe, "-m", "scripts.verification.run_cached_pytest",
+                            "--cache-db", str(cache_db), "--profile", profile, "--report", str(report),
+                            "--revision", revision, "--", *pytest_args,
+                        ]
+                        pytest_env = {}
+                    else:
+                        pytest_command = [python_exe, "-m", "scripts.verification.run_backend_pytest", *pytest_args]
+                        pytest_env = {"PYTEST_WORKERS": str(workers)}
+                    outcome = run_command(pytest_command, project_root, directory / "pytest.log", env=pytest_env,
                                           timeout_seconds=3600,
                                           **({"cancel": cancel} if cancel is not None else {}))
                     if report.is_file():
@@ -338,7 +343,11 @@ def main() -> int:
         revision = evidence_revision(project_root)
         with run_scope(project_root, export_to=args.export_evidence) as run:
             def inputs_for(profile):
-                return (project_root, run, profile, registry.profiles[profile],
+                config = dict(registry.profiles[profile])
+                # Existing suites use the static contract check. Explicit backend runs also execute pytest.
+                if args.profile != profile:
+                    config.pop("pytest_workers", None)
+                return (project_root, run, profile, config,
                         resolve_python_exe(args.python_exe), _resolve_godot_exe(args.godot_exe), revision)
 
             cache_db = args.cache_db if use_cache else None
