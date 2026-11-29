@@ -119,3 +119,17 @@ Code snapshot: A tip `1c41fb5c367b8a996b82dec7681e227a49b8b7a6`. Static searches
 | `submit_social_delivery` / `submit_social_delivery_expiry` | Trusted command ingress, not a read path | `main.py:1104-1170` derives the receiver and temporal pins from the admitted Government notice/cadence grant, then invokes the SocialDelivery caller. It does not accept an arbitrary recipient query. |
 
 Search commands: `rg -n 'SocialDeliveryAuthority|\\.view_for\\(|record_delivery\\(|expire_delivery\\(' backend/app backend/tests scripts -g '*.py'` and `rg -n 'information_report_read|information_knowledge_read|read_report_for_recipient|read_knowledge_for_recipient' backend/app backend/tests -g '*.py'`. This is bounded static evidence. No tests ran for this classification. Generic principal qualification, FactType-wide visibility enforcement, legacy attribution, and complete U7 remain M2-2 work.
+
+## 2026-11-29 current-tip A read-boundary refresh
+
+Code snapshot: A tip `2ff39d86cc619dee2bf820805b21ee10c70a4e44`. Static search covered `backend/app`, `backend/tests`, and `scripts` for `GameplayReadAs`, `read_as`, recipient Information readers, `projection`, and `view_for`. Raw output is retained at `F:/paralls-verification/thread-a/m2-1-read-boundary-current-tip-20261129-01/read-paths.log`.
+
+| Read path | Current classification | Evidence and scope |
+|---|---|---|
+| WebSocket `information_report_read` and `information_knowledge_read` | Principal-facing recipient-private reads | `main.py` routes both requests through `GameplayReadAs`, with bound actor, session lease, authoritative world tick, and recipient scope checks. |
+| `GameplayReadAs.read_as` | Narrow registered FactType reader | Current implementation maps only the two Information recipient-private FactTypes to `InformationAuthority` readers. Unsupported FactTypes, unavailable visibility models, `secret`/`debug_only`, invalid scope, and unsupported delay/distortion fail closed. |
+| `SocialDeliveryAuthority.view_for` and Information readers | Trusted internal projection and recipient read chain | Social delivery is consumed by Information validation and replay participants. It has no direct transport route. Information readers validate committed report, delivery, knowledge, event-time, expiry, and revocation evidence. |
+| Ownership/Credential, Holdings/Pool, Morale, Presence, and Facility projections | Owner-internal or settlement/recovery reads | Current search found no additional principal-facing production route for these A-owned projections. Their callers are command preconditions, trusted source validation, checkpoint/replay, or tests. |
+| Other `projection`/`view_for` methods | Out of M2-1 A-owned read contract | The raw scan includes B-owned, common-boundary, storage-adjacent, and unassigned runtimes. They remain classified for later owner review and were not changed here. |
+
+This refresh is static call-graph evidence only. It does not implement generic selector qualification, FactType-wide visibility enforcement, legacy domain-stream attribution, or complete U7. M2-2 remains blocked on those contracts.
