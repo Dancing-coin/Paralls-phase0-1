@@ -14,6 +14,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from app.gameplay.event_store import GameplayEventStore, GameplayEventStoreSnapshotError
 from app.gameplay.models import AppendBatchResult
+from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.settlement_plan import build_atomic_event_batch
 from app.models.embodied_interaction import ActionAttempt, AuthorityResult
 from app.services.websocket_session_auth_service import WebSocketSessionAuthService
@@ -98,21 +99,43 @@ class CombatFactionRelationAuthority:
             tx = self.store.get_transaction(prior.transaction_id)
         except (KeyError, GameplayEventStoreSnapshotError):
             return self._reject(request.command_id, "faction_receipt_invalid")
-        if (tx is None or tx.idempotency_record.principal_ref != FACTION_PRINCIPAL
-                or tx.idempotency_record.idempotency_key != request.idempotency_key
-                or event.event_type != FACTION_EVENT or event.stream_id != stream_id
-                or not prior.committed or prior.failure is not None
-                or prior.command_id != request.command_id or tx.command_id != request.command_id
-                or event.transaction_id != prior.transaction_id
-                or tuple(tx.events) != (event,) or event.schema_version != 1
-                or event.visibility_policy != "project"
-                or prior.resulting_stream_revisions != {stream_id: event.stream_revision}
-                or prior.global_sequence_range != (event.global_sequence, event.global_sequence)
+        if tx is None or event.event_type != FACTION_EVENT or event.stream_id != stream_id:
+            return self._reject(request.command_id, "faction_idempotency_key_reused")
+        expected_batch = build_atomic_event_batch(
+            command_id=request.command_id,
+            principal_ref=FACTION_PRINCIPAL,
+            stream_id=stream_id,
+            expected_revision=max(0, event.stream_revision - 1),
+            event_specs=((FACTION_EVENT, payload),),
+            idempotency_key=request.idempotency_key,
+            causation_id=request.causation_id,
+            correlation_id=request.correlation_id,
+        )
+        try:
+            replay = replay_duplicate(
+                self.store,
+                principal=FACTION_PRINCIPAL,
+                idempotency_key=request.idempotency_key,
+                payload_digest=expected_batch.idempotency_record.payload_digest,
+                error_factory=ValueError,
+                missing_result_code="faction_receipt_invalid",
+                transaction_mismatch_code="faction_idempotency_key_reused",
+                event_count_mismatch_code="faction_receipt_invalid",
+                event_missing_code="faction_receipt_invalid",
+                expected_event_types=(FACTION_EVENT,),
+                expected_command_id=request.command_id,
+                expected_transaction_id=prior.transaction_id,
+            )
+        except ValueError:
+            return self._reject(request.command_id, "faction_idempotency_key_reused")
+        if (replay is None or replay.failure is not None
+                or event.schema_version != 1 or event.visibility_policy != "project"
+                or event.command_id != request.command_id
                 or event.causation_id != request.causation_id or event.correlation_id != request.correlation_id
-                or event.command_id != request.command_id or event.payload != payload
+                or event.payload != payload
                 or not self.store.transaction_owns_event(transaction_id=tx.transaction_id, event_id=event.event_id, principal_ref=FACTION_PRINCIPAL)):
             return self._reject(request.command_id, "faction_idempotency_key_reused")
-        return prior.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+        return replay
 
     @staticmethod
     def _reject(command_id: str, code: str) -> AppendBatchResult:

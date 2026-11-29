@@ -9,7 +9,7 @@ from app.gameplay.canonical_combat_authority import (
     CombatFactionRelationAuthority,
     FactionRelationRequest,
 )
-from app.gameplay.event_store import DurableGameplayEventStore
+from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
 from app.gameplay.settlement_plan import build_atomic_event_batch
 from app.models.embodied_interaction import AuthorityResult
 from app.population_continuity.activation_sources import ActivationSourceReader
@@ -57,6 +57,28 @@ def test_faction_replay_survives_durable_reopen_and_changed_payload_is_rejected(
     assert changed.failure.error_code == "faction_idempotency_key_reused"
     assert len(reopened.read_events()) == 1
     reopened.close()
+
+
+def test_faction_replay_rejects_corrupted_transaction_payload_digest(tmp_path: Path) -> None:
+    store = GameplayEventStore()
+    owner = CombatFactionRelationAuthority(store=store, authorized_callers=("combat:policy-caller",))
+    committed = owner.record(_request())
+    assert committed.committed
+
+    original = store._transactions[0]
+    store._transactions[0] = original.model_copy(
+        update={
+            "idempotency_record": original.idempotency_record.model_copy(
+                update={"payload_digest": "sha256:" + "0" * 64}
+            )
+        },
+        deep=True,
+    )
+
+    replay = owner.record(_request())
+    assert not replay.committed
+    assert replay.failure.error_code == "faction_idempotency_key_reused"
+    assert len(store.read_events()) == 1
 
 
 def test_faction_owner_rejects_non_boolean_hostile_without_write(tmp_path: Path) -> None:

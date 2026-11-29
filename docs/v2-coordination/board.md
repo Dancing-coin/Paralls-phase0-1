@@ -1,5 +1,11 @@
 # 迁移任务账本
 
+### M3-3 Combat faction replay receipt validation | 2026-11-29
+
+- A-owned `CombatFactionRelationAuthority` duplicate replay now validates the complete durable receipt through `replay_duplicate` before faction-specific checks. RED reproduced a corrupted transaction `payload_digest` returning `duplicate_replayed`; the fixed path rejects with `faction_idempotency_key_reused` and performs no write.
+- Focused combat authority/lifecycle tests returned `39 passed, 2 warnings`. Frozen selections returned ownership/modifier/equipment/inventory/shared-replay `24/12/87/56/990`, each with `problems=0 improvements=0`.
+- Evidence: `docs/verification/m3-3-faction-replay-20261129.md`; raw output: `F:/paralls-verification/thread-a/m3-3-faction-replay-20261129-01/`. Full backend, production Gate values, deployment, live Unreal transport, and complete siege remain unverified. M3-3 remains in progress.
+
 ### M1-3 Pool R3 applicability decision | 2026-11-29
 
 - At A HEAD `5272959c5e9a696ab945dda7b92f8ad23157865a`, the Morale Pool consumer's checkpoint-free full-replay recovery path returned the same canonical digest after durable SQLite close/reopen. The current M1-3 selection returned `36/0/0`; frozen Ownership/Modifier/Equipment/Inventory/shared-replay returned `24/12/87/56/990`, all zero differences. Since Pool has no checkpoint writer, reader, or cache, physical checkpoint deletion is inapplicable to this consumer. U5 R3 is verified for its applicable full-replay path; no physical deletion is claimed. Evidence: `docs/verification/m1-3-pool-r3-current-tip-20261129.md`; raw output: `F:/paralls-verification/thread-a/m1-3-r3-applicable-20261129-01/`. Full backend was not run; M1-3 remains in progress.
