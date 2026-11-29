@@ -6,6 +6,8 @@
 - 失败集中在固定预算校准、Godot CharacterMotor、cold-ready、7 个深层临时路径 harness 用例、恢复探针和 Task8 Godot 注册探针。未出现 Information、Morale、Presence、Pool 或 A-owned replay 的新增失败证据。
 - 这是合并状态全量证据，不是任何单个切片的独立通过。M6-5、M1-3、M3-3 仍为进行中，`integration` 与 `main` 未修改。
 
+- 短 F 盘临时根复跑相关失败用例为 `59 passed, 3 failed, 2 warnings`。7 个深层临时路径 harness 用例通过，剩余失败是外部 `tokenizers` 缺失、注入的 `GIT_CONFIG_VALUE_0` 错误和 cold-ready 报告缺少 `resource_bounds`。这只是环境/既有基线分类，不改变全量退出码 1。
+
 ### M3-3 Facility integrity replay receipt validation | 2026-11-29
 
 - `FacilityIntegrityAuthority.apply_signed_impact` 的新命令 revision 预检改用 `get_idempotency_record`，提交后的重放统一交给 `PoolAuthorityService.adjust` 的共享 `replay_duplicate`。新增损坏 Pool receipt 零写入回归测试。代码与测试已提交于 `d4ef6a67`。

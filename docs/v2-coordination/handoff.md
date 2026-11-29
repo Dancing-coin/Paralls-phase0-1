@@ -1859,3 +1859,4 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - A tip backend 全量结果为 `10,909 passed, 12 failed, 2 skipped, 2 xfailed, 227 warnings`，退出码 1。原始输出在 `F:/paralls-verification/thread-a/a-tip-full-backend-20261129-01/full.log`。
 - 失败为固定预算校准、Godot CharacterMotor、cold-ready、7 个深层临时路径 harness 用例、恢复探针和 Task8 Godot 注册探针。当前没有证据表明 Information、Morale、Presence、Pool 或 A-owned replay 出现新增回归。
 - 该全量结果只描述当前合并状态，不能替代逐片验证。生产 Gate 数值、部署、实时 Unreal transport 和完整 siege 仍未验证。
+- 使用短 F 盘临时根复跑后，7 个深层临时路径 harness 用例通过。其余 3 个相关失败分别为缺少外部 `tokenizers`、注入 `GIT_CONFIG_VALUE_0` 错误和 cold-ready 报告缺少 `resource_bounds`。原始输出在 `F:/paralls-verification/thread-a/a-tip-full-failure-recheck-20261129-01/recheck.log`。
