@@ -4,7 +4,7 @@
 
 - Worktree：`F:\\codex-temp\\paralls-v2-thread-a-bond-20261121`
 - Branch：`thread-a/ownership-bond-followup-20261121`
-- HEAD：`6fdb9f212a27ed601c9a8d501a6e5c5644df0e10`
+- HEAD：`a51857622b458b7d3c0415d50ee89d7f410707da`
 - Python：`3.12.2`，解释器 `D:\\Temp\\paralls-g0-py312\\Scripts\\python.exe`
 - SQLite：`3.43.1`
 - `app.__file__`：`F:\\codex-temp\\paralls-v2-thread-a-bond-20261121\\backend\\app\\__init__.py`
