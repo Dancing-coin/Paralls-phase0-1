@@ -263,7 +263,7 @@ class BoundedOutput:
 def run_logged_command(
     args: list[str], cwd: Path, log_path: Path, env: dict[str, str] | None = None, *,
     timeout_seconds: float | None = 120, max_output_bytes: int = 8 * 1024 * 1024,
-    markers: list[str] | None = None, require_all_markers: bool = False,
+    markers: list[str] | None = None, require_all_markers: bool = False, cancel=None,
 ) -> subprocess.CompletedProcess[str]:
     timeout = 120 if timeout_seconds is None else timeout_seconds
     if type(timeout) not in (int, float) or not math.isfinite(timeout) or timeout <= 0:
@@ -274,6 +274,7 @@ def run_logged_command(
         raise ValueError("success_markers must contain non-empty strings")
     capture = None
     timed_out = False
+    cancelled = False
     output = ""
     try:
         with OwnedProcess(args, cwd=str(cwd), env={**os.environ, **(env or {})}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0) as owned:
@@ -281,6 +282,9 @@ def run_logged_command(
             capture = BoundedOutput(process.stdout, log_path, max_output_bytes, markers, require_all_markers)
             deadline = time.monotonic() + timeout
             while process.poll() is None:
+                if cancel is not None and cancel.is_set():
+                    cancelled = True
+                    break
                 if markers is not None and capture.marker_found.is_set():
                     break
                 if capture.error is not None:
@@ -302,7 +306,9 @@ def run_logged_command(
         notice = f"\n[harness] command timed out after {timeout:g} seconds\n" if timed_out else ""
         output = capture.finish(notice)
     marker_found = capture.marker_found.is_set()
-    if timed_out:
+    if cancelled:
+        returncode = 130
+    elif timed_out:
         returncode = 124
     elif markers is not None:
         returncode = 0 if marker_found else (returncode or 1)

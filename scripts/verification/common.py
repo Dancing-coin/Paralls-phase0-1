@@ -199,8 +199,10 @@ def run_command(
     *,
     timeout_seconds: float | None = 120,
     max_output_bytes: int = 8 * 1024 * 1024,
+    cancel=None,
 ) -> subprocess.CompletedProcess[str]:
-    return run_logged_command(args, cwd, log_path, env, timeout_seconds=timeout_seconds, max_output_bytes=max_output_bytes)
+    return run_logged_command(args, cwd, log_path, env, timeout_seconds=timeout_seconds,
+                              max_output_bytes=max_output_bytes, cancel=cancel)
 
 
 def run_command_until_markers(

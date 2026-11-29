@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ProcessPoolExecutor, as_completed
 import hashlib
 import json
+import multiprocessing
 import os
 import re
 from pathlib import Path
@@ -55,12 +57,14 @@ def _source_dirty_paths(project_root: Path) -> list[str]:
 def _write_harness_report(project_root: Path, profiles: list[dict[str, object]], *,
                           overall_passed: bool, run_id: str | None = None,
                           suite_id: str | None = None, profile_configs=None,
-                          revision: str | None = None, pending=None) -> dict[str, Path]:
+                          revision: str | None = None, pending=None, parallel_workers=1) -> dict[str, Path]:
     root = verification_dir(project_root)
     run_id = run_id or current_run(project_root).run_id
     report = {"schema_version": 2, "run_id": run_id, "suite_id": suite_id,
               "revision": revision, "overall_harness_passed": overall_passed,
               "cleanup_status": "pending", "profiles": profiles,
+              "parallel_workers": parallel_workers,
+              "execution_mode": "parallel" if parallel_workers > 1 else "serial",
               "not_executed": pending or [], **collect_harness_changes(project_root)}
     report['failure_digest_artifacts'] = [
         row['failure_digest'] for row in profiles if row.get('failure_digest')]
@@ -100,7 +104,7 @@ def _publish_artifacts(parent: Path, attempt_root: Path, run_id: str) -> None:
 
 
 def _execute_profile(project_root, run, profile, config, python_exe, godot_exe, revision,
-                     *, cache_db=None):
+                     *, cache_db=None, cancel=None):
     command = _profile_command(profile, project_root, python_exe, godot_exe, {profile: config})
     result = {"schema_version": 2, "run_id": run.run_id, "profile": profile,
               "revision": revision, "attempt": 0, "attempts": 0, "command": command,
@@ -120,7 +124,8 @@ def _execute_profile(project_root, run, profile, config, python_exe, godot_exe, 
                           exit_code=1, failed_checks=[])
             try:
                 outcome = run_command(command, project_root, directory / "command.log",
-                                      timeout_seconds=float(config.get("timeout_seconds", 900)))
+                                      timeout_seconds=float(config.get("timeout_seconds", 900)),
+                                      **({"cancel": cancel} if cancel is not None else {}))
                 if outcome.returncode == 0 and cache_db is not None and profile == "backend-contract":
                     report = directory / "pytest-cache.json"
                     pytest_command = [
@@ -131,7 +136,8 @@ def _execute_profile(project_root, run, profile, config, python_exe, godot_exe, 
                         "backend/tests",
                     ]
                     outcome = run_command(pytest_command, project_root, directory / "pytest.log",
-                                          timeout_seconds=3600)
+                                          timeout_seconds=3600,
+                                          **({"cancel": cancel} if cancel is not None else {}))
                     if report.is_file():
                         result.update(json.loads(report.read_text(encoding="utf-8")))
                         _print_cache_counts(profile, result)
@@ -139,6 +145,9 @@ def _execute_profile(project_root, run, profile, config, python_exe, godot_exe, 
                 # 只打印受限诊断尾部；完整受限日志留在本轮目录供显式导出。
                 print(outcome.stdout[-4000:], end="")
                 failure = "timeout" if outcome.returncode == 124 else "process" if outcome.returncode else None
+                if outcome.returncode == 130 and cancel is not None and cancel.is_set():
+                    result.update(status="cancelled", failure_kind="cancelled")
+                    return result
                 ref = str(config.get("result_artifact", ""))
                 if ref:
                     prefix = ".harness/verification/"
@@ -185,7 +194,7 @@ def _execute_profile(project_root, run, profile, config, python_exe, godot_exe, 
                 write_json(digest_path, {**result, 'summary_status': 'structured_checks_extracted'
                                         if result['failed_checks'] else 'profile_failed_without_structured_checks'})
                 result['failure_digest'] = digest_path.relative_to(parent).as_posix()
-            if result["status"] == "passed":
+            if result["status"] == "passed" and cancel is None:
                 _publish_artifacts(parent, directory, run.run_id)
         print(f"harness_profile={profile} status={result['status']} failure={result['failure_kind']}")
         # 默认不猜测故障是否瞬时；仅显式配置且归类为进程故障的退出码可重试。
@@ -203,12 +212,13 @@ def _print_cache_counts(profile, counts):
         print(f"Profile {profile}: 运行 {total - skipped}/{total} 个测试（缓存命中 {skipped} 个）")
 
 
-def _execute_profile_with_cache(project_root, run, profile, config, python_exe, godot_exe, revision, cache_db):
+def _execute_profile_with_cache(project_root, run, profile, config, python_exe, godot_exe, revision, cache_db, *, cancel=None):
     execute = (project_root, run, profile, config, python_exe, godot_exe, revision)
+    options = {"cancel": cancel} if cancel is not None else {}
     if profile == "backend-contract":
-        return _execute_profile(*execute, cache_db=cache_db)
+        return _execute_profile(*execute, cache_db=cache_db, **options)
     if profile != "harness-smoke":
-        return _execute_profile(*execute)
+        return _execute_profile(*execute, **options)
 
     # These offline tests exercise the harness implementation and manifests as a group.
     verification = project_root / "scripts/verification"
@@ -229,7 +239,7 @@ def _execute_profile_with_cache(project_root, run, profile, config, python_exe, 
                "attempt": 0, "attempts": 0, "duration_seconds": 0.0, "failed_checks": [],
                "test_count": count, "skipped_count": count, "cache_hit_rate": 1.0}
     else:
-        row = _execute_profile(*execute)
+        row = _execute_profile(*execute, **options)
         directory = verification_dir(project_root) / "profiles" / profile / str(row["attempt"])
         log = directory / "command.log"
         match = re.search(r"(?m)^(\d+) passed in ", log.read_text(encoding="utf-8")) if log.is_file() else None
@@ -242,6 +252,68 @@ def _execute_profile_with_cache(project_root, run, profile, config, python_exe, 
     return row
 
 
+_WORKER_CANCEL = None
+
+
+def _initialize_worker(cancel):
+    global _WORKER_CANCEL
+    _WORKER_CANCEL = cancel
+
+
+def _run_worker(inputs, cache_db):
+    if _WORKER_CANCEL.is_set():
+        return None
+    if cache_db is not None:
+        return _execute_profile_with_cache(*inputs, cache_db, cancel=_WORKER_CANCEL)
+    return _execute_profile(*inputs, cancel=_WORKER_CANCEL)
+
+
+def _execute_profiles_parallel(selected, profiles, inputs_for, cache_db, workers, rows):
+    independent = [name for name in selected
+                   if profiles[name].get("parallel_safe") and not profiles[name].get("requires_godot")]
+    serial = [name for name in selected if name not in independent]
+    if len(independent) < 2:
+        serial = selected
+    else:
+        context = multiprocessing.get_context("spawn")
+        cancel = context.Event()
+        completed = {}
+        with ProcessPoolExecutor(max_workers=min(workers, len(independent)), mp_context=context,
+                                 initializer=_initialize_worker, initargs=(cancel,)) as pool:
+            futures = {pool.submit(_run_worker, inputs_for(name), cache_db): name for name in independent}
+            try:
+                for future in as_completed(futures):
+                    if future.cancelled():
+                        continue
+                    row = future.result()
+                    if row is None or row["status"] == "cancelled":
+                        continue
+                    completed[futures[future]] = row
+                    if row["status"] != "passed":
+                        cancel.set()
+                        for pending in futures:
+                            pending.cancel()
+            finally:
+                cancel.set()
+        for name in independent:
+            if name not in completed:
+                continue
+            row = completed[name]
+            rows.append(row)
+            if row["status"] == "passed" and row["attempt"]:
+                project_root, run, *_ = inputs_for(name)
+                parent = verification_dir(project_root)
+                _publish_artifacts(parent, parent / "profiles" / name / str(row["attempt"]), run.run_id)
+        if any(row["status"] != "passed" for row in rows):
+            return
+    for name in serial:
+        inputs = inputs_for(name)
+        row = (_execute_profile_with_cache(*inputs, cache_db) if cache_db is not None else _execute_profile(*inputs))
+        rows.append(row)
+        if row["status"] != "passed":
+            break
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     selection = parser.add_mutually_exclusive_group()
@@ -252,7 +324,10 @@ def main() -> int:
     parser.add_argument("--export-evidence", type=Path)
     parser.add_argument("--use-cache", action="store_true")
     parser.add_argument("--cache-db", type=Path, default=DEFAULT_CACHE_DB)
+    parser.add_argument("--parallel", type=int, default=1)
     args = parser.parse_args()
+    if args.parallel < 1:
+        parser.error("--parallel must be positive")
     project_root = repo_root()
     rows = []
     exit_code = 1
@@ -262,17 +337,25 @@ def main() -> int:
         use_cache = args.use_cache or (args.suite is not None and args.suite in registry.cache_enabled_suites)
         revision = evidence_revision(project_root)
         with run_scope(project_root, export_to=args.export_evidence) as run:
+            def inputs_for(profile):
+                return (project_root, run, profile, registry.profiles[profile],
+                        resolve_python_exe(args.python_exe), _resolve_godot_exe(args.godot_exe), revision)
+
+            cache_db = args.cache_db if use_cache else None
             try:
-                for profile in selected:
-                    inputs = (project_root, run, profile, registry.profiles[profile],
-                              resolve_python_exe(args.python_exe), _resolve_godot_exe(args.godot_exe), revision)
-                    row = (_execute_profile_with_cache(*inputs, args.cache_db) if use_cache
-                           else _execute_profile(*inputs))
-                    rows.append(row)
-                    if row["status"] != "passed":
-                        break
+                if args.parallel > 1:
+                    _execute_profiles_parallel(selected, registry.profiles, inputs_for, cache_db, args.parallel, rows)
+                    rows.sort(key=lambda row: selected.index(row["profile"]))
+                else:
+                    for profile in selected:
+                        inputs = inputs_for(profile)
+                        row = (_execute_profile_with_cache(*inputs, cache_db) if cache_db is not None
+                               else _execute_profile(*inputs))
+                        rows.append(row)
+                        if row["status"] != "passed":
+                            break
             except KeyboardInterrupt:
-                completed = len(rows)
+                completed = {row["profile"] for row in rows}
                 rows.append({"schema_version": 2, "run_id": run.run_id, "profile": "<cancelled>",
                              "attempt": 0, "attempts": 0, "exit_code": 130,
                              "status": "cancelled", "failure_kind": "cancelled",
@@ -281,12 +364,14 @@ def main() -> int:
                 exit_code = 130
                 _write_harness_report(project_root, rows, overall_passed=False, run_id=run.run_id,
                                       suite_id=args.suite or args.profile or "boundaries", revision=revision,
-                                      pending=selected[completed:])
+                                      pending=[name for name in selected if name not in completed],
+                                      parallel_workers=args.parallel)
                 raise
             exit_code = 0 if len(rows) == len(selected) and all(row["status"] == "passed" for row in rows) else 1
             _write_harness_report(project_root, rows, overall_passed=exit_code == 0, run_id=run.run_id,
                                   suite_id=args.suite or args.profile or "boundaries", revision=revision,
-                                  pending=selected[len(rows):])
+                                  pending=[name for name in selected if name not in {row["profile"] for row in rows}],
+                                  parallel_workers=args.parallel)
         print(f"overall_harness_passed={exit_code == 0} cleanup_status={'passed' if run.owns_root else 'delegated'}")
     except KeyboardInterrupt:
         print("harness_status=cancelled")
