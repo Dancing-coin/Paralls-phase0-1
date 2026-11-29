@@ -577,3 +577,5 @@
 ### M3-3 remaining replay-path ownership audit (2026-11-29)
 
 - A-owned replay paths currently use shared `replay_duplicate`; no additional A-owned manual duplicate path was found. Remaining manual paths are B-owned, shared-boundary, or prohibited storage-core-adjacent files and were not modified. H-A-022 records the inventory and ownership boundary. M3-3 remains in progress.
+- M6-5 Information/Morale/Presence current-tip revalidation | 2026-11-29
+  - B Information branch `e185cfa8` was fetched and compared. A already contains patch-equivalent Information replay behavior and tests, so no B merge or cherry-pick was needed. Current A tip `6b97eeef` focused tests returned `87 passed, 6 warnings`; `siege_information` selected `28/problems=0/improvements=0`; `m1-3-pool` selected `49/0/0`. Evidence: `docs/verification/m6-5-information-morale-presence-current-tip-20261129.md`; raw output: `F:\paralls-verification\thread-a\a-tip-information-morale-presence-20261129-01\`. Full backend, production Gate values, deployment, Unreal transport, and complete siege remain unverified.
