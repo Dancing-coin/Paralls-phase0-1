@@ -11,7 +11,7 @@ from app.gameplay.event_schema_registry import (
 from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.facility_gate_layered_runtime import FacilityGateLayeredAuthority
 from app.gameplay.facility_integrity_runtime import FacilityIntegrityAuthority
-from app.gameplay.pool_runtime import PoolDefinition, PoolThreshold
+from app.gameplay.pool_runtime import PoolDefinition, PoolError, PoolThreshold
 from app.gameplay.place_passability_runtime import PlacePassabilityAuthority
 from app.gameplay.siege_physical_input_runtime import (
     GATE_IMPACT_INPUT_EVENT,
@@ -645,6 +645,45 @@ def test_facility_consumes_signed_input_using_server_impact_profile_and_exact_re
     assert events[-1].causation_id == inputs.gate_impact_event(
         authority_ref=AUTHORITY, receipt_id=impact.receipt_id
     ).event_id
+
+
+def test_facility_retry_rejects_corrupt_pool_receipt_without_writing():
+    store = _store()
+    facility = _facility(store, impact_profiles={
+        "gate-03": {"impact_kind:battering-ram@1": Decimal("-20")},
+    })
+    assert facility.initialize(
+        gate_ref="gate-03",
+        command_id="facility:init",
+        idempotency_key="facility:init",
+        causation_id="siege:setup",
+        correlation_id="siege:east",
+    ).committed
+    inputs = SiegePhysicalInputAuthority(
+        store=store, authority_secrets={AUTHORITY: SECRET}
+    )
+    impact = _gate_impact("impact:corrupt-facility-replay")
+    assert inputs.record_gate_impact(impact).committed
+    first = facility.apply_signed_impact(
+        input_authority=inputs,
+        authority_ref=AUTHORITY,
+        receipt_id=impact.receipt_id,
+    )
+    assert first.committed
+    key = ("actor_gameplay.construction_production_domain", first.command_id)
+    store._idempotency_results[key] = first.model_copy(
+        update={"resulting_stream_revisions": {}}, deep=True
+    )
+    before = store.export_snapshot()
+
+    with pytest.raises(PoolError, match="pool_replay_transaction_mismatch"):
+        facility.apply_signed_impact(
+            input_authority=inputs,
+            authority_ref=AUTHORITY,
+            receipt_id=impact.receipt_id,
+        )
+
+    assert store.export_snapshot() == before
 
 
 def test_facility_rejects_unknown_impact_profile_without_owner_write():

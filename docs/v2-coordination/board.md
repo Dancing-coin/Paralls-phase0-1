@@ -1,5 +1,11 @@
 # 迁移任务账本
 
+### M3-3 Facility integrity replay receipt validation | 2026-11-29
+
+- `FacilityIntegrityAuthority.apply_signed_impact` 的新命令 revision 预检改用 `get_idempotency_record`，提交后的重放统一交给 `PoolAuthorityService.adjust` 的共享 `replay_duplicate`。新增损坏 Pool receipt 零写入回归测试。代码与测试待本轮提交。
+- 定向 Facility/Presence 测试 `41 passed, 6 warnings`。冻结 Ownership/Modifier/Equipment/Inventory/shared-replay 选择为 `24/12/87/56/990`，均 `problems=0 improvements=0`。证据：`docs/verification/m3-3-facility-integrity-replay-20261129.md`，原始输出：`F:/paralls-verification/thread-a/m3-3-facility-integrity-replay-20261129-01/`。
+- M3-3 仍为进行中。全量 backend、生产 Gate 数值、部署、实时 Unreal transport 和完整 siege 未验证，`integration` 与 `main` 未修改。
+
 ### M3-3 A-owned replay path ownership audit | 2026-11-29
 
 - A-owned Credential、Ownership/Bond、LandRight、Pool/Morale、Information、Place、Facility/Presence input、Combat faction/Threat/Encounter 路径已核对为使用共享 `replay_duplicate`。证据：`docs/verification/m3-3-a-owned-replay-audit-20261129.md`，原始输出：`F:/paralls-verification/thread-a/m3-3-a-owned-replay-audit-20261129.log`。

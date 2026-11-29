@@ -141,7 +141,7 @@ class FacilityIntegrityAuthority:
         if not isinstance(delta, Decimal) or delta >= 0:
             raise PoolError("facility_impact_profile_invalid")
         command_id = f"facility-impact:{receipt_event.event_id}"
-        if self.store.get_by_idempotency(_FACILITY_PRINCIPAL, command_id) is None:
+        if self.store.get_idempotency_record(_FACILITY_PRINCIPAL, command_id) is None:
             projection = PoolProjector().rebuild(
                 self.store.read_stream(definition.fact_type),
                 definitions={definition.fact_type: definition},

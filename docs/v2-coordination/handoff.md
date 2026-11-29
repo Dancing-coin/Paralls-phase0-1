@@ -1833,3 +1833,9 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - 审计中仍出现的直接 `get_by_idempotency` 调用集中在 `contract_runtime.py`、`economy_runtime.py`、`inventory_runtime.py`、存储核心或未分配 runtime。它们分别属于 B-owned、共同边界、存储核心或归属未定，本线程未修改。证据：`docs/verification/m3-3-a-owned-replay-audit-20261129.md`。
 - M3-3 不能据此标记完成。仓库范围 replay 收口仍需要 B-owned、共同边界和未分配路径的负责人处理。M6-5 的生产 Gate 数值、部署、实时 Unreal transport 和完整 siege 仍未验证。
 - 本条是 A 线程的 replay 审计记录，与历史队列 0.5 的图可见性发现机制无关。
+
+### H-A-269 | Facility integrity replay receipt validation | 2026-11-29
+
+- `FacilityIntegrityAuthority.apply_signed_impact` 的新命令 revision 预检改为读取 idempotency record，已提交命令由 `PoolAuthorityService.adjust` 统一通过 `replay_duplicate` 校验持久 receipt。新增损坏 `resulting_stream_revisions` 回归，重试返回 `pool_replay_transaction_mismatch` 且零写入。
+- 定向测试 `41 passed, 6 warnings`，冻结选择 Ownership/Modifier/Equipment/Inventory/shared-replay 为 `24/12/87/56/990` 且零差异。证据：`docs/verification/m3-3-facility-integrity-replay-20261129.md`，原始输出：`F:/paralls-verification/thread-a/m3-3-facility-integrity-replay-20261129-01/`。
+- M3-3 仍未完成。B-owned、共同边界及未分配 replay 路径、全量 backend、生产 Gate、部署、Unreal transport 和完整 siege 仍待处理或验证。`integration` 与 `main` 未修改。
