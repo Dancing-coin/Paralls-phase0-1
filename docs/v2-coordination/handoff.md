@@ -1810,3 +1810,14 @@
 ### H-A-019 M3-3 combat faction replay receipt validation | 2026-11-29
 
 A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression changed the durable transaction payload digest while leaving the event and indexed result intact. The old path returned `duplicate_replayed`; the new path derives the expected single-stream digest and uses shared `replay_duplicate`, then applies faction-specific checks. Focused combat authority/lifecycle tests returned 39 passed with 2 warnings. Frozen ownership/modifier/equipment/inventory/shared-replay selections returned 24/12/87/56/990 with zero problems and improvements. Evidence is `docs/verification/m3-3-faction-replay-20261129.md`, raw output is under `F:/paralls-verification/thread-a/m3-3-faction-replay-20261129-01/`. Production Gate values, deployment, live Unreal transport, complete siege, and full backend remain unverified. Integration was not modified.
+
+### H-A-020 M3-3 combat Threat replay receipt validation (2026-11-29)
+
+- Current worktree change updates `CanonicalCombatThreatAuthority._replay_or_reject` to validate the durable transaction and event vector through `replay_duplicate` before returning `duplicate_replayed`. RED reproduced a corrupted transaction payload digest being accepted by the old manual path. The new regression rejects with `threat_idempotency_key_reused` and no write.
+- Focused combat tests returned `54 passed, 2 warnings`; frozen ownership/modifier/equipment/inventory/shared-replay selections returned `24/12/87/56/990`, all with zero problems and improvements. Evidence: `docs/verification/m3-3-threat-replay-20261129.md`; raw output: `F:/paralls-verification/thread-a/m3-3-threat-replay-20261129-01/`.
+- Full backend, production Gate values, deployment, live Unreal transport, and complete siege execution remain unverified. M3-3 remains in progress; `integration` was not modified.
+
+### H-A-021 M3-3 Threat and Encounter fresh verification | 2026-11-29
+
+- Fresh verification supersedes the stale combat counts. Current focused combat selection returned `41 passed, 10883 deselected, 6 warnings`. Frozen selections returned ownership `24`, modifier `12`, equipment `87`, inventory `56`, and shared-replay `990`, each with `problems=0 improvements=0`.
+- Evidence is `docs/verification/m3-3-threat-encounter-replay-20261129.md`; raw output is under `F:/paralls-verification/thread-a/m3-3-combat-lifecycle-replay-20261129-02/`. This verifies the focused change and frozen selections only. Full backend, production Gate values, deployment, live Unreal transport and complete siege execution remain unverified. `integration` was not modified.

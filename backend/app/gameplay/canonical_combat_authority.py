@@ -760,13 +760,45 @@ class CanonicalCombatThreatAuthority(CanonicalCombatTargetReader):
                 raise ValueError("invalid receipt")
             event = self.store.get_event(prior.committed_event_ids[0])
             tx = self.store.get_transaction(prior.transaction_id)
-            if (tx is None or tx.idempotency_record.idempotency_key != idempotency_key
-                    or event.command_id != command_id or event.event_type != event_type or event.payload != payload
+            if tx is None or event.command_id != command_id or event.event_type != event_type:
+                raise ValueError("changed receipt")
+            expected_batch = build_atomic_event_batch(
+                command_id=command_id,
+                principal_ref=ENCOUNTER_PRINCIPAL,
+                stream_id=event.stream_id,
+                expected_revision=max(0, event.stream_revision - 1),
+                event_specs=((event_type, payload),),
+                idempotency_key=idempotency_key,
+                causation_id=event.causation_id,
+                correlation_id=event.correlation_id,
+                read_stream_revisions=tx.read_stream_revisions,
+                pinned_revisions=tx.pinned_revisions,
+            )
+            try:
+                replay = replay_duplicate(
+                    self.store,
+                    principal=ENCOUNTER_PRINCIPAL,
+                    idempotency_key=idempotency_key,
+                    payload_digest=expected_batch.idempotency_record.payload_digest,
+                    error_factory=ValueError,
+                    missing_result_code="encounter_idempotency_key_reused",
+                    transaction_mismatch_code="encounter_idempotency_key_reused",
+                    event_count_mismatch_code="encounter_idempotency_key_reused",
+                    event_missing_code="encounter_idempotency_key_reused",
+                    expected_event_types=(event_type,),
+                    expected_command_id=command_id,
+                    expected_transaction_id=prior.transaction_id,
+                )
+            except ValueError:
+                raise ValueError("changed receipt")
+            if (replay is None or replay.failure is not None
+                    or event.schema_version != 1 or event.visibility_policy != "project"
+                    or event.payload != payload
                     or event.stream_id != f"gameplay:combat:encounter:{payload['encounter_ref']}"
                     or not self.store.transaction_owns_event(transaction_id=prior.transaction_id,
                                                             event_id=event.event_id, principal_ref=ENCOUNTER_PRINCIPAL)):
                 raise ValueError("changed receipt")
-            return prior.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+            return replay
         except (KeyError, ValueError, GameplayEventStoreSnapshotError):
             return self._reject(command_id, "encounter_idempotency_key_reused")
 
@@ -938,11 +970,43 @@ class CanonicalCombatThreatAuthority(CanonicalCombatTargetReader):
             event = self.store.get_event(prior.committed_event_ids[0]); tx = self.store.get_transaction(prior.transaction_id)
         except (KeyError, GameplayEventStoreSnapshotError):
             return self._reject(command_id, "threat_receipt_invalid")
-        if (tx is None or tx.idempotency_record.principal_ref != THREAT_PRINCIPAL or tx.idempotency_record.idempotency_key != idempotency_key
-                or event.event_type != THREAT_EVENT or event.stream_id != stream_id or event.payload != payload
+        if tx is None or event.event_type != THREAT_EVENT or event.stream_id != stream_id:
+            return self._reject(command_id, "threat_idempotency_key_reused")
+        expected_batch = build_atomic_event_batch(
+            command_id=command_id,
+            principal_ref=THREAT_PRINCIPAL,
+            stream_id=stream_id,
+            expected_revision=max(0, event.stream_revision - 1),
+            event_specs=((THREAT_EVENT, payload),),
+            idempotency_key=idempotency_key,
+            causation_id=event.causation_id,
+            correlation_id=event.correlation_id,
+            read_stream_revisions=tx.read_stream_revisions,
+            pinned_revisions=tx.pinned_revisions,
+        )
+        try:
+            replay = replay_duplicate(
+                self.store,
+                principal=THREAT_PRINCIPAL,
+                idempotency_key=idempotency_key,
+                payload_digest=expected_batch.idempotency_record.payload_digest,
+                error_factory=ValueError,
+                missing_result_code="threat_receipt_invalid",
+                transaction_mismatch_code="threat_idempotency_key_reused",
+                event_count_mismatch_code="threat_receipt_invalid",
+                event_missing_code="threat_receipt_invalid",
+                expected_event_types=(THREAT_EVENT,),
+                expected_command_id=command_id,
+                expected_transaction_id=prior.transaction_id,
+            )
+        except ValueError:
+            return self._reject(command_id, "threat_idempotency_key_reused")
+        if (replay is None or replay.failure is not None
+                or event.schema_version != 1 or event.visibility_policy != "project"
+                or event.payload != payload
                 or not self.store.transaction_owns_event(transaction_id=tx.transaction_id, event_id=event.event_id, principal_ref=THREAT_PRINCIPAL)):
             return self._reject(command_id, "threat_idempotency_key_reused")
-        return prior.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+        return replay
 
     @staticmethod
     def _reject(command_id: str, code: str) -> AppendBatchResult:

@@ -8,7 +8,7 @@ from app.gameplay.canonical_combat_authority import (
     EncounterAdmissionRequest,
     FactionRelationRequest,
 )
-from app.gameplay.event_store import DurableGameplayEventStore
+from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
 from app.services.websocket_session_auth_service import WebSocketSessionAuthService, WebSocketSessionEnrollment
 from app.gameplay.settlement_plan import build_atomic_event_batch
 from test_combat_settlement_threat_consumer import _sources, _owner, _attempt
@@ -339,6 +339,32 @@ def test_encounter_end_clears_projection_and_rejects_new_hit_after_durable_resta
     assert not _hit(owner, source, next_attempt, next_receipt).committed
     assert len(store.read_stream(f"gameplay:combat:encounter:{source.encounter_ref}")) == 3
     store.close()
+
+
+def test_encounter_replay_rejects_corrupted_transaction_payload_digest(tmp_path):
+    store = GameplayEventStore()
+    source, attempt = _sources(store), _attempt()
+    receipt = _owner(store).settle_street_combat(attempt)
+    owner = CanonicalCombatThreatAuthority(store=store, authorized_callers=("backend:combat",))
+    begun = _begin(owner, source, attempt, receipt)
+    assert begun.committed
+    transaction_index = next(index for index, tx in enumerate(store._transactions)
+                             if tx.transaction_id == begun.transaction_id)
+    original = store._transactions[transaction_index]
+    store._transactions[transaction_index] = original.model_copy(
+        update={
+            "idempotency_record": original.idempotency_record.model_copy(
+                update={"payload_digest": "sha256:" + "0" * 64}
+            )
+        },
+        deep=True,
+    )
+
+    replay = _begin(owner, source, attempt, receipt)
+
+    assert not replay.committed
+    assert replay.failure.error_code == "encounter_idempotency_key_reused"
+    assert len(store.read_stream(f"gameplay:combat:encounter:{source.encounter_ref}")) == 1
 
 
 def test_threat_rejects_hit_before_encounter_is_begun(tmp_path):

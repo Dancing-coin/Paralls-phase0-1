@@ -5,6 +5,8 @@ import pytest
 
 from app.gameplay.canonical_combat_authority import (
     FACTION_PRINCIPAL,
+    THREAT_EVENT,
+    THREAT_PRINCIPAL,
     CanonicalCombatThreatAuthority,
     CombatFactionRelationAuthority,
     FactionRelationRequest,
@@ -78,6 +80,44 @@ def test_faction_replay_rejects_corrupted_transaction_payload_digest(tmp_path: P
     replay = owner.record(_request())
     assert not replay.committed
     assert replay.failure.error_code == "faction_idempotency_key_reused"
+    assert len(store.read_events()) == 1
+
+
+def test_threat_replay_rejects_corrupted_transaction_payload_digest() -> None:
+    store = GameplayEventStore()
+    owner = CanonicalCombatThreatAuthority(store=store)
+    stream_id = "gameplay:combat:encounter:encounter:1"
+    command_id = idempotency_key = "threat:retry"
+    payload = {
+        "actor_ref": "character:street_bandage",
+        "target_ref": "character:char_a",
+        "encounter_ref": "encounter:1",
+        "damage": 1,
+        "source_event_ids": ["presence:1", "life:1", "faction:1"],
+        "policy_revision": "threat:confirmed-hit-1to1@1",
+        "embodied_event_id": "embodied:1",
+        "embodied_transaction_id": "embodied:tx:1",
+        "attempt_payload_digest": "sha256:" + "0" * 64,
+    }
+    committed = store.append_batch(build_atomic_event_batch(
+        command_id=command_id, principal_ref=THREAT_PRINCIPAL, stream_id=stream_id,
+        expected_revision=0, event_specs=((THREAT_EVENT, payload),),
+        idempotency_key=idempotency_key, causation_id="cause:hit", correlation_id="corr:hit",
+    ))
+    assert committed.committed
+    original = store._transactions[0]
+    store._transactions[0] = original.model_copy(
+        update={
+            "idempotency_record": original.idempotency_record.model_copy(
+                update={"payload_digest": "sha256:" + "0" * 64}
+            )
+        },
+        deep=True,
+    )
+
+    replay = owner._replay_or_reject(committed, payload, stream_id, command_id, idempotency_key)
+    assert not replay.committed
+    assert replay.failure.error_code == "threat_idempotency_key_reused"
     assert len(store.read_events()) == 1
 
 

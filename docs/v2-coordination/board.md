@@ -540,3 +540,14 @@
 ### M3-3 Legacy Domain Acceptance Marker replay receipt validation (2026-11-28)
 
 - Code/test commit `6751d3d9` validates the complete durable receipt on the legacy source-event recovery path. RED reproduced a corrupt committed-event vector returning `committed=True`; the retry now rejects with `idempotency_key_reused` and no writes. Focused tests `22 passed, 2 warnings`; registered selection `1/0/0`; frozen five selections `24/12/87/56/990`, all zero differences. Evidence `docs/verification/m3-3-domain-marker-legacy-replay-20261128.md`; raw output `F:/paralls-verification/thread-a/m3-3-domain-marker-legacy-replay-20261128-03/`. Full suite not run; M3-3 remains in progress.
+
+## M3-3 Threat replay receipt validation (2026-11-29)
+
+- Current worktree change updates `CanonicalCombatThreatAuthority._replay_or_reject` to validate the durable transaction and event vector through `replay_duplicate` before returning `duplicate_replayed`. RED reproduced a corrupted transaction payload digest being accepted by the old manual path. The new regression rejects with `threat_idempotency_key_reused` and no write.
+- Focused combat tests returned `54 passed, 2 warnings`; frozen ownership/modifier/equipment/inventory/shared-replay selections returned `24/12/87/56/990`, all with zero problems and improvements. Evidence: `docs/verification/m3-3-threat-replay-20261129.md`; raw output: `F:/paralls-verification/thread-a/m3-3-threat-replay-20261129-01/`.
+- Full backend, production Gate values, deployment, live Unreal transport, and complete siege execution remain unverified. M3-3 remains in progress; `integration` was not modified.
+
+### M3-3 Threat and Encounter replay verification correction (2026-11-29)
+
+- Fresh current-worktree verification covered both Threat and Encounter changes. Focused combat selection returned `41 passed, 10883 deselected, 6 warnings`; frozen ownership/modifier/equipment/inventory/shared-replay returned `24/12/87/56/990`, all `problems=0 improvements=0`. Raw output is under `F:/paralls-verification/thread-a/m3-3-combat-lifecycle-replay-20261129-02/`; evidence is `docs/verification/m3-3-threat-encounter-replay-20261129.md`.
+- The earlier `54 passed` and `...-01` figures were stale and are superseded by the fresh results above. M3-3 remains in progress. Full backend, production Gate values, deployment, live Unreal transport and complete siege execution remain unverified.
