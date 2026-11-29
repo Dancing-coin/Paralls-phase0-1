@@ -587,3 +587,12 @@
 - A-owned replay paths currently use shared `replay_duplicate`; no additional A-owned manual duplicate path was found. Remaining manual paths are B-owned, shared-boundary, or prohibited storage-core-adjacent files and were not modified. H-A-022 records the inventory and ownership boundary. M3-3 remains in progress.
 - M6-5 Information/Morale/Presence current-tip revalidation | 2026-11-29
   - B Information branch `e185cfa8` was fetched and compared. A already contains patch-equivalent Information replay behavior and tests, so no B merge or cherry-pick was needed. Current A tip `6b97eeef` focused tests returned `87 passed, 6 warnings`; `siege_information` selected `28/problems=0/improvements=0`; `m1-3-pool` selected `49/0/0`. Evidence: `docs/verification/m6-5-information-morale-presence-current-tip-20261129.md`; raw output: `F:\paralls-verification\thread-a\a-tip-information-morale-presence-20261129-01\`. Full backend, production Gate values, deployment, Unreal transport, and complete siege remain unverified.
+
+### M5-5 temporal FactType metadata and process-kind validation — current-tip revalidation (2026-11-29)
+
+- **状态**：进行中 / 待门禁
+- **当前单元**：M5-5 current-tip registry and temporal-effect revalidation
+- **HEAD**：`f0a887bd4a6f826bb440b959e814ec647aa4f4d2`
+- **证据**：`docs/verification/m5-5-current-tip-20261129.md`
+- **验证**：focused `172 passed, 2 warnings`; frozen `m5-5-temporal-effects=3/0/0`, `m5-5-process-kind=3/0/0`
+- **未决**：`temporal_effects` entry shape is provisional. Tick/exit-condition namespaces, scheduler ownership, process-instance persistence, package migration, and Pool settlement consumer contract are not assigned or verified. No full backend pass is claimed.

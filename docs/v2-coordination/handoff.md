@@ -1860,3 +1860,9 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - 失败为固定预算校准、Godot CharacterMotor、cold-ready、7 个深层临时路径 harness 用例、恢复探针和 Task8 Godot 注册探针。当前没有证据表明 Information、Morale、Presence、Pool 或 A-owned replay 出现新增回归。
 - 该全量结果只描述当前合并状态，不能替代逐片验证。生产 Gate 数值、部署、实时 Unreal transport 和完整 siege 仍未验证。
 - 使用短 F 盘临时根复跑后，7 个深层临时路径 harness 用例通过。其余 3 个相关失败分别为缺少外部 `tokenizers`、注入 `GIT_CONFIG_VALUE_0` 错误和 cold-ready 报告缺少 `resource_bounds`。原始输出在 `F:/paralls-verification/thread-a/a-tip-full-failure-recheck-20261129-01/recheck.log`。
+
+### H-A-273 | M5-5 follow-up dependencies and current-tip evidence | 2026-11-29
+
+- M5-5 focused current-tip revalidation at `f0a887bd4a6f826bb440b959e814ec647aa4f4d2` returned `172 passed, 2 warnings`; frozen `m5-5-temporal-effects` and `m5-5-process-kind` selections returned `3/0/0` each. Evidence `docs/verification/m5-5-current-tip-20261129.md`; raw output `F:/paralls-verification/thread-a/m5-5-current-tip-20261129-01/`.
+- `temporal_effects` is still a provisional metadata shape. Before M5-5 can advance, the project must assign or specify the tick namespace, exit-condition namespace, scheduler ownership and dispatch contract, durable process-instance persistence, package migration behavior, and the Pool settlement consumer contract. A will not invent these contracts or mark M5-5 complete without them.
+- `pack.migrated` remains an L4 platform control-plane event and does not create a gameplay Owner. This unit changed no runtime code and did not modify `integration`, `main`, B's branch, the external documentation repository, or `Godot/`.
