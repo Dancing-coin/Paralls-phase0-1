@@ -42,6 +42,7 @@ class CharacterModelCallEvidence:
     error_type: str | None = None
     actual_model_ref: str | None = None
     usage_output_tokens: int | None = None
+    usage_reasoning_tokens: int | None = None
 
 
 COMPLETION_OUTPUT_LIMIT = "character_model_completion_incomplete:length"
@@ -305,6 +306,7 @@ class CharacterModelProvider:
                 ),
                 actual_model_ref=provider_response.get("actual_model_ref"),
                 usage_output_tokens=provider_response.get("usage_output_tokens"),
+                usage_reasoning_tokens=provider_response.get("usage_reasoning_tokens"),
             )
             if request.get("output_contract") is not None:
                 return output
@@ -397,10 +399,18 @@ class CharacterModelProvider:
         provider_response = payload if isinstance(payload, dict) else {}
         usage = provider_response.get("usage")
         usage_output_tokens = None
+        usage_reasoning_tokens = None
         if isinstance(usage, dict):
             raw_tokens = usage.get("completion_tokens", usage.get("output_tokens"))
             if type(raw_tokens) is int and raw_tokens >= 0:
                 usage_output_tokens = raw_tokens
+            completion_details = usage.get("completion_tokens_details")
+            raw_reasoning_tokens = (
+                completion_details.get("reasoning_tokens")
+                if isinstance(completion_details, dict) else None
+            )
+            if type(raw_reasoning_tokens) is int and raw_reasoning_tokens >= 0:
+                usage_reasoning_tokens = raw_reasoning_tokens
         actual_model_ref = provider_response.get("model")
         self._evidence_local.provider_response = {
             "actual_model_ref": (
@@ -409,6 +419,7 @@ class CharacterModelProvider:
                 else None
             ),
             "usage_output_tokens": usage_output_tokens,
+            "usage_reasoning_tokens": usage_reasoning_tokens,
         }
         return self._normalize_deepseek_response(payload)
 
@@ -869,6 +880,7 @@ class CharacterModelProvider:
         model_name: str | None = None,
         actual_model_ref: str | None = None,
         usage_output_tokens: int | None = None,
+        usage_reasoning_tokens: int | None = None,
     ) -> None:
         self._evidence_local.value = CharacterModelCallEvidence(
             task_kind=task_kind,
@@ -881,6 +893,7 @@ class CharacterModelProvider:
             error_type=error_type,
             actual_model_ref=actual_model_ref,
             usage_output_tokens=usage_output_tokens,
+            usage_reasoning_tokens=usage_reasoning_tokens,
         )
 
 

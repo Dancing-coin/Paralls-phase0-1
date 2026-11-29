@@ -298,6 +298,7 @@ class CharacterModelGateway:
             transport_succeeded=evidence.transport_succeeded,
             actual_model_ref=evidence.actual_model_ref,
             usage_output_tokens=evidence.usage_output_tokens,
+            usage_reasoning_tokens=evidence.usage_reasoning_tokens,
         )
         return {"turn": validated, "model_evidence": call_evidence.model_dump(mode="json")}
 

@@ -141,6 +141,7 @@ def test_model_call_evidence_keeps_unreported_model_and_effort_unknown():
     )
 
     assert evidence.usage_output_tokens == 410
+    assert evidence.usage_reasoning_tokens is None
     assert evidence.actual_model_ref is None
     assert evidence.actual_reasoning_effort is None
 
@@ -498,7 +499,10 @@ def test_deepseek_v4_binds_compact_reply_to_the_frozen_request(monkeypatch, vari
         def read(self):
             return json.dumps({
                 "model": "deepseek-v4-pro",
-                "usage": {"completion_tokens": 70},
+                "usage": {
+                    "completion_tokens": 70,
+                    "completion_tokens_details": {"reasoning_tokens": 17},
+                },
                 "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(turn)}}],
             }).encode()
 
@@ -521,6 +525,8 @@ def test_deepseek_v4_binds_compact_reply_to_the_frozen_request(monkeypatch, vari
         return
     result = gateway.complete_prepared_request(frozen)
     assert sent[0]["thinking"] == {"type": "enabled"}
+    assert result["model_evidence"]["usage_reasoning_tokens"] == 17
+    assert result["model_evidence"]["actual_reasoning_effort"] is None
     assert job.read_set_digest not in sent[0]["messages"][1]["content"]
     assert '"proposition_key"' in sent[0]["messages"][0]["content"]
     from app.character_agent.models.knowledge_state import KnowledgeState

@@ -335,6 +335,7 @@ class DeepModelCallEvidence(BaseModel):
     actual_model_ref: str | None = None
     actual_reasoning_effort: str | None = None
     usage_output_tokens: int | None = Field(default=None, ge=0)
+    usage_reasoning_tokens: int | None = Field(default=None, ge=0)
 
 
 __all__ = [
