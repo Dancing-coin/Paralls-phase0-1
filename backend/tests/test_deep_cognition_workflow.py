@@ -305,18 +305,44 @@ def test_deep_final_keeps_subjective_relationship_assessment_without_prior_conte
 
 def test_deep_final_accepts_relationship_card_with_frozen_source_refs():
     job, proposal = job_and_proposal()
+    social_memory_ref = "social_memory:actor-a:char_b"
     context = json.loads(job.frozen_context_json)
+    context["evidence_refs"].append(social_memory_ref)
+    context["context"] = {"frame": {"memory_evidence": {"cards": [{
+        "factor_type": "relationship_context",
+        "source_refs": [social_memory_ref, "event-1"],
+        "payload": {"top_target": "char_b", "target_count": 1},
+    }]}}}
+    job = job.model_copy(update={
+        "source_refs": (*job.source_refs, social_memory_ref),
+        "frozen_context_json": json.dumps(context),
+    })
+    proposal = proposal.model_copy(update={
+        "source_refs": (*proposal.source_refs, social_memory_ref),
+    })
+    payload = proposal.model_dump(mode="json")
+    payload["interpretation"]["social_deltas"] = [{"entity_id": "char_b"}]
+    turn = final_turn(job, payload)
+
+    assert turn.validate_for(job).proposal.interpretation.social_deltas[0].entity_id == "char_b"
+
+
+def test_deep_final_rejects_relationship_card_without_owner_memory_source():
+    job, proposal = job_and_proposal()
+    context = json.loads(job.frozen_context_json)
+    context["evidence_by_ref"] = {"event-1": {"target_actor_id": "char_b"}}
     context["context"] = {"frame": {"memory_evidence": {"cards": [{
         "factor_type": "relationship_context",
         "source_refs": ["event-1"],
-        "payload": {"top_target": "char_b"},
+        "payload": {"top_target": "char_b", "target_count": 1},
     }]}}}
     job = job.model_copy(update={"frozen_context_json": json.dumps(context)})
     payload = proposal.model_dump(mode="json")
     payload["interpretation"]["social_deltas"] = [{"entity_id": "char_b"}]
     turn = final_turn(job, payload)
 
-    assert turn.validate_for(job).proposal.interpretation.social_deltas[0].entity_id == "char_b"
+    with pytest.raises(ValueError, match="deep_relationship_baseline_requires_context"):
+        turn.validate_for(job)
 
 
 def test_deep_final_does_not_use_relationship_target_outside_job_source_refs():
@@ -752,6 +778,7 @@ def test_deep_prompt_requires_complete_cognition_proposal_not_one_action():
     assert "Do not return partial only because one assessment domain lacks evidence" in instruction
     assert "Mark unsupported hypotheses uncertain and omit unsupported subjective assessments." in instruction
     assert "Only emit interpretation.social_deltas for an entity_id with a frozen relationship-context card" in instruction
+    assert "include the owner's social_memory:<actor_id>:<entity_id> record, with target_count greater than zero" in instruction
     assert "A structured actor target in a single observation identifies the person but does not establish a numeric relationship baseline." in instruction
     assert "Without prior relationship context, keep any supported relationship assessment subjective and omit numeric social_deltas." in instruction
 

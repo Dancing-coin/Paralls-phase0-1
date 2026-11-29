@@ -270,12 +270,18 @@ class DeepCognitionProposal(BaseModel):
                     if not isinstance(card, dict) or card.get("factor_type") != "relationship_context":
                         continue
                     card_refs = card.get("source_refs")
+                    payload = card.get("payload")
+                    target_actor_id = payload.get("top_target") if isinstance(payload, dict) else None
+                    target_count = payload.get("target_count") if isinstance(payload, dict) else None
+                    owner_memory_ref = (
+                        f"social_memory:{job.actor_id}:{target_actor_id}"
+                        if isinstance(target_actor_id, str) and target_actor_id.strip() else None
+                    )
                     if (isinstance(card_refs, list) and card_refs
                             and all(isinstance(ref, str) and ref in allowed for ref in card_refs)
-                            and isinstance(card.get("payload"), dict)):
-                        target_actor_id = card["payload"].get("top_target")
-                        if isinstance(target_actor_id, str) and target_actor_id.strip():
-                            relationship_context_targets.add(target_actor_id)
+                            and owner_memory_ref in card_refs
+                            and type(target_count) is int and target_count > 0):
+                        relationship_context_targets.add(target_actor_id)
         if any(delta.entity_id not in structured_relationship_targets | relationship_context_targets
                for delta in self.interpretation.social_deltas):
             raise ValueError("deep_relationship_target_unavailable")
