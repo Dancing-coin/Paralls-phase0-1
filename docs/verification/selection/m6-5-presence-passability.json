@@ -1,5 +1,5 @@
 {
-  "head": "d7ae1d38",
+  "head": "3a7b98e1",
   "description": "Presence commits an independent passability assessment only when the committed breach and additional trusted evidence revisions are current; missing evidence remains unknown with zero writes",
   "tests": [
     {
@@ -29,6 +29,16 @@
     },
     {
       "test_name": "tests/test_place_passability_runtime.py::test_place_passability_rejects_unowned_breach_source_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_place_passability_runtime.py::test_place_assessment_rejects_incomplete_breach_transaction_receipt_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_place_passability_runtime.py::test_place_assessment_rejects_incomplete_presence_evidence_receipt_without_writing",
       "outcome": "passed",
       "failures": []
     }

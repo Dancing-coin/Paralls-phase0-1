@@ -1,5 +1,9 @@
 # 迁移任务账本
 
+### M3-3 Place source receipt validation | 2026-11-29
+
+- Code/test commit `3a7b98e1094879a1a4c70a238ca5ac09cd074f49` closes two incomplete-receipt source paths in Place passability. RED reproduced a truncated Facility breach receipt causing a Place write; focused tests returned `85 passed, 6 warnings`. Six registered selections returned `36/7/3/5/26/8` selected with zero differences; frozen five returned `24/12/87/56/990`, all zero differences. Evidence: `docs/verification/m3-3-place-source-receipt-20261129.md`; raw output: `F:/paralls-verification/thread-a/m3-3-place-source-final-20261129-01/`. M3-3 remains in progress; full backend not run.
+
 ### M3-3 Presence v2 impact-source receipt validation | 2026-11-29
 
 - Code/test commit `0d8a7e3d9a54f62fb3ad3b1e984dd64790623d9f` closes the truncated v2 Gate impact receipt path used by Presence assessment. TDD RED reproduced a Presence write from an empty committed-event vector; the fixed path validates the complete durable receipt before writing. Focused tests returned `83 passed, 6 warnings`; registered selections returned `36/5/3/5/26/6` selected with zero differences; frozen five returned `24/12/87/56/990`, all zero differences. Evidence: `docs/verification/m3-3-presence-v2-source-receipt-20261129.md`; raw output: `F:/paralls-verification/thread-a/m3-3-presence-v2-source-final-20261129-01/`. M3-3 remains in progress; full backend not run.

@@ -1,6 +1,6 @@
 {
-  "head": "7d520f11b4ad5a3f249d589bb1a45876c996b957",
-  "description": "Facility layered impact, Presence source, and passability paths reject damaged durable receipts without appending",
+  "head": "3a7b98e1",
+  "description": "Facility layered impact, Presence source, and Place passability reject damaged durable receipts without appending",
   "tests": [
     {
       "test_name": "tests/test_facility_gate_layered_runtime.py::test_presence_input_rejects_corrupt_facility_receipt_without_writing",
@@ -24,6 +24,16 @@
     },
     {
       "test_name": "tests/test_place_passability_runtime.py::test_legacy_presence_retry_rejects_incomplete_receipt_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_place_passability_runtime.py::test_place_assessment_rejects_incomplete_breach_transaction_receipt_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_place_passability_runtime.py::test_place_assessment_rejects_incomplete_presence_evidence_receipt_without_writing",
       "outcome": "passed",
       "failures": []
     }
