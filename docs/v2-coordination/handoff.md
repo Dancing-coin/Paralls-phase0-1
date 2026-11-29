@@ -1854,3 +1854,8 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
   - A fetched `origin/thread-b/information-replay-20261127` at `e185cfa8`. The three B commits are not ancestors of A, but their Information behavior and selection are already present in A with additional receipt checks. No B merge or cherry-pick was performed.
   - A tip `6b97eeef` passed 87 focused tests. Frozen registered selections returned `siege_information 28/0/0` and `m1-3-pool 49/0/0`. Evidence is `docs/verification/m6-5-information-morale-presence-current-tip-20261129.md`; raw output is under `F:\paralls-verification\thread-a\a-tip-information-morale-presence-20261129-01\`.
   - M6-5 and M1-3 remain in progress. Production Gate numeric configuration, deployment, live Unreal transport, complete siege, M1-3 U7/U9, and full backend remain unverified. This does not modify `integration` or `main`.
+### H-A-272 | A-tip Information/Morale/Presence 合并状态全量 | 2026-11-29
+
+- A tip backend 全量结果为 `10,909 passed, 12 failed, 2 skipped, 2 xfailed, 227 warnings`，退出码 1。原始输出在 `F:/paralls-verification/thread-a/a-tip-full-backend-20261129-01/full.log`。
+- 失败为固定预算校准、Godot CharacterMotor、cold-ready、7 个深层临时路径 harness 用例、恢复探针和 Task8 Godot 注册探针。当前没有证据表明 Information、Morale、Presence、Pool 或 A-owned replay 出现新增回归。
+- 该全量结果只描述当前合并状态，不能替代逐片验证。生产 Gate 数值、部署、实时 Unreal transport 和完整 siege 仍未验证。

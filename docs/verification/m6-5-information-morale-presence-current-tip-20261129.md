@@ -32,7 +32,8 @@ B 的 `a61c93ad`、`a1719826`、`e185cfa8` 已重新抓取。A 当前历史已�
 
 ## 仅静态或未覆盖
 
-- 全量 backend 本轮未运行。
+- 合并状态全量 backend 已运行，命令为 `PYTHONPATH=F:\\codex-temp\\paralls-v2-thread-a-bond-20261121\\backend D:\\Temp\\paralls-g0-py312\\Scripts\\python.exe -B -m pytest -q -p no:cacheprovider --basetemp F:\\paralls-verification\\thread-a\\a-tip-full-backend-20261129-01\\pytest-temp backend/tests`。结果为 `10,909 passed, 12 failed, 2 skipped, 2 xfailed, 227 warnings`，退出码 1，原始输出位于 `F:\\paralls-verification\\thread-a\\a-tip-full-backend-20261129-01\\full.log`。
+- 12 个失败为 `test_calibration_repair_contracts.py` 的固定预算校准、`test_character_task45_behavior.py` 的 Godot CharacterMotor、`test_population_cold_ready_gate.py` 的 cold-ready、7 个 `test_population_harness_evidence.py` 深层临时路径用例、`test_population_recovery_measurement.py` 的恢复探针和 `test_role_presentation_adapter_contract.py` 的 Task8 Godot 注册探针。它们不属于本次 Information/Morale/Presence/Pool 改动的定向路径。该结果证明的是当前合并状态全量，不能记作任何单个切片通过。
 - 生产 Gate 数值没有权威部署来源，`.env.example` 仅是演示配置。
 - 部署目标、实时 Unreal transport、完整 siege run、`deadline_world_tick` 和外部客户端消费者未验证。
 - M1-3 的 U1、外部 U6、U7、U9 以及生产调度仍未闭合。Pool 的 R3 证据是适用的 checkpoint-free full replay，不宣称物理 checkpoint 删除。

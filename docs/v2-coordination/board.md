@@ -1,5 +1,11 @@
 # 迁移任务账本
 
+### H-A-272 | A-tip Information/Morale/Presence 合并状态全量 | 2026-11-29
+
+- 当前 A tip 全量 backend 已完成，结果为 `10,909 passed, 12 failed, 2 skipped, 2 xfailed, 227 warnings`，退出码 1。原始输出：`F:/paralls-verification/thread-a/a-tip-full-backend-20261129-01/full.log`。
+- 失败集中在固定预算校准、Godot CharacterMotor、cold-ready、7 个深层临时路径 harness 用例、恢复探针和 Task8 Godot 注册探针。未出现 Information、Morale、Presence、Pool 或 A-owned replay 的新增失败证据。
+- 这是合并状态全量证据，不是任何单个切片的独立通过。M6-5、M1-3、M3-3 仍为进行中，`integration` 与 `main` 未修改。
+
 ### M3-3 Facility integrity replay receipt validation | 2026-11-29
 
 - `FacilityIntegrityAuthority.apply_signed_impact` 的新命令 revision 预检改用 `get_idempotency_record`，提交后的重放统一交给 `PoolAuthorityService.adjust` 的共享 `replay_duplicate`。新增损坏 Pool receipt 零写入回归测试。代码与测试已提交于 `d4ef6a67`。
