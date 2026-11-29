@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-import importlib.util
 import json
 from pathlib import Path
-import sys
 from types import SimpleNamespace
 
 from scripts.verification.common import artifact_path
@@ -19,16 +17,7 @@ from app.gameplay.models import OwnerAuthorizedFragment
 from app.gameplay.settlement_plan import build_multi_stream_atomic_event_batch_from_fragments
 from app.gameplay.shared_contracts import GameplayCommandEnvelope
 
-_VERIFICATION_DIR = Path(__file__).resolve().parents[2] / "scripts" / "verification"
-if str(_VERIFICATION_DIR) not in sys.path:
-    sys.path.insert(0, str(_VERIFICATION_DIR))
-_VERIFICATION_SPEC = importlib.util.spec_from_file_location(
-    "verify_infra_ecology_weather_front_event_derived_planner",
-    _VERIFICATION_DIR / "verify_infra_ecology_weather_front_event_derived_planner.py",
-)
-assert _VERIFICATION_SPEC is not None and _VERIFICATION_SPEC.loader is not None
-verification_script = importlib.util.module_from_spec(_VERIFICATION_SPEC)
-_VERIFICATION_SPEC.loader.exec_module(verification_script)
+from scripts.verification import verify_infra_ecology_weather_front_event_derived_planner as verification_script
 
 PARTIAL_WAVES = (WAVES[0], WAVES[1][:1])
 

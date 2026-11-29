@@ -180,6 +180,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--godot-exe", default=None)
     parser.add_argument("--python-exe", default=None)
+    parser.add_argument("--backend-port", type=int, default=8000)
     args = parser.parse_args()
 
     project_root = repo_root()
@@ -197,7 +198,7 @@ def main() -> int:
         backend_process = None
         try:
             _health, backend_process = ensure_backend(
-                project_root, python_exe, prefer_fresh_backend=True,
+                project_root, python_exe, prefer_fresh_backend=True, port=args.backend_port,
                 env={"PARALLS_HEAVENLY_GRAPH_PATH": str(Path(storage) / "runtime.sqlite3")},
             )
             godot_result = run_command(
@@ -216,7 +217,7 @@ def main() -> int:
                 # 探针有3秒连接和5秒接收期限；不以循环次数提前截断结构化报告。
                 timeout_seconds=30,
                 env={
-                    "EMBODIED_INTERACTION_SESSION_BACKEND_URL": "ws://127.0.0.1:8000/ws",
+                    "EMBODIED_INTERACTION_SESSION_BACKEND_URL": f"ws://127.0.0.1:{args.backend_port}/ws",
                     "PHASE0_AUTOTEST": "1",
                 },
             )

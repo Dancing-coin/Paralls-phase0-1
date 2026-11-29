@@ -1,11 +1,6 @@
 from __future__ import annotations
 
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "verification"))
-
-from verify_perception_input_alignment import REQUIRED_EVIDENCE_FIELDS, build_matrix_trace
+from scripts.verification.verify_perception_input_alignment import REQUIRED_EVIDENCE_FIELDS, build_matrix_trace
 
 
 def test_perception_identity_matrix_proves_all_required_behavior_scenarios() -> None:

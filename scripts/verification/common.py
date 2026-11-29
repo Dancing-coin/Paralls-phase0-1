@@ -322,18 +322,20 @@ def ensure_backend(
     python_exe: str,
     *,
     prefer_fresh_backend: bool = False,
+    port: int = 8000,
     env: dict[str, str] | None = None,
 ) -> tuple[dict[str, object], subprocess.Popen[str] | None]:
-    health = get_health()
+    health_args = () if port == 8000 else (f"http://127.0.0.1:{port}/health",)
+    health = get_health(*health_args)
     expected_root = str(project_root)
     if health is not None:
         if str(health.get("worktree_root", "")) == expected_root and not prefer_fresh_backend:
             return health, None
         raise RuntimeError(
-            f"Port 8000 is occupied by an existing backend; only its owner may stop it: {health.get('worktree_root', '')}"
+            f"Port {port} is occupied by an existing backend; only its owner may stop it: {health.get('worktree_root', '')}"
         )
-    if _find_listener_pid(8000) is not None:
-        raise RuntimeError("Port 8000 is occupied by an external process without a healthy backend")
+    if _find_listener_pid(port) is not None:
+        raise RuntimeError(f"Port {port} is occupied by an external process without a healthy backend")
 
     log_dir = verification_dir(project_root)
     stdout_path = log_dir / "backend-verify.stdout.log"
@@ -342,7 +344,7 @@ def ensure_backend(
     if env:
         merged_env.update(env)
     owner = OwnedProcess(
-        [python_exe, "-m", "uvicorn", "app.main:app", "--ws", "websockets", "--host", "127.0.0.1", "--port", "8000"],
+        [python_exe, "-m", "uvicorn", "app.main:app", "--ws", "websockets", "--host", "127.0.0.1", "--port", str(port)],
         cwd=str(project_root / "backend"),
         env=merged_env,
         stdout=subprocess.PIPE,
@@ -358,11 +360,11 @@ def ensure_backend(
         while time.monotonic() < deadline:
             if process.poll() is not None:
                 raise RuntimeError(f"Owned backend exited before becoming healthy: {process.returncode}")
-            health = get_health()
+            health = get_health(*health_args)
             if health is not None and str(health.get("worktree_root", "")) == expected_root:
                 return health, process
             time.sleep(0.25)
-        raise RuntimeError("Backend did not become healthy on port 8000 within 45 seconds")
+        raise RuntimeError(f"Backend did not become healthy on port {port} within 45 seconds")
     except BaseException as original:
         try:
             stop_backend(process)

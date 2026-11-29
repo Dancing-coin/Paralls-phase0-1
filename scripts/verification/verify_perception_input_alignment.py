@@ -5,7 +5,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 
 from app.models.capture_clock import same_capture_tick
 from app.models.raw_fact import RawFactEvent, RawFactObservability, RawFactSource, RawFactTargets, RawFactWorld
@@ -17,7 +18,10 @@ from app.world_runtime.l1_perception_frame import L1PerceptionFrameService
 from app.world_runtime.l1_runtime_perception_bridge import L1ActorProjectionInput, L1RuntimePerceptionBridge
 from app.world_runtime.vla_provider import VLAProviderRequest
 from app.world_runtime.vla_slow_path_scheduler import VLASlowPathScheduler
-from common import repo_root, verification_dir, write_json, write_markdown
+if __package__:
+    from .common import repo_root, verification_dir, write_json, write_markdown
+else:
+    from common import repo_root, verification_dir, write_json, write_markdown
 
 
 REQUIRED_EVIDENCE_FIELDS = {
