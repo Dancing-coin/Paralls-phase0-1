@@ -1898,3 +1898,9 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - Presence 的 `fact:place:gate-03:passability` 仍阻塞。A 没有发现已登记的 Facility/Production breach 权威来源、有效 tick/source revision 合同或生产 `read_as` reader。A 不构造 breach，不猜测 Gate 参数。B 不应把维修或测试事件作为生产来源。
 - 信息接线位置已枚举：`GameplayReadAs`、session binding、authoritative clock、M6-5 assembly、FactType registry、Pool/Place/EventSchema registry 和 Information reader。当前 Information 仍是唯一已接入的生产 `GameplayReadAs` reader。
 - 本轮只改文档。没有运行 pytest，没有修改 `integration` 或 `main`，也没有触碰用户已有未跟踪的 `Godot/`。M2-2、U7 继续未完成，生产 Gate、实时 Unreal transport 和完整 siege 仍未验证。
+### H-B-012 | M2-2 Morale read_as 阻塞边界 | 2026-11-29
+
+- 基于 A 合同 `ce26e049a63bc398e3d0876b775703e0a6c108ee`，B 补充两个 M6-5 注册声明的拒绝回归：Morale 与 Presence reader 未提供时返回 `read_as_fact_type_reader_unavailable`，store snapshot 不变。A 提出的 Morale 正向向量因 Organization temporal qualification source 缺失仍不能实现；B 追加 R-B-001 请求。
+- B tip `67ba5322b5a668545cf3ce40ef42d89819fa217b` 五文件定向组合 `110 passed, 6 warnings`；Morale 选择集 `5/0/0`，冻结 Ownership/Modifier/Equipment/Inventory/shared-replay 为 `24/12/87/56/990`，均零差异。检查范围是阻塞边界加 Information 回归，不是 11 项下一批合同全覆盖。初次选择集比较因旧参数化节点 ID 收集不匹配，修正为两个普通测试节点后重跑通过。
+- Morale selector 正向读取等 Organization 提供有效 tick、资格状态、连续 revision 和 durable receipt；Presence reader 等权威 breach 来源及时间合同。M2-2/U7 仍阻塞。全量 backend 与 Harness all 未运行。
+- 最终原始输出 `F:/paralls-verification/thread-b/m2-2-morale-read-20261129-02/`；首次收集不匹配的诊断保留在 `...-01/`。

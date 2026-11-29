@@ -620,3 +620,6 @@
 - Presence 的 `fact:place:gate-03:passability` 已有 rule-pack 与 `place@v1` schema，但没有已登记的权威 Facility/Production breach 来源、source revision/effective tick 或可验证 `read_as` reader。该候选保持阻塞，不伪造输入。
 - 文档列出允许、拒绝、资格缺失/未知、过期、重开、checkpoint+tail replay 行为，`rg`/AST 证据及 B 的 11 个最小测试向量。没有运行本轮 pytest，没有修改 runtime、schema、storage core、`integration`、`main` 或外部文档仓库。
 - 状态：M2-2 继续 `阻塞`，U7 未完成。生产 Gate 参数、Presence 权威来源和 Organization temporal qualification 仍需负责人/域负责人输入。
+### M2-2 B read_as Morale 阻塞边界 | 2026-11-29
+
+- 对 A 的 H-A-278 合同完成一段式续进。Morale/Presence `reader_unavailable` 零写入回归和 Information 正向读取回归在五文件定向组合中 `110 passed, 6 warnings`；Morale 选择集 `5/0/0`，冻结五组选集 `24/12/87/56/990` 均零差异。Morale 正向 faction reader 等 R-B-001 的 Organization 历史资格源；Presence 等权威 breach/time 来源。证据 `docs/verification/m2-2-read-as-morale-boundary-20261129.md`，选择集不表示 11 个合同向量都已实现。M2-2/U7 仍阻塞。
