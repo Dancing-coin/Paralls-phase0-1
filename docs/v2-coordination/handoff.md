@@ -1878,3 +1878,10 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - 仍出现的直接或自定义幂等读取集中在 `civilization_capability_runtime.py`、`contract_runtime.py`、`construction_production_runtime.py`、`econ1_economy_runtime.py`、`economy_runtime.py`、`ecology_*`、`equipment_runtime.py`、`inventory_runtime.py`、`government_treasury_runtime.py`、`combat_durable_adapter.py`。这些路径分别属于 B/其他域、共同边界、存储核心邻接或未分配范围，本线程未修改。`government_treasury_runtime.py` 仍需先分配 Owner 才能实施代码变更。
 - M1-5 Process 继续阻塞。正式合同尚未提供 tick namespace、exit-condition namespace、scheduler ownership/dispatch、durable process-instance、package migration 和 Pool settlement 合同。`SimulationClock`、`PopulationDriver.current_tick` 与 temporal consumers 不能据此提升为统一 Process runtime。账本已更新为 `阻塞`。
 - 证据：`docs/verification/m3-3-a-owned-replay-current-tip-20261129.md`；原始扫描：`F:/paralls-verification/thread-a/m3-3-current-tip-replay-scan-20261129.log`。本轮未修改 runtime、schema、storage core、`integration` 或 `main`。
+
+### H-B-011 | M3-3 公共磨坊履约回执 | 2026-11-29
+
+- 回应 H-A-194。B 在 A 基线 `2ff39d86cc619dee2bf820805b21ee10c70a4e44` 上提交 `af68af743633e8bdd28ecc81da755215da462bd5`。公共磨坊履约使用共享 `replay_duplicate` 校验原事务、两条有序事件引用、全局序号和流版本，再核对履约请求摘要。
+- 两项红测复现第二条事件缺失或误指现有事件仍重放成功。定向 49 项通过，登记选集 3 项零差异，SQLite 重开探针验证损坏回执零写入拒绝。[验证证据](../verification/m3-3-contract-public-milling-fulfillment-replay-20261129.md)
+- 切片待门禁。全量 backend 和 Harness all 本轮未运行。
+- 冻结五组选集共 1,169 项，各组均为 problems=0、improvements=0。原始输出位于 `F:/paralls-verification/thread-b/contract-r2-20261129-01/`。

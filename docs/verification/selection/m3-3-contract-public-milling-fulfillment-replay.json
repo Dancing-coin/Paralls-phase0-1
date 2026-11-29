@@ -1,0 +1,21 @@
+{
+  "head": "af68af743633e8bdd28ecc81da755215da462bd5",
+  "description": "Public milling fulfillment replays intact receipts and rejects missing or incorrect second event references without writes",
+  "tests": [
+    {
+      "test_name": "tests/test_inf2al_public_milling_session.py::test_inf2al_mill_public_use_creates_exact_service_contract",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_inf2al_public_milling_session.py::test_inf2al_fulfillment_replay_rejects_invalid_second_event[missing-second-event]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_inf2al_public_milling_session.py::test_inf2al_fulfillment_replay_rejects_invalid_second_event[wrong-second-event]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

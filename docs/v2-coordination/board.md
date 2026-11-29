@@ -602,3 +602,7 @@
 - A HEAD `009e01d4b5a4025783b295bc59c51d9857baf2b1` current-tip focused tests returned `37 passed, 2 warnings`. Python `3.12.2`, SQLite `3.43.1`, and the A-worktree `app.__file__` were verified.
 - Current-tip selections returned M3-2 `7/0/0`, ownership `24/0/0`, modifier `12/0/0`, equipment `87/0/0`, inventory `56/0/0`, shared-replay `990/0/0`. Raw output: `F:/paralls-verification/thread-a/m3-2-current-tip-20261129-01/`. Evidence appended to `docs/verification/m3-2-store-read-snapshot-20261122.md`.
 - This revalidation does not establish full-suite success, integration readiness, or Architecture v2 completion. Full backend was not rerun. M3-2 remains `待门禁`; `integration` and `main` were not modified.
+
+### M3-3 B 公共磨坊履约回执 | 2026-11-29
+
+- H-A-194 对应切片待门禁，代码提交 `af68af743633e8bdd28ecc81da755215da462bd5`。公共磨坊履约重试现在校验原事务和两条有序事件引用。覆盖正常重试、变更意图，以及第二条事件缺失或误指现有事件的零写入拒绝。[验证证据](../verification/m3-3-contract-public-milling-fulfillment-replay-20261129.md)
