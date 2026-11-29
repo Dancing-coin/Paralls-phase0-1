@@ -114,17 +114,7 @@ def test_m6_5_package_registers_morale_pool_and_casualty_refold():
     ) == {"value": "66.67"}
 
 
-@pytest.mark.parametrize(
-    ("fact_type", "scope"),
-    [
-        (MORALE_FACT, {"organization_ref": ORGANIZATION, "role_ref": ROLE}),
-        ("fact:place:gate-03:passability", {"place_ref": GATE}),
-    ],
-    ids=["morale-awaits-historical-qualification", "presence-awaits-authoritative-source"],
-)
-def test_read_as_candidates_remain_unavailable_without_authoritative_reader(
-    fact_type: str, scope: dict[str, str]
-):
+def _assert_read_as_candidate_unavailable(fact_type: str, scope: dict[str, str]):
     pack = load_pack(
         M6_5_PACK,
         handlers=M6_5_RESOLVER_HANDLERS,
@@ -151,6 +141,20 @@ def test_read_as_candidates_remain_unavailable_without_authoritative_reader(
         )
 
     assert store.export_snapshot() == before
+
+
+def test_morale_read_as_waits_for_historical_qualification():
+    _assert_read_as_candidate_unavailable(
+        MORALE_FACT,
+        {"organization_ref": ORGANIZATION, "role_ref": ROLE},
+    )
+
+
+def test_presence_read_as_waits_for_authoritative_source():
+    _assert_read_as_candidate_unavailable(
+        "fact:place:gate-03:passability",
+        {"place_ref": GATE},
+    )
 
 
 def _m6_5_archive():
