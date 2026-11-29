@@ -1866,3 +1866,9 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - M5-5 focused current-tip revalidation at `f0a887bd4a6f826bb440b959e814ec647aa4f4d2` returned `172 passed, 2 warnings`; frozen `m5-5-temporal-effects` and `m5-5-process-kind` selections returned `3/0/0` each. Evidence `docs/verification/m5-5-current-tip-20261129.md`; raw output `F:/paralls-verification/thread-a/m5-5-current-tip-20261129-01/`.
 - `temporal_effects` is still a provisional metadata shape. Before M5-5 can advance, the project must assign or specify the tick namespace, exit-condition namespace, scheduler ownership and dispatch contract, durable process-instance persistence, package migration behavior, and the Pool settlement consumer contract. A will not invent these contracts or mark M5-5 complete without them.
 - `pack.migrated` remains an L4 platform control-plane event and does not create a gameplay Owner. This unit changed no runtime code and did not modify `integration`, `main`, B's branch, the external documentation repository, or `Godot/`.
+
+### H-A-274 | M3-2 StoreReadSnapshot current-tip revalidation | 2026-11-29
+
+- At A HEAD `009e01d4b5a4025783b295bc59c51d9857baf2b1`, focused M3-2 tests returned `37 passed, 2 warnings` under Python `3.12.2`, SQLite `3.43.1`, and the A-worktree import path.
+- Frozen selections returned M3-2 `7/0/0`, ownership `24/0/0`, modifier `12/0/0`, equipment `87/0/0`, inventory `56/0/0`, and shared-replay `990/0/0`. Raw output is under `F:/paralls-verification/thread-a/m3-2-current-tip-20261129-01/`. Evidence is appended to `docs/verification/m3-2-store-read-snapshot-20261122.md`.
+- Full backend was not rerun. M3-2 remains `待门禁`; no integration/main change. This does not claim Architecture v2 completion.

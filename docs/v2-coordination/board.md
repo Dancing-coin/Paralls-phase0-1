@@ -596,3 +596,9 @@
 - **证据**：`docs/verification/m5-5-current-tip-20261129.md`
 - **验证**：focused `172 passed, 2 warnings`; frozen `m5-5-temporal-effects=3/0/0`, `m5-5-process-kind=3/0/0`
 - **未决**：`temporal_effects` entry shape is provisional. Tick/exit-condition namespaces, scheduler ownership, process-instance persistence, package migration, and Pool settlement consumer contract are not assigned or verified. No full backend pass is claimed.
+
+### M3-2 StoreReadSnapshot current-tip revalidation | 2026-11-29
+
+- A HEAD `009e01d4b5a4025783b295bc59c51d9857baf2b1` current-tip focused tests returned `37 passed, 2 warnings`. Python `3.12.2`, SQLite `3.43.1`, and the A-worktree `app.__file__` were verified.
+- Current-tip selections returned M3-2 `7/0/0`, ownership `24/0/0`, modifier `12/0/0`, equipment `87/0/0`, inventory `56/0/0`, shared-replay `990/0/0`. Raw output: `F:/paralls-verification/thread-a/m3-2-current-tip-20261129-01/`. Evidence appended to `docs/verification/m3-2-store-read-snapshot-20261122.md`.
+- This revalidation does not establish full-suite success, integration readiness, or Architecture v2 completion. Full backend was not rerun. M3-2 remains `待门禁`; `integration` and `main` were not modified.

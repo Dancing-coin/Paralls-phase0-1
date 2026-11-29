@@ -62,3 +62,21 @@ The current-tip full backend suite was not rerun for this M3-2 check. The latest
 本单元改动生产文件 `owner_runtime_base.py`、`credential_runtime.py`、`land_right_runtime.py`，新增或修改定向测试 `test_owner_runtime_base.py`、`test_credential_runtime.py`、`test_adventure_basic_scenario4.py`。没有规则包或事件 schema 变更。
 
 U4 已验证于上表两条命令路径。U5 的现有重放与版本冲突有定向证据，域级 R1–R3 验收未做。U6 的接入调用图已查并有定向测试，其他域的接入未做。U10 见本文件，U11 登记在 `docs/verification/selection/m3-2-store-read-snapshot.json`。U1、U2、U3、U7、U8 属域迁移交付，本机制单元未做。U9 的声明探针未做，回归结果单列。持久 SQLite store 的快照性能、不同事件规模的端到端命令延迟以及其他 Owner 的推广未覆盖。
+
+## Current-tip revalidation, 2026-11-29 (A HEAD 009e01d4b5a4025783b295bc59c51d9857baf2b1)
+
+- Environment: Python `3.12.2` from `D:\Temp\paralls-g0-py312\Scripts\python.exe`, SQLite `3.43.1`; `app.__file__` = `F:\codex-temp\paralls-v2-thread-a-bond-20261121\backend\app\__init__.py`. `PYTHONPATH` pointed to the current A worktree `backend`.
+- Focused command: `python -m pytest -q -p no:cacheprovider backend/tests/test_owner_runtime_base.py backend/tests/test_credential_runtime.py backend/tests/test_adventure_basic_scenario4.py backend/tests/test_credential_v2_land_right_revision_vector.py backend/tests/test_credential_declared_presentation.py backend/tests/test_credential_reference_chain.py`; result `37 passed, 2 warnings`.
+- Raw output: `F:\paralls-verification\thread-a\m3-2-current-tip-20261129-01\focused.log`; environment: `F:\paralls-verification\thread-a\m3-2-current-tip-20261129-01\environment.txt`.
+
+| Selection | selected | problems | improvements |
+|---|---:|---:|---:|
+| M3-2 registered selection | 7 | 0 | 0 |
+| ownership | 24 | 0 | 0 |
+| modifier | 12 | 0 | 0 |
+| equipment | 87 | 0 | 0 |
+| inventory | 56 | 0 | 0 |
+| shared-replay | 990 | 0 | 0 |
+
+- Raw selection outputs and logs: `F:\paralls-verification\thread-a\m3-2-current-tip-20261129-01\`.
+- This is current-tip focused and frozen-selection evidence only. The full backend suite was not rerun for this M3-2 revalidation. M3-2 remains `待门禁`; no integration or main change was made.
