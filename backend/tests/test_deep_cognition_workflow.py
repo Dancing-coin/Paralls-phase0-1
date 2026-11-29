@@ -269,7 +269,7 @@ def test_deep_final_rejects_relationship_baseline_without_structured_target():
         turn.validate_for(job)
 
 
-def test_deep_final_accepts_relationship_delta_for_frozen_structured_target():
+def test_deep_final_rejects_relationship_baseline_without_prior_context():
     job, proposal = job_and_proposal()
     context = json.loads(job.frozen_context_json)
     context["evidence_by_ref"] = {"event-2": {"target_actor_id": "char_b"}}
@@ -282,7 +282,25 @@ def test_deep_final_accepts_relationship_delta_for_frozen_structured_target():
     }]
     turn = final_turn(job, payload)
 
-    assert turn.validate_for(job).proposal.interpretation.social_deltas[0].entity_id == "char_b"
+    with pytest.raises(ValueError, match="deep_relationship_baseline_requires_context"):
+        turn.validate_for(job)
+
+
+def test_deep_final_keeps_subjective_relationship_assessment_without_prior_context():
+    job, proposal = job_and_proposal()
+    context = json.loads(job.frozen_context_json)
+    context["evidence_by_ref"] = {"event-2": {"target_actor_id": "char_b"}}
+    job = job.model_copy(update={"frozen_context_json": json.dumps(context)})
+    payload = proposal.model_dump(mode="json")
+    payload["subjective_assessments"] = [{
+        "domain": "relationship",
+        "interpretation": "char_b may be withholding information.",
+        "confidence": 0.6,
+        "evidence_refs": ["event-2"],
+    }]
+    turn = final_turn(job, payload)
+
+    assert turn.validate_for(job).proposal.subjective_assessments[0].domain == "relationship"
 
 
 def test_deep_final_accepts_relationship_card_with_frozen_source_refs():
@@ -733,8 +751,9 @@ def test_deep_prompt_requires_complete_cognition_proposal_not_one_action():
     assert "Include proposal_id, evidence_refs, hypothesis_comparison, interpretation, active_goal_frame" in instruction
     assert "Do not return partial only because one assessment domain lacks evidence" in instruction
     assert "Mark unsupported hypotheses uncertain and omit unsupported subjective assessments." in instruction
-    assert "Only emit interpretation.social_deltas for an entity_id that is an exact structured actor target" in instruction
-    assert "Without such a target, keep the relationship assessment subjective and omit numeric social_deltas." in instruction
+    assert "Only emit interpretation.social_deltas for an entity_id with a frozen relationship-context card" in instruction
+    assert "A structured actor target in a single observation identifies the person but does not establish a numeric relationship baseline." in instruction
+    assert "Without prior relationship context, keep any supported relationship assessment subjective and omit numeric social_deltas." in instruction
 
 
 def test_compact_deep_prompt_includes_full_proposal_schema_without_action_capabilities():

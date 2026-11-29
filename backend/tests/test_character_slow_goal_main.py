@@ -312,7 +312,7 @@ asyncio.run(run())
 @pytest.mark.parametrize("scenario", [
     "sufficient", "insufficient", "duplicate_trigger", "expired_before_dispatch", "final_requests_tool",
     "unsupported_final", "ungrounded_action", "ungrounded_relationship", "composite_draft", "output_limit", "provider_qwen",
-    "same_percept_evidence", "new_percept_evidence", "deep_commits_first",
+    "same_percept_evidence", "new_percept_evidence", "deep_commits_first", "unbased_relationship",
 ])
 def test_production_deep_proposal_commits_cognition_goal_and_receipt_atomically(tmp_path, scenario):
     (tmp_path / "roster.json").write_text(
@@ -338,7 +338,9 @@ from app.character_agent.models.turn_context import CharacterTurnContext
 from app.models.character_agent_runtime import CharacterIntentDecision
 from app.models.character_perceived import CharacterPerceivedEvent
 
-uses_percept_evidence = sys.argv[2] in {"same_percept_evidence", "new_percept_evidence", "deep_commits_first"}
+uses_percept_evidence = sys.argv[2] in {
+    "same_percept_evidence", "new_percept_evidence", "deep_commits_first", "unbased_relationship",
+}
 
 
 class DeepProvider:
@@ -435,7 +437,7 @@ class DeepProvider:
             }]
         if sys.argv[2] == "unsupported_final":
             proposal["hypothesis_comparison"][0]["supporting_evidence_refs"] = []
-        if sys.argv[2] == "ungrounded_relationship":
+        if sys.argv[2] in {"ungrounded_relationship", "unbased_relationship"}:
             proposal["interpretation"]["social_deltas"] = [{
                 "entity_id": "char_b", "trust_baseline": 0.2,
             }]
@@ -448,10 +450,15 @@ class DeepProvider:
         if uses_percept_evidence:
             if sys.argv[2] == "new_percept_evidence":
                 proposal["evidence_refs"].append(job["source_refs"][1])
+            proposal["subjective_assessments"].append({
+                "domain": "relationship",
+                "interpretation": "char_b may distrust the blocked route.",
+                "confidence": 0.5,
+                "evidence_refs": [evidence_ref],
+            })
             proposal["interpretation"]["belief_deltas"].append({
                 "proposition_key": "route:alternate_open", "state": "suspected", "confidence": 0.4,
             })
-            proposal["interpretation"]["social_deltas"] = [{"entity_id": "char_b", "trust_baseline": 0.9}]
             proposal["interpretation"]["higher_order_deltas"] = [{
                 "subject_actor_id": "char_b", "proposition_key": "route:blocked",
                 "meta_belief": "B expects blockage", "confidence": 0.8,
@@ -694,7 +701,10 @@ async def run():
                 ))
                 assert reservation["status"] == "expired"
                 return
-            if scenario in {"unsupported_final", "ungrounded_action", "ungrounded_relationship", "output_limit"}:
+            if scenario in {
+                "unsupported_final", "ungrounded_action", "ungrounded_relationship",
+                "unbased_relationship", "output_limit",
+            }:
                 assert progress.status == "failed" and terminal["outcome"] == "failed", progress
                 expected_reason = ("deep_cognition_output_budget_exhausted" if scenario == "output_limit"
                                    else "provider_error:ValueError")
@@ -748,8 +758,10 @@ async def run():
                         if item["proposition_key"] == "route:persistent_block"] == expected_confidences, beliefs
                 assert any(item["proposition_key"] == "route:alternate_open" for item in beliefs), beliefs
                 emitted_event_types = {event["event_type"] for event in events if event["producer_ts"] == 102}
-                for event_type in ("social_cognition_event", "higher_order_belief_event"):
-                    assert (event_type in emitted_event_types) == (scenario == "new_percept_evidence")
+                assert "social_cognition_event" not in emitted_event_types
+                assert ("higher_order_belief_event" in emitted_event_types) == (scenario == "new_percept_evidence")
+                assert receipt["deep_proposal"]["subjective_assessments"][-1]["domain"] == "relationship"
+                assert receipt["proposal"]["interpretation"]["social_deltas"] == []
                 assert receipt["proposal"]["interpretation"]["dynamic_state_delta"]["vigilance_level"] == 0.9
                 assert receipt["proposal"]["model_ref"] == "shared-model"
                 dynamic = [event["payload"] for event in events if event["event_type"] == "dynamic_state_event"][-1]

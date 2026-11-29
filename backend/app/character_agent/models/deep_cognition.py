@@ -250,7 +250,8 @@ class DeepCognitionProposal(BaseModel):
                 raise ValueError("deep_resolved_hypothesis_evidence_required")
         if any(not item.evidence_refs for item in self.subjective_assessments):
             raise ValueError("deep_subjective_assessment_evidence_required")
-        relationship_targets = set()
+        structured_relationship_targets = set()
+        relationship_context_targets = set()
         context = json.loads(job.frozen_context_json)
         evidence_by_ref = context.get("evidence_by_ref")
         if isinstance(evidence_by_ref, dict):
@@ -258,7 +259,7 @@ class DeepCognitionProposal(BaseModel):
                 if evidence_ref in allowed and isinstance(evidence, dict):
                     target_actor_id = evidence.get("target_actor_id")
                     if isinstance(target_actor_id, str) and target_actor_id.strip():
-                        relationship_targets.add(target_actor_id)
+                        structured_relationship_targets.add(target_actor_id)
         goal_context = context.get("context")
         frame = goal_context.get("frame") if isinstance(goal_context, dict) else None
         if isinstance(frame, dict):
@@ -274,9 +275,13 @@ class DeepCognitionProposal(BaseModel):
                             and isinstance(card.get("payload"), dict)):
                         target_actor_id = card["payload"].get("top_target")
                         if isinstance(target_actor_id, str) and target_actor_id.strip():
-                            relationship_targets.add(target_actor_id)
-        if any(delta.entity_id not in relationship_targets for delta in self.interpretation.social_deltas):
+                            relationship_context_targets.add(target_actor_id)
+        if any(delta.entity_id not in structured_relationship_targets | relationship_context_targets
+               for delta in self.interpretation.social_deltas):
             raise ValueError("deep_relationship_target_unavailable")
+        if any(delta.entity_id not in relationship_context_targets
+               for delta in self.interpretation.social_deltas):
+            raise ValueError("deep_relationship_baseline_requires_context")
         if self.action_proposals:
             # Existing durable jobs have no capability field in their frozen request.
             if "action_capability_projection" in context:
