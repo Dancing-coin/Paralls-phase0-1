@@ -620,3 +620,10 @@
 - Presence 的 `fact:place:gate-03:passability` 已有 rule-pack 与 `place@v1` schema，但没有已登记的权威 Facility/Production breach 来源、source revision/effective tick 或可验证 `read_as` reader。该候选保持阻塞，不伪造输入。
 - 文档列出允许、拒绝、资格缺失/未知、过期、重开、checkpoint+tail replay 行为，`rg`/AST 证据及 B 的 11 个最小测试向量。没有运行本轮 pytest，没有修改 runtime、schema、storage core、`integration`、`main` 或外部文档仓库。
 - 状态：M2-2 继续 `阻塞`，U7 未完成。生产 Gate 参数、Presence 权威来源和 Organization temporal qualification 仍需负责人/域负责人输入。
+
+### H-A-279 | M2-2 `read_as` 合同向量映射（2026-11-29）
+
+- 新增证据 `docs/verification/m2-2-read-as-next-batch-vector-map-20261129.md`，把合同中的 M2-2-M1..M2-2-M8、M2-2-P1、M2-2-I1..I2 映射到当前实际 pytest 节点。
+- 当前 A-tip 定向底层测试 `100 passed, 6 warnings`。M1/M2/M6/M8 仅证明 Morale/Pool 生产、event-time、durable reopen 或 receipt 拒绝，不能证明主体 `GameplayReadAs`。I1/I2 已验证 Information recipient-private reader、session binding、authoritative clock 和 knowledge chain。
+- M3/M4/M5/M7/P1 没有可运行主体 reader 节点。原因是 Organization 没有 temporal qualification stream，Presence 没有已登记 breach 权威来源。未新增虚构选择集或 runtime。
+- B 可在 Organization temporal qualification 和 Facility/Production breach 合同到位后直接按映射补测试与选择集。M2-2、U7 仍阻塞。

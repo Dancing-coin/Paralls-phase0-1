@@ -1898,3 +1898,10 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - Presence 的 `fact:place:gate-03:passability` 仍阻塞。A 没有发现已登记的 Facility/Production breach 权威来源、有效 tick/source revision 合同或生产 `read_as` reader。A 不构造 breach，不猜测 Gate 参数。B 不应把维修或测试事件作为生产来源。
 - 信息接线位置已枚举：`GameplayReadAs`、session binding、authoritative clock、M6-5 assembly、FactType registry、Pool/Place/EventSchema registry 和 Information reader。当前 Information 仍是唯一已接入的生产 `GameplayReadAs` reader。
 - 本轮只改文档。没有运行 pytest，没有修改 `integration` 或 `main`，也没有触碰用户已有未跟踪的 `Godot/`。M2-2、U7 继续未完成，生产 Gate、实时 Unreal transport 和完整 siege 仍未验证。
+
+### H-A-279 | M2-2 `read_as` 合同向量映射（2026-11-29）
+
+- A 新增 `docs/verification/m2-2-read-as-next-batch-vector-map-20261129.md`，将 11 个合同向量逐一映射到实际测试节点、选择集和缺口。
+- A-tip 定向底层测试为 `100 passed, 6 warnings`。这验证 Morale/Pool、Information 和 Facility/Presence 输入底层行为，不等于 Morale/Presence 已接入主体 `GameplayReadAs`。
+- M2-2-M3/M4/M5/M7/P1 无实际主体 reader 节点，继续阻塞。Organization temporal qualification、Presence breach/source revision/effective tick 和生产 Gate 仍需对应域或负责人输入。
+- B 可在输入到位后按证据表实现 Morale reader dispatch、资格判定、M3-M8 测试与选择集。A 未新增 runtime、未伪造来源、未修改 `integration`/`main`/`Godot/`。
