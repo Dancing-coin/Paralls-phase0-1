@@ -1,5 +1,7 @@
 from decimal import Decimal
 
+import pytest
+
 from app.gameplay.event_schema_registry import create_stormnight_event_schema_registry
 from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.facility_integrity_runtime import FacilityIntegrityAuthority
@@ -127,6 +129,48 @@ def test_breach_does_not_write_passability_until_presence_commits_its_decision()
     assert retry.committed_event_ids == result.committed_event_ids
     restored = GameplayEventStore.from_snapshot(store.export_snapshot())
     assert PlacePassabilityAuthority(store=restored).state(GATE) == "passable"
+
+
+def test_place_state_rejects_incomplete_durable_receipt():
+    store = _store()
+    breach = _breach(store)
+    presence_input = _presence_evidence(store)
+    decision = PlacePassabilityAssessment(
+        state="passable",
+        assessment_ref="resolver:gate-clearance@1",
+        read_stream_revisions={
+            INTEGRITY: store.get_stream_head(INTEGRITY),
+            presence_input.stream_id: presence_input.stream_revision,
+        },
+        source_event_ids=(breach.event_id, presence_input.event_id),
+    )
+    authority = _authority(
+        store,
+        decision,
+        evidence_event_principals={
+            "population.presence.spawned": "population.presence_authority",
+        },
+    )
+    result = authority.commit_assessment(
+        gate_ref=GATE,
+        breach_event_id=breach.event_id,
+        expected_revision=0,
+    )
+    assert result.committed
+
+    event = store.read_stream(PLACE_STREAM)[0]
+    transaction = store.get_transaction(event.transaction_id)
+    assert transaction is not None
+    idempotency = transaction.idempotency_record
+    receipt_key = (idempotency.principal_ref, idempotency.idempotency_key)
+    original_result = store.get_by_idempotency(*receipt_key)
+    assert original_result is not None
+    store._idempotency_results[receipt_key] = original_result.model_copy(
+        update={"resulting_stream_revisions": {}}, deep=True
+    )
+
+    with pytest.raises(ValueError, match="^place_passability_history_invalid$"):
+        authority.state(GATE)
 
 
 def test_legacy_presence_retry_rejects_incomplete_receipt_without_writing():

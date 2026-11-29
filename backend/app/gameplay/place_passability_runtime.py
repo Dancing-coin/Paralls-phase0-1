@@ -370,11 +370,7 @@ class PlacePassabilityAuthority:
                 or event.payload.get("place_ref") != gate_ref
                 or event.payload.get("from_state") != state
                 or event.payload.get("to_state") not in {"blocked", "passable"}
-                or not self.store.transaction_owns_event(
-                    transaction_id=event.transaction_id,
-                    event_id=event.event_id,
-                    principal_ref=_PRESENCE_PRINCIPAL,
-                )
+                or not self._valid_source_receipt(event, _PRESENCE_PRINCIPAL)
             ):
                 raise ValueError("place_passability_history_invalid")
             state = event.payload["to_state"]
