@@ -186,3 +186,15 @@ python scripts/verification/harness.py --suite quick --use-cache --cache-db path
 ```
 
 首次运行写入缓存，之后按源码内容复用已通过的结果。
+
+## 并行验证
+
+```bash
+./scripts/test quick
+./scripts/test smart
+./scripts/test contract --parallel 4
+./scripts/test full --parallel 8
+python scripts/verification/harness.py --profile backend-contract
+```
+
+`quick` 和 `smart` 默认启用增量缓存并请求 4 个验证工作进程。`unit` 和 `integration` 保持串行。显式运行 `backend-contract` 执行静态契约检查及后端 pytest。开发环境需安装后端 `dev` 依赖，包含 pytest-xdist（pytest 并行插件）。可通过 `PYTEST_XDIST_AUTO_NUM_WORKERS` 调整自动工作进程数。

@@ -23,13 +23,17 @@ else:
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def environment_hash() -> str:
+def environment_hash(root: Path = ROOT) -> str:
     # Hash settings without storing their values. Exclude run-owned paths and shell internals.
     variables = {key: value for key, value in os.environ.items()
-                 if key.startswith(("PYTEST_", "PYTHON", "PARALLS_", "CHARACTER_", "SIMING_"))
-                 and key not in {"PARALLS_HEAVENLY_GRAPH_PATH", "PYTHONDONTWRITEBYTECODE"}}
+                 if not key.startswith("HARNESS_") and key not in {
+                     "PARALLS_HEAVENLY_GRAPH_PATH", "PYTHONDONTWRITEBYTECODE", "_", "SHLVL",
+                 }}
+    settings_paths = (".env", "backend/.env", "backend/.env.vla", "backend/.env.tts")
+    settings = {ref: hashlib.sha256((root / ref).read_bytes()).hexdigest()
+                for ref in settings_paths if (root / ref).is_file()}
     packages = sorted((dist.metadata["Name"], dist.version) for dist in importlib.metadata.distributions())
-    inputs = [sys.executable, sys.version, variables, packages]
+    inputs = [sys.executable, sys.version, variables, packages, settings]
     return hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
 
 
@@ -55,10 +59,11 @@ class IncrementalSelection:
             if path.suffix == ".py":
                 source = (root / path).read_bytes()
                 if any(token in source for token in
-                       (b"import_module", b"__import__", b"spec_from_file_location", b"runpy")):
+                       (b"import_module", b"__import__", b"spec_from_file_location", b"runpy",
+                        b"read_text", b"read_bytes", b"glob(", b"open(", b"subprocess")):
                     self.dynamic_sources.add(path.as_posix())
         shared = self.hashes.fingerprint(files - self.app_files)
-        self.context = shared + environment_hash()
+        self.context = shared + environment_hash(root)
         self.snapshot = self.hashes.fingerprint(self.app_files)
         # Source stamps cover added/deleted tests and changed import topology.
         self.graph_key = hashlib.sha256((shared + self.snapshot).encode()).hexdigest()
@@ -76,9 +81,9 @@ class IncrementalSelection:
             if stamp.read_text(encoding="utf-8") == stamp_value:
                 return json.loads(payload)
         graph = build_dependency_graph(self.root)
-        write_graph(path, graph)
+        payload = write_graph(path, graph)
         # The CLI writes the same graph, but does not certify its input snapshot.
-        stamp.write_text(f"{self.graph_key} {hashlib.sha256(path.read_bytes()).hexdigest()}", encoding="utf-8")
+        stamp.write_text(f"{self.graph_key} {hashlib.sha256(payload).hexdigest()}", encoding="utf-8")
         return graph
 
     def pytest_collection_modifyitems(self, config, items):

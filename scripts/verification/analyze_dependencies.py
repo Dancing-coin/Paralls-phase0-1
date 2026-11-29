@@ -29,9 +29,12 @@ def build_dependency_graph(root: Path) -> dict[str, list[str]]:
     test_root = backend / "tests"
     test_files = sorted(test_root.rglob("test_*.py"))
     modules = {}
-    for path in app_files:
+    for path in [*app_files, *sorted(test_root.rglob("*.py"))]:
         parts = path.relative_to(backend).with_suffix("").parts
-        modules[".".join(parts[:-1] if parts[-1] == "__init__" else parts)] = path
+        parts = parts[:-1] if parts[-1] == "__init__" else parts
+        modules[".".join(parts)] = path
+        if path.parent == test_root and path.name != "__init__.py":
+            modules.setdefault(path.stem, path)
 
     @cache
     def parse(path):
@@ -87,15 +90,17 @@ def load_graph(path: Path) -> dict[str, list[str]]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def write_graph(path: Path, graph: dict[str, list[str]]) -> None:
+def write_graph(path: Path, graph: dict[str, list[str]]) -> bytes:
     path.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(dir=path.parent, encoding="utf-8", mode="w", delete=False) as stream:
         temporary = Path(stream.name)
+    payload = (json.dumps(graph, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     try:
-        temporary.write_text(json.dumps(graph, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        temporary.write_bytes(payload)
         os.replace(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
+    return payload
 
 
 def verify_graph(root: Path, graph: dict[str, list[str]]) -> None:

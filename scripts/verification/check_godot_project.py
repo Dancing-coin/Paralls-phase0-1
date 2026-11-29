@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
@@ -73,15 +74,16 @@ def _autoload_resources(project_root: Path) -> list[str]:
 
 
 def _blend_files(project_root: Path) -> list[str]:
-    return sorted(
-        artifact_ref(project_root, path).replace("\\", "/")
-        for path in project_root.rglob("*.blend")
-        if ".godot" not in path.parts
-    )
+    files = []
+    for directory, subdirs, names in os.walk(project_root):
+        subdirs[:] = [name for name in subdirs if name not in {".git", ".godot", ".venv", ".worktrees"}]
+        files.extend(artifact_ref(project_root, Path(directory) / name).replace("\\", "/")
+                     for name in names if name.endswith(".blend"))
+    return sorted(files)
 
 
-def _blend_import_is_noninteractive(project_root: Path) -> bool:
-    if not _blend_files(project_root):
+def _blend_import_is_noninteractive(project_root: Path, blend_files: list[str]) -> bool:
+    if not blend_files:
         return True
     return bool(re.search(r"(?m)^import/blender/enabled=false$", read_text(project_root / "project.godot")))
 
@@ -123,7 +125,7 @@ def evaluate_godot_project(project_root: Path) -> dict[str, object]:
         _result(
             "blend_import_is_noninteractive",
             "Godot .blend import is disabled when Blender is not a project prerequisite",
-            _blend_import_is_noninteractive(project_root),
+            _blend_import_is_noninteractive(project_root, blend_files),
             ["project.godot", *blend_files],
             "\n".join(blend_files),
         ),

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 import hashlib
 import json
 import multiprocessing
@@ -11,9 +11,7 @@ from pathlib import Path
 import subprocess
 import time
 
-from cache_manager import SourceHashes, TestCacheManager
 from init_cache_db import DEFAULT_CACHE_DB
-from run_cached_pytest import environment_hash
 
 from common import (artifact_path, evidence_revision, repo_root, resolve_python_exe,
                     run_command, verification_dir, write_json)
@@ -123,7 +121,8 @@ def _execute_profile(project_root, run, profile, config, python_exe, godot_exe, 
             result.update(attempt=attempt, attempts=attempt, status="failed", failure_kind=None,
                           exit_code=1, failed_checks=[])
             try:
-                outcome = run_command(command, project_root, directory / "command.log",
+                scan = {"env": {"HARNESS_PARALLEL_SCAN": "1"}} if cancel is not None and profile == "boundaries" else {}
+                outcome = run_command(command, project_root, directory / "command.log", **scan,
                                       timeout_seconds=float(config.get("timeout_seconds", 900)),
                                       **({"cancel": cancel} if cancel is not None else {}))
                 workers = config.get("pytest_workers")
@@ -177,7 +176,7 @@ def _execute_profile(project_root, run, profile, config, python_exe, godot_exe, 
                     except (OSError, ValueError) as exc:
                         failure = "evidence"
                         result["message"] = str(exc)
-                if evidence_revision(project_root) != revision:
+                if cancel is None and evidence_revision(project_root) != revision:
                     failure = "evidence"
                     result["message"] = "Source inputs changed during verification"
                     try:
@@ -224,6 +223,9 @@ def _execute_profile_with_cache(project_root, run, profile, config, python_exe, 
         return _execute_profile(*execute, cache_db=cache_db, **options)
     if profile != "harness-smoke":
         return _execute_profile(*execute, **options)
+
+    from cache_manager import SourceHashes, TestCacheManager
+    from run_cached_pytest import environment_hash
 
     # These offline tests exercise the harness implementation and manifests as a group.
     verification = project_root / "scripts/verification"
@@ -275,7 +277,9 @@ def _run_worker(inputs, cache_db):
 
 def _execute_profiles_parallel(selected, profiles, inputs_for, cache_db, workers, rows):
     independent = [name for name in selected
-                   if profiles[name].get("parallel_safe") and not profiles[name].get("requires_godot")]
+                   if profiles[name].get("parallel_safe") and not profiles[name].get("requires_godot")
+                   and not (name == "backend-contract" and cache_db is not None)
+                   and not (name == "harness-smoke" and os.name != "nt")]
     serial = [name for name in selected if name not in independent]
     if len(independent) < 2:
         serial = selected
@@ -285,7 +289,11 @@ def _execute_profiles_parallel(selected, profiles, inputs_for, cache_db, workers
         completed = {}
         with ProcessPoolExecutor(max_workers=min(workers, len(independent)), mp_context=context,
                                  initializer=_initialize_worker, initargs=(cancel,)) as pool:
-            futures = {pool.submit(_run_worker, inputs_for(name), cache_db): name for name in independent}
+            # Start the filesystem scans before the shorter manifest checks.
+            preferred = ("boundaries", "godot-project", "docs")
+            schedule = [name for name in preferred if name in independent]
+            schedule.extend(name for name in independent if name not in preferred)
+            futures = {pool.submit(_run_worker, inputs_for(name), cache_db): name for name in schedule}
             try:
                 for future in as_completed(futures):
                     if future.cancelled():
@@ -300,13 +308,17 @@ def _execute_profiles_parallel(selected, profiles, inputs_for, cache_db, workers
                             pending.cancel()
             finally:
                 cancel.set()
+        project_root, run, _, _, _, _, revision = inputs_for(independent[0])
+        source_changed = evidence_revision(project_root) != revision
         for name in independent:
             if name not in completed:
                 continue
             row = completed[name]
+            if source_changed and row["status"] == "passed":
+                row.update(status="failed", exit_code=1, failure_kind="evidence",
+                           message="Source inputs changed during verification")
             rows.append(row)
             if row["status"] == "passed" and row["attempt"]:
-                project_root, run, *_ = inputs_for(name)
                 parent = verification_dir(project_root)
                 _publish_artifacts(parent, parent / "profiles" / name / str(row["attempt"]), run.run_id)
         if any(row["status"] != "passed" for row in rows):
@@ -337,14 +349,20 @@ def main() -> int:
     rows = []
     exit_code = 1
     try:
-        registry = load_profile_registry(project_root)
+        if args.parallel > 1:
+            with ThreadPoolExecutor(max_workers=1) as startup:
+                snapshot = startup.submit(evidence_revision, project_root)
+                registry = load_profile_registry(project_root)
+                revision = snapshot.result()
+        else:
+            registry = load_profile_registry(project_root)
+            revision = evidence_revision(project_root)
         selections = args.profile or [None]
         selected = list(dict.fromkeys(
             name for profile in selections for name in select_profiles(registry, profile=profile, suite=args.suite)
         ))
         selection_id = args.suite or ",".join(args.profile or ["boundaries"])
         use_cache = args.use_cache or (args.suite is not None and args.suite in registry.cache_enabled_suites)
-        revision = evidence_revision(project_root)
         with run_scope(project_root, export_to=args.export_evidence) as run:
             def inputs_for(profile):
                 config = dict(registry.profiles[profile])

@@ -44,12 +44,17 @@ def quick_acceptance(directory: Path) -> None:
 def dependencies_acceptance(directory: Path) -> None:
     directory.mkdir()
     files = {
-        ".gitignore": ".harness/\n__pycache__/\n",
+        ".gitignore": ".harness/\n__pycache__/\n.env\n",
         "backend/app/__init__.py": "",
         "backend/app/first.py": "VALUE = 1\n",
         "backend/app/models/__init__.py": "VALUE = 2\n",
         "backend/tests/test_first.py": "from app.first import VALUE\ndef test_first(): assert VALUE == 1\n",
-        "backend/tests/test_second.py": "from app.models import VALUE\ndef test_second(): assert VALUE > 0\n",
+        "backend/tests/test_source_file.py": (
+            "from pathlib import Path\n"
+            "def test_source_file(): assert 'VALUE' in Path('backend/app/models/__init__.py').read_text()\n"
+        ),
+        "backend/tests/helpers.py": "from app.models import VALUE\n",
+        "backend/tests/test_second.py": "from helpers import VALUE\ndef test_second(): assert VALUE > 0\n",
     }
     for ref, source in files.items():
         path = directory / ref
@@ -71,8 +76,9 @@ from run_cached_pytest import IncrementalSelection
 root = Path.cwd()
 selection = IncrementalSelection(root, TestCacheManager(root / ".harness/cache.db"), "backend-contract")
 status = selection.finish(pytest.main(["-q", "-p", "no:cacheprovider", "backend/tests"], plugins=[selection]))
-assert status == 0 and selection.total == 2 and selection.skipped == int(sys.argv[1]), selection.metrics()
+assert status == 0 and selection.total == 3 and selection.skipped == int(sys.argv[1]), selection.metrics()
 """, encoding="utf-8")
+    env_file = directory / ".env"
     bootstrap = (
         "import runpy,sys; sys.path[:0] = sys.argv[1:3]; sys.argv = sys.argv[3:]; "
         "runpy.run_path(sys.argv[0],run_name='__main__')"
@@ -80,10 +86,13 @@ assert status == 0 and selection.total == 2 and selection.skipped == int(sys.arg
     model = directory / "backend/app/models/__init__.py"
     original = model.read_bytes()
     try:
-        for hits, source in ((0, original), (2, original), (1, b"VALUE = 3\n"), (2, original)):
+        for hits, source in ((0, original), (3, original), (1, b"VALUE = 3\n"), (3, original)):
             model.write_bytes(source)
             run("-B", "-c", bootstrap, ROOT / "scripts/verification", directory / "backend", fixture, str(hits),
                 cwd=directory)
+        env_file.write_text("DIALOGUE_MODE=stub\n", encoding="utf-8")
+        run("-B", "-c", bootstrap, ROOT / "scripts/verification", directory / "backend", fixture, "0",
+            cwd=directory)
     finally:
         model.write_bytes(original)
 
