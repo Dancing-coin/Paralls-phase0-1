@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -55,14 +56,24 @@ def _scan_retired_state_references(project_root: Path) -> list[str]:
     for root in search_roots:
         if not root.exists():
             continue
-        paths = [root] if root.is_file() else list(root.rglob("*"))
+        if root.is_file():
+            paths = [root]
+        else:
+            paths = []
+            for directory, subdirs, files in os.walk(root):
+                subdirs[:] = [name for name in subdirs if name != "__pycache__"]
+                if Path(directory) == project_root / ".harness":
+                    subdirs[:] = [name for name in subdirs if name != "verification"]
+                paths.extend(Path(directory) / name for name in files)
         for path in paths:
             if not path.is_file():
                 continue
             relative_parts = path.relative_to(project_root).parts
             if "__pycache__" in relative_parts:
                 continue
-            if len(relative_parts) >= 2 and relative_parts[0] == ".harness" and relative_parts[1] == "verification":
+            if relative_parts[0] == ".harness" and relative_parts[1:2] in {
+                ("verification",), ("test-dependencies.json",),
+            }:
                 continue
             if path.name == "check_boundaries.py":
                 continue

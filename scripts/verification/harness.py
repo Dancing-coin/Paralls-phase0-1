@@ -4,9 +4,14 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import time
+
+from cache_manager import SourceHashes, TestCacheManager
+from init_cache_db import DEFAULT_CACHE_DB
+from run_cached_pytest import environment_hash
 
 from common import (artifact_path, evidence_revision, repo_root, resolve_python_exe,
                     run_command, verification_dir, write_json)
@@ -94,7 +99,8 @@ def _publish_artifacts(parent: Path, attempt_root: Path, run_id: str) -> None:
     write_json(index_path, index)
 
 
-def _execute_profile(project_root, run, profile, config, python_exe, godot_exe, revision):
+def _execute_profile(project_root, run, profile, config, python_exe, godot_exe, revision,
+                     *, cache_db=None):
     command = _profile_command(profile, project_root, python_exe, godot_exe, {profile: config})
     result = {"schema_version": 2, "run_id": run.run_id, "profile": profile,
               "revision": revision, "attempt": 0, "attempts": 0, "command": command,
@@ -115,6 +121,20 @@ def _execute_profile(project_root, run, profile, config, python_exe, godot_exe, 
             try:
                 outcome = run_command(command, project_root, directory / "command.log",
                                       timeout_seconds=float(config.get("timeout_seconds", 900)))
+                if outcome.returncode == 0 and cache_db is not None and profile == "backend-contract":
+                    report = directory / "pytest-cache.json"
+                    pytest_command = [
+                        python_exe, "-m", "scripts.verification.run_cached_pytest",
+                        "--cache-db", str(cache_db), "--profile", profile, "--report", str(report),
+                        "--revision", revision,
+                        "--", "-q", "-p", "no:cacheprovider", "--basetemp", str(directory / "pytest"),
+                        "backend/tests",
+                    ]
+                    outcome = run_command(pytest_command, project_root, directory / "pytest.log",
+                                          timeout_seconds=3600)
+                    if report.is_file():
+                        result.update(json.loads(report.read_text(encoding="utf-8")))
+                        _print_cache_counts(profile, result)
                 result["exit_code"] = outcome.returncode
                 # 只打印受限诊断尾部；完整受限日志留在本轮目录供显式导出。
                 print(outcome.stdout[-4000:], end="")
@@ -174,6 +194,54 @@ def _execute_profile(project_root, run, profile, config, python_exe, godot_exe, 
     return result
 
 
+def _print_cache_counts(profile, counts):
+    total = counts["test_count"]
+    skipped = counts["skipped_count"]
+    if total and skipped == total:
+        print(f"Profile {profile}: 所有测试已缓存，跳过执行")
+    else:
+        print(f"Profile {profile}: 运行 {total - skipped}/{total} 个测试（缓存命中 {skipped} 个）")
+
+
+def _execute_profile_with_cache(project_root, run, profile, config, python_exe, godot_exe, revision, cache_db):
+    execute = (project_root, run, profile, config, python_exe, godot_exe, revision)
+    if profile == "backend-contract":
+        return _execute_profile(*execute, cache_db=cache_db)
+    if profile != "harness-smoke":
+        return _execute_profile(*execute)
+
+    # These offline tests exercise the harness implementation and manifests as a group.
+    verification = project_root / "scripts/verification"
+    inputs = sorted(verification.glob("*.py")) + sorted((verification / "tests").rglob("*.py"))
+    manifests = project_root / ".harness"
+    inputs += sorted(manifests.glob("*.json"))
+    inputs += sorted((manifests / "profiles").glob("*.json"))
+    inputs = [p for p in inputs if p.name != "test-dependencies.json"]
+    fingerprint = SourceHashes(project_root).fingerprint(inputs)
+    fingerprint = hashlib.sha256((fingerprint + environment_hash() + python_exe).encode()).hexdigest()[:16]
+    cache = TestCacheManager(cache_db)
+    prefix = "profile:harness-smoke:"
+    count = next((int(node.removeprefix(prefix)) for node, saved in cache.passed_entries(profile)
+                  if saved == fingerprint and node.startswith(prefix)), 0)
+    if count:
+        row = {"schema_version": 2, "run_id": run.run_id, "profile": profile,
+               "revision": revision, "status": "passed", "exit_code": 0, "failure_kind": None,
+               "attempt": 0, "attempts": 0, "duration_seconds": 0.0, "failed_checks": [],
+               "test_count": count, "skipped_count": count, "cache_hit_rate": 1.0}
+    else:
+        row = _execute_profile(*execute)
+        directory = verification_dir(project_root) / "profiles" / profile / str(row["attempt"])
+        log = directory / "command.log"
+        match = re.search(r"(?m)^(\d+) passed in ", log.read_text(encoding="utf-8")) if log.is_file() else None
+        count = int(match[1]) if match else 0
+        row.update(test_count=count, skipped_count=0, cache_hit_rate=0.0)
+        if row["status"] == "passed" and count:
+            cache.update_cache(f"{prefix}{count}", "passed", fingerprint,
+                               [p.relative_to(project_root) for p in inputs], profile)
+    _print_cache_counts(profile, row)
+    return row
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     selection = parser.add_mutually_exclusive_group()
@@ -182,6 +250,8 @@ def main() -> int:
     parser.add_argument("--godot-exe")
     parser.add_argument("--python-exe")
     parser.add_argument("--export-evidence", type=Path)
+    parser.add_argument("--use-cache", action="store_true")
+    parser.add_argument("--cache-db", type=Path, default=DEFAULT_CACHE_DB)
     args = parser.parse_args()
     project_root = repo_root()
     rows = []
@@ -193,8 +263,10 @@ def main() -> int:
         with run_scope(project_root, export_to=args.export_evidence) as run:
             try:
                 for profile in selected:
-                    row = _execute_profile(project_root, run, profile, registry.profiles[profile],
-                                           resolve_python_exe(args.python_exe), _resolve_godot_exe(args.godot_exe), revision)
+                    inputs = (project_root, run, profile, registry.profiles[profile],
+                              resolve_python_exe(args.python_exe), _resolve_godot_exe(args.godot_exe), revision)
+                    row = (_execute_profile_with_cache(*inputs, args.cache_db) if args.use_cache
+                           else _execute_profile(*inputs))
                     rows.append(row)
                     if row["status"] != "passed":
                         break
