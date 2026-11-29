@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.gameplay.event_store import GameplayEventStore
-from app.gameplay.models import AppendBatchResult, GameplayEvent
+from app.gameplay.models import AppendBatchResult, AtomicEventBatch, GameplayEvent
 from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.settlement_plan import build_atomic_event_batch
 
@@ -119,8 +119,9 @@ class CanonicalLifeStateAuthority:
 
     def _presence_owned(self, event: GameplayEvent) -> bool:
         batch = self._store.get_transaction(event.transaction_id)
-        return (batch is not None and batch.idempotency_record.principal_ref == _PRESENCE_PRINCIPAL
-                and any(candidate == event for candidate in batch.events))
+        return (batch is not None
+                and batch.idempotency_record.principal_ref == _PRESENCE_PRINCIPAL
+                and self._valid_source_receipt(event, batch))
 
     def _activation_owned(self, event: GameplayEvent) -> bool:
         # Match the existing Population Presence admission boundary. Principal
@@ -129,7 +130,8 @@ class CanonicalLifeStateAuthority:
         if batch is None or event not in batch.events:
             return False
         principal = batch.idempotency_record.principal_ref
-        return principal.startswith("population:") or principal.startswith("world_runtime.")
+        return ((principal.startswith("population:") or principal.startswith("world_runtime."))
+                and self._valid_source_receipt(event, batch))
 
     def settle_case_death(
         self,
@@ -266,11 +268,14 @@ class CanonicalLifeStateAuthority:
         batch = self._store.get_transaction(event.transaction_id)
         if batch is None or batch.idempotency_record.principal_ref != _SOURCE_PRINCIPAL:
             return False
+        return self._valid_source_receipt(event, batch)
+
+    def _valid_source_receipt(self, event: GameplayEvent, batch: AtomicEventBatch) -> bool:
         record = batch.idempotency_record
         try:
             result = replay_duplicate(
                 self._store,
-                principal=_SOURCE_PRINCIPAL,
+                principal=record.principal_ref,
                 idempotency_key=record.idempotency_key,
                 payload_digest=record.payload_digest,
                 error_factory=ValueError,

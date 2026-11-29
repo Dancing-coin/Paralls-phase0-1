@@ -395,6 +395,51 @@ def test_initial_alive_owner_rejects_activation_from_untrusted_transaction():
     assert rejected.failure.error_code == "life_state_presence_source_invalid"
 
 
+@pytest.mark.parametrize("source_kind", ["activation", "presence"])
+def test_initial_alive_rejects_incomplete_source_receipt_without_writing(source_kind):
+    from app.gameplay.life_state_runtime import CanonicalLifeStateAuthority
+
+    store, service = _service()
+    activation_result = service.activation_authority.commit(_proposal())
+    assert activation_result.committed
+    activation = store.get_event(activation_result.committed_event_ids[0])
+    presence_result = service.presence_authority.spawn(CharacterSpawnRequest(
+        world_ref="world:bakery",
+        character_ref="character:char_a",
+        activation_event_id=activation.event_id,
+        idempotency_key="presence:incomplete-source",
+        expected_revision=0,
+    ))
+    assert presence_result.committed
+    presence = store.get_event(presence_result.committed_event_ids[0])
+    source = activation if source_kind == "activation" else presence
+    transaction = store.get_transaction(source.transaction_id)
+    assert transaction is not None
+    record = transaction.idempotency_record
+    receipt_key = (record.principal_ref, record.idempotency_key)
+    receipt = store.get_by_idempotency(*receipt_key)
+    assert receipt is not None
+    store._idempotency_results[receipt_key] = receipt.model_copy(
+        update={"resulting_stream_revisions": {}}, deep=True
+    )
+    before = store.export_snapshot()
+
+    result = CanonicalLifeStateAuthority(store=store).initialize_alive_from_presence(
+        activation_event_id=activation.event_id,
+        presence_event_id=presence.event_id,
+        expected_activation_revision=activation.stream_revision,
+        expected_presence_revision=presence.stream_revision,
+        command_id="life-state:incomplete-source",
+        idempotency_key="life-state:incomplete-source",
+        causation_id=presence.event_id,
+        correlation_id=activation.correlation_id,
+    )
+
+    assert not result.committed
+    assert result.failure.error_code == "life_state_presence_source_invalid"
+    assert store.export_snapshot() == before
+
+
 def test_activation_resource_partial_failure_recovers_without_repeating_domain_events(tmp_path):
     path = tmp_path / "activation-resources-recovery.sqlite"
     store = DurableGameplayEventStore(path)
