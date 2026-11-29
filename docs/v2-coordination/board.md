@@ -630,3 +630,11 @@
 ### M2-2 B read_as Morale 阻塞边界 | 2026-11-29
 
 - 对 A 的 H-A-278 合同完成一段式续进。Morale/Presence `reader_unavailable` 零写入回归和 Information 正向读取回归在五文件定向组合中 `110 passed, 6 warnings`；Morale 选择集 `5/0/0`，冻结五组选集 `24/12/87/56/990` 均零差异。Morale 正向 faction reader 等 R-B-001 的 Organization 历史资格源；Presence 等权威 breach/time 来源。证据 `docs/verification/m2-2-read-as-morale-boundary-20261129.md`，选择集不表示 11 个合同向量都已实现。M2-2/U7 仍阻塞。
+
+### H-A-280 | M2-2 `read_as` 下一批合同审计（2026-11-30）
+
+- 本轮新增 `docs/verification/m2-2-read-as-next-batch-audit-20261130.md`。合同以已验证的 Information report / knowledge recipient-private FactType 为基线，列出 FactType、Owner、scope、visibility、selector、EventSchema、历史资格、错误码、跨角色/跨阵营/历史时点/过期/重开/checkpoint+tail 语义，以及读取方、生产者、回放参与者和静态 `rg`/AST 接线证据。
+- Information 两个 recipient-private reader、session binding、authoritative clock、durable receipt 与 checkpoint + tail replay 已验证。Morale 的 Pool 100→75 refold 和底层回放已验证，但主体 `GameplayReadAs` 仍等待 Organization temporal qualification 事实流。现有 `membership_delegation_recorded@1` 只有 `global_sequence`，不能作为历史 selector 资格源。
+- B 可直接使用的 Organization 输入合同要求 `gameplay.organization.membership_qualification_recorded@1`、`effective_from_tick`/`effective_to_tick`、`qualification_state`、`source_revision`、连续 stream revision、source stream 和 durable receipt，并按 `as_of_tick` 折叠。Presence 仍等待已提交的 Facility/Production breach/impact 权威事实、FactType、payload、source stream/revision、effective tick 和 passability 输入。
+- 本轮只补合同审计与协作记录，没有修改 runtime、EventSchema、FactType registry、storage core、`integration`、`main` 或用户已有 `Godot/`。未猜测历史资格来源、生产 Gate 参数或未登记 Owner。
+- M2-2/U7 继续标记为阻塞。已验证、仅静态、未覆盖项和 11 个最小测试向量均见审计文件。全量 `10,909 passed, 12 failed, 2 skipped, 2 xfailed, 227 warnings` 仅代表合并状态，不能归属于本合同或任何单个切片。
