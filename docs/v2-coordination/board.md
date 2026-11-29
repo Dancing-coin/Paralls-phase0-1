@@ -1,5 +1,9 @@
 # 迁移任务账本
 
+### M3-3 Soul Life reader source receipt validation | 2026-11-29
+
+- Code/test commit `5e7e34ab`. `SoulLifeSourceReader` now validates complete durable receipts for LifeState and linked sources through `replay_duplicate`, rejecting mismatched result `command_id`. RED reproduced both malformed-receipt paths; focused tests returned `7 passed, 2 warnings`. New selection `2/0/0`, existing M3-3 R2 selection `9/0/0`, frozen selections `24/12/87/56/990`, all zero differences. Full backend returned `10,892 passed, 12 failed, 2 skipped, 2 xfailed`, exit 1. Seven additional temporary-path failures passed when rerun with short F-drive temp paths; the other five match prior known full-suite failures. Evidence: `docs/verification/m3-3-soul-life-source-receipt-20261129.md`; output under `F:/paralls-verification/thread-a/m3-3-soul-life-*-20261129-01/`. M3-3 remains in progress; `integration` unchanged.
+
 ### M3-3 LifeState Population source receipt validation | 2026-11-29
 
 - Code/test commit `9d48ab68`. LifeState initial-alive admission now validates complete activation and Presence transaction receipts through `replay_duplicate`, preserving the existing principal rules. RED reproduced both damaged-source paths committing `alive`; both now reject without writes. Focused tests returned `46 passed, 1 xfailed, 2 warnings`; frozen five selections returned `24/12/87/56/990`, all zero differences; 87 registered selections totaling 475 nodes returned zero differences. Full backend returned `10,897 passed, 5 failed, 2 skipped, 2 xfailed`; the same five failures occurred at `677a30ac`. Evidence: `docs/verification/m3-3-life-state-presence-source-receipt-20261129.md`; raw outputs under `F:/paralls-verification/thread-a/m3-3-life-state-presence-source-*-20261129-01/`. M3-3 remains in progress; `integration` unchanged.

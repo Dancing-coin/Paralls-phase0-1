@@ -1,0 +1,16 @@
+{
+  "head": "5e7e34ab",
+  "description": "Soul LifeState and linked source readers reject durable receipt command identity mismatches",
+  "tests": [
+    {
+      "test_name": "tests/test_soul_life_sources.py::test_life_source_rejects_receipt_command_id_mismatch",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_soul_life_sources.py::test_life_source_rejects_linked_source_receipt_command_id_mismatch",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
