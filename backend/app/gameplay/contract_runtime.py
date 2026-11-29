@@ -831,12 +831,33 @@ class ContractAuthorityService:
     ) -> AppendBatchResult:
         """Fulfill only the reinforced-mill service contract admitted by INF-2AL."""
         request_digest = _digest(intent.model_dump(mode="json"))
-        existing = self._store.get_by_idempotency(self._PRINCIPAL, intent.idempotency_key)
-        if existing is not None:
-            if len(existing.committed_event_ids) == 2:
-                prior = self._store.get_event(existing.committed_event_ids[0])
-                if prior.payload.get("fulfillment_request_digest") == request_digest:
-                    return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+        event_types = ("gameplay.contract.service_completion_recorded", "gameplay.contract.record_fulfilled")
+        record = self._store.get_idempotency_record(self._PRINCIPAL, intent.idempotency_key)
+        if record is not None:
+            try:
+                replayed = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=intent.idempotency_key,
+                    payload_digest=record.payload_digest,
+                    error_factory=ContractRuntimeError,
+                    missing_result_code="replay_missing_result",
+                    transaction_mismatch_code="replay_transaction_mismatch",
+                    event_count_mismatch_code="replay_event_count_mismatch",
+                    event_missing_code="replay_event_missing",
+                    expected_event_types=event_types,
+                )
+            except ContractRuntimeError as exc:
+                return self._rejected_append(intent.command_id, f"public_milling_fulfillment_{exc}")
+            if replayed is None:
+                return self._rejected_append(intent.command_id, "public_milling_fulfillment_replay_missing_result")
+            completion = self._store.get_event(replayed.committed_event_ids[0])
+            if (
+                replayed.command_id == intent.command_id
+                and replayed.transaction_id == f"transaction:{intent.command_id}"
+                and completion.payload.get("fulfillment_request_digest") == request_digest
+            ):
+                return replayed
             return self._rejected_append(intent.command_id, "public_milling_fulfillment_idempotency_key_reused")
         try:
             created = self._store.get_event(intent.contract_created_event_id)
@@ -897,7 +918,7 @@ class ContractAuthorityService:
                 contract_kind="contract_admission",
                 owner_ref=self._PRINCIPAL,
                 stream_ids=(self._STREAM,),
-                event_types=("gameplay.contract.service_completion_recorded", "gameplay.contract.record_fulfilled"),
+                event_types=event_types,
                 projection_scope="authority_only",
             )
         except GovernedAuthorityContractError as exc:

@@ -44,7 +44,7 @@ def _contracts(store: GameplayEventStore) -> ContractAuthorityService:
     return ContractAuthorityService(store=store, terms_registry=terms, policy_authorities={"authority:district-milling"})
 
 
-def _economy_setup() -> tuple[GameplayEventStore, EconomyAuthorityService, object]:
+def _fulfilled_milling_session():
     store, _authority, source = _source()
     contracts = _contracts(store)
     created = contracts.create_public_milling_session_from_public_use(
@@ -62,20 +62,24 @@ def _economy_setup() -> tuple[GameplayEventStore, EconomyAuthorityService, objec
     assert created.committed
     created_event = store.get_event(created.committed_event_ids[0])
     head = store.get_stream_head("gameplay:contracts")
-    fulfilled = contracts.fulfill_public_milling_session_by_policy(
-        PublicMillingSessionFulfillmentIntentV1(
-            contract_created_event_id=created_event.event_id,
-            expected_contract_created_revision=created_event.stream_revision,
-            expected_public_use_revision=source.stream_revision,
-            expected_contract_head=head,
-            command_id="inf2al:economy:fulfill",
-            idempotency_key=f"contract:public-milling-session:fulfillment:{created_event.event_id}:{created_event.stream_revision}:{source.stream_revision}:{head}:v1",
-            causation_id=created_event.event_id,
-            correlation_id="corr:inf2al:economy",
-            submitted_at="2026-08-28T00:03:00Z",
-        )
+    intent = PublicMillingSessionFulfillmentIntentV1(
+        contract_created_event_id=created_event.event_id,
+        expected_contract_created_revision=created_event.stream_revision,
+        expected_public_use_revision=source.stream_revision,
+        expected_contract_head=head,
+        command_id="inf2al:economy:fulfill",
+        idempotency_key=f"contract:public-milling-session:fulfillment:{created_event.event_id}:{created_event.stream_revision}:{source.stream_revision}:{head}:v1",
+        causation_id=created_event.event_id,
+        correlation_id="corr:inf2al:economy",
+        submitted_at="2026-08-28T00:03:00Z",
     )
+    fulfilled = contracts.fulfill_public_milling_session_by_policy(intent)
     assert fulfilled.committed
+    return store, contracts, source, intent, fulfilled
+
+
+def _economy_setup() -> tuple[GameplayEventStore, EconomyAuthorityService, object]:
+    store, contracts, source, _intent, fulfilled = _fulfilled_milling_session()
     manifest_path = Path(__file__).resolve().parents[2] / "docs" / "superpowers" / "specs" / "world-character-siming-authority-mainline" / "inf-2" / "package-industrial-facilities-v6-public-milling-session.manifest.json"
     manifest = GameplayPatchManifest.model_validate_json(manifest_path.read_text(encoding="utf-8"))
     registry = GameplayPatchRegistry(trusted_authors=frozenset({"author:repo"}))
@@ -109,27 +113,62 @@ def test_inf2al_mill_public_use_creates_exact_service_contract() -> None:
     assert event.payload["facility_kind"] == "mill_reinforced"
 
     head = store.get_stream_head("gameplay:contracts")
-    fulfilled = contracts.fulfill_public_milling_session_by_policy(
-        PublicMillingSessionFulfillmentIntentV1(
-            contract_created_event_id=event.event_id,
-            expected_contract_created_revision=event.stream_revision,
-            expected_public_use_revision=source.stream_revision,
-            expected_contract_head=head,
-            command_id="inf2al:fulfill",
-            idempotency_key=(
-                f"contract:public-milling-session:fulfillment:{event.event_id}:"
-                f"{event.stream_revision}:{source.stream_revision}:{head}:v1"
-            ),
-            causation_id=event.event_id,
-            correlation_id="corr:inf2al",
-            submitted_at="2026-08-28T00:03:00Z",
-        )
+    intent = PublicMillingSessionFulfillmentIntentV1(
+        contract_created_event_id=event.event_id,
+        expected_contract_created_revision=event.stream_revision,
+        expected_public_use_revision=source.stream_revision,
+        expected_contract_head=head,
+        command_id="inf2al:fulfill",
+        idempotency_key=(
+            f"contract:public-milling-session:fulfillment:{event.event_id}:"
+            f"{event.stream_revision}:{source.stream_revision}:{head}:v1"
+        ),
+        causation_id=event.event_id,
+        correlation_id="corr:inf2al",
+        submitted_at="2026-08-28T00:03:00Z",
     )
+    fulfilled = contracts.fulfill_public_milling_session_by_policy(intent)
     assert fulfilled.committed
     assert [store.get_event(item).event_type for item in fulfilled.committed_event_ids] == [
         "gameplay.contract.service_completion_recorded",
         "gameplay.contract.record_fulfilled",
     ]
+    before = store.export_snapshot()
+    replayed = contracts.fulfill_public_milling_session_by_policy(intent)
+    assert replayed == fulfilled.model_copy(update={"idempotency_status": "duplicate_replayed"})
+    changed = contracts.fulfill_public_milling_session_by_policy(
+        intent.model_copy(update={"correlation_id": "corr:inf2al:changed"})
+    )
+    assert not changed.committed
+    assert changed.failure.error_code == "public_milling_fulfillment_idempotency_key_reused"
+    assert store.export_snapshot() == before
+
+
+@pytest.mark.parametrize(
+    ("missing", "error_code"),
+    [
+        (True, "public_milling_fulfillment_replay_event_missing"),
+        (False, "public_milling_fulfillment_replay_transaction_mismatch"),
+    ],
+    ids=["missing-second-event", "wrong-second-event"],
+)
+def test_inf2al_fulfillment_replay_rejects_invalid_second_event(
+    monkeypatch, missing: bool, error_code: str
+) -> None:
+    store, contracts, _source_event, intent, fulfilled = _fulfilled_milling_session()
+    transaction = store.get_transaction(fulfilled.transaction_id)
+    completion = transaction.events[0]
+    reference = "event:missing-fixture" if missing else intent.contract_created_event_id
+    corrupt = fulfilled.model_copy(update={"committed_event_ids": [completion.event_id, reference]})
+    key = (transaction.idempotency_record.principal_ref, intent.idempotency_key)
+    monkeypatch.setitem(store._idempotency_results, key, corrupt)
+    before = store.export_snapshot()
+
+    replayed = contracts.fulfill_public_milling_session_by_policy(intent)
+
+    assert not replayed.committed
+    assert replayed.failure.error_code == error_code
+    assert store.export_snapshot() == before
 
 
 def test_inf2al_public_milling_exchange_uses_frozen_v6_and_fixed_price() -> None:
