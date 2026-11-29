@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.models import AppendBatchResult, GameplayEvent
+from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.settlement_plan import build_atomic_event_batch
 
 
@@ -263,11 +264,25 @@ class CanonicalLifeStateAuthority:
 
     def _source_owned(self, event: GameplayEvent) -> bool:
         batch = self._store.get_transaction(event.transaction_id)
-        return (
-            batch is not None
-            and batch.idempotency_record.principal_ref == _SOURCE_PRINCIPAL
-            and any(candidate == event for candidate in batch.events)
-        )
+        if batch is None or batch.idempotency_record.principal_ref != _SOURCE_PRINCIPAL:
+            return False
+        record = batch.idempotency_record
+        try:
+            result = replay_duplicate(
+                self._store,
+                principal=_SOURCE_PRINCIPAL,
+                idempotency_key=record.idempotency_key,
+                payload_digest=record.payload_digest,
+                error_factory=ValueError,
+                missing_result_code="life_state_source_replay_missing_result",
+                transaction_mismatch_code="life_state_source_replay_transaction_mismatch",
+                event_count_mismatch_code="life_state_source_replay_event_count_mismatch",
+                event_missing_code="life_state_source_replay_event_missing",
+                expected_transaction_id=event.transaction_id,
+            )
+        except (KeyError, TypeError, ValueError):
+            return False
+        return result is not None and event.event_id in result.committed_event_ids
 
     def _prior_event(self, receipt: AppendBatchResult, *, idempotency_key: str,
                      principal_ref: str = _PRINCIPAL) -> GameplayEvent | None:

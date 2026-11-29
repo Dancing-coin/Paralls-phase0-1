@@ -96,6 +96,46 @@ def test_case_death_caller_writes_canonical_life_state() -> None:
     assert event.schema_version == 2
 
 
+@pytest.mark.parametrize("source_kind", ["confirmation", "terminal"])
+def test_case_death_rejects_incomplete_source_receipt_without_writing(source_kind: str) -> None:
+    store, confirmation_id = _seed()
+    confirmation = store.get_event(confirmation_id)
+    source_event_id = (
+        confirmation_id
+        if source_kind == "confirmation"
+        else confirmation.payload["source_event_id"]
+    )
+    source = store.get_event(source_event_id)
+    transaction = store.get_transaction(source.transaction_id)
+    assert transaction is not None
+    record = transaction.idempotency_record
+    receipt_key = (record.principal_ref, record.idempotency_key)
+    receipt = store.get_by_idempotency(*receipt_key)
+    assert receipt is not None
+    store._idempotency_results[receipt_key] = receipt.model_copy(
+        update={"resulting_stream_revisions": {}}, deep=True
+    )
+    before = store.export_snapshot()
+
+    result = CaseDeathLifeStateCaller(store=store).record_confirmed_case_death(
+        confirmation_event_id=confirmation_id,
+        expected_source_revision=2,
+        command_id="life-state:damaged-source",
+        idempotency_key="life-state:damaged-source",
+        causation_id=confirmation_id,
+        correlation_id="life-state:damaged-source",
+    )
+
+    assert not result.result.committed
+    expected_error = (
+        "life_state_confirmation_invalid"
+        if source_kind == "confirmation"
+        else "life_state_terminal_source_invalid"
+    )
+    assert result.result.failure.error_code == expected_error
+    assert store.export_snapshot() == before
+
+
 def test_case_death_caller_exact_retry_changed_duplicate_and_stale_are_zero_write() -> None:
     store, confirmation_id = _seed()
     caller = CaseDeathLifeStateCaller(store=store)
