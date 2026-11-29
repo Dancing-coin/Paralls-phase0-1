@@ -1,0 +1,31 @@
+{
+  "head": "67ba5322b5a668545cf3ce40ef42d89819fa217b",
+  "description": "M2-2 partial boundary: Morale and Presence remain unavailable without authoritative readers; existing Information reader and checkpoint-tail replay remain intact",
+  "tests": [
+    {
+      "test_name": "tests/test_m6_5_siege_runtime.py::test_m6_5_package_registers_morale_pool_and_casualty_refold",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_m6_5_siege_runtime.py::test_morale_read_as_waits_for_historical_qualification",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_m6_5_siege_runtime.py::test_presence_read_as_waits_for_authoritative_source",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_siege_information_runtime.py::test_gameplay_read_as_projects_registered_information_fact_types",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_information_replay_checkpoint.py::test_information_checkpoint_tail_replay_matches_durable_full_replay",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
