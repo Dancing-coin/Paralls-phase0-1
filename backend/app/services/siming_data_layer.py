@@ -18,13 +18,16 @@ import json
 import sqlite3
 import time
 from pathlib import Path
-from typing import Iterable
+from typing import Any, Iterable
 
+from app.contracts.owner_fact_query import FactTypeValue, OwnerFactQuery
+from app.models.fact_type import FactType
 from app.models.siming_event import (
     FairnessStateSnapshot,
     InterventionCandidate,
     InterventionDecision,
 )
+from app.services.siming_snapshot_store import SimingSnapshotStore
 
 CACHE_KEY_PREFIX = "paralls:siming:"
 
@@ -95,11 +98,21 @@ def orchestrator_working_set_key(room_id: str) -> str:
 class SimingDataLayer:
     """司命产出的持久事实层；不持有 Owner 世界真相，不等同于热缓存。
 
-    三模型当前通过图阶段 after-state 恢复；此处的统一恢复接口留待 Phase 2。
+    可选恢复端口只重建 OwnerFactQuery 暴露的核心事实投影，不持有 Owner 世界真相。
     See docs/reference/phase1-siming/siming-data-layer-role.md.
     """
 
-    def __init__(self, path: str | Path) -> None:
+    def __init__(
+        self,
+        path: str | Path,
+        *,
+        snapshot_store: SimingSnapshotStore | None = None,
+        owner_fact_query: OwnerFactQuery | None = None,
+    ) -> None:
+        self._snapshot_store = (
+            snapshot_store if snapshot_store is not None else SimingSnapshotStore()
+        )
+        self._owner_fact_query = owner_fact_query
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         self._connection = sqlite3.connect(path, check_same_thread=False)
@@ -196,6 +209,61 @@ class SimingDataLayer:
             (room_id,),
         ).fetchall()
         return [InterventionDecision.model_validate_json(row[0]) for row in rows]
+
+    def replay_from_events(
+        self,
+        actor_ref: str,
+        from_revision: int,
+        to_revision: int,
+        fact_types: Iterable[FactTypeValue] | None = None,
+    ) -> dict[str, Any]:
+        if (
+            type(from_revision) is not int
+            or type(to_revision) is not int
+            or from_revision < 0
+            or to_revision < 0
+        ):
+            raise ValueError("siming_replay_revision_invalid")
+        if from_revision > to_revision:
+            return {}
+        if self._owner_fact_query is None:
+            raise ValueError("siming_owner_fact_query_required")
+        requested_types = tuple(fact_types) if fact_types is not None else tuple(FactType)
+        projections = self._owner_fact_query.query_facts(
+            requested_types,
+            actor_refs=[actor_ref],
+            at_revision=to_revision,
+        )
+        state: dict[str, Any] = {}
+        for projection in projections:
+            if from_revision <= projection.revision <= to_revision:
+                state[projection.fact_type.value] = dict(projection.payload)
+        return state
+
+    def load_from_snapshot(self, actor_ref: str, snapshot_id: str) -> dict[str, Any]:
+        snapshot = self._snapshot_store.get(snapshot_id)
+        if snapshot is None:
+            raise ValueError(f"siming_snapshot_not_found:{snapshot_id}")
+        if snapshot.actor_ref != actor_ref:
+            raise ValueError("siming_snapshot_actor_mismatch")
+        return dict(snapshot.fact_projections)
+
+    def catch_up_from_snapshot(
+        self, actor_ref: str, snapshot_id: str, to_revision: int
+    ) -> dict[str, Any]:
+        if type(to_revision) is not int or to_revision < 0:
+            raise ValueError("siming_replay_revision_invalid")
+        snapshot = self._snapshot_store.get(snapshot_id)
+        if snapshot is None:
+            raise ValueError(f"siming_snapshot_not_found:{snapshot_id}")
+        if snapshot.actor_ref != actor_ref:
+            raise ValueError("siming_snapshot_actor_mismatch")
+        if snapshot.revision > to_revision:
+            raise ValueError("siming_snapshot_ahead_of_target")
+        state = dict(snapshot.fact_projections)
+        if snapshot.revision < to_revision:
+            state.update(self.replay_from_events(actor_ref, snapshot.revision + 1, to_revision))
+        return state
 
 
 class SimingHotCache:
