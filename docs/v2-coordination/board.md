@@ -1,5 +1,9 @@
 # 迁移任务账本
 
+### M3-3 Place state reader receipt validation | 2026-11-29
+
+- Code/test commit `7b250500`. `PlacePassabilityAuthority.state` now validates the complete durable Presence receipt before reconstructing passability history. RED reproduced a malformed `resulting_stream_revisions` vector being trusted as current state. Focused tests returned `63 passed, 6 warnings`; M3-3 Facility/Presence, M3-3 physical input, M6-5 Place, Presence, and layered impact selections returned `7/4/3/8/29`, all with zero differences. Frozen five returned `24/12/87/56/990`, all zero differences. Full backend returned `10,893 passed, 5 failed, 2 skipped, 2 xfailed`; the same five failures were recorded at the preceding full run `25e78206`. Evidence: `docs/verification/m3-3-place-state-reader-receipt-20261129.md`; raw outputs under `F:/paralls-verification/thread-a/m3-3-place-state-reader-*-20261129-01/`. M3-3 remains in progress; `integration` unchanged.
+
 ### M3-3 layered Facility latch-state reader receipt validation | 2026-11-29
 
 - `_latch_state` now validates complete durable receipts before trusting Facility machine transitions and their condition adjustments. RED reproduced a damaged latch result being accepted as current state. Focused tests returned `40 passed, 6 warnings`; M6-5 layered impact selection `29/0/0`, frozen five selections `24/12/87/56/990`, all zero differences. Evidence: `docs/verification/m3-3-latch-state-reader-receipt-20261129.md`; raw outputs under `F:/paralls-verification/thread-a/m3-3-latch-state-reader-{red,focused,selections}-20261129-01/` (the corrected RED run is in the `-02` directory). Full backend not run; M3-3 remains in progress.
