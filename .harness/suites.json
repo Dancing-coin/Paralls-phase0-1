@@ -1,8 +1,14 @@
 {
   "schema_version": 1,
+  "cache_enabled_suites": ["quick-cached", "contract-cached"],
   "suites": {
     "smoke": ["harness-smoke"],
+    "quick": ["harness-smoke", "boundaries"],
+    "quick-cached": ["harness-smoke", "boundaries"],
+    "unit-only": ["backend-contract"],
+    "integration-only": ["phase0", "mainline-unified-runtime"],
     "contract": ["docs", "boundaries", "backend-contract", "godot-project", "harness-lifecycle"],
+    "contract-cached": ["docs", "boundaries", "backend-contract", "godot-project", "harness-lifecycle"],
     "runtime": ["phase0", "mainline-unified-runtime"],
     "release": ["docs", "boundaries", "backend-contract", "godot-project", "harness-lifecycle", "phase0", "mainline-unified-runtime"],
     "stage3-population-continuity": [

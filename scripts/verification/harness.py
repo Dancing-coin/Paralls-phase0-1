@@ -259,13 +259,14 @@ def main() -> int:
     try:
         registry = load_profile_registry(project_root)
         selected = select_profiles(registry, profile=args.profile, suite=args.suite)
+        use_cache = args.use_cache or (args.suite is not None and args.suite in registry.cache_enabled_suites)
         revision = evidence_revision(project_root)
         with run_scope(project_root, export_to=args.export_evidence) as run:
             try:
                 for profile in selected:
                     inputs = (project_root, run, profile, registry.profiles[profile],
                               resolve_python_exe(args.python_exe), _resolve_godot_exe(args.godot_exe), revision)
-                    row = (_execute_profile_with_cache(*inputs, args.cache_db) if args.use_cache
+                    row = (_execute_profile_with_cache(*inputs, args.cache_db) if use_cache
                            else _execute_profile(*inputs))
                     rows.append(row)
                     if row["status"] != "passed":
