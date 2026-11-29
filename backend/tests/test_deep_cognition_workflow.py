@@ -249,6 +249,88 @@ def test_deep_final_requires_citations_for_subjective_assessments(refs):
             turn.validate_for(job)
 
 
+def test_deep_final_rejects_relationship_baseline_without_structured_target():
+    job, proposal = job_and_proposal()
+    payload = proposal.model_dump(mode="json")
+    payload["subjective_assessments"] = [{
+        "domain": "relationship",
+        "interpretation": "char_b may be withholding information.",
+        "confidence": 0.6,
+        "evidence_refs": ["event-1"],
+    }]
+    payload["interpretation"]["social_deltas"] = [{
+        "entity_id": "char_b",
+        "trust_baseline": 0.45,
+        "suspicion_baseline": 0.55,
+    }]
+    turn = final_turn(job, payload)
+
+    with pytest.raises(ValueError, match="deep_relationship_target_unavailable"):
+        turn.validate_for(job)
+
+
+def test_deep_final_accepts_relationship_delta_for_frozen_structured_target():
+    job, proposal = job_and_proposal()
+    context = json.loads(job.frozen_context_json)
+    context["evidence_by_ref"] = {"event-2": {"target_actor_id": "char_b"}}
+    job = job.model_copy(update={"frozen_context_json": json.dumps(context)})
+    payload = proposal.model_dump(mode="json")
+    payload["interpretation"]["social_deltas"] = [{
+        "entity_id": "char_b",
+        "trust_baseline": 0.45,
+        "suspicion_baseline": 0.55,
+    }]
+    turn = final_turn(job, payload)
+
+    assert turn.validate_for(job).proposal.interpretation.social_deltas[0].entity_id == "char_b"
+
+
+def test_deep_final_accepts_relationship_card_with_frozen_source_refs():
+    job, proposal = job_and_proposal()
+    context = json.loads(job.frozen_context_json)
+    context["context"] = {"frame": {"memory_evidence": {"cards": [{
+        "factor_type": "relationship_context",
+        "source_refs": ["event-1"],
+        "payload": {"top_target": "char_b"},
+    }]}}}
+    job = job.model_copy(update={"frozen_context_json": json.dumps(context)})
+    payload = proposal.model_dump(mode="json")
+    payload["interpretation"]["social_deltas"] = [{"entity_id": "char_b"}]
+    turn = final_turn(job, payload)
+
+    assert turn.validate_for(job).proposal.interpretation.social_deltas[0].entity_id == "char_b"
+
+
+def test_deep_final_does_not_use_relationship_target_outside_job_source_refs():
+    job, proposal = job_and_proposal()
+    context = json.loads(job.frozen_context_json)
+    context["evidence_by_ref"] = {"unrelated-event": {"target_actor_id": "char_b"}}
+    job = job.model_copy(update={"frozen_context_json": json.dumps(context)})
+    payload = proposal.model_dump(mode="json")
+    payload["interpretation"]["social_deltas"] = [{"entity_id": "char_b"}]
+    turn = final_turn(job, payload)
+
+    with pytest.raises(ValueError, match="deep_relationship_target_unavailable"):
+        turn.validate_for(job)
+
+
+def test_deep_final_does_not_use_relationship_card_with_unrelated_source_refs():
+    job, proposal = job_and_proposal()
+    context = json.loads(job.frozen_context_json)
+    context["context"] = {"frame": {"memory_evidence": {"cards": [{
+        "factor_type": "relationship_context",
+        "source_refs": ["unrelated-event"],
+        "payload": {"top_target": "char_b"},
+    }]}}}
+    job = job.model_copy(update={"frozen_context_json": json.dumps(context)})
+    payload = proposal.model_dump(mode="json")
+    payload["interpretation"]["social_deltas"] = [{"entity_id": "char_b"}]
+    turn = final_turn(job, payload)
+
+    with pytest.raises(ValueError, match="deep_relationship_target_unavailable"):
+        turn.validate_for(job)
+
+
 @pytest.mark.parametrize(
     "refs",
     [["event-1"], ["continuity_floor"], ["event-1", "event-1"]],
@@ -638,6 +720,8 @@ def test_deep_prompt_requires_complete_cognition_proposal_not_one_action():
     assert "Include proposal_id, evidence_refs, hypothesis_comparison, interpretation, active_goal_frame" in instruction
     assert "Do not return partial only because one assessment domain lacks evidence" in instruction
     assert "Mark unsupported hypotheses uncertain and omit unsupported subjective assessments." in instruction
+    assert "Only emit interpretation.social_deltas for an entity_id that is an exact structured actor target" in instruction
+    assert "Without such a target, keep the relationship assessment subjective and omit numeric social_deltas." in instruction
 
 
 @pytest.mark.parametrize("role", ["ordinary", "deep"])

@@ -250,8 +250,34 @@ class DeepCognitionProposal(BaseModel):
                 raise ValueError("deep_resolved_hypothesis_evidence_required")
         if any(not item.evidence_refs for item in self.subjective_assessments):
             raise ValueError("deep_subjective_assessment_evidence_required")
+        relationship_targets = set()
+        context = json.loads(job.frozen_context_json)
+        evidence_by_ref = context.get("evidence_by_ref")
+        if isinstance(evidence_by_ref, dict):
+            for evidence_ref, evidence in evidence_by_ref.items():
+                if evidence_ref in allowed and isinstance(evidence, dict):
+                    target_actor_id = evidence.get("target_actor_id")
+                    if isinstance(target_actor_id, str) and target_actor_id.strip():
+                        relationship_targets.add(target_actor_id)
+        goal_context = context.get("context")
+        frame = goal_context.get("frame") if isinstance(goal_context, dict) else None
+        if isinstance(frame, dict):
+            memory_evidence = frame.get("memory_evidence")
+            cards = memory_evidence.get("cards", []) if isinstance(memory_evidence, dict) else []
+            if isinstance(cards, list):
+                for card in cards:
+                    if not isinstance(card, dict) or card.get("factor_type") != "relationship_context":
+                        continue
+                    card_refs = card.get("source_refs")
+                    if (isinstance(card_refs, list) and card_refs
+                            and all(isinstance(ref, str) and ref in allowed for ref in card_refs)
+                            and isinstance(card.get("payload"), dict)):
+                        target_actor_id = card["payload"].get("top_target")
+                        if isinstance(target_actor_id, str) and target_actor_id.strip():
+                            relationship_targets.add(target_actor_id)
+        if any(delta.entity_id not in relationship_targets for delta in self.interpretation.social_deltas):
+            raise ValueError("deep_relationship_target_unavailable")
         if self.action_proposals:
-            context = json.loads(job.frozen_context_json)
             # Existing durable jobs have no capability field in their frozen request.
             if "action_capability_projection" in context:
                 raw_projection = context["action_capability_projection"]
