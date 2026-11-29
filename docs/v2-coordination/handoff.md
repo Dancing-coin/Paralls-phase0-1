@@ -1821,3 +1821,9 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 
 - Fresh verification supersedes the stale combat counts. Current focused combat selection returned `41 passed, 10883 deselected, 6 warnings`. Frozen selections returned ownership `24`, modifier `12`, equipment `87`, inventory `56`, and shared-replay `990`, each with `problems=0 improvements=0`.
 - Evidence is `docs/verification/m3-3-threat-encounter-replay-20261129.md`; raw output is under `F:/paralls-verification/thread-a/m3-3-combat-lifecycle-replay-20261129-02/`. This verifies the focused change and frozen selections only. Full backend, production Gate values, deployment, live Unreal transport and complete siege execution remain unverified. `integration` was not modified.
+
+### H-A-022 M3-3 remaining replay-path ownership audit | 2026-11-29
+
+- A-owned replay paths in `credential_runtime.py`, `ownership_runtime.py`, `land_right_runtime.py`, `information_runtime.py`, and `pool_runtime.py` already route duplicate recovery through shared `replay_duplicate`. No new A-owned manual duplicate path was found in this static pass.
+- Remaining manual duplicate paths include `combat_durable_adapter.py`, `life_state_runtime.py`, `civilization_capability_runtime.py`, `contract_runtime.py`, `construction_production_runtime.py`, `economy_runtime.py`, and `inventory_runtime.py`. The coordination boundaries classify several as B-owned or shared禁区, so A did not modify them. The `contract_runtime.py` corrupt-receipt finding is already handed to B in H-A-194.
+- This is a static ownership result. It does not establish those paths as safe. M3-3 remains in progress and requires the owning thread or an explicit boundary decision for the remaining paths.

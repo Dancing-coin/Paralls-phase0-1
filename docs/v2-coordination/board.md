@@ -551,3 +551,7 @@
 
 - Fresh current-worktree verification covered both Threat and Encounter changes. Focused combat selection returned `41 passed, 10883 deselected, 6 warnings`; frozen ownership/modifier/equipment/inventory/shared-replay returned `24/12/87/56/990`, all `problems=0 improvements=0`. Raw output is under `F:/paralls-verification/thread-a/m3-3-combat-lifecycle-replay-20261129-02/`; evidence is `docs/verification/m3-3-threat-encounter-replay-20261129.md`.
 - The earlier `54 passed` and `...-01` figures were stale and are superseded by the fresh results above. M3-3 remains in progress. Full backend, production Gate values, deployment, live Unreal transport and complete siege execution remain unverified.
+
+### M3-3 remaining replay-path ownership audit (2026-11-29)
+
+- A-owned replay paths currently use shared `replay_duplicate`; no additional A-owned manual duplicate path was found. Remaining manual paths are B-owned, shared-boundary, or prohibited storage-core-adjacent files and were not modified. H-A-022 records the inventory and ownership boundary. M3-3 remains in progress.
