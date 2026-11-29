@@ -1,5 +1,9 @@
 # 迁移任务账本
 
+### M3-3 Physical input receipt validation at Facility impact reader | 2026-11-29
+
+- `SiegePhysicalInputAuthority._receipt_event` now validates the full durable idempotency result before returning legacy/v2 Gate impact and Presence input events. RED reproduced a damaged v2 impact receipt authorizing Facility durability writes. Focused tests returned `51 passed, 6 warnings`; M3-3 physical-input selection `4/0/0`, M6-5 layered impact `27/0/0`, and frozen five selections `24/12/87/56/990`, all zero differences. Evidence: `docs/verification/m3-3-physical-impact-reader-receipt-20261129.md`; raw outputs under `F:/paralls-verification/thread-a/m3-3-physical-impact-reader-{red,focused,selections}-20261129-01/`. Full backend not run; M3-3 remains in progress.
+
 ### M3-3 Information report-source reader receipt validation | 2026-11-29
 
 - M6-5 L5 now validates the complete Information report transaction receipt before classifying a delivered report as a knowledge-update source. RED reproduced a damaged stream-revision result causing an Information knowledge write. Focused tests returned `73 passed, 6 warnings`; M3-3 reader selection `1/0/0`, M6-5 Information source `25/0/0`, and frozen five selections `24/12/87/56/990`, all zero differences. Evidence: `docs/verification/m3-3-information-report-reader-replay-20261129.md`; raw outputs under `F:/paralls-verification/thread-a/m3-3-information-report-reader-{red,focused,selections}-20261129-01/`. Full backend not run; M3-3 remains in progress.

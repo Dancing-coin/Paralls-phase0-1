@@ -462,14 +462,28 @@ class SiegePhysicalInputAuthority:
             if not result.committed or len(result.committed_event_ids) != 1:
                 return None
             event = self._store.get_event(result.committed_event_ids[0])
+            transaction = self._store.get_transaction(event.transaction_id)
             if (
                 event.event_type != event_type
-                or not self._store.transaction_owns_event(
-                    transaction_id=event.transaction_id,
-                    event_id=event.event_id,
-                    principal_ref=SIEGE_PHYSICAL_INPUT_PRINCIPAL,
-                )
+                or transaction is None
+                or transaction.idempotency_record.principal_ref
+                != SIEGE_PHYSICAL_INPUT_PRINCIPAL
             ):
+                return None
+            idempotency = transaction.idempotency_record
+            replay = replay_duplicate(
+                self._store,
+                principal=SIEGE_PHYSICAL_INPUT_PRINCIPAL,
+                idempotency_key=idempotency.idempotency_key,
+                payload_digest=idempotency.payload_digest,
+                error_factory=ValueError,
+                missing_result_code="physical_input_replay_missing_result",
+                transaction_mismatch_code="physical_input_replay_transaction_mismatch",
+                event_count_mismatch_code="physical_input_replay_event_count_mismatch",
+                event_missing_code="physical_input_replay_event_missing",
+                expected_event_types=(event_type,),
+            )
+            if replay is None or event.event_id not in replay.committed_event_ids:
                 return None
             receipt_type = {
                 GATE_IMPACT_INPUT_EVENT: GateImpactReceipt,

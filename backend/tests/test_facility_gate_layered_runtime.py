@@ -145,6 +145,31 @@ def test_layered_impact_applies_to_first_available_durability_layer():
     ))
 
 
+def test_layered_impact_rejects_an_incomplete_physical_input_receipt_without_writes():
+    store, inputs, authority = _authorities()
+    receipt = _receipt("impact:corrupt-input-receipt")
+    input_result = inputs.record_gate_impact_v2(receipt)
+    assert input_result.committed
+    transaction = store.get_transaction(input_result.transaction_id)
+    assert transaction is not None
+    idempotency = transaction.idempotency_record
+    key = (idempotency.principal_ref, idempotency.idempotency_key)
+    store._idempotency_results[key] = input_result.model_copy(
+        update={"resulting_stream_revisions": {}}, deep=True
+    )
+    before = store.export_snapshot()
+
+    result = authority.apply_signed_impact(
+        input_authority=inputs,
+        authority_ref=AUTHORITY,
+        receipt_id=receipt.receipt_id,
+    )
+
+    assert not result.committed
+    assert result.failure.error_code == "facility_impact_input_unknown"
+    assert store.export_snapshot() == before
+
+
 def test_impact_gate_rebuild_pins_the_shared_input_revision_vector(tmp_path):
     database_path = tmp_path / "impact-gate-input-vector.db"
     store = DurableGameplayEventStore(

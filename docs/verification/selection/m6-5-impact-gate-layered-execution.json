@@ -1,10 +1,11 @@
 {
-  "head": "b70308aa",
+  "head": "2d0c5da0622f6369ec7456c2726d4015a8bbb14c",
   "description": "M6-5 layered gate impact runtime, durable input recovery, HTTP route, Facility Pool FactType registration and Pipeline Resolver execution",
   "tests": [
     {"test_name":"tests/test_world_replay_checkpoint_application.py::test_siege_physical_input_participant_survives_durable_cut_tail","outcome":"passed","failures":[]},
     {"test_name":"tests/test_facility_gate_layered_runtime.py::test_impact_gate_rebuild_pins_the_shared_input_revision_vector","outcome":"passed","failures":[]},
     {"test_name":"tests/test_facility_gate_layered_runtime.py::test_layered_impact_applies_to_first_available_durability_layer","outcome":"passed","failures":[]},
+    {"test_name":"tests/test_facility_gate_layered_runtime.py::test_layered_impact_rejects_an_incomplete_physical_input_receipt_without_writes","outcome":"passed","failures":[]},
     {"test_name":"tests/test_facility_gate_layered_runtime.py::test_layered_impact_carries_residual_damage_and_updates_latch_machine","outcome":"passed","failures":[]},
     {"test_name":"tests/test_facility_gate_layered_runtime.py::test_layered_impact_exact_retry_replays_after_pool_revisions_advance","outcome":"passed","failures":[]},
     {"test_name":"tests/test_facility_gate_layered_runtime.py::test_stale_layer_vector_rejects_without_writing_facility_facts","outcome":"passed","failures":[]},

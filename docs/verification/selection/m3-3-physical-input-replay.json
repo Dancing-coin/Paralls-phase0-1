@@ -1,5 +1,5 @@
 {
-  "head": "0d8a7e3d",
+  "head": "2d0c5da0622f6369ec7456c2726d4015a8bbb14c",
   "description": "Signed siege physical-input retries and legacy/v2 Presence source reads validate complete durable event receipts",
   "tests": [
     {
@@ -14,6 +14,11 @@
     },
     {
       "test_name": "tests/test_siege_physical_input_runtime.py::test_v2_presence_rejects_incomplete_impact_receipt_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_facility_gate_layered_runtime.py::test_layered_impact_rejects_an_incomplete_physical_input_receipt_without_writes",
       "outcome": "passed",
       "failures": []
     }
