@@ -1890,3 +1890,11 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - The formal rule-pack file format does not define temporal-effect entry fields, tick or exit namespaces, scheduler ownership and dispatch, durable process-instance persistence, package migration behavior, or the Pool settlement consumer contract. A did not infer these from clocks, test fixtures, or demo values. M5-5 remains blocked and in progress.
 - Evidence: `docs/verification/m5-5-temporal-effects-current-tip-20261129.md`. No pytest ran for this static increment. `pack.migrated` remains an L4 platform control-plane event. Production Gate values remain unconfigured. `integration`, `main`, B's branch, the external documentation repository, and `Godot/` were not modified.
 - This M5-5 audit is separate from the historical queue 0.5 graph-visibility discovery mechanism.
+
+### H-A-278 | M2-2 `read_as` 下一批合同与 B 输入（2026-11-29）
+
+- A 新增合同与证据：`docs/verification/m2-2-read-as-next-batch-contract-20261129.md`。它以当前已验证的 Information report / knowledge recipient-private FactType 为基线，优先给出 `fact:unit:garrison-east:morale` 的 Owner、scope、faction visibility、Pool EventSchema、生产输入、错误码、历史/过期/重开/checkpoint+tail 语义和 B 可直接使用的最小向量。
+- Morale 的生产与回放输入已经能按 death `global_sequence` 重建 roster 与 LifeState，`morale_refold@1` 的 100→75 向量有现有证据。现有 Organization delegation stream 没有 `event_time` 或 `effective_from_tick`，所以不能被当作 `read_as(as_of_tick)` 的历史 faction/role 资格源。B 需要 Organization 提供带 `effective_from_tick`/`effective_to_tick`、资格状态、source revision、连续 stream revision、durable receipt 的资格事实流，或在该输入到位前保持 Morale selector reader gated。
+- Presence 的 `fact:place:gate-03:passability` 仍阻塞。A 没有发现已登记的 Facility/Production breach 权威来源、有效 tick/source revision 合同或生产 `read_as` reader。A 不构造 breach，不猜测 Gate 参数。B 不应把维修或测试事件作为生产来源。
+- 信息接线位置已枚举：`GameplayReadAs`、session binding、authoritative clock、M6-5 assembly、FactType registry、Pool/Place/EventSchema registry 和 Information reader。当前 Information 仍是唯一已接入的生产 `GameplayReadAs` reader。
+- 本轮只改文档。没有运行 pytest，没有修改 `integration` 或 `main`，也没有触碰用户已有未跟踪的 `Godot/`。M2-2、U7 继续未完成，生产 Gate、实时 Unreal transport 和完整 siege 仍未验证。

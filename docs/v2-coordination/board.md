@@ -612,3 +612,11 @@
 - **已核对**：正式 temporal process 字段、`process_id + scheduled_world_tick` 幂等键、事件词汇，以及 A 当前 validator 的 provisional 四引用形状。
 - **待输入**：tick namespace、exit-condition namespace、scheduler ownership/dispatch、durable process-instance persistence、package migration、Pool settlement consumer contract。
 - **结论**：仅静态审计。M5-5 不能推进到完成，`pack.migrated` 继续作为 L4 平台控制面事件。生产 Gate 数值仍未配置，未做任何推断。
+
+### H-A-278 | M2-2 `read_as` 下一批合同（2026-11-29）
+
+- 新增 `docs/verification/m2-2-read-as-next-batch-contract-20261129.md`。以已验证的 Information report/knowledge recipient-private 读取为基线，定义 Morale 为优先下一批 FactType，并记录 Presence 为阻塞候选。
+- Morale 的 Pool 生产、LifeState 输入、Organization roster 的 global-sequence 回放和 `gameplay.pool@1` schema 已有静态证据。现有 Organization membership delegation 事件没有 `event_time`/`effective_from_tick`，不能支撑 `read_as(as_of_tick)` 的历史 faction/role 资格。B 需要 Organization-owned temporal qualification stream、revision、有效 tick 区间和 receipt 合同后再接入生产 reader。
+- Presence 的 `fact:place:gate-03:passability` 已有 rule-pack 与 `place@v1` schema，但没有已登记的权威 Facility/Production breach 来源、source revision/effective tick 或可验证 `read_as` reader。该候选保持阻塞，不伪造输入。
+- 文档列出允许、拒绝、资格缺失/未知、过期、重开、checkpoint+tail replay 行为，`rg`/AST 证据及 B 的 11 个最小测试向量。没有运行本轮 pytest，没有修改 runtime、schema、storage core、`integration`、`main` 或外部文档仓库。
+- 状态：M2-2 继续 `阻塞`，U7 未完成。生产 Gate 参数、Presence 权威来源和 Organization temporal qualification 仍需负责人/域负责人输入。
