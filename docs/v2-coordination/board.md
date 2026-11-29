@@ -602,3 +602,13 @@
 - A HEAD `009e01d4b5a4025783b295bc59c51d9857baf2b1` current-tip focused tests returned `37 passed, 2 warnings`. Python `3.12.2`, SQLite `3.43.1`, and the A-worktree `app.__file__` were verified.
 - Current-tip selections returned M3-2 `7/0/0`, ownership `24/0/0`, modifier `12/0/0`, equipment `87/0/0`, inventory `56/0/0`, shared-replay `990/0/0`. Raw output: `F:/paralls-verification/thread-a/m3-2-current-tip-20261129-01/`. Evidence appended to `docs/verification/m3-2-store-read-snapshot-20261122.md`.
 - This revalidation does not establish full-suite success, integration readiness, or Architecture v2 completion. Full backend was not rerun. M3-2 remains `待门禁`; `integration` and `main` were not modified.
+
+### M5-5 temporal effects current-tip contract audit | 2026-11-29
+
+- **状态**：阻塞 / 进行中
+- **当前单元**：M5-5 temporal effects formal contract audit
+- **HEAD**：`c11f898db3a3a7ec79d936f5b9193e6ff9d0dfec`
+- **证据**：`docs/verification/m5-5-temporal-effects-current-tip-20261129.md`
+- **已核对**：正式 temporal process 字段、`process_id + scheduled_world_tick` 幂等键、事件词汇，以及 A 当前 validator 的 provisional 四引用形状。
+- **待输入**：tick namespace、exit-condition namespace、scheduler ownership/dispatch、durable process-instance persistence、package migration、Pool settlement consumer contract。
+- **结论**：仅静态审计。M5-5 不能推进到完成，`pack.migrated` 继续作为 L4 平台控制面事件。生产 Gate 数值仍未配置，未做任何推断。
