@@ -13,7 +13,7 @@ from registry import load_profile_registry, select_profiles
 # 文件路径模式 -> 相关 profile 的映射
 TEST_SELECTION_MAP = {
     # Character Agent 相关
-    "app/character_agent/": [
+    "backend/app/character_agent/": [
         "character-agent-execution",
         "character-behavior-evaluation",
         "character-continuity-recovery",
@@ -23,7 +23,7 @@ TEST_SELECTION_MAP = {
     ],
 
     # Gameplay 系统
-    "app/gameplay/": [
+    "backend/app/gameplay/": [
         "gameplay-foundation-contract",
         "gameplay-effective-stats",
         "gameplay-inventory",
@@ -33,14 +33,14 @@ TEST_SELECTION_MAP = {
     ],
 
     # Siming 系统
-    "app/siming/": [
+    "backend/app/siming/": [
         "siming-led-population-seed-continuity",
         "siming-governed-three-actor-cohort-continuity-v1",
         "siming-generalized-population-decision",
     ],
 
     # Embodied 交互
-    "app/embodied/": [
+    "backend/app/embodied/": [
         "embodied-action-controller",
         "embodied-interaction-foundation-all",
         "embodied-interaction-session",
@@ -48,14 +48,14 @@ TEST_SELECTION_MAP = {
     ],
 
     # Economy 系统
-    "app/economy/": [
+    "backend/app/economy/": [
         "econ1-construction-production",
         "econ1-economy-period-settlement",
         "general-economy-platform",
     ],
 
     # 核心模型变更影响广
-    "app/models/": ["ALL"],  # 特殊标记，表示需要全量测试
+    "backend/app/models/": ["ALL"],  # 特殊标记，表示需要全量测试
 
     # 验证脚本自身
     "scripts/verification/": ["harness-lifecycle", "harness-smoke"],
@@ -70,21 +70,23 @@ def get_changed_files(base_ref: str = "HEAD") -> set[str]:
     try:
         # 已暂存和未暂存的变更
         result = subprocess.run(
-            ["git", "diff", "--name-only", base_ref],
+            ["git", "diff", "--name-only", "-z", base_ref],
             capture_output=True,
             text=True,
+            encoding="utf-8",
             check=True
         )
-        staged = set(result.stdout.strip().splitlines())
+        staged = set(filter(None, result.stdout.split("\0")))
 
         # 未追踪的文件
         result = subprocess.run(
-            ["git", "ls-files", "--others", "--exclude-standard"],
+            ["git", "ls-files", "--others", "--exclude-standard", "-z"],
             capture_output=True,
             text=True,
+            encoding="utf-8",
             check=True
         )
-        untracked = set(result.stdout.strip().splitlines())
+        untracked = set(filter(None, result.stdout.split("\0")))
 
         return staged | untracked
 
@@ -102,7 +104,7 @@ def select_profiles_by_changes(changed_files: set[str]) -> set[str]:
 
     for file_path in changed_files:
         for pattern, profiles in TEST_SELECTION_MAP.items():
-            if file_path.startswith(pattern.replace("/", "\\")):  # Windows 路径兼容
+            if file_path.replace("\\", "/").startswith(pattern):
                 if "ALL" in profiles:
                     # 核心模型变更，返回全量
                     return set()  # 空集表示全量

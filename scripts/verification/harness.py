@@ -322,7 +322,7 @@ def _execute_profiles_parallel(selected, profiles, inputs_for, cache_db, workers
 def main() -> int:
     parser = argparse.ArgumentParser()
     selection = parser.add_mutually_exclusive_group()
-    selection.add_argument("--profile")
+    selection.add_argument("--profile", action="append")
     selection.add_argument("--suite")
     parser.add_argument("--godot-exe")
     parser.add_argument("--python-exe")
@@ -338,14 +338,18 @@ def main() -> int:
     exit_code = 1
     try:
         registry = load_profile_registry(project_root)
-        selected = select_profiles(registry, profile=args.profile, suite=args.suite)
+        selections = args.profile or [None]
+        selected = list(dict.fromkeys(
+            name for profile in selections for name in select_profiles(registry, profile=profile, suite=args.suite)
+        ))
+        selection_id = args.suite or ",".join(args.profile or ["boundaries"])
         use_cache = args.use_cache or (args.suite is not None and args.suite in registry.cache_enabled_suites)
         revision = evidence_revision(project_root)
         with run_scope(project_root, export_to=args.export_evidence) as run:
             def inputs_for(profile):
                 config = dict(registry.profiles[profile])
                 # Existing suites use the static contract check. Explicit backend runs also execute pytest.
-                if args.profile != profile:
+                if not args.profile or len(args.profile) != 1 or args.profile[0] != profile:
                     config.pop("pytest_workers", None)
                 return (project_root, run, profile, config,
                         resolve_python_exe(args.python_exe), _resolve_godot_exe(args.godot_exe), revision)
@@ -372,13 +376,13 @@ def main() -> int:
                              "revision": revision})
                 exit_code = 130
                 _write_harness_report(project_root, rows, overall_passed=False, run_id=run.run_id,
-                                      suite_id=args.suite or args.profile or "boundaries", revision=revision,
+                                      suite_id=selection_id, revision=revision,
                                       pending=[name for name in selected if name not in completed],
                                       parallel_workers=args.parallel)
                 raise
             exit_code = 0 if len(rows) == len(selected) and all(row["status"] == "passed" for row in rows) else 1
             _write_harness_report(project_root, rows, overall_passed=exit_code == 0, run_id=run.run_id,
-                                  suite_id=args.suite or args.profile or "boundaries", revision=revision,
+                                  suite_id=selection_id, revision=revision,
                                   pending=[name for name in selected if name not in {row["profile"] for row in rows}],
                                   parallel_workers=args.parallel)
         print(f"overall_harness_passed={exit_code == 0} cleanup_status={'passed' if run.owns_root else 'delegated'}")
