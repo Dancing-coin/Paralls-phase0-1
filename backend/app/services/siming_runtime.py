@@ -33,6 +33,9 @@ from app.services.siming_fact_core import SimingFactCore
 from app.services.siming_knowledge_graph import SimingKnowledgeGraph
 from app.services.siming_balance import SimingBalanceSystem
 from app.services.siming_conflict_generator import SimingConflictGenerator
+from app.services.story_opportunity_graph import StoryOpportunity, StoryOpportunityGraph
+from app.services.narrative_balance_checker import NarrativeBalanceChecker
+from app.services.conflict_generator import ConflictGenerator
 from app.services.siming_fairness_audit import SimingFairnessAuditEngine
 from app.services.siming_feature_registry import SimingFeatureRegistry
 from app.services.siming_feasibility import SimingExecutionFeasibility
@@ -151,6 +154,7 @@ class SimingRuntime:
         knowledge_graph: SimingKnowledgeGraph | None = None,
         balance_system: SimingBalanceSystem | None = None,
         conflict_generator: SimingConflictGenerator | None = None,
+        narrative_conflict_generator: ConflictGenerator | None = None,
     ) -> None:
         self._feature_registry = feature_registry or SimingFeatureRegistry()
         from app.services.siming_influence_gate import InfluenceGate
@@ -167,6 +171,11 @@ class SimingRuntime:
         self._knowledge_graph = knowledge_graph or SimingKnowledgeGraph()
         self._balance_system = balance_system if balance_system is not None else SimingBalanceSystem(self._knowledge_graph)
         self._conflict_generator = conflict_generator if conflict_generator is not None else SimingConflictGenerator(self._knowledge_graph)
+        self._opportunity_graph = StoryOpportunityGraph()
+        self._balance_checker = NarrativeBalanceChecker()
+        self._narrative_conflict_generator = narrative_conflict_generator or ConflictGenerator()
+        self._storyline_history: list[dict[str, object]] = []
+        self._recorded_storyline_snapshots: set[str] = set()
         self._state_tree = state_tree or InMemorySimingStateTree(owner_query=owner_fact_query)
         self._global_situation = SimingGlobalSituationLayer(owner_query=owner_fact_query)
         self._consistency_validator = SimingConsistencyValidator()
@@ -602,6 +611,11 @@ class SimingRuntime:
             storyline=storyline,
             ledger=ledger,
         )
+        projection = self._enrich_storyline_projection(
+            storyline, state_tree, projection, cache_markers=effects is None
+        )
+        if effects is None:
+            self._record_storyline_history(storyline)
         guardrail_results = [
             self._intervention_guardrails.evaluate_seed(
                 seed, snapshot=fairness_snapshot
@@ -2488,8 +2502,112 @@ class SimingRuntime:
             self._global_situation.install_snapshot(effects.global_situation)
         if effects.storyline is not None:
             self._storyline_state.install_snapshot(effects.storyline)
+            self._record_storyline_history(effects.storyline)
+            self._cache_storyline_opportunities(effects.storyline)
         if effects.obligation_ledger is not None:
             self._obligation_ledger.install_snapshot(effects.obligation_ledger)
+
+    def _record_storyline_history(self, storyline: StorylineStateSnapshot) -> None:
+        if storyline.snapshot_id in self._recorded_storyline_snapshots:
+            return
+        self._recorded_storyline_snapshots.add(storyline.snapshot_id)
+        for marker in storyline.markers:
+            if marker.status != "active":
+                continue
+            obligation_type = {
+                "conflict": "rising_conflict",
+                "opportunity": "open_opportunity",
+            }.get(marker.marker_type, marker.marker_type)
+            self._storyline_history.append({
+                "snapshot_id": storyline.snapshot_id,
+                "obligation_type": obligation_type,
+                "phase": storyline.active_phase,
+            })
+
+    def _enrich_storyline_projection(self, storyline, state_tree, projection, *, cache_markers=True):
+        active_markers = [marker for marker in storyline.markers if marker.status == "active"]
+        if cache_markers:
+            self._cache_storyline_opportunities(storyline)
+        cached_ids = {item.opportunity_id for item in self._opportunity_graph.query_top_k(100)}
+        opportunities = [
+            {
+                "opportunity_id": item.opportunity_id,
+                "obligation_type": item.obligation_type,
+                "actor_refs": list(item.actor_refs),
+                "preconditions": list(item.preconditions),
+                "weight": item.weight,
+                "selected_count": item.selected_count,
+            }
+            for item in self._opportunity_graph.query_top_k()
+        ]
+        for marker in active_markers:
+            if marker.marker_id in cached_ids:
+                continue
+            obligation_type = {
+                "conflict": "rising_conflict",
+                "opportunity": "open_opportunity",
+            }.get(marker.marker_type, marker.marker_type)
+            opportunities.append({
+                "opportunity_id": marker.marker_id,
+                "obligation_type": obligation_type,
+                "actor_refs": list(marker.entity_refs),
+                "preconditions": ["active_storyline_marker"],
+                "weight": 1.0 if marker.marker_type == "conflict" else 0.8,
+                "selected_count": 0,
+            })
+        issues = self._balance_checker.check(
+            [*self._storyline_history, *self._current_storyline_history(storyline)]
+        )
+        summary = dict(projection.summary)
+        summary["story_opportunity_candidates"] = opportunities[:5]
+        summary["balance_issues"] = [issue.model_dump(mode="json") for issue in issues]
+        conflict_issue = next(
+            (issue for issue in issues if issue.issue_type == "lacking_conflicts" and issue.severity > 0.5),
+            None,
+        )
+        if conflict_issue is not None:
+            actor_ref = next(
+                (ref for marker in active_markers for ref in marker.entity_refs),
+                "siming:world",
+            )
+            generated = self._narrative_conflict_generator.generate_conflict(
+                actor_ref=actor_ref,
+                environment_summary=state_tree.environment.summary,
+                world_ts=storyline.world_ts,
+            )
+            if generated is not None:
+                summary["generated_conflict"] = generated
+        return projection.model_copy(update={"summary": summary})
+
+    def _cache_storyline_opportunities(self, storyline: StorylineStateSnapshot) -> None:
+        for marker in storyline.markers:
+            if marker.status != "active":
+                continue
+            self._opportunity_graph.add_opportunity(StoryOpportunity(
+                opportunity_id=marker.marker_id,
+                obligation_type={
+                    "conflict": "rising_conflict",
+                    "opportunity": "open_opportunity",
+                }.get(marker.marker_type, marker.marker_type),
+                actor_refs=list(marker.entity_refs),
+                preconditions=["active_storyline_marker"],
+                weight=1.0 if marker.marker_type == "conflict" else 0.8,
+                generated_at=storyline.world_ts,
+            ))
+
+    @staticmethod
+    def _current_storyline_history(storyline: StorylineStateSnapshot) -> list[dict[str, object]]:
+        return [
+            {
+                "obligation_type": {
+                    "conflict": "rising_conflict",
+                    "opportunity": "open_opportunity",
+                }.get(marker.marker_type, marker.marker_type),
+                "phase": storyline.active_phase,
+            }
+            for marker in storyline.markers
+            if marker.status == "active"
+        ]
 
     def plan_accepted(
         self, frozen_frame: bytes, completion: SimingProviderCompletion
