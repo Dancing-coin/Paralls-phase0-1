@@ -331,6 +331,8 @@ class DeepCognitionTurnResult(BaseModel):
     def validate_terminal_shape(self) -> "DeepCognitionTurnResult":
         if self.status == "final" and self.model_role != "deep":
             raise ValueError("deep_final_role_required")
+        if self.status == "final" and self.tool_calls:
+            raise ValueError("deep_final_tool_calls_forbidden")
         if (self.status == "final") != (self.proposal is not None):
             raise ValueError("deep_turn_proposal_status_mismatch")
         return self

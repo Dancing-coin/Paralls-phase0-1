@@ -496,6 +496,19 @@ def test_deep_round_rejects_duplicate_tool_call_ids():
         }).validate_for(job)
 
 
+def test_deep_final_turn_cannot_discard_its_proposal_while_requesting_tools():
+    job, proposal = job_and_proposal()
+    payload = final_turn(job, proposal.model_dump(mode="json")).model_dump()
+    payload["tool_calls"] = ({
+        "call_id": "read-more",
+        "tool_id": "read_frozen_evidence",
+        "arguments": {"evidence_ref": "event-1"},
+    },)
+
+    with pytest.raises(ValueError, match="deep_final_tool_calls_forbidden"):
+        DeepCognitionTurnResult.model_validate(payload)
+
+
 def test_provider_uses_the_frozen_model_and_requested_reasoning_effort():
     provider = CharacterModelProvider(
         provider_kind="openai_compatible",
@@ -722,6 +735,21 @@ def test_deep_prompt_requires_complete_cognition_proposal_not_one_action():
     assert "Mark unsupported hypotheses uncertain and omit unsupported subjective assessments." in instruction
     assert "Only emit interpretation.social_deltas for an entity_id that is an exact structured actor target" in instruction
     assert "Without such a target, keep the relationship assessment subjective and omit numeric social_deltas." in instruction
+
+
+def test_compact_deep_prompt_includes_full_proposal_schema_without_action_capabilities():
+    payload = job_payload()
+    payload["deep_model"] = model_config("deep", model_ref="deepseek-v4-pro", effort="high")
+    context = json.loads(payload["frozen_context_json"])
+    context["action_capability_projection"] = None
+    payload["frozen_context_json"] = json.dumps(context)
+    job = DeepCognitionJob.model_validate(payload)
+    instruction = CharacterModelGateway().prepare_deep_cognition_request(
+        job, model_role="deep", round_history=(),
+    )["prompt"]["system_instruction"]
+
+    assert '"action_proposals":{' in instruction
+    assert "No action capability projection is available. Return action_proposals as an empty array." in instruction
 
 
 @pytest.mark.parametrize("role", ["ordinary", "deep"])

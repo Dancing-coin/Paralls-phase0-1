@@ -461,6 +461,8 @@ class DeepProvider:
             }
         if sys.argv[2] == "final_requests_tool":
             if self.roles.count("deep") == 1:
+                result["status"] = "partial"
+                result["proposal"] = None
                 result["tool_calls"] = [{
                     "call_id": "deep-read-trigger", "tool_id": "read_frozen_evidence",
                     "arguments": {"evidence_ref": evidence_ref},

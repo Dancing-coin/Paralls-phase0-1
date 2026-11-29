@@ -5,7 +5,7 @@ import json
 from app.character_agent.models.cognition_delta import CharacterDynamicStateDelta
 from app.character_agent.models.goal_runtime import CharacterGoalPortfolioEntry
 from app.character_agent.models.goal_runtime import CharacterActiveGoalFrame
-from app.character_agent.models.deep_cognition import DeepCognitionTurnResult
+from app.character_agent.models.deep_cognition import DeepCognitionProposal, DeepCognitionTurnResult
 from app.character_agent.models.knowledge_state import KnowledgeState
 from app.models.character_agent_runtime import CharacterInterpretation
 
@@ -113,6 +113,20 @@ class CharacterPromptPolicy:
                     "Omit optional fields without evidence. In particular, omit dynamic_state_delta when there is "
                     "no change, and use an object when there is a supported change. Keep analysis_summary to one "
                     "sentence. Leave enough output budget for the final JSON. "
+                )
+                proposal_schema = DeepCognitionProposal.model_json_schema()
+                server_bound_fields = {
+                    "job_id", "actor_id", "source_refs", "base_read_set", "read_set_digest",
+                }
+                proposal_schema["properties"] = {
+                    name: value for name, value in proposal_schema["properties"].items()
+                    if name not in server_bound_fields
+                }
+                proposal_schema["required"] = [
+                    name for name in proposal_schema["required"] if name not in server_bound_fields
+                ]
+                instruction += "Compact DeepCognitionProposal JSON Schema: " + json.dumps(
+                    proposal_schema, separators=(",", ":"),
                 )
                 if context.get("action_capability_projection"):
                     instruction += "Full proposal schema for action and optional fields: " + json.dumps(
