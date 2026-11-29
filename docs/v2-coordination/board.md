@@ -166,6 +166,13 @@
 - U1 remains partial. The Owner classification/runtime discrepancy and missing declaration contract are recorded for project-owner ruling. No Owner write/deny patterns or invariant grammar were inferred.
 - Evidence: `docs/verification/m1-3-owner-declaration-gap-20261128.md`. Static only; no tests ran. `integration` was not modified.
 
+### M1-3 Morale native subdomain Owner declaration (2026-11-29)
+
+- The formal Owner definition allows a stewarded Owner to grow a Resolver-bearing native subdomain. The D8 Morale refold is registered as native; Formation remains stewarded. Required code commits are `f3b3e9c0` and loader activation `639d2173`. `FactTypeRegistry` validates the immutable declaration against package facts, Resolver outputs and commands. Missing declared commands are rejected as `owner_command_missing`.
+- Current focused tests returned `236 passed, 6 warnings`; M1-3 selection `49/0/0`; frozen Ownership/Modifier/Equipment/Inventory/shared-replay `24/12/87/56/990`, all zero differences. Information replay focused tests returned `35 passed, 6 warnings` and `siege_information` returned `28/0/0`.
+- Backend full suite returned `10,898 passed, 19 failed, 2 skipped, 2 xfailed`, exit 1. Rerunning the failed nodes with shorter F-drive temporary paths yielded `14 passed, 5 failed`; the remaining failures are missing `tokenizers`, Godot type resolution for `CharacterMotor` and `CharacterEmbodimentAssetRegistry`, the `cold_ready` bound assertion, and malformed `GIT_CONFIG_VALUE_0` in the recovery probe. Evidence: `docs/verification/m1-3-morale-owner-declaration-20261129.md`; raw output under `F:/paralls-verification/thread-a/m1-3-owner-declaration-command-missing-*`, `m1-3-owner-declaration-command-missing-selections-20261129-01/`, `m1-3-owner-declaration-current-full-20261129-01/`, `ownerdecl-short-20261129-02/`, and `shrt01/`.
+- This increment does not close M1-3. Production scheduling/content, subject-facing Morale reads, external consumers, complete migration probes, production Gate values, live Unreal transport, and complete siege execution remain open or unverified. `integration` was not modified.
+
 ### M1-3 Pool reader inventory current-tip recheck (2026-11-28)
 
 - Static inventory now maps eight A-side production reader/consumer paths across Pool, Morale, Facility integrity/layered settlement, impact obligations, Place passability, siege physical input, and the graph projector. Direct test coverage is mapped per reader. Formal Owner definitions classify Morale/Formation and Production/Facility as domain Owners; Pool remains the shared primitive, not an Owner.
