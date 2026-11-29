@@ -12,6 +12,7 @@ from app.config import (
     Settings,
 )
 from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
+from app.gameplay.information_runtime import InformationAuthority
 from app.gameplay.facility_integrity_runtime import FacilityIntegrityAuthority
 from app.gameplay.m6_5_siege_runtime import (
     FACILITY_PACK,
@@ -30,6 +31,7 @@ from app.gameplay.package_migration_runtime import (
     load_deployment_package_archive,
 )
 from app.gameplay.rule_pack_validator import load_pack
+from app.gameplay.read_as import GameplayReadAs
 from app.gameplay.pool_runtime import PoolDefinition, PoolThreshold
 from app.gameplay.settlement_plan import build_atomic_event_batch
 from app.gameplay.siege_physical_input_runtime import (
@@ -110,6 +112,45 @@ def test_m6_5_package_registers_morale_pool_and_casualty_refold():
     assert pack.registry.evaluate(
         "morale_refold@1", {"living_count": 2, "member_count": 3}
     ) == {"value": "66.67"}
+
+
+@pytest.mark.parametrize(
+    ("fact_type", "scope"),
+    [
+        (MORALE_FACT, {"organization_ref": ORGANIZATION, "role_ref": ROLE}),
+        ("fact:place:gate-03:passability", {"place_ref": GATE}),
+    ],
+    ids=["morale-awaits-historical-qualification", "presence-awaits-authoritative-source"],
+)
+def test_read_as_candidates_remain_unavailable_without_authoritative_reader(
+    fact_type: str, scope: dict[str, str]
+):
+    pack = load_pack(
+        M6_5_PACK,
+        handlers=M6_5_RESOLVER_HANDLERS,
+        parent_packs={("county_siege_facility", "1.0.0"): FACILITY_PACK},
+        owner_domains=MORALE_OWNER_DOMAINS,
+        command_fact_outputs={
+            "morale.refold": {MORALE_FACT},
+            "presence.reevaluate": {PLACE_STREAM},
+        },
+    )
+    store = GameplayEventStore()
+    reader = GameplayReadAs(
+        authority=InformationAuthority(store=store),
+        registry=pack.registry,
+    )
+    before = store.export_snapshot()
+
+    with pytest.raises(ValueError, match="read_as_fact_type_reader_unavailable"):
+        reader.read_as(
+            principal="character:garrison-reader",
+            scope=scope,
+            as_of_tick=20,
+            fact_types=(fact_type,),
+        )
+
+    assert store.export_snapshot() == before
 
 
 def _m6_5_archive():
