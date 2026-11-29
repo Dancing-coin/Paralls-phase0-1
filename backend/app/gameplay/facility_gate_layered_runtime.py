@@ -356,14 +356,31 @@ class FacilityGateLayeredAuthority:
                 or payload.get("condition_ref") != "facility_latch_durability@1"
                 or type(payload.get("condition_revision")) is not int
                 or payload["condition_revision"] < 1
-                or not self.store.transaction_owns_event(
-                    transaction_id=event.transaction_id,
-                    event_id=event.event_id,
-                    principal_ref=FACILITY_PRINCIPAL,
-                )
             ):
                 raise PoolError("facility_gate_latch_history_invalid")
             transaction = self.store.get_transaction(event.transaction_id)
+            if (
+                transaction is None
+                or transaction.idempotency_record.principal_ref != FACILITY_PRINCIPAL
+            ):
+                raise PoolError("facility_gate_latch_history_invalid")
+            idempotency = transaction.idempotency_record
+            try:
+                result = replay_duplicate(
+                    self.store,
+                    principal=FACILITY_PRINCIPAL,
+                    idempotency_key=idempotency.idempotency_key,
+                    payload_digest=idempotency.payload_digest,
+                    error_factory=PoolError,
+                    missing_result_code="facility_gate_latch_history_invalid",
+                    transaction_mismatch_code="facility_gate_latch_history_invalid",
+                    event_count_mismatch_code="facility_gate_latch_history_invalid",
+                    event_missing_code="facility_gate_latch_history_invalid",
+                )
+            except PoolError as error:
+                raise PoolError("facility_gate_latch_history_invalid") from error
+            if result is None or event.event_id not in result.committed_event_ids:
+                raise PoolError("facility_gate_latch_history_invalid")
             condition_events = [
                 item for item in transaction.events
                 if item.stream_id == latch_definition.fact_type

@@ -22,7 +22,7 @@ from app.gameplay.m6_5_siege_runtime import (
     build_m6_5_siege_runtime,
 )
 from app.gameplay.l5_pipeline import Pipeline
-from app.gameplay.pool_runtime import PoolDefinition, PoolThreshold
+from app.gameplay.pool_runtime import PoolDefinition, PoolError, PoolThreshold
 from app.gameplay.siege_physical_input_runtime import (
     GateImpactReceiptV2,
     PresenceAssessmentReceiptV2,
@@ -384,6 +384,35 @@ def test_layered_impact_carries_residual_damage_and_updates_latch_machine():
             transaction_id=event.transaction_id,
             event_id=event.event_id,
             principal_ref=FACILITY_PRINCIPAL,
+        )
+
+
+def test_layered_impact_rejects_corrupt_latch_source_receipt():
+    store, inputs, authority = _authorities(("10", "5", "100"))
+    first_receipt = _receipt("impact:latch-source")
+    assert inputs.record_gate_impact_v2(first_receipt).committed
+    first_result = authority.apply_signed_impact(
+        input_authority=inputs,
+        authority_ref=AUTHORITY,
+        receipt_id=first_receipt.receipt_id,
+    )
+    assert first_result.committed
+    latch_stream = FacilityGateLayeredAuthority.latch_fact_type_for(GATE)
+    latch_event, = store.read_stream(latch_stream)
+    transaction = store.get_transaction(latch_event.transaction_id)
+    assert transaction is not None
+    idempotency = transaction.idempotency_record
+    key = (idempotency.principal_ref, idempotency.idempotency_key)
+    result = store.get_by_idempotency(*key)
+    assert result is not None
+    store._idempotency_results[key] = result.model_copy(
+        update={"resulting_stream_revisions": {}}, deep=True
+    )
+
+    with pytest.raises(PoolError, match="facility_gate_latch_history_invalid"):
+        authority._latch_state(
+            latch_stream,
+            _pool("latch-durability", "100"),
         )
 
 

@@ -1,5 +1,5 @@
 {
-  "head": "d89b9ea01e6493797065c48ac5252b6f504bfdea",
+  "head": "bc4872f1d3d4181039f71068ba9f163eec56b807",
   "description": "M6-5 layered gate impact runtime, durable input recovery, HTTP route, Facility Pool FactType registration and Pipeline Resolver execution",
   "tests": [
     {"test_name":"tests/test_world_replay_checkpoint_application.py::test_siege_physical_input_participant_survives_durable_cut_tail","outcome":"passed","failures":[]},
@@ -8,6 +8,7 @@
     {"test_name":"tests/test_facility_gate_layered_runtime.py::test_layered_impact_rejects_an_incomplete_physical_input_receipt_without_writes","outcome":"passed","failures":[]},
     {"test_name":"tests/test_facility_gate_layered_runtime.py::test_impact_gate_rebuild_ignores_an_incomplete_impact_receipt","outcome":"passed","failures":[]},
     {"test_name":"tests/test_facility_gate_layered_runtime.py::test_layered_impact_carries_residual_damage_and_updates_latch_machine","outcome":"passed","failures":[]},
+    {"test_name":"tests/test_facility_gate_layered_runtime.py::test_layered_impact_rejects_corrupt_latch_source_receipt","outcome":"passed","failures":[]},
     {"test_name":"tests/test_facility_gate_layered_runtime.py::test_layered_impact_exact_retry_replays_after_pool_revisions_advance","outcome":"passed","failures":[]},
     {"test_name":"tests/test_facility_gate_layered_runtime.py::test_stale_layer_vector_rejects_without_writing_facility_facts","outcome":"passed","failures":[]},
     {"test_name":"tests/test_facility_gate_layered_runtime.py::test_second_impact_with_stale_vector_does_not_apply_again","outcome":"passed","failures":[]},

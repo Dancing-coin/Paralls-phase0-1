@@ -1,5 +1,9 @@
 # 迁移任务账本
 
+### M3-3 layered Facility latch-state reader receipt validation | 2026-11-29
+
+- `_latch_state` now validates complete durable receipts before trusting Facility machine transitions and their condition adjustments. RED reproduced a damaged latch result being accepted as current state. Focused tests returned `40 passed, 6 warnings`; M6-5 layered impact selection `29/0/0`, frozen five selections `24/12/87/56/990`, all zero differences. Evidence: `docs/verification/m3-3-latch-state-reader-receipt-20261129.md`; raw outputs under `F:/paralls-verification/thread-a/m3-3-latch-state-reader-{red,focused,selections}-20261129-01/` (the corrected RED run is in the `-02` directory). Full backend not run; M3-3 remains in progress.
+
 ### M3-3 impact-gate obligation rebuild receipt validation | 2026-11-29
 
 - `rebuild_impact_gate_obligations` now validates the complete durable receipt before reconstructing impact, Facility, Presence-input, or Place steps. RED reproduced a damaged Gate impact still appearing as an open obligation. Focused tests returned `48 passed, 6 warnings`; M6-5 layered impact selection `28/0/0`, frozen five selections `24/12/87/56/990`, all zero differences. Evidence: `docs/verification/m3-3-impact-obligation-reader-receipt-20261129.md`; raw outputs under `F:/paralls-verification/thread-a/m3-3-impact-obligation-reader-{red,focused,selections}-20261129-01/`. Full backend not run; M3-3 remains in progress.
