@@ -2,9 +2,14 @@
 
 ### M3-3 Facility integrity replay receipt validation | 2026-11-29
 
-- `FacilityIntegrityAuthority.apply_signed_impact` 的新命令 revision 预检改用 `get_idempotency_record`，提交后的重放统一交给 `PoolAuthorityService.adjust` 的共享 `replay_duplicate`。新增损坏 Pool receipt 零写入回归测试。代码与测试待本轮提交。
+- `FacilityIntegrityAuthority.apply_signed_impact` 的新命令 revision 预检改用 `get_idempotency_record`，提交后的重放统一交给 `PoolAuthorityService.adjust` 的共享 `replay_duplicate`。新增损坏 Pool receipt 零写入回归测试。代码与测试已提交于 `d4ef6a67`。
 - 定向 Facility/Presence 测试 `41 passed, 6 warnings`。冻结 Ownership/Modifier/Equipment/Inventory/shared-replay 选择为 `24/12/87/56/990`，均 `problems=0 improvements=0`。证据：`docs/verification/m3-3-facility-integrity-replay-20261129.md`，原始输出：`F:/paralls-verification/thread-a/m3-3-facility-integrity-replay-20261129-01/`。
 - M3-3 仍为进行中。全量 backend、生产 Gate 数值、部署、实时 Unreal transport 和完整 siege 未验证，`integration` 与 `main` 未修改。
+
+### M3-3 A-owned replay audit follow-up | 2026-11-29
+
+- 当前 A-owned 文件重新扫描未发现新的未验证写入重放路径。`siege_physical_input_runtime.py` 中的 `get_by_idempotency` 仅用于事件查询，`canonical_combat_authority.py` 和 `organization_government_runtime.py` 的重复入口均已有 `replay_duplicate` 校验或委托到已校验路径。
+- 仍存在的未处理路径属于 B-owned、共同禁区、存储核心或未分配 runtime。A 不越界修改。M3-3 仍为进行中。
 
 ### M3-3 A-owned replay path ownership audit | 2026-11-29
 

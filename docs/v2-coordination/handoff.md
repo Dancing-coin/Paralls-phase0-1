@@ -1839,3 +1839,8 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - `FacilityIntegrityAuthority.apply_signed_impact` 的新命令 revision 预检改为读取 idempotency record，已提交命令由 `PoolAuthorityService.adjust` 统一通过 `replay_duplicate` 校验持久 receipt。新增损坏 `resulting_stream_revisions` 回归，重试返回 `pool_replay_transaction_mismatch` 且零写入。
 - 定向测试 `41 passed, 6 warnings`，冻结选择 Ownership/Modifier/Equipment/Inventory/shared-replay 为 `24/12/87/56/990` 且零差异。证据：`docs/verification/m3-3-facility-integrity-replay-20261129.md`，原始输出：`F:/paralls-verification/thread-a/m3-3-facility-integrity-replay-20261129-01/`。
 - M3-3 仍未完成。B-owned、共同边界及未分配 replay 路径、全量 backend、生产 Gate、部署、Unreal transport 和完整 siege 仍待处理或验证。`integration` 与 `main` 未修改。
+
+### H-A-270 | A-owned replay audit follow-up | 2026-11-29
+
+- A-owned 路径复扫未发现新的未校验写入重放入口。`siege_physical_input_runtime.py` 的直接 `get_by_idempotency` 仅服务事件查询，Combat 与 Organization 的重复入口均已通过 `replay_duplicate` 或已校验委托路径处理。
+- 未处理的直接查询集中在 B-owned、共同禁区、存储核心和未分配 runtime。A 不越界修改。M3-3、M6-5 仍不能据此标记完成，生产 Gate 数值、部署、实时 Unreal transport、完整 siege 和全量 backend 仍未验证。
