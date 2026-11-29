@@ -112,6 +112,39 @@ def test_life_source_rejects_unowned_or_tampered_history():
         SoulLifeSourceReader(store=store).read(actor_ref=ACTOR, world_ref=WORLD, incarnation=1)
 
 
+def test_life_source_rejects_receipt_command_id_mismatch():
+    store = GameplayEventStore()
+    _, life_event_id = _spawn_and_initialize(store)
+    event = store.get_event(life_event_id)
+    transaction = store.get_transaction(event.transaction_id)
+    record = transaction.idempotency_record
+    key = (record.principal_ref, record.idempotency_key)
+    result = store._idempotency_results[key]
+    store._idempotency_results[key] = result.model_copy(
+        update={"command_id": "tampered-command"}, deep=True
+    )
+
+    with pytest.raises(ValueError, match="soul_life_source_receipt"):
+        SoulLifeSourceReader(store=store).read(actor_ref=ACTOR, world_ref=WORLD, incarnation=1)
+
+
+def test_life_source_rejects_linked_source_receipt_command_id_mismatch():
+    store = GameplayEventStore()
+    _, life_event_id = _spawn_and_initialize(store)
+    life_event = store.get_event(life_event_id)
+    presence_event = store.get_event(life_event.payload["source_presence_event_id"])
+    transaction = store.get_transaction(presence_event.transaction_id)
+    record = transaction.idempotency_record
+    key = (record.principal_ref, record.idempotency_key)
+    result = store._idempotency_results[key]
+    store._idempotency_results[key] = result.model_copy(
+        update={"command_id": "tampered-command"}, deep=True
+    )
+
+    with pytest.raises(ValueError, match="soul_life_source_presence_link"):
+        SoulLifeSourceReader(store=store).read(actor_ref=ACTOR, world_ref=WORLD, incarnation=1)
+
+
 def test_confirmed_death_is_verified_but_not_projected_without_incarnation_binding():
     from test_life_state_case_death_caller import _seed
 

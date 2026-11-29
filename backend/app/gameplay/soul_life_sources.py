@@ -6,6 +6,7 @@ from types import MappingProxyType
 from typing import Mapping
 
 from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.owner_runtime_base import replay_duplicate
 
 
 @dataclass(frozen=True)
@@ -91,18 +92,28 @@ class SoulLifeSourceReader:
         if tx is None or event not in tx.events or len(tx.events) != 1:
             raise ValueError("soul_life_source_receipt")
         record = tx.idempotency_record
-        receipt = self._store.get_by_idempotency(record.principal_ref, record.idempotency_key)
-        if (not receipt or not receipt.committed or receipt.transaction_id != tx.transaction_id
-                or receipt.committed_event_ids != [event.event_id]
-                or receipt.resulting_stream_revisions != {event.stream_id: event.stream_revision}
-                or receipt.global_sequence_range != (event.global_sequence, event.global_sequence)):
-            raise ValueError("soul_life_source_receipt")
         if event.payload.get("to_state") == "alive":
             expected = "authority:character:life-state:presence-admission"
         else:
             expected = "authority:character:life-state"
         if record.principal_ref != expected:
             raise ValueError("soul_life_source_owner")
+        try:
+            receipt = replay_duplicate(
+                self._store,
+                principal=expected,
+                idempotency_key=record.idempotency_key,
+                payload_digest=record.payload_digest,
+                error_factory=ValueError,
+                missing_result_code="soul_life_source_receipt",
+                expected_event_types=("gameplay.character.life_state_changed",),
+                expected_command_id=event.command_id,
+                expected_transaction_id=tx.transaction_id,
+            )
+        except ValueError as error:
+            raise ValueError("soul_life_source_receipt") from error
+        if receipt is None:
+            raise ValueError("soul_life_source_receipt")
 
     def _validate_presence_link(self, life_event, event_payload: dict) -> None:
         try:
@@ -161,13 +172,19 @@ class SoulLifeSourceReader:
         if (tx is None or tx.idempotency_record.principal_ref != principal
                 or event not in tx.events):
             return False
-        receipt = self._store.get_by_idempotency(principal, tx.idempotency_record.idempotency_key)
-        events = tuple(tx.events)
-        expected_revisions = {item.stream_id: item.stream_revision for item in events}
-        expected_range = (min(item.global_sequence for item in events),
-                          max(item.global_sequence for item in events))
-        return bool(receipt and receipt.committed
-                    and receipt.transaction_id == tx.transaction_id
-                    and receipt.committed_event_ids == [item.event_id for item in events]
-                    and receipt.resulting_stream_revisions == expected_revisions
-                    and receipt.global_sequence_range == expected_range)
+        record = tx.idempotency_record
+        try:
+            receipt = replay_duplicate(
+                self._store,
+                principal=principal,
+                idempotency_key=record.idempotency_key,
+                payload_digest=record.payload_digest,
+                error_factory=ValueError,
+                missing_result_code="soul_life_source_receipt",
+                expected_event_types=tuple(item.event_type for item in tx.events),
+                expected_command_id=event.command_id,
+                expected_transaction_id=tx.transaction_id,
+            )
+        except ValueError:
+            return False
+        return receipt is not None
