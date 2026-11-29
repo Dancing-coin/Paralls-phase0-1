@@ -1,5 +1,9 @@
 # 迁移任务账本
 
+### M3-3 impact-gate obligation rebuild receipt validation | 2026-11-29
+
+- `rebuild_impact_gate_obligations` now validates the complete durable receipt before reconstructing impact, Facility, Presence-input, or Place steps. RED reproduced a damaged Gate impact still appearing as an open obligation. Focused tests returned `48 passed, 6 warnings`; M6-5 layered impact selection `28/0/0`, frozen five selections `24/12/87/56/990`, all zero differences. Evidence: `docs/verification/m3-3-impact-obligation-reader-receipt-20261129.md`; raw outputs under `F:/paralls-verification/thread-a/m3-3-impact-obligation-reader-{red,focused,selections}-20261129-01/`. Full backend not run; M3-3 remains in progress.
+
 ### M3-3 Physical input receipt validation at Facility impact reader | 2026-11-29
 
 - `SiegePhysicalInputAuthority._receipt_event` now validates the full durable idempotency result before returning legacy/v2 Gate impact and Presence input events. RED reproduced a damaged v2 impact receipt authorizing Facility durability writes. Focused tests returned `51 passed, 6 warnings`; M3-3 physical-input selection `4/0/0`, M6-5 layered impact `27/0/0`, and frozen five selections `24/12/87/56/990`, all zero differences. Evidence: `docs/verification/m3-3-physical-impact-reader-receipt-20261129.md`; raw outputs under `F:/paralls-verification/thread-a/m3-3-physical-impact-reader-{red,focused,selections}-20261129-01/`. Full backend not run; M3-3 remains in progress.

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.models import GameplayEvent
+from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.place_event_schema import PLACE_ASSESSMENT_CONFIRMED_EVENT
 from app.gameplay.siege_physical_input_runtime import (
     FACILITY_GATE_PRINCIPAL,
@@ -44,11 +45,7 @@ def rebuild_impact_gate_obligations(
     impacts = [
         event for event in events
         if event.event_type == GATE_IMPACT_INPUT_EVENT_V2
-        and store.transaction_owns_event(
-            transaction_id=event.transaction_id,
-            event_id=event.event_id,
-            principal_ref=SIEGE_PHYSICAL_INPUT_PRINCIPAL,
-        )
+        and _has_complete_receipt(store, event, SIEGE_PHYSICAL_INPUT_PRINCIPAL)
     ]
     facility_by_impact: dict[str, list[GameplayEvent]] = {}
     input_by_source: dict[str, list[GameplayEvent]] = {}
@@ -61,19 +58,13 @@ def rebuild_impact_gate_obligations(
                 "gameplay.pool.threshold_crossed",
                 "gameplay.machine.transitioned",
             }
-            and store.transaction_owns_event(
-                transaction_id=event.transaction_id,
-                event_id=event.event_id,
-                principal_ref=FACILITY_GATE_PRINCIPAL,
-            )
+            and _has_complete_receipt(store, event, FACILITY_GATE_PRINCIPAL)
         ):
             facility_by_impact.setdefault(event.causation_id, []).append(event)
         if event.event_type in {PRESENCE_ASSESSMENT_INPUT_EVENT, PRESENCE_ASSESSMENT_INPUT_EVENT_V2}:
             receipt = event.payload.get("receipt")
-            if isinstance(receipt, dict) and store.transaction_owns_event(
-                transaction_id=event.transaction_id,
-                event_id=event.event_id,
-                principal_ref=SIEGE_PHYSICAL_INPUT_PRINCIPAL,
+            if isinstance(receipt, dict) and _has_complete_receipt(
+                store, event, SIEGE_PHYSICAL_INPUT_PRINCIPAL
             ):
                 field = (
                     "impact_event_id" if event.event_type == PRESENCE_ASSESSMENT_INPUT_EVENT_V2
@@ -85,11 +76,7 @@ def rebuild_impact_gate_obligations(
         if (
             event.causation_id
             and event.event_type in {PLACE_EVENT, PLACE_ASSESSMENT_CONFIRMED_EVENT}
-            and store.transaction_owns_event(
-                transaction_id=event.transaction_id,
-                event_id=event.event_id,
-                principal_ref=PRESENCE_PRINCIPAL,
-            )
+            and _has_complete_receipt(store, event, PRESENCE_PRINCIPAL)
         ):
             result_by_source.setdefault(event.causation_id, []).append(event)
 
@@ -145,6 +132,33 @@ def rebuild_impact_gate_obligations(
             input_revision_vector=_input_revision_vector(events, impact),
         ))
     return tuple(obligations)
+
+
+def _has_complete_receipt(
+    store: GameplayEventStore, event: GameplayEvent, principal: str,
+) -> bool:
+    try:
+        transaction = store.get_transaction(event.transaction_id)
+        if (
+            transaction is None
+            or transaction.idempotency_record.principal_ref != principal
+        ):
+            return False
+        idempotency = transaction.idempotency_record
+        result = replay_duplicate(
+            store,
+            principal=principal,
+            idempotency_key=idempotency.idempotency_key,
+            payload_digest=idempotency.payload_digest,
+            error_factory=ValueError,
+            missing_result_code="impact_gate_replay_missing_result",
+            transaction_mismatch_code="impact_gate_replay_transaction_mismatch",
+            event_count_mismatch_code="impact_gate_replay_event_count_mismatch",
+            event_missing_code="impact_gate_replay_event_missing",
+        )
+    except (KeyError, TypeError, ValueError):
+        return False
+    return result is not None and event.event_id in result.committed_event_ids
 
 
 def _input_revision_vector(
