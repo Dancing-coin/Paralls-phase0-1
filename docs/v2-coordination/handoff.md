@@ -1827,3 +1827,9 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - A-owned replay paths in `credential_runtime.py`, `ownership_runtime.py`, `land_right_runtime.py`, `information_runtime.py`, and `pool_runtime.py` already route duplicate recovery through shared `replay_duplicate`. No new A-owned manual duplicate path was found in this static pass.
 - Remaining manual duplicate paths include `combat_durable_adapter.py`, `life_state_runtime.py`, `civilization_capability_runtime.py`, `contract_runtime.py`, `construction_production_runtime.py`, `economy_runtime.py`, and `inventory_runtime.py`. The coordination boundaries classify several as B-owned or shared禁区, so A did not modify them. The `contract_runtime.py` corrupt-receipt finding is already handed to B in H-A-194.
 - This is a static ownership result. It does not establish those paths as safe. M3-3 remains in progress and requires the owning thread or an explicit boundary decision for the remaining paths.
+### H-A-268 | A-owned replay audit closure boundary | 2026-11-29
+
+- A 已完成当前 A-owned replay 路径的静态审计。Credential、Ownership/Bond、LandRight、Pool/Morale、Information、Place、Facility/Presence input、Combat faction/Threat/Encounter 以及已审计的 Organization 路径均使用共享 `replay_duplicate` 校验持久 receipt。
+- 审计中仍出现的直接 `get_by_idempotency` 调用集中在 `contract_runtime.py`、`economy_runtime.py`、`inventory_runtime.py`、存储核心或未分配 runtime。它们分别属于 B-owned、共同边界、存储核心或归属未定，本线程未修改。证据：`docs/verification/m3-3-a-owned-replay-audit-20261129.md`。
+- M3-3 不能据此标记完成。仓库范围 replay 收口仍需要 B-owned、共同边界和未分配路径的负责人处理。M6-5 的生产 Gate 数值、部署、实时 Unreal transport 和完整 siege 仍未验证。
+- 本条是 A 线程的 replay 审计记录，与历史队列 0.5 的图可见性发现机制无关。

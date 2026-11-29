@@ -1,5 +1,11 @@
 # 迁移任务账本
 
+### M3-3 A-owned replay path ownership audit | 2026-11-29
+
+- A-owned Credential、Ownership/Bond、LandRight、Pool/Morale、Information、Place、Facility/Presence input、Combat faction/Threat/Encounter 路径已核对为使用共享 `replay_duplicate`。证据：`docs/verification/m3-3-a-owned-replay-audit-20261129.md`，原始输出：`F:/paralls-verification/thread-a/m3-3-a-owned-replay-audit-20261129.log`。
+- 剩余直接 `get_by_idempotency` 路径属于 B-owned、共同边界、存储核心或未分配文件。本轮未越界修改。M3-3 仍为进行中。
+- M6-5 生产 Gate 数值、部署目标、实时 Unreal transport 和完整 siege 仍未验证。`integration` 与 `main` 本轮未修改。
+
 ### M3-3 Combat faction replay receipt validation | 2026-11-29
 
 - A-owned `CombatFactionRelationAuthority` duplicate replay now validates the complete durable receipt through `replay_duplicate` before faction-specific checks. RED reproduced a corrupted transaction `payload_digest` returning `duplicate_replayed`; the fixed path rejects with `faction_idempotency_key_reused` and performs no write.
