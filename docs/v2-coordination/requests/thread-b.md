@@ -19,4 +19,11 @@
 
 ## 条目
 
-（暂无）
+## R-B-001 | 日期 2026-11-29
+- 域 / 机制：Organization 历史 faction/role qualification，供 M2-2 `GameplayReadAs` 按 `as_of_tick` 判定 Morale FactType 可见性。
+- 阻塞程度：Morale 正向 `read_as` 阻塞；Information 已有读取路径不阻塞。
+- 现状证据：`docs/verification/m2-2-read-as-next-batch-contract-20261129.md` §3.3 给出事件合同；`backend/app/gameplay/organization_government_social_platform_runtime.py:115` 的 `organization_garrison_roster_at` 仅按 `global_sequence` 重建 roster；H-A-193 说明现有流没有有效 world tick，不能证明 `as_of_tick` 上的 faction/role 资格。
+- 期望的接口或行为：Organization 提供 Organization-owned 可重放资格事件流，覆盖事件类型、stream、selector、qualification state、有效 tick 区间与 source revision；写入有连续 stream revision 和 durable transaction receipt。提供只读 API 按 organization、subject、faction/role selector 与 world tick 重建状态，并拒绝缺口、重叠区间、损坏 receipt 或不支持 selector。
+- 为什么 B 不能本地解决：资格事实必须由 Organization authority 写入。不能从 request payload、当前 membership 或 casualty 的 `global_sequence` 推导历史资格。
+- 等待期间 B 做什么：验证 Morale 与 Presence 候选的 fail-closed 行为，保留 Information reader 回归，并准备资格流到 Morale selector 的接线测试；不伪造正向生产资格。
+- 验收：Organization 提交事件 schema、runtime/reader、持久重开和损坏 receipt 测试，并在 `responses/thread-a.md` 回应本请求和实现提交 SHA。之后 B 增加资格生效/撤销 tick、跨角色/跨阵营拒绝、checkpoint + tail 与 Morale 100/75 的集成测试。
