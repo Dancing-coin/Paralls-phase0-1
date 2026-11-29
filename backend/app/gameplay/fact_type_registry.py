@@ -45,6 +45,44 @@ _FACT_TYPE_FIELD_PRIMITIVES = {
     "place_kind": {"place"},
 }
 _SELECTOR_REFERENCE_PATTERN = re.compile(r"^[^\s()]+$")
+_FACT_TYPE_PATTERN_SEGMENT = re.compile(r"^[a-z0-9_-]{1,48}$")
+
+
+@dataclass(frozen=True)
+class OwnerDeclaration:
+    owner_id: str
+    kind: str
+    domain: str
+    writes: tuple[str, ...]
+    denies: tuple[str, ...]
+    invariants: tuple[str, ...]
+    commands: tuple[str, ...]
+    resolvers: tuple[str, ...]
+    reads: tuple[str, ...]
+    default_scope: str
+    host: str
+
+
+REGISTERED_OWNER_DECLARATIONS = MappingProxyType({
+    "Morale": OwnerDeclaration(
+        owner_id="Morale",
+        kind="native",
+        domain="morale",
+        writes=("fact:unit:*:morale",),
+        denies=(
+            "fact:organization:*:roster",
+            "fact:character:*:lifestate",
+            "fact:place:*:passability",
+            "fact:facility:*:integrity",
+        ),
+        invariants=("MORALE_D8_NARROW@1",),
+        commands=("morale.refold",),
+        resolvers=("morale_refold@1",),
+        reads=("fact:organization:*:roster", "fact:character:*:lifestate"),
+        default_scope="garrison",
+        host="paralls",
+    ),
+})
 
 
 def _principal_selector_error(selector: Any) -> str | None:
@@ -153,8 +191,40 @@ class Model:
     handler: Callable[[RestrictedInputs, Mapping[str, Any]], Any]
 
 
+def _valid_fact_type_pattern(pattern: Any) -> bool:
+    if not isinstance(pattern, str):
+        return False
+    parts = pattern.split(":")
+    return (
+        len(parts) == 4
+        and parts[0] == "fact"
+        and _FACT_TYPE_DOMAIN_PATTERN.fullmatch(parts[1]) is not None
+        and all(part == "*" or _FACT_TYPE_PATTERN_SEGMENT.fullmatch(part) for part in parts[2:])
+    )
+
+
+def _fact_type_pattern_matches(pattern: str, fact_type: str) -> bool:
+    return all(expected == "*" or expected == actual for expected, actual in zip(pattern.split(":"), fact_type.split(":")))
+
+
+def _fact_type_patterns_overlap(left: str, right: str) -> bool:
+    return all(
+        left_part == "*" or right_part == "*" or left_part == right_part
+        for left_part, right_part in zip(left.split(":"), right.split(":"))
+    )
+
+
+def _declaration_values(declaration: OwnerDeclaration, field_name: str) -> tuple[str, ...]:
+    values = getattr(declaration, field_name)
+    return values if isinstance(values, tuple) else ()
+
+
 class FactTypeRegistry:
-    def __init__(self, facts: Mapping[str, FactType], models: Mapping[str, Model], machines: Mapping[str, Any]):
+    def __init__(
+        self, facts: Mapping[str, FactType], models: Mapping[str, Model],
+        machines: Mapping[str, Any],
+        owner_declarations: Mapping[str, OwnerDeclaration] | None = None,
+    ):
         self.facts = MappingProxyType(dict(facts))
         by_schema_ref: dict[str, list[FactType]] = {}
         by_event_schema_key: dict[tuple[str, int], list[FactType]] = {}
@@ -177,16 +247,110 @@ class FactTypeRegistry:
         # Code and data models use this same table and evaluation entry point.
         self.models = MappingProxyType(dict(models))
         self.machines = freeze(machines)
+        self.owner_declarations = MappingProxyType(dict(owner_declarations or {}))
 
     @classmethod
     def compile(cls, *, facts: Mapping[str, Any], models: Mapping[str, Any],
                 machines: Mapping[str, Any], owners: Sequence[str], resolve_order: Mapping[str, Any] | None,
                 handlers: Mapping[str, Callable], locations: Mapping[str, tuple[str, int]] | None = None,
-                pool_defs: Mapping[str, Any] | None = None) -> FactTypeRegistry:
+                pool_defs: Mapping[str, Any] | None = None,
+                owner_declarations: Mapping[str, OwnerDeclaration] | None = None,
+                active_owner_ids: Sequence[str] = (),
+                command_catalog: Mapping[str, Any] | None = None) -> FactTypeRegistry:
         issues: list[Violation] = []
         def reject(code: str, target: str, hint: str) -> None:
             file, line = (locations or {}).get(target, ("<declaration>", 1))
             issues.append(Violation(code, target, file, line, hint))
+
+        declarations = REGISTERED_OWNER_DECLARATIONS if owner_declarations is None else owner_declarations
+        command_specs = command_catalog or {}
+        for owner_id, declaration in declarations.items():
+            target = f"owner:{owner_id}"
+            if not isinstance(declaration, OwnerDeclaration) or declaration.owner_id != owner_id:
+                reject("owner_declaration_invalid", target, "register a declaration whose owner_id matches its key")
+                continue
+            if owner_id not in REGISTERED_OWNER_IDS:
+                reject("owner_identity_unknown", target, "use a code-registered Owner ID")
+            if declaration.kind not in ("native", "stewarded"):
+                reject("owner_kind_invalid", target, "use native or stewarded")
+            if declaration.kind == "native" and not declaration.resolvers:
+                reject("owner_native_resolver_missing", target, "native Owners must register at least one Resolver")
+            if declaration.kind == "stewarded" and declaration.resolvers:
+                reject("owner_stewarded_resolver_invalid", target, "stewarded Owners cannot register a Resolver")
+            if not isinstance(declaration.domain, str) or not _FACT_TYPE_DOMAIN_PATTERN.fullmatch(declaration.domain):
+                reject("owner_domain_invalid", target, "use a registered short domain name")
+            for field_name in ("writes", "denies", "invariants", "commands", "resolvers", "reads"):
+                values = getattr(declaration, field_name)
+                if not isinstance(values, tuple) or any(not isinstance(value, str) or not value for value in values):
+                    reject("owner_declaration_field_invalid", f"{target}:{field_name}", "use an immutable tuple of nonempty strings")
+                elif len(set(values)) != len(values):
+                    reject("owner_declaration_field_duplicate", f"{target}:{field_name}", "remove duplicate entries")
+            if not declaration.writes:
+                reject("owner_writes_missing", target, "declare at least one write pattern")
+            if not declaration.denies:
+                reject("owner_denies_missing", target, "declare the neighboring facts this Owner cannot write")
+            for field_name in ("writes", "denies", "reads"):
+                for pattern in _declaration_values(declaration, field_name):
+                    if not _valid_fact_type_pattern(pattern):
+                        reject("owner_fact_pattern_invalid", f"{target}:{field_name}:{pattern}", "use fact:domain:scope:name with whole-segment wildcards")
+            if not isinstance(declaration.default_scope, str) or not declaration.default_scope.strip():
+                reject("owner_default_scope_invalid", target, "declare a nonempty default authority scope")
+            if declaration.host not in ("ue", "paralls", "either"):
+                reject("owner_host_invalid", target, "use ue, paralls, or either")
+
+        declared = [declaration for declaration in declarations.values() if isinstance(declaration, OwnerDeclaration)]
+        for index, left in enumerate(declared):
+            for right in declared[index + 1:]:
+                if any(
+                    _fact_type_patterns_overlap(a, b)
+                    for a in _declaration_values(left, "writes")
+                    for b in _declaration_values(right, "writes")
+                ):
+                    reject("owner_overlaps_owner", f"owner:{left.owner_id}:{right.owner_id}", "declared write patterns must be disjoint")
+
+        for owner_id, declaration in declarations.items():
+            if not isinstance(declaration, OwnerDeclaration):
+                continue
+            writes = _declaration_values(declaration, "writes")
+            resolvers = _declaration_values(declaration, "resolvers")
+            commands = _declaration_values(declaration, "commands")
+            if owner_id not in active_owner_ids:
+                continue
+
+            for pattern in writes:
+                if not _valid_fact_type_pattern(pattern):
+                    continue
+                for fact_type, spec in facts.items():
+                    if _fact_type_pattern_matches(pattern, fact_type) and spec.get("owner_ref") != owner_id:
+                        reject("owner_fact_owner_mismatch", fact_type, "a declared write pattern must not cover another Owner's FactType")
+
+            owned_facts = [fact_type for fact_type, spec in facts.items() if spec.get("owner_ref") == owner_id]
+            for fact_type in owned_facts:
+                if not any(_valid_fact_type_pattern(pattern) and _fact_type_pattern_matches(pattern, fact_type) for pattern in writes):
+                    reject("owner_fact_write_missing", fact_type, "include each owned FactType in the Owner write set")
+
+            owned_models = {model_ref: spec for model_ref, spec in models.items() if spec.get("owner_ref") == owner_id}
+            if owner_id in owners:
+                for model_ref in resolvers:
+                    if model_ref not in owned_models:
+                        reject("owner_resolver_missing", model_ref, "register each declared Resolver for this Owner in the loaded package")
+            for model_ref, spec in owned_models.items():
+                if model_ref not in resolvers:
+                    reject("owner_resolver_undeclared", model_ref, "include each owned Resolver in the Owner declaration")
+                for fact_type in spec.get("writes_fact_types", []):
+                    if not any(_valid_fact_type_pattern(pattern) and _fact_type_pattern_matches(pattern, fact_type) for pattern in writes):
+                        reject("owner_resolver_write_mismatch", model_ref, "Resolver outputs must be covered by the Owner write set")
+
+            if owner_id in owners:
+                for command_type, spec in command_specs.items():
+                    if spec.get("handled_by") == owner_id and command_type not in commands:
+                        reject("owner_command_undeclared", command_type, "include each handled command in the Owner declaration")
+                for command_type in commands:
+                    spec = command_specs.get(command_type)
+                    if spec is None:
+                        reject("owner_command_missing", command_type, "register each declared command in the loaded package")
+                    elif spec.get("handled_by") != owner_id:
+                        reject("owner_command_owner_mismatch", command_type, "declared commands must be handled by the declaring Owner")
 
         if any(owner not in REGISTERED_OWNER_IDS for owner in owners):
             reject("facttype_owner_unknown", "owners", "reference a code-registered Owner ID")
@@ -338,7 +502,11 @@ class FactTypeRegistry:
             freeze(facts[name]["visibility"]), facts[name].get("state_set_ref"), index + 10,
             facts[name].get("event_schema_ref"), facts[name]["identity"])
             for index, name in enumerate(ordered)}
-        return cls(compiled, compiled_models, machines)
+        valid_declarations = {
+            owner_id: declaration for owner_id, declaration in declarations.items()
+            if isinstance(declaration, OwnerDeclaration)
+        }
+        return cls(compiled, compiled_models, machines, valid_declarations)
 
     def evaluate(self, model_ref: str, values: Mapping[str, Any]) -> Any:
         model = self.models[model_ref]

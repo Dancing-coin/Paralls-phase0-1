@@ -1,7 +1,72 @@
 {
   "head": "08283bf9",
-  "description": "M1-3 Pool primitives, casualty refold, versioned Morale package Resolver, M6-5 package assembly, compatibility, owner fragments, schemas, and hysteresis",
+  "description": "M1-3 Pool primitives, casualty refold, versioned Morale package Resolver, Owner declaration compilation, M6-5 package assembly, compatibility, schemas, and hysteresis",
   "tests": [
+    {
+      "test_name": "tests/test_owner_declaration_registry.py::test_morale_native_owner_declaration_compiles_with_its_package",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_owner_declaration_registry.py::test_owner_declaration_rejects_invalid_classification_or_patterns[changes0-owner_kind_invalid]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_owner_declaration_registry.py::test_owner_declaration_rejects_invalid_classification_or_patterns[changes1-owner_native_resolver_missing]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_owner_declaration_registry.py::test_owner_declaration_rejects_invalid_classification_or_patterns[changes2-owner_stewarded_resolver_invalid]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_owner_declaration_registry.py::test_owner_declaration_rejects_invalid_classification_or_patterns[changes3-owner_fact_pattern_invalid]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_owner_declaration_registry.py::test_owner_declaration_rejects_invalid_classification_or_patterns[changes4-owner_declaration_field_invalid]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_owner_declaration_registry.py::test_owner_declaration_rejects_overlapping_registered_write_patterns",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_owner_declaration_registry.py::test_owner_declaration_requires_each_owned_command_to_be_declared",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_owner_declaration_registry.py::test_owner_declaration_rejects_command_assigned_to_another_owner",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_owner_declaration_registry.py::test_owner_declaration_rejects_declared_command_missing_from_active_package",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_owner_declaration_registry.py::test_existing_package_without_owner_declaration_remains_loadable",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_owner_declaration_registry.py::test_owner_declaration_rejects_a_write_set_that_misses_its_fact_type",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_owner_declaration_registry.py::test_owner_declaration_cannot_cover_another_owners_fact_type",
+      "outcome": "passed",
+      "failures": []
+    },
     {
       "test_name": "tests/test_pool_runtime.py::test_pool_bounds_reservation_and_consume_are_atomic_and_rebuildable",
       "outcome": "passed",
