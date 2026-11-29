@@ -1844,3 +1844,9 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 
 - A-owned 路径复扫未发现新的未校验写入重放入口。`siege_physical_input_runtime.py` 的直接 `get_by_idempotency` 仅服务事件查询，Combat 与 Organization 的重复入口均已通过 `replay_duplicate` 或已校验委托路径处理。
 - 未处理的直接查询集中在 B-owned、共同禁区、存储核心和未分配 runtime。A 不越界修改。M3-3、M6-5 仍不能据此标记完成，生产 Gate 数值、部署、实时 Unreal transport、完整 siege 和全量 backend 仍未验证。
+
+### H-A-266 | M3-1 OwnerCommitBuilder current-tip revalidation | 2026-11-29
+
+- At A HEAD `d1ddf01e`, focused OwnerCommitBuilder, Ownership, Credential, Holdings, and Pool tests returned `64 passed, 2 warnings`, exit 0. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified.
+- Frozen selections returned ownership/modifier/equipment/inventory/shared-replay `24/12/87/56/990`, each `problems=0 improvements=0`. Raw outputs are under `F:/paralls-verification/thread-a/m3-1-current-tip-20261129-01/`. Full backend was not run. M3-1 remains `待门禁`.
+- This revalidation does not claim Architecture v2 completion, an integration merge, a green full suite, or production Gate values. `integration` and `main` were not modified.

@@ -67,6 +67,11 @@
 
 - Code/test commit `0d8a7e3d9a54f62fb3ad3b1e984dd64790623d9f` closes the truncated v2 Gate impact receipt path used by Presence assessment. TDD RED reproduced a Presence write from an empty committed-event vector; the fixed path validates the complete durable receipt before writing. Focused tests returned `83 passed, 6 warnings`; registered selections returned `36/5/3/5/26/6` selected with zero differences; frozen five returned `24/12/87/56/990`, all zero differences. Evidence: `docs/verification/m3-3-presence-v2-source-receipt-20261129.md`; raw output: `F:/paralls-verification/thread-a/m3-3-presence-v2-source-final-20261129-01/`. M3-3 remains in progress; full backend not run.
 
+### M3-1 OwnerCommitBuilder current-tip revalidation | 2026-11-29
+
+- At A HEAD `d1ddf01e`, focused OwnerCommitBuilder/Ownership/Credential/Holdings/Pool tests returned `64 passed, 2 warnings`. Frozen selections returned ownership/modifier/equipment/inventory/shared-replay `24/12/87/56/990`, each `problems=0 improvements=0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import path verified. Evidence: `docs/verification/m3-1-owner-commit-builder-20261122.md`; raw outputs: `F:/paralls-verification/thread-a/m3-1-current-tip-20261129-01/`.
+- Full backend was not run for this revalidation. M3-1 remains `待门禁`; `integration` and `main` were not modified. Production Gate values remain unconfigured.
+
 ### M3-3 Presence legacy-source receipt validation | 2026-11-29
 
 - Code/test commit `08283bf91b53c494e8efb0bab6b577bbc60e2778` closes the legacy Presence path that accepted a truncated Facility transaction receipt. Fresh focused tests returned `82 passed, 6 warnings`; six registered M1-3/M3-3/M6-5 selections returned zero differences; frozen Ownership/Modifier/Equipment/Inventory/shared-replay returned `24/12/87/56/990`, all zero differences. Evidence: `docs/verification/m3-3-presence-legacy-source-receipt-20261129.md`; raw output: `F:/paralls-verification/thread-a/m3-3-presence-legacy-source-final-20261129-01/`. M3-3 remains in progress; full backend not run.

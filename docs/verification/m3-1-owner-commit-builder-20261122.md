@@ -143,3 +143,11 @@ The exact source tree's full backend result is recorded separately in `docs/veri
 P-1 scanned the four changed repository documents across five credential-pattern families: `patterns-scanned=5 credential-pattern-hits=0`. Raw output: `F:/paralls-verification/thread-a/m3-1-current-tip-a5e32538/p1-scan.log`.
 
 M3-1 remains `待门禁`. U4 shared-builder adoption is verified across Ownership, Credential, Holdings, and Pool. U1 is static; U2, U5, and U8 are outside this shared-mechanism unit; U3 and U6 are not applicable because no event schema or persisted event changed; U7 is static. No M3-1 completion or Architecture v2 completion is claimed.
+
+## Current A-tip revalidation, 2026-11-29
+
+At A HEAD `d1ddf01e`, the focused OwnerCommitBuilder, Ownership, Credential, Holdings, and Pool tests returned **64 passed, 2 warnings**, exit 0. Python was `3.12.2` from `D:\Temp\paralls-g0-py312\Scripts\python.exe`, SQLite was `3.43.1`, and `app.__file__` resolved to `F:\codex-temp\paralls-v2-thread-a-bond-20261121\backend\app\__init__.py`.
+
+The frozen selections were run serially with `docs/verification/absorb-main-3bf3418e/compare_selection.py` against the frozen baseline. Results were ownership `selected=24 problems=0 improvements=0`, modifier `12/0/0`, equipment `87/0/0`, inventory `56/0/0`, and shared-replay `990/0/0`. Raw logs and outputs are under `F:\paralls-verification\thread-a\m3-1-current-tip-20261129-01\`, with summaries in `selection-summary.txt`.
+
+The full backend suite was not run for this revalidation. M3-1 remains `待门禁`; this evidence does not establish Architecture v2 completion, an integration merge, or a green full-suite result.
