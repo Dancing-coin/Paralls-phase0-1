@@ -140,6 +140,32 @@ def test_lookalike_report_source_does_not_trigger_information_write(principal, r
     assert store.read_events(event_type=INFORMATION_EVENT_TYPE) == []
 
 
+def test_incomplete_report_source_receipt_does_not_trigger_information_write():
+    store, delivery_transaction = _store_with_delivery()
+    delivery_event = delivery_transaction.events[0]
+    report_event = store.get_event(delivery_event.payload["source_event_id"])
+    report_transaction = store.get_transaction(report_event.transaction_id)
+    assert report_transaction is not None
+    idempotency = report_transaction.idempotency_record
+    key = (idempotency.principal_ref, idempotency.idempotency_key)
+    report_result = store.get_by_idempotency(*key)
+    assert report_result is not None
+    store._idempotency_results[key] = report_result.model_copy(
+        update={"resulting_stream_revisions": {}}, deep=True
+    )
+    before = store.export_snapshot()
+    runtime = build_m6_5_siege_runtime(
+        store=store,
+        morale_definitions=DEFAULT_MORALE_DEFINITIONS,
+        world_tick_provider=lambda: 16,
+    )
+
+    results = runtime.after_transaction_dispatched(delivery_transaction)
+
+    assert results == ()
+    assert store.export_snapshot() == before
+
+
 def test_delivery_of_a_non_siege_fact_does_not_trigger_information_write():
     store, transaction = _store_with_delivery(source_fact_type="fact:government:notice")
     runtime = build_m6_5_siege_runtime(

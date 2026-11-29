@@ -24,6 +24,7 @@ from app.gameplay.information_runtime import (
     InformationReportPublicationResult,
     SiegeReportPublicationReceipt,
 )
+from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.read_as import GameplayReadAs
 from app.gameplay.l5_dispatch_runtime import (
     L5ReactionDispatcher,
@@ -602,8 +603,36 @@ def _fact_type_for(
             source = store.get_event(source_event_id) if isinstance(source_event_id, str) else None
         except KeyError:
             source = None
+        source_receipt_valid = False
+        if source is not None:
+            try:
+                transaction = store.get_transaction(source.transaction_id)
+                if (
+                    transaction is not None
+                    and transaction.idempotency_record.principal_ref
+                    == INFORMATION_REPORT_PRINCIPAL
+                ):
+                    result = replay_duplicate(
+                        store,
+                        principal=INFORMATION_REPORT_PRINCIPAL,
+                        idempotency_key=transaction.idempotency_record.idempotency_key,
+                        payload_digest=transaction.idempotency_record.payload_digest,
+                        error_factory=ValueError,
+                        missing_result_code="report_replay_missing_result",
+                        transaction_mismatch_code="report_replay_transaction_mismatch",
+                        event_count_mismatch_code="report_replay_event_count_mismatch",
+                        event_missing_code="report_replay_event_missing",
+                        expected_event_types=(INFORMATION_REPORT_EVENT,),
+                    )
+                    source_receipt_valid = (
+                        result is not None
+                        and source.event_id in result.committed_event_ids
+                    )
+            except (KeyError, TypeError, ValueError):
+                source_receipt_valid = False
         if (
             source is not None
+            and source_receipt_valid
             and source.event_type == INFORMATION_REPORT_EVENT
             and source.schema_version == 1
             and source.stream_id == source_stream_id
@@ -612,11 +641,6 @@ def _fact_type_for(
             and isinstance(recipient_ref, str)
             and source.payload.get("recipient_ref") == recipient_ref
             and source.visibility_policy == f"actor:{recipient_ref}"
-            and store.transaction_owns_event(
-                transaction_id=source.transaction_id,
-                event_id=source.event_id,
-                principal_ref=INFORMATION_REPORT_PRINCIPAL,
-            )
         ):
             return INFORMATION_REPORT_FACT_TYPE
         return None

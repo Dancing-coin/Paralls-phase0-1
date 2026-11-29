@@ -1,0 +1,11 @@
+{
+  "head": "40dcb0550192d056de2936d1ded4e3357dcb222d",
+  "description": "Information report-source consumers reject incomplete durable publication receipts before L5 knowledge writes",
+  "tests": [
+    {
+      "test_name": "tests/test_information_production_wiring.py::test_incomplete_report_source_receipt_does_not_trigger_information_write",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
