@@ -777,6 +777,8 @@ def test_deep_prompt_requires_complete_cognition_proposal_not_one_action():
     assert "Include proposal_id, evidence_refs, hypothesis_comparison, interpretation, active_goal_frame" in instruction
     assert "Do not return partial only because one assessment domain lacks evidence" in instruction
     assert "Mark unsupported hypotheses uncertain and omit unsupported subjective assessments." in instruction
+    assert "A recorded failure domain does not by itself exclude other possible causes." in instruction
+    assert "Distinguish the observed outcome from inferred causes; cite separate evidence before ruling alternatives out." in instruction
     assert "Only emit interpretation.social_deltas for an entity_id with a frozen relationship-context card" in instruction
     assert "include the owner's social_memory:<actor_id>:<entity_id> record, with target_count greater than zero" in instruction
     assert "A structured actor target in a single observation identifies the person but does not establish a numeric relationship baseline." in instruction

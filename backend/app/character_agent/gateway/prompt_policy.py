@@ -80,6 +80,8 @@ class CharacterPromptPolicy:
                 "and strategy_reassessment as required by the schema. "
                 "Do not return partial only because one assessment domain lacks evidence. "
                 "Mark unsupported hypotheses uncertain and omit unsupported subjective assessments. "
+                "A recorded failure domain does not by itself exclude other possible causes. "
+                "Distinguish the observed outcome from inferred causes; cite separate evidence before ruling alternatives out. "
                 "action_proposals may be empty when no supported action is available. "
                 "For each retained or rejected hypothesis, cite supporting or contradicting frozen evidence. "
                 "Mark hypotheses without evidence uncertain. Cite frozen evidence for any subjective assessment. "
