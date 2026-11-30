@@ -1947,3 +1947,14 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - 留存选择集环境元数据核实 Python `3.12.2`、解释器和 A worktree 路径、测试前 `?? Godot/`。本轮独立环境检查确认 SQLite `3.43.1`、`app.__file__` 位于 A worktree；`backend/` 与 `backend/tests/` 相对前一提交 `b8081e24` 无差异。
 - 本条只归档和复核已有原始测试结果，没有在本轮重新运行 pytest。未运行 A-tip 全量 backend。M1-3 保持进行中，U7 subject-facing Pool/Morale `read_as`、U9 冻结后探针、U6 外部消费者完整性及 M1-5 `temporal_process` 生产调度/权威内容依赖仍未闭环。U1 声明项不因本次复验提升状态，Morale 子域分类依据项目负责人已确认的 Native 决策和既有声明证据。
 - 未修改 runtime、schema、storage core、共同边界、`integration`、`main`、外部文档仓库或 `Godot/`。全量、生产 Gate、部署、Unreal transport、完整 siege 仍未验证。
+
+### H-A-285 | M2-2 `read_as` 合同与 Information 验证基线 | 2026-11-30
+
+- 提交：本条与合同、账本、选择集同批提交，SHA 记入 `daily/2026-11-30.md`。
+- 何时可用于 B：A 分支推送后可直接复跑 Information 7 节点选择集，并据合同实现输入到位后的主体 reader。当前 Information report / report_knowledge 是仅有的已接入 recipient-private FactType；Morale 是唯一有 Pool 权威事实来源的正向候选，但资格 reader 必须保持 gated。
+- 已验证：Python `3.12.2`、SQLite `3.43.1`、A-worktree `app.__file__`；Information 选择集 `selected=7 problems=0 improvements=0`，pytest `7 passed, 6 warnings, exit 0`。原始环境、选择集和 pytest 输出：`F:/paralls-verification/thread-a/m2-2-read-as-contract-20261130-04/`。
+- 仅静态：FactType/Owner/scope/visibility/selector/EventSchema 矩阵；限定 `rg`/AST 对读取方、生产者、回放参与者和未覆盖调用方的枚举；Organization delegation/roster 不能提供历史资格的边界。合同与调用证据：`docs/verification/m2-2-read-as-next-batch-contract-20261130.md`。
+- B 实现 Morale 正向 reader 前所需输入：Organization 登记的权威 faction/role qualification stream，含可由 `as_of_tick` 折叠的有效区间、资格状态、来源 stream/source revision、连续 stream revision、Owner receipt 与 checkpoint + tail 恢复规则。现有 `membership_delegation_recorded@1` 不满足该合同。
+- Presence 的 Facility breach → passability 生产链已存在。仍需 Facility/Production 给出可历史重建的 breach/impact 有效时间、source revision 与 passability 输入合同；随后接入 Presence 主体 reader。该路径没有列为当前可正向实施项。
+- 未覆盖：Morale/Presence 正向 `GameplayReadAs`、跨角色/跨阵营历史向量、资格 reader checkpoint + tail、冻结五组选集、全量 backend、生产 Gate 数值、部署、实时 Unreal transport、完整 siege。M2-2/U7 保持阻塞。
+- 本轮只改文档与验证选择集；未改 runtime、Owner、FactType registry、EventSchema、`integration`、`main`、外部文档仓库或用户已有 `Godot/`。生产 Gate 数值仍未配置。

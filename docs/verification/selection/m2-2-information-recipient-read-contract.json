@@ -1,0 +1,41 @@
+{
+  "head": "38ed5a4d421d4f23fa84aef74e78b84351ad29fe",
+  "description": "M2-2 Information recipient-private read contract: actor isolation, historical delivery and event time, revocation, session binding, and durable checkpoint-tail replay",
+  "tests": [
+    {
+      "test_name": "tests/test_siege_information_runtime.py::test_gameplay_read_as_projects_registered_information_fact_types",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_siege_information_runtime.py::test_information_report_read_is_recipient_private_and_respects_delivery_window",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_siege_information_runtime.py::test_information_report_read_requires_report_and_delivery_known_by_as_of_tick",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_siege_information_runtime.py::test_information_report_read_hides_a_revoked_report",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_siege_information_runtime.py::test_information_knowledge_read_requires_committed_private_chain_and_as_of_time",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_websocket_connection_context.py::test_information_report_read_uses_bound_actor_scope_and_authoritative_world_clock",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_information_replay_checkpoint.py::test_information_checkpoint_tail_replay_matches_durable_full_replay",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
