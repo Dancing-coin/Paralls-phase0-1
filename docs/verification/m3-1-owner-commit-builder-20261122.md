@@ -151,3 +151,17 @@ At A HEAD `d1ddf01e`, the focused OwnerCommitBuilder, Ownership, Credential, Hol
 The frozen selections were run serially with `docs/verification/absorb-main-3bf3418e/compare_selection.py` against the frozen baseline. Results were ownership `selected=24 problems=0 improvements=0`, modifier `12/0/0`, equipment `87/0/0`, inventory `56/0/0`, and shared-replay `990/0/0`. Raw logs and outputs are under `F:\paralls-verification\thread-a\m3-1-current-tip-20261129-01\`, with summaries in `selection-summary.txt`.
 
 The full backend suite was not run for this revalidation. M3-1 remains `待门禁`; this evidence does not establish Architecture v2 completion, an integration merge, or a green full-suite result.
+
+## Current A-tip revalidation, 2026-11-30
+
+At A HEAD `b8081e24b97c321a188d6321074d372a51b0fdf5`, the five focused OwnerCommitBuilder consumer files returned `64 passed, 2 warnings`, exit 0. The command was:
+
+```powershell
+& 'D:\Temp\paralls-g0-py312\Scripts\python.exe' -B -m pytest -q -p no:cacheprovider --basetemp F:\paralls-verification\thread-a\m3-1-current-tip-20261130-01\pytest-temp backend/tests/test_owner_commit_builder.py backend/tests/test_ownership_runtime.py backend/tests/test_credential_runtime.py backend/tests/test_holdings_runtime.py backend/tests/test_pool_runtime.py
+```
+
+The full M6-5 siege runtime test file, which gained two unavailable-reader zero-write cases after the prior M3-1 recheck, returned `41 passed, 6 warnings`, exit 0. This separately verifies the newly added Morale and Presence reader-unavailable boundaries.
+
+Environment verification returned Python `3.12.2`, SQLite `3.43.1`, and `app.__file__` under the A worktree. The five frozen selections ran serially through `compare_selection.py` and returned Ownership `24/0/0`, Modifier `12/0/0`, Equipment `87/0/0`, Inventory `56/0/0`, and shared-replay `990/0/0`. Raw logs and batch outputs are under `F:\paralls-verification\thread-a\m3-1-current-tip-20261130-01\`.
+
+Relative to `d1ddf01e`, the only backend/packs difference is the two-test addition to `backend/tests/test_m6_5_siege_runtime.py`. No production source changed. The current-tip M3-1 focused result and all five frozen selections are fresh. The full backend suite was not run at this tip. M3-1 remains `待门禁`; this does not establish Architecture v2 completion, integration acceptance, or a green full-suite result.

@@ -1934,3 +1934,9 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - 仅静态：FactType 合同矩阵、源码接线与当前 Organization delegation/roster reader 边界。`read_as_qualification_unavailable` 作为新资格 reader 的 unknown 结果建议仍待 B 实现，目前该码只拒绝不受支持的 selector declaration。
 - B 可直接使用该合同开展 reader 设计；Morale 正向读取仍需 Organization Owner 提供已登记、按 `as_of_tick` 重建的历史 faction/role qualification stream。Presence 需 Facility/Production Owner 提供已提交 breach/impact、FactType/EventSchema、source stream/revision、effective tick 和 passability 输入规则。
 - 未覆盖：Morale/Presence 正向 `GameplayReadAs`、资格起止及跨角色/跨阵营主体测试、通用 Morale transport、Presence 权威生产输入、checkpoint + tail 资格 reader、冻结五组选集、全量 backend、生产 Gate 参数、部署、Unreal transport、完整 siege。M2-2/U7 仍未完成；本交付未修改 runtime、`integration` 或 `main`。
+
+### H-A-283 | M3-1 OwnerCommitBuilder 当前 A-tip 复验 | 2026-11-30
+
+- 当前 A HEAD `b8081e24b97c321a188d6321074d372a51b0fdf5` 的 OwnerCommitBuilder、Ownership、Credential、Holdings、Pool 五个定向测试 `64 passed, 2 warnings`；M6-5 siege runtime 定向 `41 passed, 6 warnings`，其中包含新增 Morale/Presence unavailable-reader 零写入边界。
+- 冻结五组选集 Ownership/Modifier/Equipment/Inventory/shared-replay 为 `24/12/87/56/990`，全部 `problems=0 improvements=0`。Python `3.12.2`、SQLite `3.43.1`、A-worktree import path 已核实。原始结果位于 `F:/paralls-verification/thread-a/m3-1-current-tip-20261130-01/`。
+- `d1ddf01e..HEAD` 的 `backend/` 与 `packs/` 差异只有 `test_m6_5_siege_runtime.py` 中的两个测试节点，没有生产源码变化。当前 tip 全量 backend 未运行；此前全量结果不得归到本次切片。M3-1 仍为待门禁，未修改 `integration` 或 `main`。
