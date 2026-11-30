@@ -128,6 +128,8 @@ from app.services.sqlite_heavenly_graph import SQLiteHeavenlyGraphAdapter
 from app.services.behavior_turn_recorder import BehaviorTurnRecorder
 from app.services.authority_graph_projector import HeavenlyAuthorityEventProjector
 from app.services.owner_fact_query_impl import OwnerFactQueryImpl
+from app.services.json_snapshot_store import JsonSnapshotStore
+from app.services.siming_data_layer import SimingDataLayer
 from app.character_agent.storage.graph_continuity_store import CharacterGraphContinuityStore
 from app.services.character_runtime_state_service import CharacterRuntimeStateService
 from app.services.authority_event_bus import InMemoryAuthorityEventBus, _prepared_delivery_scope, _prepared_delivery_snapshot
@@ -1436,12 +1438,16 @@ class RuntimeState:
     character_graph_memory: CharacterGraphMemoryStore
     character_agent_runtime: CharacterAgentRuntime
     siming_runtime: SimingRuntime
+    siming_data_layer: SimingDataLayer
 
     def close(self) -> None:
         try:
-            self.character_agent_runtime.close()
+            self.siming_data_layer.close()
         finally:
-            self.heavenly_graph.close()
+            try:
+                self.character_agent_runtime.close()
+            finally:
+                self.heavenly_graph.close()
 
 
 def _close_constructed_runtime_resource(resource) -> None:
@@ -1542,6 +1548,13 @@ def _assemble_runtime_state(runtime_settings: Settings, cleanup: ExitStack) -> R
     population_owner_executors = {}
     owner_store = globals().get("gameplay_event_store")
     owner_fact_query_store = owner_store if isinstance(owner_store, GameplayEventStore) else GameplayEventStore()
+    siming_snapshot_store = JsonSnapshotStore()
+    siming_data_layer = SimingDataLayer(
+        graph_path.with_name(f"{graph_path.stem}.siming-data.sqlite3"),
+        snapshot_store=siming_snapshot_store,
+        owner_fact_query=OwnerFactQueryImpl(owner_fact_query_store, FACT_TYPE_REGISTRY),
+    )
+    cleanup.callback(_close_constructed_runtime_resource, siming_data_layer)
     if isinstance(owner_store, GameplayEventStore):
         package_registry = globals().get("production_package_registry")
         inventory_registry = globals().get("inventory_definition_registry")
@@ -1706,6 +1719,7 @@ def _assemble_runtime_state(runtime_settings: Settings, cleanup: ExitStack) -> R
             behavior_turn_recorder=BehaviorTurnRecorder(heavenly_graph),
             behavior_turn_scope_resolver=siming_scope_for_event,
         ),
+        siming_data_layer=siming_data_layer,
     )
 
 

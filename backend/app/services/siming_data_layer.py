@@ -22,6 +22,7 @@ from typing import Any, Iterable
 
 from app.contracts.owner_fact_query import FactTypeValue, OwnerFactQuery
 from app.models.fact_type import FactType
+from app.services.json_snapshot_store import JsonSnapshotStore
 from app.models.siming_event import (
     FairnessStateSnapshot,
     InterventionCandidate,
@@ -106,7 +107,7 @@ class SimingDataLayer:
         self,
         path: str | Path,
         *,
-        snapshot_store: SimingSnapshotStore | None = None,
+        snapshot_store: SimingSnapshotStore | JsonSnapshotStore | None = None,
         owner_fact_query: OwnerFactQuery | None = None,
     ) -> None:
         self._snapshot_store = (
