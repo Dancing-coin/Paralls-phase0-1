@@ -52,6 +52,7 @@ from app.services.siming_narrative_core import SimingNarrativeCore
 from app.services.siming_observe import SimingObservePipeline
 from app.services.siming_policy import SimingInterventionPolicy
 from app.services.mental_catalyst_processor import MentalCatalystProcessor
+from app.services.target_registry import TargetRegistry, TargetType
 from app.services.policy_gate import PolicyGate
 from app.services.policy_gate_presets import register_core_schemas
 from app.services.siming_projection import (
@@ -135,6 +136,7 @@ class SimingRuntime:
         llm_provider: SimingLlmCandidateProvider | None = None,
         policy: SimingInterventionPolicy | None = None,
         policy_gate: PolicyGate | None = None,
+        target_registry: TargetRegistry | None = None,
         feasibility: SimingExecutionFeasibility | None = None,
         observe_pipeline: SimingObservePipeline | None = None,
         fact_core: SimingFactCore | None = None,
@@ -167,9 +169,10 @@ class SimingRuntime:
         self._policy_gate = policy_gate if policy_gate is not None else PolicyGate()
         register_core_schemas(self._policy_gate)
         self._catalyst_processor = MentalCatalystProcessor()
+        self._target_registry = target_registry or TargetRegistry()
         self._feature_registry = feature_registry or SimingFeatureRegistry()
         from app.services.siming_influence_gate import InfluenceGate
-        self._influence_gate = InfluenceGate()
+        self._influence_gate = InfluenceGate(target_registry=target_registry)
         self.proposal_tracker = SimingProposalTracker()
         self._environment_constraint_states = OrderedDict()
         self._llm_provider = llm_provider or DisabledSimingLlmCandidateProvider()
@@ -256,6 +259,13 @@ class SimingRuntime:
             raise
         logger.debug("rule_read key=%s world_ts=%s value=%r", rule_key, world_ts, value)
         return value
+
+    def create_environment(self, env_id: str) -> None:
+        self._target_registry.register(env_id, TargetType.environment)
+        self._influence_gate.attach_target_registry(self._target_registry)
+
+    def destroy_environment(self, env_id: str) -> None:
+        self._target_registry.unregister(env_id)
 
     def attach_world_runtime(self, world_runtime) -> None:
         if world_runtime is None:

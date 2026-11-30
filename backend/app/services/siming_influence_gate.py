@@ -9,6 +9,7 @@ from app.models.siming_influence_contract import (
     InfluenceRequest,
     InfluenceVerdict,
 )
+from app.services.target_registry import TargetRegistry
 
 logger = logging.getLogger(__name__)
 
@@ -21,11 +22,20 @@ _IDEMPOTENCY_CACHE_SIZE = 2048
 class InfluenceGate:
     """统一校验司命影响请求，并缓存回执以保证幂等。"""
 
-    def __init__(self, *, idempotency_cache_size: int = _IDEMPOTENCY_CACHE_SIZE) -> None:
+    def __init__(
+        self,
+        *,
+        target_registry: TargetRegistry | None = None,
+        idempotency_cache_size: int = _IDEMPOTENCY_CACHE_SIZE,
+    ) -> None:
         if idempotency_cache_size <= 0:
             raise ValueError("idempotency_cache_size_must_be_positive")
         self._seen: OrderedDict[str, InfluenceReceipt] = OrderedDict()
         self._cache_size = idempotency_cache_size
+        self._target_registry = target_registry
+
+    def attach_target_registry(self, target_registry: TargetRegistry) -> None:
+        self._target_registry = target_registry
 
     def check(
         self,
@@ -62,12 +72,21 @@ class InfluenceGate:
         if not request.target_refs:
             return self._reject(request, "target_refs_empty")
 
-        if known_target_refs is None:
-            accepted = list(request.target_refs)
-            rejected: list[str] = []
-        else:
+        if known_target_refs is not None:
             accepted = [ref for ref in request.target_refs if ref in known_target_refs]
-            rejected = [ref for ref in request.target_refs if ref not in known_target_refs]
+            rejected: list[str] = [
+                ref for ref in request.target_refs if ref not in known_target_refs
+            ]
+        elif self._target_registry is not None:
+            accepted = [
+                ref for ref in request.target_refs if self._target_registry.exists(ref)
+            ]
+            rejected = [
+                ref for ref in request.target_refs if not self._target_registry.exists(ref)
+            ]
+        else:
+            accepted = list(request.target_refs)
+            rejected = []
         if not accepted:
             return self._reject(request, "all_targets_unknown")
 
