@@ -1,7 +1,8 @@
 import hashlib
 import logging
+import math
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 from app.models.environment_proposal import EnvironmentProposal
 from app.services.siming_proposal_tracker import SimingProposalTracker
@@ -24,6 +25,7 @@ from app.models.siming_influence_contract import (
     InfluenceRequest,
     InfluenceVerdict,
 )
+from app.contracts.owner_fact_query import OwnerFactQuery
 from app.services.authority_event_bus import AuthorityEventBusPort
 from app.services.siming_influence_gate import InfluenceGate
 
@@ -40,6 +42,7 @@ class SimingEventProducer:
         proposal_tracker: SimingProposalTracker | None = None,
         influence_gate: InfluenceGate | None = None,
         resistance_resolver: Callable[[str], float] | None = None,
+        owner_query: OwnerFactQuery | None = None,
     ) -> None:
         self._bus = bus or authority_event_bus
         if self._bus is None:
@@ -47,7 +50,8 @@ class SimingEventProducer:
         self.proposal_tracker = proposal_tracker or SimingProposalTracker()
         self._influence_gate = influence_gate or InfluenceGate()
         self._catalyst_processor = MentalCatalystProcessor()
-        self._resistance_resolver = resistance_resolver or (lambda _target_ref: 0.3)
+        self._resistance_resolver = resistance_resolver
+        self._owner_query = owner_query
         self._influence_receipts: list[tuple[AuthorityEvent, InfluenceReceipt]] = []
         self._known_actor_refs: frozenset[str] | None = None
         self._prepared_catalyst_event_ids: set[str] = set()
@@ -182,7 +186,7 @@ class SimingEventProducer:
             payload=payload,
         )
         response = self._catalyst_processor.process(
-            request, self._resistance_resolver(target_ref), issued_at
+            request, self._get_resistance(target_ref, issued_at), issued_at
         )
         if response.receipt == CatalystReceipt.immune:
             logger.info(
@@ -198,6 +202,58 @@ class SimingEventProducer:
             "effective_intensity": response.effective_intensity,
         })
         return event.model_copy(update={"payload": payload})
+
+    def _get_resistance(self, actor_ref: str, world_ts: int) -> float:
+        """读取角色意志力作为催化剂抵抗力，失败时使用 0.3。"""
+        if self._owner_query is None:
+            if self._resistance_resolver is not None:
+                try:
+                    return self._clamp_resistance(self._resistance_resolver(actor_ref))
+                except Exception as exc:
+                    logger.warning(
+                        "catalyst.resistance_query_failed actor=%s error=%s fallback=0.3",
+                        actor_ref, exc,
+                    )
+            logger.warning(
+                "catalyst.resistance_query_unavailable actor=%s world_ts=%s fallback=0.3",
+                actor_ref, world_ts,
+            )
+            return 0.3
+        try:
+            facts = self._owner_query.query_facts(
+                fact_types=["mind.willpower"], actor_refs=[actor_ref]
+            )
+            value = self._willpower_value(facts)
+            if value is not None:
+                return self._clamp_resistance(value)
+            raise ValueError("mind.willpower_missing")
+        except Exception as exc:
+            logger.warning(
+                "catalyst.resistance_query_failed actor=%s error=%s fallback=0.3",
+                actor_ref, exc,
+            )
+            return 0.3
+
+    @staticmethod
+    def _willpower_value(facts: object) -> object | None:
+        if isinstance(facts, Mapping):
+            return facts.get("mind.willpower")
+        for fact in facts if isinstance(facts, (list, tuple)) else ():
+            payload = getattr(fact, "payload", fact)
+            if isinstance(payload, Mapping):
+                for key in ("mind.willpower", "willpower", "value"):
+                    if key in payload:
+                        return payload[key]
+        return None
+
+    @staticmethod
+    def _clamp_resistance(value: object) -> float:
+        if isinstance(value, bool):
+            raise ValueError("mind.willpower_invalid")
+        resistance = float(value)
+        if not math.isfinite(resistance):
+            raise ValueError("mind.willpower_invalid")
+        return max(0.0, min(1.0, resistance))
 
     def drain_influence_receipts(self) -> list[tuple[AuthorityEvent, InfluenceReceipt]]:
         receipts, self._influence_receipts = self._influence_receipts, []

@@ -2257,11 +2257,12 @@ def _reset_runtime_state(*, restore_gameplay: bool = False) -> None:
         if graph_path.name != ":memory:" else SimingAuditWriter()
     )
     _pending_siming_character_dispatch_messages = {}
+    owner_fact_query = OwnerFactQueryImpl(gameplay_event_store, FACT_TYPE_REGISTRY, event_bus=authority_event_bus)
     siming_event_pipeline = SimingEventPipeline(
         bus=authority_event_bus,
         consumer=SimingEventConsumer(),
         runtime=runtime_state.siming_runtime,
-        producer=SimingEventProducer(authority_event_bus),
+        producer=SimingEventProducer(authority_event_bus, owner_query=owner_fact_query),
         audit_writer=siming_audit_writer,
         character_dispatch_adapter=FrontendSimingCharacterDispatchAdapter(runtime=character_agent_runtime),
     )
@@ -2276,7 +2277,6 @@ def _reset_runtime_state(*, restore_gameplay: bool = False) -> None:
     authority_event_bus.subscribe("siming_staging_ack", _handle_siming_authority_event)
     authority_event_bus.subscribe("siming.staging_request", _ack_siming_staging_request)
     frontend_authority_event_projector = FrontendAuthorityEventProjector()
-    owner_fact_query = OwnerFactQueryImpl(gameplay_event_store, FACT_TYPE_REGISTRY, event_bus=authority_event_bus)
     authority_graph_projector = HeavenlyAuthorityEventProjector(
         heavenly_graph,
         owner_fact_query,
