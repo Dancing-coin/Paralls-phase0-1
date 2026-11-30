@@ -178,6 +178,14 @@ class DeepActionProposal(BaseModel):
     execution_authorized: Literal[False] = False
     composite_plan: CompositeActionPlan | None = None
 
+    @model_validator(mode="after")
+    def bind_composite_step_refs(self) -> "DeepActionProposal":
+        if self.composite_plan is None or self.step_refs:
+            return self
+        return self.model_copy(update={
+            "step_refs": tuple(step.step_id for step in self.composite_plan.steps),
+        })
+
     @model_serializer(mode="wrap")
     def serialize_proposal(self, handler):
         payload = handler(self)

@@ -499,6 +499,28 @@ def test_deep_composite_draft_reuses_action_validation(speed, tick, generation, 
         assert parsed.validate_for(job).action_proposals[0].composite_plan == plan
 
 
+def test_deep_composite_draft_derives_omitted_step_refs_from_its_frozen_plan():
+    from test_composite_action_plan import _plan, _projection
+
+    job, proposal = job_and_proposal()
+    projection = _projection().model_copy(update={"actor_id": job.actor_id})
+    context = json.loads(job.frozen_context_json)
+    context.update(action_capability_projection=projection.model_dump(mode="json"),
+                   action_capability_tick=20, action_cancel_generation=0)
+    job = job.model_copy(update={"frozen_context_json": json.dumps(context)})
+    payload = proposal.model_dump(mode="json")
+    plan = _plan().model_copy(update={"actor_id": job.actor_id})
+    payload["action_proposals"][0].pop("step_refs")
+    payload["action_proposals"][0]["composite_plan"] = plan.model_dump(mode="json")
+
+    parsed = DeepCognitionProposal.model_validate_json(json.dumps(payload)).validate_for(job)
+
+    assert parsed.action_proposals[0].step_refs == tuple(step.step_id for step in plan.steps)
+    mismatched_refs = parsed.action_proposals[0].model_copy(update={"step_refs": ("unbound-step",)})
+    with pytest.raises(ValueError, match="deep_action_composite_plan_refs_mismatch"):
+        parsed.model_copy(update={"action_proposals": (mismatched_refs,)}).validate_for(job)
+
+
 def test_deep_round_only_allows_final_proposals_from_the_deep_role():
     job = DeepCognitionJob.model_validate(job_payload())
     partial = DeepCognitionTurnResult.model_validate_json(json.dumps({
