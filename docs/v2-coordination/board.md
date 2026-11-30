@@ -1,5 +1,11 @@
 # 迁移任务账本
 
+### M2-2 `read_as` 合同 A-tip 复验 | 2026-12-01
+
+- 在 A HEAD `6f1834f3bb3e90d7681be00e79055e843ee71d08` 复跑 Information recipient-private 选择集与 Morale/Presence unavailable 边界选择集，分别为 `selected=7 problems=0 improvements=0`、`7 passed, 6 warnings, exit 0` 和 `selected=5 problems=0 improvements=0`、`5 passed, 6 warnings, exit 0`。Python `3.12.2`、SQLite `3.43.1`，`app.__file__` 位于 A worktree。
+- 执行合同：`docs/verification/m2-2-read-as-next-batch-contract-20261130.md`；本轮环境、测试、选择集及限定 rg/AST 证据：`docs/verification/m2-2-read-as-contract-current-tip-20261201.md`。原始日志：`F:/paralls-verification/thread-a/m2-2-read-as-contract-20261201-02/`。
+- 已验证仍仅为 Information 两个 recipient-private FactType 及 Morale/Presence unavailable 边界。扫描为限定范围静态证据。M2-2/U7 仍阻塞，待 Organization 历史资格流和 Facility/Production 历史 breach/impact 合同，未运行冻结五组选集、全量 backend、Harness all、生产 Gate、部署、实时 Unreal transport 或完整 siege。
+
 ### M3-3 LifeState case-death durable receipt validation | 2026-12-01
 
 - LifeState duplicate replay now validates the existing transaction and complete committed-event receipt, including the digest of the reconstructed command and pinned input revisions. Added a corrupted payload-digest regression case. Code and test remain in this unit's pending commit.
