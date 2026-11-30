@@ -1949,12 +1949,19 @@ class SimingRuntime:
         projection: ProjectionRunSnapshot,
     ) -> None:
         conflict = projection.summary.get("generated_conflict")
-        if conflict is None or any(
+        approved_dispatch = next((
+            output for output in result.outputs
+            if output.output_type == "dispatch_intent"
+            and output.selected_path == "character_input_path"
+            and output.intervention_band in {"impulse", "opportunity", "fact_reveal"}
+            and output.payload.get("target_actor_id")
+        ), None)
+        if conflict is None or approved_dispatch is None or any(
             output.payload.get("narrative_conflict_generated") is True
             for output in result.outputs
         ):
             return
-        actor_ref = str(conflict.get("actor_ref") or self._state_tree.character.node_id)
+        actor_ref = str(approved_dispatch.payload["target_actor_id"])
         event_types = {
             "hostile_unit_spawn": "environment.hostile_unit_spawned",
             "resource_shortage": "environment.resource_shortage",
@@ -1962,18 +1969,15 @@ class SimingRuntime:
         }
         conflict_type = conflict["conflict_type"]
         result.outputs.append(SimingOutput(
-            output_type="dispatch_intent",
+            output_type="intervention_candidate",
             room_id=event.room_id,
             scene_id=event.scene_id,
             zone_id=event.zone_id,
             causation_id=f"{event.event_id}:narrative-conflict",
             correlation_id=event.correlation_id,
             producer_ts=event.producer_ts,
-            selected_path="character_input_path",
-            intervention_band="opportunity",
             payload={
                 "target_actor_id": actor_ref,
-                "intensity": 0.5,
                 "reason": "narrative_balance_adjustment",
                 "conflict_type": conflict_type,
                 "suggested_event_type": event_types[conflict_type],

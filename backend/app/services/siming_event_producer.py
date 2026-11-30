@@ -376,8 +376,7 @@ class SimingEventProducer:
 
     def _source_system_for(self, output: SimingOutput) -> str:
         if (
-            output.selected_path == "character_input_path"
-            and output.intervention_band == "opportunity"
+            output.output_type == "intervention_candidate"
             and output.causation_id.endswith(":narrative-conflict")
             and output.payload.get("suggested_event_type") in {
                 "environment.hostile_unit_spawned",

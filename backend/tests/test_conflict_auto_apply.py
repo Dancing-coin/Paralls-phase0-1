@@ -1,5 +1,5 @@
 from app.models.authority_event import AuthorityEvent, AuthorityEventRouting, AuthorityEventSource
-from app.models.siming_event import SimingTickResult
+from app.models.siming_event import SimingOutput, SimingTickResult
 from app.models.siming_runtime_state import ProjectionRunSnapshot, StorylineMarker, StorylineStateSnapshot
 from app.services.authority_event_bus import InMemoryAuthorityEventBus
 from app.services.conflict_generator import ConflictGenerator
@@ -28,6 +28,21 @@ def make_storyline(tree):
             entity_refs=["char_b"],
             reason="active opportunity",
         )],
+    )
+
+
+def make_approved_dispatch(tree):
+    return SimingOutput(
+        output_type="dispatch_intent",
+        room_id=tree.room_id,
+        scene_id="scene:1",
+        zone_id="zone:1",
+        causation_id="cause:approved-dispatch",
+        correlation_id=tree.correlation_id,
+        producer_ts=10,
+        selected_path="character_input_path",
+        intervention_band="opportunity",
+        payload={"target_actor_id": "char_b"},
     )
 
 
@@ -74,6 +89,7 @@ def test_lacking_conflicts_generates_and_publishes_opportunity_event():
         make_storyline(tree), tree, make_projection(tree)
     )
     result = SimingTickResult()
+    result.outputs.append(make_approved_dispatch(tree))
 
     runtime._read_model_builder = SimpleNamespace(
         build_checkpoint=lambda **kwargs: SimpleNamespace(
@@ -94,12 +110,14 @@ def test_lacking_conflicts_generates_and_publishes_opportunity_event():
     bus = InMemoryAuthorityEventBus()
     published = SimingEventProducer(bus).publish_outputs(result.outputs)
 
-    assert len(published) == 1
-    assert published[0].event_type == "siming.opportunity"
-    assert published[0].source.system == "siming.narrative_balance"
-    assert published[0].payload["conflict_type"] == "hostile_unit_spawn"
-    assert published[0].payload["suggested_event_type"] == "environment.hostile_unit_spawned"
-    assert bus.list_events(event_type="siming.opportunity") == published
+    conflict_events = [event for event in published if event.causation_id.endswith(":narrative-conflict")]
+    assert len(conflict_events) == 1
+    conflict_event = conflict_events[0]
+    assert conflict_event.event_type == "siming.intervention_candidate"
+    assert conflict_event.source.system == "siming.narrative_balance"
+    assert conflict_event.payload["conflict_type"] == "hostile_unit_spawn"
+    assert conflict_event.payload["suggested_event_type"] == "environment.hostile_unit_spawned"
+    assert conflict_event in bus.list_events(event_type="siming.intervention_candidate")
 
 
 def test_no_conflict_output_when_balance_severity_is_low():
@@ -116,6 +134,22 @@ def test_no_conflict_output_when_balance_severity_is_low():
     runtime._append_narrative_conflict_output(result, make_event(), projection)
 
     assert "generated_conflict" not in projection.summary
+    assert result.outputs == []
+
+
+def test_conflict_output_requires_approved_character_dispatch():
+    runtime = SimingRuntime()
+    tree = make_state_tree()
+    projection = make_projection(tree)
+    projection.summary["generated_conflict"] = {
+        "conflict_type": "hostile_unit_spawn",
+        "actor_ref": "char_b",
+        "world_ts": 10,
+    }
+    result = SimingTickResult()
+
+    runtime._append_narrative_conflict_output(result, make_event(), projection)
+
     assert result.outputs == []
 
 
@@ -146,10 +180,11 @@ def test_multiple_conflict_types_map_to_environment_suggestions():
     for conflict_type, event_type in expected.items():
         projection = make_projection(make_state_tree())
         result = SimingTickResult()
+        result.outputs.append(make_approved_dispatch(make_state_tree()))
         projection.summary["generated_conflict"] = {
             "conflict_type": conflict_type,
             "actor_ref": "char_b",
             "world_ts": 10,
         }
         runtime._append_narrative_conflict_output(result, event, projection)
-        assert result.outputs[0].payload["suggested_event_type"] == event_type
+        assert result.outputs[-1].payload["suggested_event_type"] == event_type
