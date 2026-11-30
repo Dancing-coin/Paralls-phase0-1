@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 import app.main as main
 from app.character_agent.runtime.cognition_continuation import CognitionAdvance
 from app.models.character_agent_runtime import CharacterGoalCommand, CharacterInterpretation
-from test_dialogue_completion_lifecycle import begin, complete, coordinator, event
+from test_dialogue_completion_lifecycle import begin, complete, coordinator, event, response_count
 from test_character_object_execution import vertical
 
 
@@ -42,6 +42,65 @@ def test_dialogue_cognition_offers_original_contract_before_next_provider(tmp_pa
         assert execution.execute(contract)[3].transaction_id == receipt.transaction_id
         assert world.get_last_global_sequence() == after
         owner.cancel(advance.job.ticket_id, reason='cancelled')
+
+
+def test_speech_and_tts_remain_pending_after_action_is_offered(tmp_path, monkeypatch):
+    owner = coordinator()
+    with vertical(tmp_path) as (execution, runtime, esm, source, world, sessions, clock, contract):
+        monkeypatch.setattr(owner.runtime, 'revoke_execution_dispatches', runtime.revoke_execution_dispatches)
+        monkeypatch.setattr(main, 'character_object_execution', execution)
+        speech = CharacterGoalCommand(actor_id='char_a', command_type='speak', ttl_ms=1500,
+            causation_id='speech-and-action', correlation_id='speech-and-action',
+            producer_ts=contract.producer_ts, dialogue_text='A concrete warning.')
+        monkeypatch.setattr(owner, '_prepare_execution',
+            lambda commands, actor_id: main._as_character_agent_execution_envelopes(
+                [command(contract)] if commands else [],
+            ))
+        monkeypatch.setattr(owner, '_prepare_cognition',
+            lambda *_: CognitionAdvance('completed', result=[speech]))
+
+        advance = begin(owner)
+        assert advance.job.stage == 'tts'
+        messages = owner.drain_execution_messages(advance.job.ticket_id)
+
+        assert len(messages) == 1
+        assert messages[0]['payload']['idempotency_key'] == contract.idempotency_key
+        assert main.activation_lock_is_active('char_a')
+        assert response_count() == 0
+        assert world.get_transaction(contract.idempotency_key) is None
+
+        _, _, result, receipt = execution.execute(contract)
+        assert receipt.committed and result.settlement_status == 'committed'
+        assert response_count() == 0
+        assert main.activation_lock_is_active('char_a')
+
+        while advance.status == 'pending':
+            advance, _ = complete(owner, advance)
+        assert advance.status == 'completed'
+        assert response_count() == 1
+        assert not main.activation_lock_is_active('char_a')
+
+
+def test_tts_failure_does_not_create_successful_synthesis_or_playback_receipt(monkeypatch):
+    owner = coordinator()
+    speech = CharacterGoalCommand(actor_id='char_a', command_type='speak', ttl_ms=1500,
+        causation_id='tts-failure', correlation_id='tts-failure', producer_ts=90210,
+        dialogue_text='This synthesis should fail.')
+    monkeypatch.setattr(owner, '_prepare_cognition',
+        lambda *_: CognitionAdvance('completed', result=[speech]))
+    monkeypatch.setattr(main.character_service.tts, 'synthesize',
+        lambda *_: (_ for _ in ()).throw(RuntimeError('tts failed')))
+
+    advance = begin(owner)
+    assert advance.job.stage == 'tts'
+    failed, completion = complete(owner, advance)
+
+    timeline = owner.runtime.get_session_timeline('char_a')
+    assert failed.status == 'failed'
+    assert completion == json.dumps({'error': 'RuntimeError: tts failed'}).encode()
+    assert response_count() == 0
+    assert not any(row['event_type'] == 'character_agent_speech_playback_receipt' for row in timeline)
+    assert owner.runtime.pending_actor_activations() == ()
 
 
 @pytest.mark.parametrize('ending', ['cancel', 'disconnect', 'context_change', 'actor_unauthorized', 'bare_actor_id'])
