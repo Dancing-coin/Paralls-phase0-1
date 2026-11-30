@@ -1,6 +1,58 @@
+import asyncio
 from types import SimpleNamespace
 
 import pytest
+
+
+def test_driver_skips_a_saturated_deep_lane_and_dispatches_available_slow_lane():
+    from app.character_agent.services.cognition_driver import CharacterCognitionDriver
+
+    entries = (
+        SimpleNamespace(child_key="child:deep", actor_id="char_a", source_kind="goal_proposal_trigger",
+                        admitted_at=1.0, expires_at=30.0),
+        SimpleNamespace(child_key="child:slow", actor_id="char_b", source_kind="scheduled_cognition",
+                        admitted_at=2.0, expires_at=30.0),
+    )
+    acquired_lanes = []
+    prepared = []
+    closed = []
+
+    class Admissions:
+        def list_pending(self, **_kwargs):
+            return entries
+
+    class Runtime:
+        def expire_pending_suggestions(self, **_kwargs):
+            return ()
+
+        def pending_cognition_input_admissions(self):
+            return ()
+
+    class Coordinator:
+        admissions = Admissions()
+        runtime = Runtime()
+
+    class Slots:
+        def acquire(self, *, lane):
+            acquired_lanes.append(lane)
+            if lane == "deep":
+                return None
+            return SimpleNamespace(close=lambda: closed.append(lane))
+
+    async def owner_call(command):
+        return command()
+
+    driver = CharacterCognitionDriver(
+        coordinator=Coordinator(), owner_call=owner_call, slots=Slots(),
+        begin_activation=lambda _entry: None, on_completed=lambda *_args: None, clock=lambda: 10.0,
+    )
+    driver._prepare = lambda key: prepared.append(key)
+
+    asyncio.run(driver.poll())
+
+    assert acquired_lanes == ["deep", "slow"]
+    assert prepared == ["child:slow"]
+    assert closed == ["slow"]
 
 
 def test_driver_dispatches_goal_proposal_admission_to_goal_preparation():

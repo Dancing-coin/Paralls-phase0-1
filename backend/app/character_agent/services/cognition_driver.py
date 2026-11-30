@@ -354,7 +354,7 @@ class CharacterCognitionDriver:
                     continue
                 slot = self.slots.acquire(lane=self._lane_by_key.get(key, "fast"))
                 if slot is None:
-                    break
+                    continue
                 try:
                     prepared = await self._owner(lambda: self._prepare(key))
                     if prepared is None or self._closed:
