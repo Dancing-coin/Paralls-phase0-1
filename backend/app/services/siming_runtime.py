@@ -1910,6 +1910,7 @@ class SimingRuntime:
         quality_summary: dict[str, object] | None = None,
         guardrail_summary: dict[str, object] | None = None,
     ) -> None:
+        self._append_narrative_conflict_output(result, event, projection)
         checkpoint_types = ("post_decision", "post_dispatch")
         for checkpoint_type in checkpoint_types:
             result.checkpoints.append(
@@ -1942,6 +1943,43 @@ class SimingRuntime:
             self._record_behavior_turn(event, prepared, result)
         elif self._behavior_turn_recorder is not None:
             self._plan_behavior_audit(event, prepared, result, effects)
+
+    def _append_narrative_conflict_output(
+        self, result: SimingTickResult, event: AuthorityEvent,
+        projection: ProjectionRunSnapshot,
+    ) -> None:
+        conflict = projection.summary.get("generated_conflict")
+        if conflict is None or any(
+            output.payload.get("narrative_conflict_generated") is True
+            for output in result.outputs
+        ):
+            return
+        actor_ref = str(conflict.get("actor_ref") or self._state_tree.character.node_id)
+        event_types = {
+            "hostile_unit_spawn": "environment.hostile_unit_spawned",
+            "resource_shortage": "environment.resource_shortage",
+            "political_pressure": "environment.political_pressure",
+        }
+        conflict_type = conflict["conflict_type"]
+        result.outputs.append(SimingOutput(
+            output_type="dispatch_intent",
+            room_id=event.room_id,
+            scene_id=event.scene_id,
+            zone_id=event.zone_id,
+            causation_id=f"{event.event_id}:narrative-conflict",
+            correlation_id=event.correlation_id,
+            producer_ts=event.producer_ts,
+            selected_path="character_input_path",
+            intervention_band="opportunity",
+            payload={
+                "target_actor_id": actor_ref,
+                "intensity": 0.5,
+                "reason": "narrative_balance_adjustment",
+                "conflict_type": conflict_type,
+                "suggested_event_type": event_types[conflict_type],
+                "narrative_conflict_generated": True,
+            },
+        ))
 
     def _record_behavior_turn(self, event: AuthorityEvent, prepared: object | None, result: SimingTickResult) -> None:
         if self._behavior_turn_recorder is None:
@@ -2596,12 +2634,8 @@ class SimingRuntime:
             None,
         )
         if conflict_issue is not None:
-            actor_ref = next(
-                (ref for marker in active_markers for ref in marker.entity_refs),
-                "siming:world",
-            )
             generated = self._narrative_conflict_generator.generate_conflict(
-                actor_ref=actor_ref,
+                actor_ref=state_tree.character.node_id,
                 environment_summary=state_tree.environment.summary,
                 world_ts=storyline.world_ts,
             )
