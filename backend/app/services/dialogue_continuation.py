@@ -308,6 +308,18 @@ class DialogueCoordinator:
                 reason = 'no_speech:' + completion['reason']
                 self.cancel(job.ticket_id, reason=reason)
                 result = DialogueAdvance('failed', reason=reason)
+            elif job.stage == 'tts' and 'error' in completion:
+                lease = job.speech_lease
+                if lease is None or turn.response is None:
+                    raise ValueError('speech_synthesis_failure_identity_missing')
+                self.runtime.record_speech_synthesis_failure({
+                    'actor_id': lease.actor_id,
+                    'request_id': lease.request_id,
+                    'failure_code': 'synthesis_failed',
+                    'producer_ts': turn.response.producer_ts,
+                })
+                self.cancel(job.ticket_id, reason='failed')
+                result = DialogueAdvance('failed', reason='speech_synthesis_failed')
             elif 'error' in completion or completion.get('cancelled'):
                 self.cancel(job.ticket_id, reason='failed' if 'error' in completion else 'cancelled')
                 result = DialogueAdvance('failed' if 'error' in completion else 'cancelled', reason=str(completion.get('error', '')))

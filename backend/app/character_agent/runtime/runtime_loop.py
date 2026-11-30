@@ -5989,6 +5989,20 @@ class CharacterAgentRuntime:
         self._project_session_event(event)
         return event
 
+    def record_speech_synthesis_failure(
+        self,
+        receipt: dict[str, object],
+    ) -> dict[str, object]:
+        from app.character_agent.models.speech_lifecycle import SpeechSynthesisFailureReceipt
+
+        parsed = SpeechSynthesisFailureReceipt.model_validate(receipt)
+        self._finish_session_projections(parsed.actor_id)
+        event = self._session_store.commit_speech_synthesis_failure(
+            receipt=parsed.model_dump(mode="json"),
+        )
+        self._project_session_event(event)
+        return event
+
     def _record_reasoning_request(
         self,
         actor_id: str,

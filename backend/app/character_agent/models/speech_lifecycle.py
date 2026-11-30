@@ -5,6 +5,24 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
+class SpeechSynthesisFailureReceipt(BaseModel):
+    """Server evidence that an admitted speech request failed synthesis."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+
+    actor_id: str = Field(min_length=1)
+    request_id: str = Field(min_length=1)
+    failure_code: Literal["synthesis_failed"]
+    producer_ts: int = Field(ge=0)
+
+    @field_validator("actor_id", "request_id")
+    @classmethod
+    def require_nonblank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("speech_synthesis_failure_receipt_identity_invalid")
+        return value
+
+
 class SpeechPlaybackReceipt(BaseModel):
     """Engine evidence for one receiver's playback of a synthesized response."""
 
@@ -25,4 +43,4 @@ class SpeechPlaybackReceipt(BaseModel):
         return value
 
 
-__all__ = ["SpeechPlaybackReceipt"]
+__all__ = ["SpeechPlaybackReceipt", "SpeechSynthesisFailureReceipt"]

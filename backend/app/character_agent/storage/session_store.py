@@ -357,6 +357,44 @@ class CharacterAgentSessionStore:
             )
             return event
 
+    def commit_speech_synthesis_failure(
+        self,
+        *,
+        receipt: dict[str, object],
+    ) -> dict[str, object]:
+        from app.character_agent.models.speech_lifecycle import SpeechSynthesisFailureReceipt
+
+        parsed = SpeechSynthesisFailureReceipt.model_validate(receipt)
+        receipt = parsed.model_dump(mode="json")
+        actor_id = parsed.actor_id
+        key = parsed.request_id
+        with self.transaction():
+            previous = self.read_receipt(actor_id, kind="speech_synthesis", key=key)
+            if previous is not None:
+                event = self.read_committed_event_for_receipt(actor_id, kind="speech_synthesis", key=key)
+                if (previous != receipt or event is None
+                        or event["event_type"] != "character_agent_speech_synthesis_failure"
+                        or event["payload"] != receipt):
+                    raise ValueError("speech_synthesis_failure_receipt_conflict")
+                return event
+
+            event = self._make_event(
+                actor_id,
+                "character_agent_speech_synthesis_failure",
+                parsed.producer_ts,
+                receipt,
+                self.event_count(actor_id) + 1,
+            )
+            self._append_entry(event)
+            self.save_receipt(
+                actor_id,
+                kind="speech_synthesis",
+                key=key,
+                receipt=receipt,
+                event_id=str(event["event_id"]),
+            )
+            return event
+
     def _append_entry(self, entry: dict) -> None:
         """调用方持有原 session transaction；阶段提交与普通 append 共用事实写入。"""
         actor_id = entry['actor_id']

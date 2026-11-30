@@ -475,6 +475,101 @@ def test_provider_failures_finish_once_without_dialogue_write_or_generation_retr
     assert len(provider_calls) == 1 and releases() == 1 and response_count() == 0
 
 
+def test_tts_failure_persists_idempotent_failure_receipt_across_session_reopen(tmp_path, monkeypatch):
+    from app.models.character_agent_runtime import CharacterGoalCommand
+    from app.character_agent.storage.session_store import CharacterAgentSessionStore
+    from app.character_agent.runtime.cognition_continuation import CognitionAdvance
+
+    monkeypatch.setattr(main.settings, 'heavenly_graph_path', str(tmp_path / 'graph.sqlite3'))
+    owner = coordinator()
+    speech = CharacterGoalCommand(actor_id='char_a', command_type='speak', ttl_ms=1500,
+        causation_id='durable-tts-failure', correlation_id='durable-tts-failure', producer_ts=90210,
+        dialogue_text='This synthesis should fail.')
+    monkeypatch.setattr(owner, '_prepare_cognition',
+        lambda *_: CognitionAdvance('completed', result=[speech]))
+    monkeypatch.setattr(main.character_service.tts, 'synthesize',
+        lambda *_: (_ for _ in ()).throw(RuntimeError('tts failed')))
+
+    advance = begin(owner)
+    failed, _ = complete(owner, advance)
+
+    assert failed.status == 'failed'
+    timeline = owner.runtime.get_session_timeline('char_a')
+    failure_events = [row for row in timeline
+                      if row['event_type'] == 'character_agent_speech_synthesis_failure']
+    assert len(failure_events) == 1
+    receipt = failure_events[0]['payload']
+    assert receipt['actor_id'] == 'char_a'
+    assert receipt['request_id'] == advance.job.speech_lease.request_id
+    assert receipt['failure_code'] == 'synthesis_failed'
+    assert response_count() == 0 and releases() == 1
+    assert owner.runtime.record_speech_synthesis_failure(receipt) == failure_events[0]
+    assert sum(row['event_type'] == 'character_agent_speech_synthesis_failure'
+               for row in owner.runtime.get_session_timeline('char_a')) == 1
+
+    store_path = owner.runtime._session_store._database_path
+    reopened = CharacterAgentSessionStore(database_path=store_path)
+    try:
+        assert reopened.read_receipt('char_a', kind='speech_synthesis',
+            key=receipt['request_id']) == receipt
+        assert reopened.read_committed_event_for_receipt('char_a', kind='speech_synthesis',
+            key=receipt['request_id']) == failure_events[0]
+    finally:
+        reopened.close()
+
+
+def test_speech_synthesis_failure_receipt_concurrent_retry_and_conflict(tmp_path):
+    from app.character_agent.runtime.runtime_loop import CharacterAgentRuntime
+
+    runtime_owner = CharacterAgentRuntime(storage_root=tmp_path)
+    receipt = {
+        'actor_id': 'char_a',
+        'request_id': 'tts-failure-concurrent',
+        'failure_code': 'synthesis_failed',
+        'producer_ts': 90210,
+    }
+    try:
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            events = list(pool.map(
+                lambda _: runtime_owner.record_speech_synthesis_failure(receipt),
+                range(16),
+            ))
+
+        assert len({event['event_id'] for event in events}) == 1
+        timeline = runtime_owner.get_session_timeline('char_a')
+        assert sum(event['event_type'] == 'character_agent_speech_synthesis_failure'
+                   for event in timeline) == 1
+
+        conflicting_receipt = {**receipt, 'producer_ts': receipt['producer_ts'] + 1}
+        with pytest.raises(ValueError, match='speech_synthesis_failure_receipt_conflict'):
+            runtime_owner.record_speech_synthesis_failure(conflicting_receipt)
+        assert runtime_owner.get_session_timeline('char_a') == timeline
+    finally:
+        runtime_owner.close()
+
+
+def test_cancelled_tts_completion_does_not_record_synthesis_failure(monkeypatch):
+    from app.models.character_agent_runtime import CharacterGoalCommand
+    from app.character_agent.runtime.cognition_continuation import CognitionAdvance
+
+    owner = coordinator()
+    speech = CharacterGoalCommand(actor_id='char_a', command_type='speak', ttl_ms=1500,
+        causation_id='cancelled-tts', correlation_id='cancelled-tts', producer_ts=90210,
+        dialogue_text='This synthesis is cancelled.')
+    monkeypatch.setattr(owner, '_prepare_cognition',
+        lambda *_: CognitionAdvance('completed', result=[speech]))
+    advance = begin(owner)
+    assert advance.job.stage == 'tts'
+
+    cancelled = owner.advance(advance.job, b'{"cancelled": true}')
+
+    timeline = owner.runtime.get_session_timeline('char_a')
+    assert cancelled.status == 'cancelled'
+    assert not any(event['event_type'] == 'character_agent_speech_synthesis_failure'
+                   for event in timeline)
+    assert response_count() == 0 and releases() == 1
+
+
 def test_busy_same_actor_does_not_ingest_or_materialize():
     owner = coordinator()
     first = begin(owner)
