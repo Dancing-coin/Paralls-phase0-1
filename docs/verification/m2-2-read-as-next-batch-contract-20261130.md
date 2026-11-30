@@ -141,6 +141,14 @@ rg -n "class GameplayReadAs|_INFORMATION_READS|read_as_fact_type_reader_unavaila
 
 本合同不宣称 Morale 或 Presence 已接入 `GameplayReadAs`，不宣称 M2-2/U7 完成，不宣称全量回归通过或可合并。未修改 runtime、storage core、共同边界、`integration`、`main`、外部文档仓库或用户已有 `Godot/`。
 
+## A-tip 复验（2026-11-30，HEAD `96d3e20b`）
+
+在 A 当前 HEAD 重跑本合同的 Information 选择集，包括选择集比较器和所选 pytest 节点。环境为 Python `3.12.2`、SQLite `3.43.1`，`app.__file__` 为 `F:\codex-temp\paralls-v2-thread-a-bond-20261121\backend\app\__init__.py`。结果为 `selected=7 problems=0 improvements=0`，pytest `7 passed, 6 warnings, exit 0`。运行记录确认测试前后 HEAD 相同，`backend/` 与 `packs/` 相对选择集代码基线无变化。
+
+原始输出保存在 `F:/paralls-verification/thread-a/m2-2-read-as-contract-current-tip-20261130-01/`，包括 `environment.log`、`selection.log`、`pytest.log`、两个退出码文件及选择集机器结果。该复验只覆盖 Information recipient-private 路径、绑定主体/权威时钟和 checkpoint + tail replay。没有运行冻结五组选集或全量 backend。
+
+本次复验不提升 Morale 或 Presence 正向读取状态。Morale 仍需 Organization 提供可按 `as_of_tick` 重建的历史资格事实流，Presence 仍需 Facility/Production 完整的历史 breach/impact 时间和资格合同。读取方、生产者及回放参与者的 `rg`/AST 盘点仍为静态证据，原始扫描见 `F:/paralls-verification/thread-a/m2-2-read-as-contract-20261130-04/source-scan.log` 与 `ast-scan.log`。M2-2/U7 仍未完成。
+
 ## A-tip 复验（2026-11-30）
 
 在 A HEAD `5646f50dc760efc2b7ee5a4fce9fedd9d1cdf398` 重新运行同一组 7 个 Information pytest 节点。Python 为 `3.12.2`，SQLite 为 `3.43.1`，`app.__file__` 指向本 A worktree。结果为 `7 passed, 6 warnings, exit 0`。执行前核实选择集代码基线 `38ed5a4d421d4f23fa84aef74e78b84351ad29fe` 到当前 HEAD 的 `backend/` 与 `packs/` 无差异。新原始输出位于 `F:/paralls-verification/thread-a/m2-2-read-as-contract-20261130-05/`，包括 `environment.log`、`pytest.log` 与 `exit-code.txt`。该复验未重跑选择集比较器、冻结五组选集或全量 backend。

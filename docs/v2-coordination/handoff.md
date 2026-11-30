@@ -1948,6 +1948,14 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - 本条只归档和复核已有原始测试结果，没有在本轮重新运行 pytest。未运行 A-tip 全量 backend。M1-3 保持进行中，U7 subject-facing Pool/Morale `read_as`、U9 冻结后探针、U6 外部消费者完整性及 M1-5 `temporal_process` 生产调度/权威内容依赖仍未闭环。U1 声明项不因本次复验提升状态，Morale 子域分类依据项目负责人已确认的 Native 决策和既有声明证据。
 - 未修改 runtime、schema、storage core、共同边界、`integration`、`main`、外部文档仓库或 `Godot/`。全量、生产 Gate、部署、Unreal transport、完整 siege 仍未验证。
 
+### H-A-287 | M2-2 `read_as` 下一批合同 A-tip 复验 | 2026-11-30
+
+- 在 A HEAD `96d3e20b5be8575fefcdd611dff394dac7306062` 重跑 Information 选择集比较器与 7 个 pytest 节点，结果为 `selected=7 problems=0 improvements=0`、`7 passed, 6 warnings, exit 0`。Python `3.12.2`、SQLite `3.43.1`，`app.__file__` 位于 A worktree；运行记录确认 `backend/` 与 `packs/` 相对选择集基线未变化。
+- 当前复验原始输出：`F:/paralls-verification/thread-a/m2-2-read-as-contract-current-tip-20261130-01/`。本轮未运行冻结五组选集或全量 backend。
+- 合同更新于 `docs/verification/m2-2-read-as-next-batch-contract-20261130.md`。已验证项仍限 Information recipient-private report/knowledge、session binding、authoritative clock 和 checkpoint + tail replay。FactType 接线矩阵与 `rg`/AST 生产者/读取者盘点为静态证据。
+- B 可立即复跑 Information 七节点选择集。Morale 正向 `read_as` 仍需 Organization 的历史资格事实流；Presence 仍需 Facility/Production 的可历史重建 breach/impact 输入与资格合同。跨角色/跨阵营历史读取、资格 checkpoint + tail reader、生产 Gate 参数、实时 Unreal transport、完整 siege 和全量回归均未覆盖。M2-2/U7 保持阻塞。
+- 本轮仅更新证据与协作文档，未改 runtime、Owner、FactType registry、EventSchema、`integration`、`main`、外部文档仓库或用户已有 `Godot/`。
+
 ### H-A-285 | M2-2 `read_as` 合同与 Information 验证基线 | 2026-11-30
 
 - 提交：合同、账本、选择集与本条记录提交于 `d834b8ee570cfe6120a54667e04a3b3d25e4912a`；SHA 和验证深度记入 `daily/2026-11-30.md`。
