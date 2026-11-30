@@ -284,28 +284,58 @@ def _execute_profiles_parallel(selected, profiles, inputs_for, cache_db, workers
     if len(independent) < 2:
         serial = selected
     else:
+        coordinator_profile = "boundaries" if "boundaries" in independent else None
+        worker_profiles = [name for name in independent if name != coordinator_profile]
         context = multiprocessing.get_context("spawn")
         cancel = context.Event()
         completed = {}
-        with ProcessPoolExecutor(max_workers=min(workers, len(independent)), mp_context=context,
+        with ProcessPoolExecutor(max_workers=min(workers, len(worker_profiles)), mp_context=context,
                                  initializer=_initialize_worker, initargs=(cancel,)) as pool:
             # Start the filesystem scans before the shorter manifest checks.
             preferred = ("boundaries", "godot-project", "docs")
-            schedule = [name for name in preferred if name in independent]
-            schedule.extend(name for name in independent if name not in preferred)
+            schedule = [name for name in preferred if name in worker_profiles]
+            schedule.extend(name for name in worker_profiles if name not in preferred)
             futures = {pool.submit(_run_worker, inputs_for(name), cache_db): name for name in schedule}
-            try:
+
+            def collect_workers():
+                worker_results = {}
                 for future in as_completed(futures):
                     if future.cancelled():
                         continue
-                    row = future.result()
+                    try:
+                        row = future.result()
+                    except BaseException:
+                        cancel.set()
+                        for pending in futures:
+                            pending.cancel()
+                        raise
                     if row is None or row["status"] == "cancelled":
                         continue
-                    completed[futures[future]] = row
+                    worker_results[futures[future]] = row
                     if row["status"] != "passed":
                         cancel.set()
                         for pending in futures:
                             pending.cancel()
+                return worker_results
+
+            try:
+                with ThreadPoolExecutor(max_workers=1) as monitor:
+                    workers_done = monitor.submit(collect_workers)
+                    try:
+                        if coordinator_profile is not None:
+                            row = _execute_profile(*inputs_for(coordinator_profile), cancel=cancel)
+                            if row["status"] != "cancelled":
+                                completed[coordinator_profile] = row
+                            if row["status"] != "passed":
+                                cancel.set()
+                                for pending in futures:
+                                    pending.cancel()
+                        completed.update(workers_done.result())
+                    except BaseException:
+                        cancel.set()
+                        for pending in futures:
+                            pending.cancel()
+                        raise
             finally:
                 cancel.set()
         project_root, run, _, _, _, _, revision = inputs_for(independent[0])

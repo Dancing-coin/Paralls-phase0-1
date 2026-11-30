@@ -40,6 +40,11 @@ def fail_fast(directory):
         "fail": "import time; time.sleep(1); raise SystemExit(7)",
         "slow": "import time; time.sleep(30)",
         "godot": "raise SystemExit(99)",
+        "boundaries": (
+            "import subprocess,sys,time; "
+            "subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)']); "
+            "time.sleep(30)"
+        ),
     }.items():
         (project / f"{name}.py").write_text(code, encoding="utf-8")
         (configs / f"{name}.json").write_text(json.dumps({
@@ -47,7 +52,7 @@ def fail_fast(directory):
             "parallel_safe": name != "godot", "requires_godot": name == "godot",
         }), encoding="utf-8")
     (project / ".harness/suites.json").write_text(json.dumps({
-        "schema_version": 1, "suites": {"probes": ["fail", "slow", "godot"]},
+        "schema_version": 1, "suites": {"probes": ["fail", "slow", "godot", "boundaries"]},
     }), encoding="utf-8")
     subprocess.run(["git", "init", "-q"], cwd=project, check=True)
     subprocess.run(["git", "add", "."], cwd=project, check=True)
@@ -68,12 +73,18 @@ def fail_fast(directory):
     elapsed = monotonic() - start
     report = json.loads((export / "harness-run-report.json").read_text(encoding="utf-8"))
     assert result.returncode == 1 and report["profiles"][0]["exit_code"] == 7
-    assert report["not_executed"] == ["slow", "godot"] and report["cleanup_status"] == "passed"
+    assert report["not_executed"] == ["slow", "godot", "boundaries"]
+    assert report["cleanup_status"] == "passed"
     assert elapsed < 10
     print(f"Fail-fast: {elapsed:.2f}s")
 
 
 if __name__ == "__main__":
+    print(run("-m", "pytest", "-q",
+              "scripts/verification/tests/test_harness_execution.py::"
+              "test_boundaries_runs_in_coordinator_while_other_profiles_run_in_workers",
+              "scripts/verification/tests/test_harness_execution.py::"
+              "test_interrupting_coordinator_cancels_worker_profiles").strip(), flush=True)
     print(run(ROOT / "scripts/verification/check_test_isolation.py").strip(), flush=True)
     with TemporaryDirectory(prefix="paralls-phase3-") as tmp:
         directory = Path(tmp)

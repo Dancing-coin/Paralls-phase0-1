@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from time import monotonic
 from types import SimpleNamespace
 
 import pytest
@@ -69,6 +70,100 @@ def test_success_report_is_bound_to_run_and_cleanup(tmp_path, monkeypatch):
     assert report['profiles'][0]['run_id'] == report['run_id']
     assert report['cleanup_status'] == 'passed'
     assert not (project / '.harness/verification').exists()
+
+
+def test_boundaries_runs_in_coordinator_while_other_profiles_run_in_workers(tmp_path, monkeypatch):
+    project = tmp_path / 'parallel-project'
+    scripts = project / 'scripts'
+    scripts.mkdir(parents=True)
+    profiles = project / '.harness' / 'profiles'
+    profiles.mkdir(parents=True)
+    for name in ('boundaries', 'worker'):
+        (scripts / f'{name}.py').write_text(
+            "import json, os, pathlib, time\n"
+            "root = pathlib.Path(os.environ['HARNESS_ATTEMPT_ROOT'])\n"
+            "started = time.monotonic()\n"
+            "time.sleep(1.5)\n"
+            "(root / 'timing.json').write_text(json.dumps({"
+            "'started': started, 'finished': time.monotonic(), 'parent_pid': os.getppid()}))\n",
+            encoding='utf-8',
+        )
+        (profiles / f'{name}.json').write_text(json.dumps({
+            'schema_version': 1,
+            'name': name,
+            'script': f'scripts/{name}.py',
+            'parallel_safe': True,
+        }), encoding='utf-8')
+    (project / '.harness' / 'suites.json').write_text(json.dumps({
+        'schema_version': 1,
+        'suites': {'probes': ['boundaries', 'worker']},
+    }), encoding='utf-8')
+    subprocess.run(['git', 'init', '-q', str(project)], check=True)
+    subprocess.run(['git', '-C', str(project), 'add', '.'], check=True)
+    subprocess.run([
+        'git', '-C', str(project), '-c', 'user.name=Test', '-c',
+        'user.email=test@example.invalid', 'commit', '-qm', 'fixture',
+    ], check=True)
+    export = tmp_path / 'parallel-export'
+    monkeypatch.setattr(harness, 'repo_root', lambda: project)
+    monkeypatch.setattr(sys, 'argv', [
+        'harness', '--suite', 'probes', '--parallel', '2', '--export-evidence', str(export),
+    ])
+
+    assert harness.main() == 0
+
+    timings = {
+        name: json.loads((export / 'profiles' / name / '1' / 'timing.json').read_text())
+        for name in ('boundaries', 'worker')
+    }
+    assert timings['boundaries']['parent_pid'] == os.getpid()
+    assert max(row['started'] for row in timings.values()) < min(row['finished'] for row in timings.values())
+
+
+def test_interrupting_coordinator_cancels_worker_profiles(tmp_path, monkeypatch):
+    project = tmp_path / 'interrupt-project'
+    scripts = project / 'scripts'
+    scripts.mkdir(parents=True)
+    profiles = project / '.harness' / 'profiles'
+    profiles.mkdir(parents=True)
+    (scripts / 'boundaries.py').write_text('raise AssertionError("coordinator should be patched")', encoding='utf-8')
+    (scripts / 'worker.py').write_text('import time; time.sleep(30)', encoding='utf-8')
+    for name in ('boundaries', 'worker'):
+        (profiles / f'{name}.json').write_text(json.dumps({
+            'schema_version': 1,
+            'name': name,
+            'script': f'scripts/{name}.py',
+            'parallel_safe': True,
+            'timeout_seconds': 8,
+        }), encoding='utf-8')
+    (project / '.harness' / 'suites.json').write_text(json.dumps({
+        'schema_version': 1,
+        'suites': {'probes': ['boundaries', 'worker']},
+    }), encoding='utf-8')
+    subprocess.run(['git', 'init', '-q', str(project)], check=True)
+    subprocess.run(['git', '-C', str(project), 'add', '.'], check=True)
+    subprocess.run([
+        'git', '-C', str(project), '-c', 'user.name=Test', '-c',
+        'user.email=test@example.invalid', 'commit', '-qm', 'fixture',
+    ], check=True)
+    monkeypatch.setattr(harness, 'repo_root', lambda: project)
+    monkeypatch.setattr(sys, 'argv', ['harness', '--suite', 'probes', '--parallel', '2',
+                                     '--export-evidence', str(tmp_path / 'interrupt-export')])
+    execute = harness._execute_profile
+
+    def interrupt_coordinator(*args, **kwargs):
+        if args[2] == 'boundaries':
+            raise KeyboardInterrupt()
+        return execute(*args, **kwargs)
+
+    monkeypatch.setattr(harness, '_execute_profile', interrupt_coordinator)
+    started = monotonic()
+
+    assert harness.main() == 130
+
+    assert monotonic() - started < 5
+    report = json.loads((tmp_path / 'interrupt-export/harness-run-report.json').read_text())
+    assert report['not_executed'] == ['boundaries', 'worker']
 
 
 def test_revision_changes_when_same_dirty_file_changes(tmp_path):
