@@ -1,0 +1,16 @@
+{
+  "head": "28c67e5e0e2fa78ddc838461928df4e794387f39",
+  "description": "M5-5 Owner declaration invariant and writes-denies overlap validation",
+  "tests": [
+    {
+      "test_name": "tests/test_owner_declaration_registry.py::test_owner_declaration_rejects_invalid_classification_or_patterns[changes4-owner_no_invariants]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_owner_declaration_registry.py::test_owner_declaration_rejects_write_patterns_that_overlap_its_denies",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

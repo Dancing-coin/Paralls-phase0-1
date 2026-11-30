@@ -285,6 +285,8 @@ class FactTypeRegistry:
                     reject("owner_declaration_field_invalid", f"{target}:{field_name}", "use an immutable tuple of nonempty strings")
                 elif len(set(values)) != len(values):
                     reject("owner_declaration_field_duplicate", f"{target}:{field_name}", "remove duplicate entries")
+            if isinstance(declaration.invariants, tuple) and not declaration.invariants:
+                reject("owner_no_invariants", target, "declare at least one cross-fact invariant")
             if not declaration.writes:
                 reject("owner_writes_missing", target, "declare at least one write pattern")
             if not declaration.denies:
@@ -293,6 +295,14 @@ class FactTypeRegistry:
                 for pattern in _declaration_values(declaration, field_name):
                     if not _valid_fact_type_pattern(pattern):
                         reject("owner_fact_pattern_invalid", f"{target}:{field_name}:{pattern}", "use fact:domain:scope:name with whole-segment wildcards")
+            if any(
+                _valid_fact_type_pattern(write_pattern)
+                and _valid_fact_type_pattern(denied_pattern)
+                and _fact_type_patterns_overlap(write_pattern, denied_pattern)
+                for write_pattern in _declaration_values(declaration, "writes")
+                for denied_pattern in _declaration_values(declaration, "denies")
+            ):
+                reject("owner_writes_denied", target, "declared write patterns must not overlap this Owner's denied patterns")
             if not isinstance(declaration.default_scope, str) or not declaration.default_scope.strip():
                 reject("owner_default_scope_invalid", target, "declare a nonempty default authority scope")
             if declaration.host not in ("ue", "paralls", "either"):

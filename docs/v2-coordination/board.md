@@ -1,5 +1,18 @@
 # 迁移任务账本
 
+### M2-2 `read_as` current-tip contract handoff | 2026-12-01
+
+- Contract: `../verification/m2-2-read-as-next-batch-contract-20261130.md`.
+- Current-tip evidence: `../verification/m2-2-read-as-contract-current-tip-20261201-28c67e5e.md`.
+- Information selection `7/0/0`, Morale/Presence unavailable boundary `5/0/0`, deduplicated pytest `10 passed, 6 warnings`; Python 3.12.2, SQLite 3.43.1, and A-worktree import path verified.
+- M2-2/U7 remains blocked on Organization historical qualification and Facility/Production temporal source contracts. Full backend, Harness all, production Gate, deployment, live Unreal transport, and complete siege were not run.
+
+### M5-5 Owner declaration rules increment | 2026-12-01
+
+- Evidence: `../verification/m5-5-owner-declaration-rules-20261201.md`.
+- Focused registry tests `15 passed, 2 warnings`; added-rule selection `2/0/0`. The increment rejects empty invariants and overlapping writes/denies.
+- Full backend and Harness all were not run. Existing `Godot/` remains untracked and was not staged.
+
 ### M2-2 `read_as` 当前 A-tip 合同复验 | 2026-12-01
 
 - 在 A HEAD `02b1d90b4ed38353188f7f5e0d29029072e9b901` 复跑 Information recipient-private 7 节点和 Morale/Presence unavailable 5 节点选择集，结果分别为 `selected=7 problems=0 improvements=0`、`selected=5 problems=0 improvements=0`。去重直接 pytest 为 `10 passed, 6 warnings in 1.95s`。Python `3.12.2`、SQLite `3.43.1`，`app.__file__` 位于 A worktree。

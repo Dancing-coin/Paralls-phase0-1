@@ -68,6 +68,7 @@ def test_morale_native_owner_declaration_compiles_with_its_package():
         ({"resolvers": ()}, "owner_native_resolver_missing"),
         ({"kind": "stewarded"}, "owner_stewarded_resolver_invalid"),
         ({"writes": ("fact:unit:garrison-*:morale",)}, "owner_fact_pattern_invalid"),
+        ({"invariants": ()}, "owner_no_invariants"),
         ({"writes": ["fact:unit:*:morale"]}, "owner_declaration_field_invalid"),
     ],
 )
@@ -80,6 +81,16 @@ def test_owner_declaration_rejects_invalid_classification_or_patterns(changes, e
         _compile_declarations({"Morale": declaration}, ("Morale",))
 
     assert expected_code in {violation.code for violation in error.value.violations}
+
+
+def test_owner_declaration_rejects_write_patterns_that_overlap_its_denies():
+    morale = fact_type_registry.REGISTERED_OWNER_DECLARATIONS["Morale"]
+    declaration = replace(morale, writes=("fact:organization:*:roster",))
+
+    with pytest.raises(RegistrationRejected) as error:
+        _compile_declarations({"Morale": declaration}, ("Morale",))
+
+    assert "owner_writes_denied" in {violation.code for violation in error.value.violations}
 
 
 def test_owner_declaration_rejects_overlapping_registered_write_patterns():
