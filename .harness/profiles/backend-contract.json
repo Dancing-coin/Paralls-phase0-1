@@ -4,5 +4,7 @@
   "order": 35,
   "script": "scripts/verification/check_backend_contract.py",
   "requires_godot": false,
+  "parallel_safe": true,
+  "pytest_workers": "auto",
   "description": "Backend cross-boundary protocol contract checks"
 }

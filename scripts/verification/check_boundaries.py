@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+import os
 import sys
 from pathlib import Path
 
@@ -41,7 +43,7 @@ def _scan_direct_visual_fact_bypass(project_root: Path) -> list[str]:
 
 
 def _scan_retired_state_references(project_root: Path) -> list[str]:
-    forbidden_marker = "." + "o" + "mx"
+    forbidden_marker = b"." + b"o" + b"mx"
     search_roots = [
         project_root / "AGENTS.md",
         project_root / "PHASE0_README.md",
@@ -51,26 +53,48 @@ def _scan_retired_state_references(project_root: Path) -> list[str]:
         project_root / "docs",
         project_root / "scripts",
     ]
-    references: list[str] = []
-    for root in search_roots:
-        if not root.exists():
-            continue
-        paths = [root] if root.is_file() else list(root.rglob("*"))
-        for path in paths:
-            if not path.is_file():
-                continue
-            relative_parts = path.relative_to(project_root).parts
-            if "__pycache__" in relative_parts:
-                continue
-            if len(relative_parts) >= 2 and relative_parts[0] == ".harness" and relative_parts[1] == "verification":
-                continue
-            if path.name == "check_boundaries.py":
-                continue
-            if path.suffix.lower() not in {".gd", ".md", ".py", ".toml", ".json", ".yaml", ".yml", ".ps1", ""}:
-                continue
-            if forbidden_marker in read_text(path):
-                references.append(str(path.relative_to(project_root)).replace("\\", "/"))
-    return references
+    extensions = {".gd", ".md", ".py", ".toml", ".json", ".yaml", ".yml", ".ps1", ""}
+    harness_path = os.fspath(project_root / ".harness")
+
+    def scan(root):
+        references = []
+
+        def scan_file(directory, name):
+            if name in {"check_boundaries.py", "test-dependencies.json"}:
+                return
+            if os.path.splitext(name)[1].lower() not in extensions:
+                return
+            path = os.path.join(directory, name)
+            try:
+                with open(path, "rb") as source:
+                    if forbidden_marker in source.read():
+                        references.append(Path(path).relative_to(project_root).as_posix())
+            except FileNotFoundError:
+                return
+
+        if root.name == "__pycache__":
+            return references
+        if root.is_file():
+            scan_file(root.parent, root.name)
+        elif root.is_dir():
+            for directory, subdirs, files in os.walk(root):
+                subdirs[:] = [name for name in subdirs if name != "__pycache__"]
+                if directory == harness_path and "verification" in subdirs:
+                    subdirs.remove("verification")
+                for name in files:
+                    scan_file(directory, name)
+        return references
+
+    if os.environ.get("HARNESS_PARALLEL_SCAN") == "1":
+        shards = []
+        for root in search_roots:
+            if root.name in {"docs", "scripts"} and root.is_dir():
+                shards.extend(root.iterdir())
+            else:
+                shards.append(root)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            return sorted(reference for group in pool.map(scan, shards) for reference in group)
+    return sorted(reference for root in search_roots for reference in scan(root))
 
 
 def _scan_siming_llm_side_channels(project_root: Path) -> str:

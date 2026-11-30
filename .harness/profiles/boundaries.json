@@ -4,5 +4,6 @@
   "order": 20,
   "script": "scripts/verification/check_boundaries.py",
   "requires_godot": false,
+  "parallel_safe": true,
   "description": "Static architecture and runtime ownership boundary checks"
 }

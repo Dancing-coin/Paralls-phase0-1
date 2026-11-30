@@ -336,17 +336,14 @@ def test_live_tts_verifiers_require_final_binding_preflight_and_safe_probe_argum
     assert "unexpected_response_actor" in live_probe
 
 
-def test_live_provider_report_binding_metadata_excludes_operator_approval_content() -> None:
+def test_live_provider_report_binding_metadata_excludes_operator_approval_content(monkeypatch) -> None:
     project_root = Path(__file__).resolve().parents[2]
     verifier_path = project_root / "scripts" / "verification" / "verify_tts_provider_live.py"
-    sys.path.insert(0, str(verifier_path.parent))
-    try:
-        spec = importlib.util.spec_from_file_location("tts_provider_live_verifier_for_test", verifier_path)
-        assert spec is not None and spec.loader is not None
-        verifier = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(verifier)
-    finally:
-        sys.path.pop(0)
+    monkeypatch.syspath_prepend(str(verifier_path.parent))
+    spec = importlib.util.spec_from_file_location("tts_provider_live_verifier_for_test", verifier_path)
+    assert spec is not None and spec.loader is not None
+    verifier = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(verifier)
 
     from app.services.tts_voice_profiles import TTSVoiceBinding
 

@@ -4,5 +4,6 @@
   "order": 36,
   "script": "scripts/verification/check_godot_project.py",
   "requires_godot": false,
+  "parallel_safe": true,
   "description": "Godot project static scene, autoload, and resource integrity checks"
 }

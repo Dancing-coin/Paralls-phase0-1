@@ -15,8 +15,8 @@ import websockets
 ROOT = Path(__file__).resolve().parents[2]
 
 
-async def _receive_session_events() -> list[dict]:
-    async with websockets.connect("ws://127.0.0.1:8000/ws") as socket:
+async def _receive_session_events(port: int) -> list[dict]:
+    async with websockets.connect(f"ws://127.0.0.1:{port}/ws") as socket:
         await socket.send(json.dumps({
             "message_type": "embodied_interaction_session_probe",
             "payload": {
@@ -48,7 +48,7 @@ async def _receive_session_events() -> list[dict]:
 
 
 @pytest.mark.parametrize("enforce_wall_clock", [False, True], ids=["isolated-storage", "wall-clock"])
-def test_profile_repeated_in_one_run_receives_fresh_events(monkeypatch, enforce_wall_clock):
+def test_profile_repeated_in_one_run_receives_fresh_events(monkeypatch, enforce_wall_clock, unused_tcp_port):
     monkeypatch.syspath_prepend(str(ROOT / "scripts/verification"))
     gate = importlib.import_module("scripts.verification.verify_embodied_interaction_session")
     from run_context import attempt_scope, run_scope
@@ -60,7 +60,7 @@ def test_profile_repeated_in_one_run_receives_fresh_events(monkeypatch, enforce_
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("CHARACTER_MODEL_PROVIDER_KIND", "local")
     monkeypatch.setenv("SIMING_LLM_MODE", "disabled")
-    monkeypatch.setattr(sys, "argv", ["verify", "--godot-exe", sys.executable])
+    monkeypatch.setattr(sys, "argv", ["verify", "--godot-exe", sys.executable, "--backend-port", str(unused_tcp_port)])
     observations = []
     storage_paths = []
     ensure_backend = gate.ensure_backend
@@ -79,7 +79,7 @@ def test_profile_repeated_in_one_run_receives_fresh_events(monkeypatch, enforce_
             # 帧计数会在联网等待完成前退出；进程兜底必须按真实秒数。
             assert "--quit-after" not in command
             assert 8 < kwargs["timeout_seconds"] <= 30
-        messages = asyncio.run(_receive_session_events())
+        messages = asyncio.run(_receive_session_events(unused_tcp_port))
         events = [row["payload"] for row in messages if row["message_type"] == "embodied_interaction_session_event"]
         observations.append(events)
         live_ok = len(events) == 4 and events[-1]["state"] == "realizing"

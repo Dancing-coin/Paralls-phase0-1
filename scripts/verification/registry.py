@@ -14,6 +14,7 @@ class ProfileRegistry:
     profiles: dict[str, dict[str, object]]
     profile_order: list[str]
     suites: dict[str, list[str]] = field(default_factory=dict)
+    cache_enabled_suites: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -64,6 +65,10 @@ def load_profile_registry(project_root: Path) -> ProfileRegistry:
             timeout = payload["timeout_seconds"]
             if type(timeout) not in (int, float) or not math.isfinite(timeout) or timeout <= 0:
                 raise ValueError(f"{path} timeout_seconds must be a finite positive number")
+        if "pytest_workers" in payload:
+            workers = payload["pytest_workers"]
+            if workers != "auto" and (type(workers) is not int or workers < 0):
+                raise ValueError(f"{path} pytest_workers must be auto or a non-negative integer")
         profiles[name] = payload
     profile_order = [
         str(profile["name"])
@@ -71,18 +76,23 @@ def load_profile_registry(project_root: Path) -> ProfileRegistry:
         if bool(profile.get("include_in_profile_order", True))
     ]
     suites: dict[str, list[str]] = {}
+    cached = []
     suites_path = project_root / ".harness" / "suites.json"
     if suites_path.exists():
         payload = _read_manifest(suites_path)
-        if set(payload) != {"schema_version", "suites"} or not isinstance(payload["suites"], dict):
-            raise ValueError(f"{suites_path} must declare only schema_version and a suites object")
+        if set(payload) - {"schema_version", "suites", "cache_enabled_suites"} or not isinstance(payload.get("suites"), dict):
+            raise ValueError(f"{suites_path} must declare a suites object and may declare cache_enabled_suites")
         for name, members in payload["suites"].items():
             if not name.strip() or not isinstance(members, list) or not members:
                 raise ValueError(f"{suites_path} suite {name!r} must contain a non-empty profile list")
             if any(not isinstance(member, str) or member not in profiles for member in members):
                 raise ValueError(f"{suites_path} suite {name!r} references an unknown profile")
             suites[name] = list(dict.fromkeys(members))
-    return ProfileRegistry(profiles=profiles, profile_order=profile_order, suites=suites)
+        cached = payload.get("cache_enabled_suites", [])
+        if not isinstance(cached, list) or any(not isinstance(name, str) or name not in suites for name in cached):
+            raise ValueError(f"{suites_path} cache_enabled_suites must list existing suites")
+    return ProfileRegistry(profiles=profiles, profile_order=profile_order, suites=suites,
+                           cache_enabled_suites=frozenset(cached))
 
 
 def select_profiles(

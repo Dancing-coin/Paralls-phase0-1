@@ -3,9 +3,13 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import json
 
-from common import artifact_path, artifact_ref
+if __package__:
+    from .common import artifact_path, artifact_ref
+    from .common import evidence_revision, repo_root, resolve_python_exe, run_command, verification_dir, write_json, write_markdown
+else:
+    from common import artifact_path, artifact_ref
+    from common import evidence_revision, repo_root, resolve_python_exe, run_command, verification_dir, write_json, write_markdown
 
-from common import evidence_revision, repo_root, resolve_python_exe, run_command, verification_dir, write_json, write_markdown
 
 
 def _predecessor_report_is_fresh(

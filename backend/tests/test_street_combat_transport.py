@@ -1,16 +1,10 @@
 from __future__ import annotations
 
-import os
 import hashlib
 import hmac
 import json
 import pytest
 from time import time
-
-os.environ["PARALLS_HEAVENLY_GRAPH_PATH"] = ":memory:"
-
-from app import config
-config.settings.heavenly_graph_path = ":memory:"
 
 from app.ws_protocol import Envelope
 import app.main as main

@@ -4,5 +4,6 @@
   "order": 38,
   "script": "scripts/verification/check_harness_lifecycle.py",
   "requires_godot": false,
+  "parallel_safe": true,
   "description": "Harness lifecycle, retention, templates, and handoff checks"
 }

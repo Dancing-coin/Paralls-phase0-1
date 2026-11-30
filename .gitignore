@@ -40,3 +40,7 @@ docs/architecture
 
 # Local scratch probes and downloaded temp artifacts
 .tmp_*
+
+# Local test optimization data
+/.harness/test-cache.db*
+/.harness/test-dependencies.json*

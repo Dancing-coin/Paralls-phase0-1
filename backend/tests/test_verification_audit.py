@@ -1,12 +1,9 @@
 from pathlib import Path
-import sys
 import pytest
 
 from app.verification_audit import evaluate_phase0_audit, evaluate_phase1_slice_audit
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "verification"))
-
-from common import scan_direct_visual_fact_bypass
+from scripts.verification.common import scan_direct_visual_fact_bypass
 
 
 def _index_by_id(results: list[dict[str, object]]) -> dict[str, dict[str, object]]:
