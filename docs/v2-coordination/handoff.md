@@ -1989,3 +1989,12 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - 未覆盖 Morale/Presence 正向 reader、跨角色/跨阵营资格、资格 reader 的 checkpoint + tail、完整调用方盘点、冻结五组选集、全量 backend、生产 Gate 数值、部署、实时 Unreal transport 与完整 siege。M2-2/U7 继续阻塞。生产 Gate 数值仍未配置。
 - 为让 B 的拒绝结果可直接实现，未来 faction/role reader 对资格缺失、unknown、确认无资格及过期/撤销统一返回 `read_as_qualification_unavailable`，并保持零写入，不区分事实存在性或资格无效原因。该规定不代表当前已有资格 reader。
 - 本次仅改证据及协作文档，未改 runtime、Owner、FactType registry、EventSchema、存储核心、`integration`、`main`、外部文档仓库或用户已有 `Godot/`。
+
+### H-A-290 | M2-2 `read_as` 合同 A-tip 选择集与调用扫描复验 | 2026-11-30
+
+- 在 A HEAD `53e25d53b9fcde3ddd9d580587bc6792349c5bd9` 重跑 Information recipient-private 选择集与 Morale/Presence unavailable 边界选择集，分别为 `selected=7 problems=0 improvements=0`、`7 passed, 6 warnings` 和 `selected=5 problems=0 improvements=0`、`5 passed, 6 warnings`。Python `3.12.2`、SQLite `3.43.1`，`app.__file__` 位于 A worktree。测试前后 HEAD 一致，Information 选择集基线到当前 HEAD 的 `backend/` 与 `packs/` 无差异。
+- 证据：`docs/verification/m2-2-read-as-next-batch-current-tip-20261130.md`；原始输出、选择结果和本次限定 `rg`/AST 扫描：`F:/paralls-verification/thread-a/m2-2-read-as-contract-final-20261130-01/`。
+- 已验证仍限 Information report/report_knowledge 私有读取、session binding、服务端 authoritative clock、历史 delivery/knowledge 与 checkpoint + tail replay，以及 Morale/Presence 当前 reader-unavailable 边界。FactType 接线、生产者/读取者/回放参与者分类与 Organization delegation 历史资格缺口为静态证据。
+- Morale 仍需 Organization Owner 登记按 `as_of_tick` 重建的权威 faction/role 资格流及其 receipt/revision/replay 合同。Presence 仍需 Facility/Production 与 Presence Owner 确认可历史重建的 breach/impact 时间、source revision 和 passability 输入语义。当前不新增或推断 Owner、历史资格事实或生产 Gate 参数。
+- 冻结五组选集、全量 backend、Harness all、生产 Gate 参数、部署、实时 Unreal transport、完整 siege 和 Morale/Presence 正向 reader 均未验证；M2-2/U7 继续阻塞。
+- 本轮仅新增验证证据并更新 board/handoff，未改 runtime、Owner、FactType registry、EventSchema、存储核心、`integration`、`main`、外部文档仓库或用户已有 `Godot/`。
