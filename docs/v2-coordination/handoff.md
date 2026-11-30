@@ -2007,3 +2007,12 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - 已验证：Information recipient-private 读取、session binding、服务端 authoritative clock、历史 delivery/knowledge 与 checkpoint + tail replay；Morale/Presence unavailable 边界。仅静态：FactType/Owner/scope/visibility/selector/EventSchema 矩阵、生产者/读取方/回放参与者与未覆盖调用方映射、Organization delegation/roster 的历史资格边界。未运行冻结五组选集、全量 backend、Harness all、生产 Gate、部署、Unreal 或完整 siege。
 - B 可立即复跑 Information 7 节点正向选择集及 Morale/Presence 5 节点拒绝边界。Morale 仍需 Organization Owner 登记并提供按 `as_of_tick` 重建的历史资格流、状态/有效区间、source stream/revision、连续 revision、durable receipt 与 checkpoint + tail 规则。Presence 仍需 Facility/Production breach/impact 的 FactType、EventSchema、payload、source stream/revision、有效时点，以及 Presence 的 passability/资格合同。M2-2/U7 继续阻塞。
 - 本轮仅改证据和协作文档，没有改 runtime、Owner、FactType registry、EventSchema、存储核心、`integration`、`main`、外部文档仓库或用户已有 `Godot/`。
+
+### H-A-292 | M2-2 `read_as` 合同当前 tip 复验 | 2026-11-30
+
+- 在 A HEAD `8db0c3cab52d2ea57716f110edb30821617eded1` 重跑 Information recipient-private 选择集与 Morale/Presence unavailable 边界选择集，分别为 `selected=7 problems=0 improvements=0`、`7 passed, 6 warnings, exit 0` 和 `selected=5 problems=0 improvements=0`、`5 passed, 6 warnings, exit 0`。Python `3.12.2`、SQLite `3.43.1`，`app.__file__` 指向 A worktree，`backend/` 与 `packs/` 相对选择集代码基线差异为 0。
+- 原始 pytest、选择集、环境与限定 `rg`/AST 输出位于 `F:/paralls-verification/thread-a/m2-2-read-as-next-batch-current-tip-20261130-01/`；逐项证据追加在 `docs/verification/m2-2-read-as-next-batch-current-tip-20261130.md`。
+- 已验证仅包括 Information 两个 recipient-private FactType 的已接入读取、session binding、服务端 authoritative clock、历史 delivery/knowledge、checkpoint + tail replay，以及 Morale/Presence 当前 unavailable reader 的零写入边界。FactType 矩阵与生产者/读取方/回放参与者盘点为限定范围的静态证据。
+- B 可直接复跑 Information 7 节点正向选择集和 Morale/Presence 5 节点 unavailable 边界选择集。Morale 正向 reader 仍需 Organization Owner 提供登记后的历史资格流、有效 tick、资格状态、source stream/revision、连续 revision、Owner receipt 与 checkpoint + tail 规则。Presence 仍需 Facility/Production 提供可历史重建的 breach/impact 时间与 source revision，并由 Presence Owner 定义 passability 和主体资格合同。不得推断历史资格来源或生产 Gate 数值。
+- 未覆盖：Morale/Presence 正向主体 reader、跨角色/跨阵营历史资格、资格 reader checkpoint + tail、冻结五组选集、全量 backend、Harness all、生产 Gate 参数、部署、实时 Unreal transport 与完整 siege。M2-2/U7 仍阻塞。本次无 runtime 修改。
+- 只更新合同验证证据与协调文档；未修改 `integration`、`main`、外部文档仓库或用户已有 `Godot/`。

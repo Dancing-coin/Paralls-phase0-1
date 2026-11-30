@@ -49,3 +49,13 @@ Information 选择集覆盖 report/report_knowledge 的 recipient 隔离、历�
 - **未运行**：Ownership/Modifier/Equipment/Inventory/shared-replay 冻结五组选集、全量 backend、Harness all、生产 Gate 参数验证、部署、实时 Unreal transport 和完整 siege。
 
 M2-2/U7 保持阻塞。该复验只固定 B 可直接复跑的 Information 正向批次与 Morale/Presence 拒绝边界。
+
+## A-tip 复验增补（2026-11-30，独立运行）
+
+- 验证前后 HEAD：`8db0c3cab52d2ea57716f110edb30821617eded1`。Python `3.12.2`、SQLite `3.43.1`；`app.__file__` 为 `F:\codex-temp\paralls-v2-thread-a-bond-20261121\backend\app\__init__.py`。相对选择集基线的 `backend/` 与 `packs/` 差异为 0。
+- Information 选择集 `selected=7 problems=0 improvements=0`，定向 pytest `7 passed, 6 warnings, exit 0`。Morale/Presence unavailable 边界选择集 `selected=5 problems=0 improvements=0`，定向 pytest `5 passed, 6 warnings, exit 0`。
+- 本次选择集比较器及 pytest 命令、参数、逐项结果与原始输出保存在 `F:/paralls-verification/thread-a/m2-2-read-as-next-batch-current-tip-20261130-01/`。源码扫描记录为其中的 `rg-scan.log` 与 `ast-scan.log`，范围限于 A worktree 的 gameplay 源码、测试与规则包。
+- 已验证：当前 Information recipient-private 两个 FactType 的读取、session binding、服务端 authoritative clock、历史 delivery/knowledge 与 checkpoint + tail replay；Morale/Presence 当前 unavailable reader 的零写入边界。
+- 仅静态：Owner/scope/visibility/selector/EventSchema 矩阵；所列生产者、读取方、回放参与者与未覆盖调用方；Organization delegation/roster 不能证明任意 `as_of_tick` faction/role 资格的边界。扫描不覆盖外部文档消费者、动态装配、Unreal 客户端或完整 siege。
+- 待输入：Organization Owner 登记的历史资格事实流与状态/有效 tick/source revision/receipt/checkpoint-tail 合同；Facility/Production 的历史 breach/impact 时间与 source revision；Presence Owner 的 passability 与主体资格合同。生产 Gate 数值未配置。
+- 未运行：冻结五组选集、全量 backend、Harness all、部署、真实 Unreal transport、完整 siege。M2-2/U7 仍阻塞。此结果只描述本次 A-tip，不替代或回写此前 HEAD 的结果。
