@@ -114,8 +114,8 @@ class Settings(BaseModel):
     character_deep_reasoning_effort: Literal["low", "medium", "high"] | None = None
     character_deep_max_model_calls: int = Field(default=3, ge=1)
     character_deep_max_tool_calls: int = Field(default=2, ge=0)
-    character_deep_max_output_tokens: int = Field(default=1000, ge=1)
-    character_slow_goal_ttl_seconds: int = Field(default=120, gt=0, strict=True)
+    character_deep_max_output_tokens: int = Field(default=24000, ge=1)
+    character_slow_goal_ttl_seconds: int = Field(default=900, gt=0, strict=True)
     character_suggestion_ttl_seconds: int = Field(
         default=DEFAULT_CHARACTER_SUGGESTION_TTL_SECONDS, gt=0, strict=True,
     )
@@ -367,8 +367,8 @@ settings = Settings(
     character_deep_reasoning_effort=_env_optional("CHARACTER_DEEP_REASONING_EFFORT"),
     character_deep_max_model_calls=int(_env_value("CHARACTER_DEEP_MAX_MODEL_CALLS", "3") or "3"),
     character_deep_max_tool_calls=int(_env_value("CHARACTER_DEEP_MAX_TOOL_CALLS", "2") or "2"),
-    character_deep_max_output_tokens=int(_env_value("CHARACTER_DEEP_MAX_OUTPUT_TOKENS", "1000") or "1000"),
-    character_slow_goal_ttl_seconds=int(_env_value("CHARACTER_SLOW_GOAL_TTL_SECONDS", "120")),
+    character_deep_max_output_tokens=int(_env_value("CHARACTER_DEEP_MAX_OUTPUT_TOKENS", "24000") or "24000"),
+    character_slow_goal_ttl_seconds=int(_env_value("CHARACTER_SLOW_GOAL_TTL_SECONDS", "900")),
     character_suggestion_ttl_seconds=int(_env_value(
         "CHARACTER_SUGGESTION_TTL_SECONDS", str(DEFAULT_CHARACTER_SUGGESTION_TTL_SECONDS),
     )),

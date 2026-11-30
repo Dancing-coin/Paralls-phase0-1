@@ -29,6 +29,26 @@ def test_settings_read_suggestion_ttl_override_from_env(monkeypatch) -> None:
     assert reloaded.settings.character_suggestion_ttl_seconds == 45
 
 
+def test_deep_defaults_cover_observed_provider_completion_and_owner_latency(monkeypatch) -> None:
+    monkeypatch.delenv("CHARACTER_DEEP_MAX_OUTPUT_TOKENS", raising=False)
+    monkeypatch.delenv("CHARACTER_SLOW_GOAL_TTL_SECONDS", raising=False)
+
+    reloaded = importlib.reload(config_module)
+
+    assert reloaded.settings.character_deep_max_output_tokens == 24000
+    assert reloaded.settings.character_slow_goal_ttl_seconds == 900
+
+
+def test_deep_output_budget_and_ttl_remain_configurable(monkeypatch) -> None:
+    monkeypatch.setenv("CHARACTER_DEEP_MAX_OUTPUT_TOKENS", "18000")
+    monkeypatch.setenv("CHARACTER_SLOW_GOAL_TTL_SECONDS", "600")
+
+    reloaded = importlib.reload(config_module)
+
+    assert reloaded.settings.character_deep_max_output_tokens == 18000
+    assert reloaded.settings.character_slow_goal_ttl_seconds == 600
+
+
 def test_settings_read_dialogue_and_tts_modes_from_env(monkeypatch) -> None:
     monkeypatch.setenv("DIALOGUE_MODE", "online")
     monkeypatch.setenv("TTS_MODE", "stub")
