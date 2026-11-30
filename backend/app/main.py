@@ -1549,8 +1549,13 @@ def _assemble_runtime_state(runtime_settings: Settings, cleanup: ExitStack) -> R
     owner_store = globals().get("gameplay_event_store")
     owner_fact_query_store = owner_store if isinstance(owner_store, GameplayEventStore) else GameplayEventStore()
     siming_snapshot_store = JsonSnapshotStore()
+    siming_data_path = (
+        Path(":memory:")
+        if graph_path.name == ":memory:"
+        else graph_path.with_name(f"{graph_path.stem}.siming-data.sqlite3")
+    )
     siming_data_layer = SimingDataLayer(
-        graph_path.with_name(f"{graph_path.stem}.siming-data.sqlite3"),
+        siming_data_path,
         snapshot_store=siming_snapshot_store,
         owner_fact_query=OwnerFactQueryImpl(owner_fact_query_store, FACT_TYPE_REGISTRY),
     )

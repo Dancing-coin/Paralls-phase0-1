@@ -1,4 +1,6 @@
 from app.models.siming_snapshot import SimingSnapshot
+from app.config import Settings
+from app.main import build_runtime_state
 from app.services.json_snapshot_store import JsonSnapshotStore
 from app.services.siming_data_layer import SimingDataLayer
 from app.services.siming_snapshot_store import SimingSnapshotStore
@@ -57,3 +59,13 @@ def test_snapshot_survives_restart(tmp_path):
         assert restarted.load_from_snapshot("actor:1", snapshot.snapshot_id) == snapshot.fact_projections
     finally:
         restarted.close()
+
+
+def test_runtime_state_uses_memory_path_for_in_memory_graph():
+    state = build_runtime_state(
+        Settings(heavenly_graph_path=":memory:", siming_heavenly_mode="off")
+    )
+    try:
+        assert state.siming_data_layer._connection.execute("SELECT 1").fetchone() == (1,)
+    finally:
+        state.close()
