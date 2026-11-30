@@ -2119,3 +2119,9 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - The required comparator against `paralls-merge-baseline-20261119-m` could not compare these nodes because that baseline lacks the selected test files. It returned `passed -> missing`, so the frozen comparator is marked unverified rather than passed.
 - The positive support list remains the two Information recipient-private FactTypes. Morale and Presence remain gated on Organization and Facility/Production owner inputs. B can use the two registered selection files for direct current-tip validation, but must not treat the baseline comparator result as a pass.
 - Full backend, Harness all, production Gate values, deployment, live Unreal transport, complete siege, and frozen five-group selections remain unverified. `integration`, `main`, external documentation, runtime/storage-core files, and existing `Godot/` content were not modified.
+### H-A-307 | M2-2 `read_as` current-tip contract recheck | 2026-12-01
+
+- At A HEAD `2abfd11e4865246990945a2eabcab37312434fdd`, the two registered M2-2 selections were rerun as 10 deduplicated pytest nodes and returned `10 passed, 6 warnings`.
+- Evidence: `docs/verification/m2-2-read-as-contract-current-tip-20261201-2abfd11e.md`; raw output: `F:/paralls-verification/thread-a/m2-2-contract-recheck-20261201-02/`.
+- The first recheck referenced nonexistent test filenames and collected no tests. That failed attempt is recorded separately and does not count as verification.
+- The executable contract remains `docs/verification/m2-2-read-as-next-batch-contract-20261130.md`. Information remains the only positive FactType batch. Morale and Presence remain unavailable until their Owner qualification and temporal source contracts arrive.

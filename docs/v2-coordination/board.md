@@ -2,6 +2,13 @@
 
 ### M2-2 `read_as` current-tip verification | 2026-12-01
 
+- HEAD `2abfd11e4865246990945a2eabcab37312434fdd`; evidence `../verification/m2-2-read-as-contract-current-tip-20261201-2abfd11e.md`.
+- Contract selections deduplicated to 10 pytest nodes: `10 passed, 6 warnings`. Python 3.12.2, SQLite 3.43.1, and A-worktree `app.__file__` verified. Remote A branch points to the same SHA.
+- The first recheck used stale/nonexistent test filenames and collected no tests. It is retained as a failed attempt. The corrected run is the reported result.
+- M2-2/U7 remains blocked on Organization historical qualification and Facility/Production temporal source contracts. Full backend, Harness all, production Gate, deployment, live Unreal transport, and complete siege remain unverified.
+
+### M2-2 `read_as` current-tip verification | 2026-12-01
+
 - HEAD `bc8e6f983291e6502801cd162fb9bb25b7d16205`; evidence `../verification/m2-2-read-as-contract-current-tip-20261201-bc8e6f98.md`.
 - Direct A-worktree selections passed: Information `7 passed, 6 warnings`; Morale/Presence unavailable boundary `5 passed, 6 warnings`. Focused runtime files returned `75 passed, 6 warnings`. Python 3.12.2, SQLite 3.43.1, and A-worktree `app.__file__` verified.
 - Required frozen comparator could not compare because `paralls-merge-baseline-20261119-m` lacks the selected test files. It returned `passed -> missing` for all selected nodes and is recorded as unverified baseline comparison, not as a current test failure.
