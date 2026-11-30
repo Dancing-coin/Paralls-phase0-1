@@ -1950,7 +1950,7 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 
 ### H-A-285 | M2-2 `read_as` 合同与 Information 验证基线 | 2026-11-30
 
-- 提交：本条与合同、账本、选择集同批提交，SHA 记入 `daily/2026-11-30.md`。
+- 提交：合同、账本、选择集与本条记录提交于 `d834b8ee570cfe6120a54667e04a3b3d25e4912a`；SHA 和验证深度记入 `daily/2026-11-30.md`。
 - 何时可用于 B：A 分支推送后可直接复跑 Information 7 节点选择集，并据合同实现输入到位后的主体 reader。当前 Information report / report_knowledge 是仅有的已接入 recipient-private FactType；Morale 是唯一有 Pool 权威事实来源的正向候选，但资格 reader 必须保持 gated。
 - 已验证：Python `3.12.2`、SQLite `3.43.1`、A-worktree `app.__file__`；Information 选择集 `selected=7 problems=0 improvements=0`，pytest `7 passed, 6 warnings, exit 0`。原始环境、选择集和 pytest 输出：`F:/paralls-verification/thread-a/m2-2-read-as-contract-20261130-04/`。
 - 仅静态：FactType/Owner/scope/visibility/selector/EventSchema 矩阵；限定 `rg`/AST 对读取方、生产者、回放参与者和未覆盖调用方的枚举；Organization delegation/roster 不能提供历史资格的边界。合同与调用证据：`docs/verification/m2-2-read-as-next-batch-contract-20261130.md`。
