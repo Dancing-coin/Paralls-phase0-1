@@ -140,3 +140,7 @@ rg -n "class GameplayReadAs|_INFORMATION_READS|read_as_fact_type_reader_unavaila
 - **未运行**：冻结五组选集、全量 backend、Harness all、部署和真实 Unreal transport。本次 pytest 的解释器位于既定 D 盘 Python 环境，工作目录、临时输出和验证日志均在 F 盘。
 
 本合同不宣称 Morale 或 Presence 已接入 `GameplayReadAs`，不宣称 M2-2/U7 完成，不宣称全量回归通过或可合并。未修改 runtime、storage core、共同边界、`integration`、`main`、外部文档仓库或用户已有 `Godot/`。
+
+## A-tip 复验（2026-11-30）
+
+在 A HEAD `5646f50dc760efc2b7ee5a4fce9fedd9d1cdf398` 重新运行同一组 7 个 Information pytest 节点。Python 为 `3.12.2`，SQLite 为 `3.43.1`，`app.__file__` 指向本 A worktree。结果为 `7 passed, 6 warnings, exit 0`。执行前核实选择集代码基线 `38ed5a4d421d4f23fa84aef74e78b84351ad29fe` 到当前 HEAD 的 `backend/` 与 `packs/` 无差异。新原始输出位于 `F:/paralls-verification/thread-a/m2-2-read-as-contract-20261130-05/`，包括 `environment.log`、`pytest.log` 与 `exit-code.txt`。该复验未重跑选择集比较器、冻结五组选集或全量 backend。

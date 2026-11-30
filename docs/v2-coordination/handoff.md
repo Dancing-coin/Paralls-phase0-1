@@ -1958,3 +1958,10 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - Presence 的 Facility breach → passability 生产链已存在。仍需 Facility/Production 给出可历史重建的 breach/impact 有效时间、source revision 与 passability 输入合同；随后接入 Presence 主体 reader。该路径没有列为当前可正向实施项。
 - 未覆盖：Morale/Presence 正向 `GameplayReadAs`、跨角色/跨阵营历史向量、资格 reader checkpoint + tail、冻结五组选集、全量 backend、生产 Gate 数值、部署、实时 Unreal transport、完整 siege。M2-2/U7 保持阻塞。
 - 本轮只改文档与验证选择集；未改 runtime、Owner、FactType registry、EventSchema、`integration`、`main`、外部文档仓库或用户已有 `Godot/`。生产 Gate 数值仍未配置。
+
+### H-A-286 | M2-2 Information 合同 A-tip 复验 | 2026-11-30
+
+- A HEAD `5646f50dc760efc2b7ee5a4fce9fedd9d1cdf398` 的 7 个 Information pytest 节点复跑为 `7 passed, 6 warnings, exit 0`。Python `3.12.2`、SQLite `3.43.1`，`app.__file__` 位于 A worktree；选择集代码基线到当前 HEAD 的 `backend/` 与 `packs/` 无差异。
+- 新原始输出：`F:/paralls-verification/thread-a/m2-2-read-as-contract-20261130-05/`。本次只重跑 pytest，没有重跑选择集比较器、冻结五组选集或全量 backend。
+- 复验只覆盖 Information recipient-private reader、绑定主体/权威时钟与 checkpoint + tail。Morale/Presence 正向 reader、跨角色/跨阵营历史资格、资格 replay、生产 Gate 数值、实时 Unreal transport、完整 siege 和全量回归仍未覆盖。M2-2/U7 仍阻塞。
+- 本轮只更新验证记录，无 runtime 改动；未修改 `integration`、`main`、外部文档仓库或用户已有 `Godot/`。

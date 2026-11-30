@@ -640,6 +640,12 @@
 - 已验证：Information recipient-private 读取、session binding、authoritative clock、durable receipt、checkpoint + tail replay。仅静态：FactType 矩阵、生产者/reader/回放参与者扫描、Organization 当前 delegation/roster 边界。未覆盖：Morale/Presence 正向 reader、跨角色/跨阵营历史向量、资格 checkpoint + tail reader、冻结五组选集、全量 backend、部署、实时 Unreal transport、完整 siege。M2-2/U7 继续阻塞。
 - 该交付只改文档与验证选择集，不改变 runtime、Owner、FactType registry 或 EventSchema，不修改 `integration`、`main` 或用户已有 `Godot/`。
 
+### H-A-286 | M2-2 Information 合同 A-tip 复验 | 2026-11-30
+
+- 在 A HEAD `5646f50dc760efc2b7ee5a4fce9fedd9d1cdf398` 重跑合同中的 7 个 Information pytest 节点，结果 `7 passed, 6 warnings, exit 0`。Python `3.12.2`、SQLite `3.43.1`、`app.__file__` 均指向预期环境与 A worktree。
+- 选择集代码基线 `38ed5a4d421d4f23fa84aef74e78b84351ad29fe` 与当前 HEAD 的 `backend/`、`packs/` 无差异。新原始输出在 `F:/paralls-verification/thread-a/m2-2-read-as-contract-20261130-05/`。本次没有重跑选择集比较器、冻结五组选集或全量 backend。
+- 仅复验 Information report / report_knowledge 基线，不提升 Morale/Presence 正向 reader 状态。M2-2/U7 仍阻塞，Organization 历史资格流、Facility/Production 历史 breach 输入、生产 Gate 参数及端到端调用方仍未覆盖。
+
 ### H-A-280 | M2-2 `read_as` 下一批合同审计（2026-11-30）
 
 - 本轮新增 `docs/verification/m2-2-read-as-next-batch-audit-20261130.md`。合同以已验证的 Information report / knowledge recipient-private FactType 为基线，列出 FactType、Owner、scope、visibility、selector、EventSchema、历史资格、错误码、跨角色/跨阵营/历史时点/过期/重开/checkpoint+tail 语义，以及读取方、生产者、回放参与者和静态 `rg`/AST 接线证据。
