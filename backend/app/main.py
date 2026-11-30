@@ -1695,6 +1695,7 @@ def _assemble_runtime_state(runtime_settings: Settings, cleanup: ExitStack) -> R
         siming_runtime=SimingRuntime(
             llm_provider=llm_provider,
             owner_fact_query=OwnerFactQueryImpl(owner_fact_query_store, FACT_TYPE_REGISTRY),
+            event_store=owner_fact_query_store,
             actor_roster_resolver=lambda event: character_agent_runtime._profile_registry.actor_ids(),
             heavenly_support=support,
             population_capability=PopulationSimulationCapability(

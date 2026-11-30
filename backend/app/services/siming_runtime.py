@@ -9,7 +9,9 @@ from app.services.siming_continuation import (SimingAcceptedPlan, SimingStageEff
 from app.services.siming_heavenly_runtime_support import PreparedHeavenlyDecision
 from threading import RLock, get_ident
 
-from app.models.authority_event import AuthorityEvent
+from app.models.authority_event import AuthorityEvent, AuthorityEventRouting, AuthorityEventSource
+from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.models import AtomicEventBatch, GameplayEvent, IdempotencyRecord
 from app.models.feasibility_response import FeasibilityResponse
 from app.models.constraint_probe import ConstraintStateResult as ProbeConstraintStateResult
 from app.services.siming_proposal_tracker import SimingProposalTracker
@@ -165,6 +167,7 @@ class SimingRuntime:
         balance_system: SimingBalanceSystem | None = None,
         conflict_generator: SimingConflictGenerator | None = None,
         narrative_conflict_generator: ConflictGenerator | None = None,
+        event_store=None,
     ) -> None:
         self._policy_gate = policy_gate if policy_gate is not None else PolicyGate()
         register_core_schemas(self._policy_gate)
@@ -188,6 +191,7 @@ class SimingRuntime:
         self._opportunity_graph = StoryOpportunityGraph()
         self._balance_checker = NarrativeBalanceChecker()
         self._narrative_conflict_generator = narrative_conflict_generator or ConflictGenerator()
+        self._event_store = event_store
         self._storyline_history: list[dict[str, object]] = []
         self._recorded_storyline_snapshots: set[str] = set()
         self._state_tree = state_tree or InMemorySimingStateTree(owner_query=owner_fact_query)
@@ -306,7 +310,97 @@ class SimingRuntime:
                         self._resume_tick(frame, completion)
                 finally:
                     self._siming_pending.pop(frame.turn_id, None)
+            self._handle_intervention_candidates(result)
             return result
+
+    def _handle_intervention_candidates(self, result: SimingTickResult) -> None:
+        for output in tuple(result.outputs):
+            if output.output_type == "intervention_candidate":
+                self._handle_intervention_candidate(output)
+
+    def _handle_intervention_candidate(self, output: SimingOutput) -> None:
+        payload = output.payload
+        if not payload.get("narrative_conflict_generated"):
+            return
+        suggested_event_type = payload.get("suggested_event_type")
+        target_actor_id = payload.get("target_actor_id")
+        if not suggested_event_type or not target_actor_id:
+            logger.warning(
+                "intervention_candidate.invalid_payload output_id=%s",
+                output.causation_id,
+            )
+            return
+        event = AuthorityEvent(
+            event_id=f"{suggested_event_type}:{output.causation_id}",
+            event_type=str(suggested_event_type),
+            producer_ts=output.producer_ts,
+            room_id=output.room_id,
+            scene_id=output.scene_id,
+            zone_id=output.zone_id,
+            source=AuthorityEventSource(layer="L2", system="siming.narrative_balance"),
+            routing=AuthorityEventRouting(
+                audience_mode="targeted", routing_mode="event_type", target_ids=["esm"]
+            ),
+            priority=output.priority, ttl=output.ttl,
+            durability=output.durability,
+            causation_id=output.causation_id,
+            correlation_id=output.correlation_id,
+            payload={
+                "target_actor_id": target_actor_id,
+                "conflict_type": payload.get("conflict_type"),
+                "auto_generated": True,
+            },
+        )
+        if isinstance(self._event_store, GameplayEventStore):
+            stream_id = f"environment:{event.room_id}"
+            revision = self._event_store.get_stream_head(stream_id)
+            self._event_store.append_batch(AtomicEventBatch(
+                transaction_id=event.event_id, command_id=event.event_id,
+                expected_stream_revisions={stream_id: revision},
+                events=[GameplayEvent(
+                    event_id=event.event_id, event_type=event.event_type,
+                    schema_version=1, stream_id=stream_id,
+                    stream_revision=revision + 1, global_sequence=revision + 1,
+                    transaction_id=event.event_id, command_id=event.event_id,
+                    causation_id=event.causation_id,
+                    correlation_id=event.correlation_id,
+                    visibility_policy="project", payload=event.payload,
+                )],
+                idempotency_record=IdempotencyRecord(
+                    principal_ref="siming.narrative_balance",
+                    idempotency_key=event.event_id,
+                    payload_digest=event.event_id,
+                ), result_digest=event.event_id,
+            ))
+        elif self._event_store is not None:
+            append = getattr(self._event_store, "append", None)
+            if callable(append):
+                append(event)
+            else:
+                append_batch = getattr(self._event_store, "append_batch", None)
+                if callable(append_batch):
+                    gameplay_event = GameplayEvent(
+                        event_id=event.event_id, event_type=event.event_type,
+                        schema_version=1, stream_id=f"environment:{event.room_id}",
+                        stream_revision=0, global_sequence=0,
+                        transaction_id=event.event_id, command_id=event.event_id,
+                        causation_id=event.causation_id,
+                        correlation_id=event.correlation_id,
+                        visibility_policy="project", payload=event.payload,
+                    )
+                    append_batch(AtomicEventBatch(
+                        transaction_id=event.event_id, command_id=event.event_id,
+                        events=[gameplay_event],
+                        idempotency_record=IdempotencyRecord(
+                            principal_ref="siming.narrative_balance",
+                            idempotency_key=event.event_id,
+                            payload_digest=event.event_id,
+                        ), result_digest=event.event_id,
+                    ))
+        logger.info(
+            "intervention_candidate.applied event_type=%s actor=%s",
+            event.event_type, target_actor_id,
+        )
 
     def _handle_environment_protocol_event(self, event: AuthorityEvent, result: SimingTickResult) -> None:
         self.proposal_tracker.cleanup_old_proposals()
