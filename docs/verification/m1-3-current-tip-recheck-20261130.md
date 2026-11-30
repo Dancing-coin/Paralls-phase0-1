@@ -34,7 +34,7 @@ Each selection's `results.json`, invocation metadata, collected node IDs, enviro
 
 ## M1-3 status by unit requirement
 
-This recheck confirms the Pool/Morale code and registered selection at the stated A tip. The Owner declaration increment has its separate evidence in `m1-3-morale-owner-declaration-20261129.md`. This record does not broaden that increment's claim: the approved Morale D8 native subdomain declaration is evidenced there, while the full M1-3 Owner classification/declaration requirement remains open for any declarations required by the formal unit contract.
+This recheck confirms the Pool/Morale code and registered selection at the stated A tip. U1 is verified for the Morale D8 subdomain: the project-approved native classification and complete L3 declaration are covered by `m1-3-morale-owner-declaration-20261129.md`, including package compilation and declaration regression tests. This evidence does not establish declarations for other Owners outside this increment.
 
 M1-3 remains in progress. The existing board records the remaining gaps, including subject-facing Pool/Morale `read_as`, external reader completeness, the frozen migration probe, and production scheduling/content dependent on M1-5 `temporal_process`. Pool has no checkpoint writer, reader, or cache. Its applicable checkpoint-free durable full replay has prior evidence, and no physical checkpoint deletion is claimed.
 

@@ -1973,3 +1973,9 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - 新原始输出：`F:/paralls-verification/thread-a/m2-2-read-as-contract-20261130-05/`。本次只重跑 pytest，没有重跑选择集比较器、冻结五组选集或全量 backend。
 - 复验只覆盖 Information recipient-private reader、绑定主体/权威时钟与 checkpoint + tail。Morale/Presence 正向 reader、跨角色/跨阵营历史资格、资格 replay、生产 Gate 数值、实时 Unreal transport、完整 siege 和全量回归仍未覆盖。M2-2/U7 仍阻塞。
 - 本轮只更新验证记录，无 runtime 改动；未修改 `integration`、`main`、外部文档仓库或用户已有 `Godot/`。
+
+### H-A-288 | M1-3 Morale Owner 声明状态更正 | 2026-11-30
+
+- 当前 M1-3 复核记录和 board 将 U1 限定更新为已验证的 Morale D8 原生子域 L3 Owner 声明。项目负责人已选择 Morale 为 Native，既有声明及 Resolver 回归证据见 `docs/verification/m1-3-morale-owner-declaration-20261129.md`；本次只校正状态描述，没有新增 Owner 分类决定或重跑测试。
+- 该更正不覆盖其他 Owner 声明，也不改变 M1-3 整体状态。U6 外部仓库完整性、U7 主体 `read_as`、U9 冻结后探针及 M1-5 `temporal_process` 调度/权威内容依赖仍未闭环。
+- 本轮为文档核对，无 pytest、选择集或全量重跑。保留 `Godot/` 用户数据；未改 runtime、`integration`、`main`、外部文档仓库或生产 Gate 配置。
