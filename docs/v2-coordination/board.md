@@ -1,5 +1,12 @@
 # 迁移任务账本
 
+### M2-2 `read_as` 合同当前 A-tip 复验 | 2026-12-01
+
+- 在 A HEAD `a6f1244de61fb01ec2dd51b0df0fa43737a64236` 复跑 Information recipient-private 7 节点与 Morale/Presence unavailable 5 节点选择集，分别为 `selected=7 problems=0 improvements=0` 和 `selected=5 problems=0 improvements=0`。单独 checkpoint + tail replay 测试为 `1 passed, 2 warnings`。Python `3.12.2`、SQLite `3.43.1`，`app.__file__` 位于 A worktree。
+- 本轮 fresh pytest 复核在相同 HEAD 上为 Information `7 passed, 6 warnings`、unavailable 边界 `5 passed, 6 warnings`。选择集 comparator 结果仍来自上方 `20261201-03` 原始记录，本轮重跑未执行 comparator；日志位于 `F:/paralls-verification/thread-a/m2-2-read-as-contract-20261201-04/`。
+- 完整合同与最小验证向量：`docs/verification/m2-2-read-as-next-batch-contract-20261130.md`；本轮当前 tip 结果和 rg/AST 证据：`docs/verification/m2-2-read-as-contract-current-tip-20261201-a6f1244d.md`。原始输出：`F:/paralls-verification/thread-a/m2-2-read-as-contract-current-tip-20261201-03/`。
+- 已验证范围仍限 Information 两个 recipient-private FactType 和 Morale/Presence unavailable 边界。M2-2/U7 仍待 Organization 历史资格事实流与 Facility/Production 历史 breach/impact 合同及对应 reader。全量 backend、Harness all、生产 Gate、部署、Unreal transport 与完整 siege 未验证。
+
 ### M2-2 `read_as` 合同 A-tip 复验 | 2026-12-01
 
 - 在 A HEAD `6f1834f3bb3e90d7681be00e79055e843ee71d08` 复跑 Information recipient-private 选择集与 Morale/Presence unavailable 边界选择集，分别为 `selected=7 problems=0 improvements=0`、`7 passed, 6 warnings, exit 0` 和 `selected=5 problems=0 improvements=0`、`5 passed, 6 warnings, exit 0`。Python `3.12.2`、SQLite `3.43.1`，`app.__file__` 位于 A worktree。
