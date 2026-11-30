@@ -1209,6 +1209,25 @@ def test_prompt_policy_and_output_validator_expose_task_specific_contracts() -> 
     assert output["active_goal_frame"]["primary_goal"] == "preserve_optionality"
 
 
+def test_l2_share_info_prompt_requires_concrete_recipient_useful_content_or_silence() -> None:
+    prompt = CharacterPromptPolicy().build_prompt(
+        task_kind="l2_reasoning",
+        context={
+            "actor_id": "char_b",
+            "control_mode": "agent_full_auto",
+            "snapshot": {},
+            "memory": {"working_memory": [], "episodic_memories": [], "relational_memories": []},
+        },
+        route={"route_mode": "online_default", "provider_kind": "online"},
+    )
+
+    instruction = str(prompt["system_instruction"]).casefold()
+    assert "what happened, where, who is involved, current status, risk, or need" in instruction
+    assert "state facts as confirmed only when the evidence confirms them" in instruction
+    assert "clearly mark inferences as uncertain" in instruction
+    assert "use null when there is no substantive information to share" in instruction
+
+
 def test_prompt_policy_uses_personality_projection_as_primary_personality_surface() -> None:
     prompt_policy = CharacterPromptPolicy()
 
