@@ -5,14 +5,20 @@ from app.models.gameplay_grant import (
     GrantKind,
     GrantStatus,
 )
+from app.services.json_grant_store import JsonGrantStore
 
 
 logger = logging.getLogger(__name__)
 
 
 class GameplayGrantPipeline:
-    def __init__(self) -> None:
+    def __init__(self, *, grant_store: JsonGrantStore | None = None) -> None:
         self._grants: dict[str, GameplayGrantInstance] = {}
+        self._grant_store = grant_store
+        if grant_store is not None:
+            self._grants.update(
+                (grant.grant_id, grant) for grant in grant_store.list_all()
+            )
 
     def grant(
         self,
@@ -58,6 +64,8 @@ class GameplayGrantPipeline:
             prerequisites=prerequisites or [],
         )
         self._grants[instance.grant_id] = instance
+        if self._grant_store is not None:
+            self._grant_store.save(instance)
         return instance
 
     def revoke(self, grant_id: str, revoked_at: int) -> None:
@@ -67,6 +75,8 @@ class GameplayGrantPipeline:
             return
         grant.status = GrantStatus.revoked
         grant.revoked_at = revoked_at
+        if self._grant_store is not None:
+            self._grant_store.save(grant)
 
     def check_expired(self, current_ts: int) -> list[str]:
         expired = []
@@ -78,6 +88,8 @@ class GameplayGrantPipeline:
             ):
                 grant.status = GrantStatus.expired
                 expired.append(grant.grant_id)
+                if self._grant_store is not None:
+                    self._grant_store.save(grant)
         return expired
 
     def query_active(
