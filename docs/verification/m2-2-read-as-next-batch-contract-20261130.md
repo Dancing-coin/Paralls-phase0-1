@@ -141,6 +141,37 @@ rg -n "class GameplayReadAs|_INFORMATION_READS|read_as_fact_type_reader_unavaila
 
 本合同不宣称 Morale 或 Presence 已接入 `GameplayReadAs`，不宣称 M2-2/U7 完成，不宣称全量回归通过或可合并。未修改 runtime、storage core、共同边界、`integration`、`main`、外部文档仓库或用户已有 `Godot/`。
 
+## B 执行批次决策（2026-11-30）
+
+本批首个可执行 FactType 为 `fact:information:siege:report`。Information Owner 的 `publish_siege_report` 生产者、`gameplay.information.siege_report_published@1`、recipient-private projection 和绑定 actor selector 均已在 A 代码中确认。它不依赖历史 faction/role 资格，读取身份必须来自当前 session binding。`fact:information:siege:report_knowledge` 与 report 同批作为因果链 companion，验证 delivery 后 knowledge 的主体隔离和 checkpoint + tail replay。二者已经有生产 reader，本批的交付是让 B 以固定契约复验该路径，不代表新增 reader 能力。
+
+| 顺序 | FactType | A 可确认的权威来源 | 本批可执行内容 | 状态 |
+|---|---|---|---|
+| 1 | `fact:information:siege:report` | Information report publisher 与持久 `siege_report_published@1` | 以 `recipient_of(subject)`、`report_ref`、服务端 tick 验证私有读取、历史 delivery 和跨主体隔离 | 可执行，已有 reader |
+| 2 | `fact:information:siege:report_knowledge` | Information delivery 后 knowledge updater 与持久 `knowledge_updated@1` | 验证 report 因果链、recipient 隔离、known time 和 checkpoint + tail 与 full replay 一致 | 可执行，已有 reader |
+| 3 | `fact:unit:garrison-east:morale` | Morale Pool 已有权威写入流和 casualty refold | 只验证缺资格时 unavailable 的零写入边界；不得做正向读取 | 正向读取阻塞，缺 Organization 历史资格事实流 |
+| 4 | `fact:place:gate-03:passability` | Facility breach/impact 与 Presence passability writer 已存在 | 只验证 reader unavailable 的零写入边界；不得把当前状态投影成历史状态 | 正向读取阻塞，缺稳定有效时间合同与历史主体资格来源 |
+
+候选核查到 Presence 后停止在本轮有证据的候选范围。未发现可凭当前 A 输入开放的第三个 FactType。本条不声称完成全仓库 FactType 消费者普查。B 若继续扫描 registry 中的其他声明，必须为每个新候选找到其 Owner 写入事实、schema、scope/visibility 声明和主体资格依据，再决定是否进入正向支持名单。
+
+### B 的直接执行入口
+
+1. 运行 `docs/verification/selection/m2-2-information-recipient-read-contract.json`，固定 7 个节点，覆盖两个 Information FactType、绑定主体/authoritative clock、历史时间、撤销和 durable checkpoint + tail replay。
+2. 运行 `docs/verification/selection/m2-2-read-as-next-batch.json`，固定 5 个节点，确认 Morale/Presence reader 仍不可用，同时保留 Pool refold 与 Information replay 基线。
+3. 两个选择集的 pytest 节点都从 A worktree `backend/` 目录启动，设置 `PYTHONPATH` 到当前分支 `backend`，禁用 pytest cache，并将临时目录和输出放到独立 F 盘目录。B 分支执行时应重新核对选择集基线和 `app.__file__`。
+
+首个选择集在 A HEAD `ce76422fb700814fd513c4643bdc095fc9baca1c` 直接运行结果为 `7 passed, 6 warnings, exit 0`。第二个选择集在同一 HEAD 的直接运行结果为 `5 passed, 6 warnings, exit 0`。本次只直接运行了 pytest 节点，未重跑冻结五组选集、比较器或全量 backend。运行目录分别为 `F:/paralls-verification/thread-a/m2-2-read-as-batch-handoff-20261130-02/` 与 `F:/paralls-verification/thread-a/m2-2-read-as-batch-handoff-20261130-03/`。`-01` 保存了首次从错误工作目录启动、未收集到测试的诊断，不作为通过证据。
+
+本次 `rg` 输出位于 `F:/paralls-verification/thread-a/m2-2-read-as-batch-handoff-20261130-02/source-scan.log`。AST 定义与调用位置证据沿用 `F:/paralls-verification/thread-a/m2-2-read-as-contract-20261130-04/ast-scan.log`，它扫描 A 的 `backend/app` 和 `backend/tests`。选择集代码基线 `38ed5a4d` 至当前 A HEAD 的 `backend/` 与 `packs/` 无差异，因此该 AST 扫描仍对应当前代码。扫描确认了 Information producer/readers、M6-5 wiring、session clock、Morale refold、Organization delegation/roster reader 和测试调用；它不覆盖外部文档仓库消费者。
+
+### 权威资格与结果约束
+
+Information recipient selector 使用当前可信 session actor，不需要 faction/role 历史流。Morale 正向 reader 开放前，Organization Owner 必须登记事件类型与 schema，并提供可从其权威 stream 按 `as_of_tick` 重建的资格状态、`effective_from_tick`/`effective_to_tick`、source stream、source revision、连续 stream revision、可验证 Owner receipt 和 checkpoint/tail 起点。`membership_delegation_recorded@1` 与 `organization_garrison_roster_at` 的 global-sequence roster 折叠不满足这些条件，不能推导角色或阵营资格。缺失、区间歧义、revision 断档、receipt 无效或无法识别状态均为 unknown，目标结果为 `read_as_qualification_unavailable` 且零写入；该错误码在当前代码中的既有用途不等于已实现这项资格重建。
+
+Presence 还需 Facility/Production 明确 breach/impact 的有效时点与 source revision，并由资格权威流证明目标主体在同一 `as_of_tick` 的阵营资格。其 `event_time` 缺失时，结果必须保持 unknown，不能从当前 passability 回填历史。Production Gate 参数不属于此合同，也未核实。
+
+本批分类为 Information 两个 FactType 的主体读取、授权时钟及 replay 已验证；Morale/Presence 的底层来源与 unavailable 边界已验证；候选排序、资格门槛和生产者/读取方/回放调用映射为静态证据；新的 Organization temporal qualification、Presence 时间合同与正向 reader 仍待对应 Owner 输入。M2-2/U7 继续阻塞。
+
 ## A-tip 复验（2026-11-30，HEAD `96d3e20b`）
 
 在 A 当前 HEAD 重跑本合同的 Information 选择集，包括选择集比较器和所选 pytest 节点。环境为 Python `3.12.2`、SQLite `3.43.1`，`app.__file__` 为 `F:\codex-temp\paralls-v2-thread-a-bond-20261121\backend\app\__init__.py`。结果为 `selected=7 problems=0 improvements=0`，pytest `7 passed, 6 warnings, exit 0`。运行记录确认测试前后 HEAD 相同，`backend/` 与 `packs/` 相对选择集代码基线无变化。

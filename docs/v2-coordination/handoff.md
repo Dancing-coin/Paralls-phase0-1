@@ -1979,3 +1979,12 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - 当前 M1-3 复核记录和 board 将 U1 限定更新为已验证的 Morale D8 原生子域 L3 Owner 声明。项目负责人已选择 Morale 为 Native，既有声明及 Resolver 回归证据见 `docs/verification/m1-3-morale-owner-declaration-20261129.md`；本次只校正状态描述，没有新增 Owner 分类决定或重跑测试。
 - 该更正不覆盖其他 Owner 声明，也不改变 M1-3 整体状态。U6 外部仓库完整性、U7 主体 `read_as`、U9 冻结后探针及 M1-5 `temporal_process` 调度/权威内容依赖仍未闭环。
 - 本轮为文档核对，无 pytest、选择集或全量重跑。保留 `Godot/` 用户数据；未改 runtime、`integration`、`main`、外部文档仓库或生产 Gate 配置。
+
+### H-A-289 | M2-2 `read_as` 下一批执行合同 | 2026-11-30
+
+- 将 `docs/verification/m2-2-read-as-next-batch-contract-20261130.md` 补成面向 B 的可执行合同。当前唯一可正向验收的 FactType 批次是 Information `fact:information:siege:report` 与其因果 companion `fact:information:siege:report_knowledge`。两者已有生产 reader，本批固定复验合同，不声称新增 reader。Morale 和 Presence 作为 gated/unavailable 候选保留。
+- 在 A HEAD `ce76422fb700814fd513c4643bdc095fc9baca1c`，Information 7 节点定向选择 `7 passed, 6 warnings, exit 0`；Morale/Presence 边界 5 节点 `5 passed, 6 warnings, exit 0`。Python `3.12.2`、SQLite `3.43.1`、`app.__file__` 指向当前 A worktree。原始日志分别在 `F:/paralls-verification/thread-a/m2-2-read-as-batch-handoff-20261130-02/` 和 `...-03/`。
+- 已验证范围限 Information 私有主体读取、session binding、authoritative clock、历史 delivery/knowledge 与 checkpoint + tail replay，以及 Morale/Presence 当前 unavailable 的零写入边界。仅静态范围包括候选矩阵、Owner/scope/visibility/selector/EventSchema 接线、限定 `rg`/AST 生产者/读取者/回放调用盘点和 Organization delegation/roster 的历史资格边界。扫描原始记录在 `...-02/source-scan.log` 与 `F:/paralls-verification/thread-a/m2-2-read-as-contract-20261130-04/ast-scan.log`。
+- Morale 的正向历史 selector 读取仍需 Organization 登记权威资格流，包含资格状态、有效 tick 区间、source stream/revision、连续 stream revision、Owner receipt 和 checkpoint + tail 恢复语义。不得将 `membership_delegation_recorded@1` 或当前 roster 当作历史 faction/role 资格。Presence 仍需 Facility/Production 提供可按历史 tick 重建的 breach/impact 时间、source revision 与 passability 输入合同。
+- 未覆盖 Morale/Presence 正向 reader、跨角色/跨阵营资格、资格 reader 的 checkpoint + tail、完整调用方盘点、冻结五组选集、全量 backend、生产 Gate 数值、部署、实时 Unreal transport 与完整 siege。M2-2/U7 继续阻塞。生产 Gate 数值仍未配置。
+- 本次仅改证据及协作文档，未改 runtime、Owner、FactType registry、EventSchema、存储核心、`integration`、`main`、外部文档仓库或用户已有 `Godot/`。
