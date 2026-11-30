@@ -248,6 +248,14 @@ class DeepCognitionProposal(BaseModel):
                 or self.base_read_set != job.base_read_set
                 or self.read_set_digest != job.read_set_digest):
             raise ValueError("deep_proposal_job_mismatch")
+        if len(self.hypothesis_comparison) < 2:
+            raise ValueError("deep_hypothesis_comparison_insufficient")
+        normalized_hypotheses = {
+            " ".join(hypothesis.hypothesis.split()).casefold()
+            for hypothesis in self.hypothesis_comparison
+        }
+        if len(normalized_hypotheses) < 2:
+            raise ValueError("deep_hypothesis_comparison_not_distinct")
         allowed = set(job.source_refs)
         if any(ref not in allowed for ref in self.evidence_refs):
             raise ValueError("evidence_refs_outside_frozen_job")

@@ -78,6 +78,7 @@ class CharacterPromptPolicy:
                 "For status partial, proposal must be null. "
                 "Include proposal_id, evidence_refs, hypothesis_comparison, interpretation, active_goal_frame "
                 "and strategy_reassessment as required by the schema. "
+                "Compare at least two distinct hypotheses; mark unsupported alternatives uncertain. "
                 "Do not return partial only because one assessment domain lacks evidence. "
                 "Mark unsupported hypotheses uncertain and omit unsupported subjective assessments. "
                 "A recorded failure domain does not by itself exclude other possible causes. "

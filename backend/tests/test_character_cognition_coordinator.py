@@ -771,7 +771,11 @@ def test_composite_execution_without_live_capability_projection_is_zero_write(tm
 def test_l3_request_consumes_valid_deep_composite_from_original_receipt(tmp_path, monkeypatch):
     import hashlib
     from app.character_agent.models.cognition_proposal import CognitionProposal
-    from app.character_agent.models.deep_cognition import DeepActionProposal, DeepCognitionProposal
+    from app.character_agent.models.deep_cognition import (
+        DeepActionProposal,
+        DeepCognitionProposal,
+        DeepHypothesisComparison,
+    )
     from app.character_agent.models.goal_runtime import CharacterActiveGoalFrame
     from app.character_agent.models.private_world_snapshot import CharacterPrivateWorldSnapshot
     from app.models.character_agent_runtime import CharacterInterpretation
@@ -789,7 +793,10 @@ def test_l3_request_consumes_valid_deep_composite_from_original_receipt(tmp_path
     deep_proposal = DeepCognitionProposal(
         proposal_id="proposal:deep:1", job_id="job:deep:1", actor_id=actor_id,
         source_refs=("event:1",), base_read_set=read_set, read_set_digest=digest,
-        evidence_refs=("event:1",), hypothesis_comparison=(), subjective_assessments=(),
+        evidence_refs=("event:1",), hypothesis_comparison=(DeepHypothesisComparison(
+            hypothesis="The current situation calls for protection.",
+            supporting_evidence_refs=("event:1",), disposition="retain",
+        ),), subjective_assessments=(),
         interpretation=interpretation, active_goal_frame=CharacterActiveGoalFrame(primary_goal="protect"),
         strategy_reassessment="retain the current strategy",
         action_proposals=(DeepActionProposal(

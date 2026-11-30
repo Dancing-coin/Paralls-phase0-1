@@ -397,6 +397,9 @@ class DeepProvider:
             "hypothesis_comparison": [{
                 "hypothesis": "Repeated failure indicates a persistent constraint.",
                 "supporting_evidence_refs": [evidence_ref], "disposition": "retain",
+            }, {
+                "hypothesis": "A transient obstruction caused the repeated failures.",
+                "disposition": "uncertain",
             }],
             "subjective_assessments": [{
                 "domain": "belief", "interpretation": "The current route may remain blocked.",

@@ -176,6 +176,11 @@ def job_and_proposal():
             "supporting_evidence_refs": ["event-1"],
             "contradicting_evidence_refs": ["event-2"],
             "disposition": "retain",
+        }, {
+            "hypothesis": "The current route is clear.",
+            "supporting_evidence_refs": ["event-2"],
+            "contradicting_evidence_refs": ["event-1"],
+            "disposition": "reject",
         }],
         "interpretation": {
             "actor_id": "actor-a",
@@ -230,6 +235,54 @@ def test_deep_final_requires_citations_for_resolved_hypotheses(disposition):
     else:
         with pytest.raises(ValueError, match="deep_resolved_hypothesis_evidence_required"):
             turn.validate_for(job)
+
+
+@pytest.mark.parametrize("hypotheses", [[], [{
+    "hypothesis": "The current route is blocked.",
+    "disposition": "uncertain",
+    "supporting_evidence_refs": [],
+    "contradicting_evidence_refs": [],
+}]])
+def test_deep_final_requires_a_comparison_between_at_least_two_hypotheses(hypotheses):
+    job, proposal = job_and_proposal()
+    payload = proposal.model_dump(mode="json")
+    payload["hypothesis_comparison"] = hypotheses
+
+    parsed = DeepCognitionProposal.model_validate_json(json.dumps(payload))
+
+    with pytest.raises(ValueError, match="deep_hypothesis_comparison_insufficient"):
+        parsed.validate_for(job)
+
+
+def test_deep_final_requires_distinct_hypotheses():
+    job, proposal = job_and_proposal()
+    payload = proposal.model_dump(mode="json")
+    duplicate = payload["hypothesis_comparison"][0].copy()
+    duplicate["supporting_evidence_refs"] = []
+    duplicate["contradicting_evidence_refs"] = []
+    duplicate["disposition"] = "uncertain"
+    payload["hypothesis_comparison"] = [payload["hypothesis_comparison"][0], duplicate]
+
+    parsed = DeepCognitionProposal.model_validate_json(json.dumps(payload))
+
+    with pytest.raises(ValueError, match="deep_hypothesis_comparison_not_distinct"):
+        parsed.validate_for(job)
+
+
+@pytest.mark.parametrize("hypotheses", [[], [{
+    "hypothesis": "The current route may be blocked.",
+    "disposition": "uncertain",
+    "supporting_evidence_refs": [],
+    "contradicting_evidence_refs": [],
+}]])
+def test_deep_proposal_model_can_read_legacy_receipt_comparison(hypotheses):
+    _, proposal = job_and_proposal()
+    payload = proposal.model_dump(mode="json")
+    payload["hypothesis_comparison"] = hypotheses
+
+    restored = DeepCognitionProposal.model_validate_json(json.dumps(payload), strict=True)
+
+    assert len(restored.hypothesis_comparison) == len(hypotheses)
 
 
 @pytest.mark.parametrize("refs", [[], ["event-1"]])
@@ -797,6 +850,7 @@ def test_deep_prompt_requires_complete_cognition_proposal_not_one_action():
     assert "For status partial, proposal must be null." in instruction
     assert "Copy proposal job_id, actor_id, source_refs, base_read_set and read_set_digest from the job." in instruction
     assert "Include proposal_id, evidence_refs, hypothesis_comparison, interpretation, active_goal_frame" in instruction
+    assert "at least two distinct hypotheses" in instruction
     assert "Do not return partial only because one assessment domain lacks evidence" in instruction
     assert "Mark unsupported hypotheses uncertain and omit unsupported subjective assessments." in instruction
     assert "A recorded failure domain does not by itself exclude other possible causes." in instruction
