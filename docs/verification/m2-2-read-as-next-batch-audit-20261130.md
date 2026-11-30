@@ -158,4 +158,8 @@ B 需要先获得 Organization 的 temporal qualification writer/reader 和可�
 - **仅静态**：FactType/Owner/scope/visibility/selector 矩阵、Morale 与 Presence schema 接线、Organization 现有 delegation roster 的能力边界、读取方/生产者/回放参与者扫描。
 - **未覆盖或阻塞**：Organization temporal qualification、Morale 主体 `GameplayReadAs` 正向读取、Presence breach 权威来源和 reader、跨角色/跨阵营历史读取、生产 Gate 数值、完整 M2-2/U7、全量绿色回归、生产部署和 Unreal transport。
 
+## 负责人输入
+
+- 项目负责人选择 Morale Owner 分类为 Native，以符合当前代码中的 Resolver 定位。FactType registry 已将 Morale 登记为 Native，Formation 仍为 stewarded。该选择明确 Owner 分类，不提供 Organization 历史资格事实流，也不解除 Morale `read_as` 的资格门槛。
+
 本审计不声明 M2-2、U7、Bond、ownership 或 Architecture v2 完成，也不声明可以合并。`integration`、`main`、外部文档仓库和 `Godot/` 均未修改。

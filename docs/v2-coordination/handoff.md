@@ -1918,3 +1918,10 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - 说明：本轮只补 `docs/verification/m2-2-read-as-next-batch-audit-20261130.md`。Information report 与 knowledge recipient-private FactType 是当前唯一确认接入生产 `GameplayReadAs` 的路径，已验证 session binding、authoritative clock、durable receipt 和 checkpoint + tail replay。Morale 继续等待 Organization 提供可按 `as_of_tick` 重建的历史资格事实流，至少包含 `effective_from_tick`、`effective_to_tick`、qualification state、source stream/revision、连续 revision 和 durable receipt。现有 `membership_delegation_recorded@1` 不足以承担该合同。Presence 继续等待 Facility/Production 的已提交 breach/impact 权威事实及其 FactType、payload、source stream/revision、effective tick 和 passability 输入，A 不伪造来源。
 - B 所需输入：Organization temporal qualification writer/reader、连续 revision 与 checkpoint + tail 规则、缺失/未知语义；Facility/Production breach/impact writer、FactType/EventSchema、时间和来源合同；共同基线中的 Pool 机制和生产装配。未覆盖：Morale 主体正向 `GameplayReadAs`、Presence writer/reader、跨角色/跨阵营历史读取、生产 Gate 数值、完整 siege、实时 Unreal transport、全量绿色回归。
 - 结论等级：Information 路径与底层 Morale/Pool 回放已验证；FactType 矩阵、schema/registry 接线、资格边界和读取方枚举为静态；Organization temporal qualification、Presence 权威来源及 M2-2/U7 仍未完成。未修改 storage core、共同边界、`integration`、`main`、外部文档仓库或用户已有 `Godot/`。
+
+### H-A-281 | M2-2 审计交付与 Owner 分类确认 | 2026-11-30
+
+- H-A-280 的合同审计已在提交 `cb209d2b116a31825ff1cf209cdf1eefcf293445` 推送至 A 分支。最终证据为 `docs/verification/m2-2-read-as-next-batch-audit-20261130.md`，原始底层和边界验证记录按该文件引用。
+- 项目负责人选择 Morale Owner 分类为 Native，以符合当前代码 Resolver 定位。该决定已写入审计，只解决 Owner 分类，不补充历史资格来源。
+- A 获取 B 分支 `d3b2b2dd10bfe1b7dc62546bec3e045f0171d0f7` 后复核差异，B 的交付是 Morale/Presence reader unavailable 零写入边界测试和协作文档，没有新增 Organization temporal qualification 事实流或 writer。A 未 cherry-pick B 分支改动。
+- M2-2 账本继续为阻塞。Morale 仍需 Organization 提供可按 `as_of_tick` 重建的资格事实流；Presence 仍需 Facility/Production 提供已提交 breach/impact 权威事实及完整时间与 revision 合同。当前交付仅文档，无新 pytest 运行。
