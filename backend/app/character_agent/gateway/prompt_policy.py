@@ -85,6 +85,7 @@ class CharacterPromptPolicy:
                 "action_proposals may be empty when no supported action is available. "
                 "For each retained or rejected hypothesis, cite supporting or contradicting frozen evidence. "
                 "Mark hypotheses without evidence uncertain. Cite frozen evidence for any subjective assessment. "
+                "When primary_goal matches a goal_portfolio entry, keep their urgency values consistent. "
                 "Only emit interpretation.social_deltas for an entity_id with a frozen relationship-context card "
                 "whose source refs belong to this job and include the owner's social_memory:<actor_id>:<entity_id> "
                 "record, with target_count greater than zero. This card must provide an existing relationship baseline. "
