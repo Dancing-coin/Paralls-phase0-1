@@ -41,7 +41,7 @@ class SimingEnvironmentProtocol:
             issued_at=event.producer_ts,
             expires_at=event.producer_ts + event.ttl if event.ttl is not None else None,
             payload=dict(payload),
-            authority_claim=payload.get("authority_claim", "siming"),
+            authority_claim=payload.get("authority_claim", "siming.environment"),
         ), current_ts=now_ts if now_ts is not None else event.producer_ts)
         if influence_receipt.verdict == InfluenceVerdict.rejected:
             reason = ("expired_ttl" if influence_receipt.reason.startswith("expired:")

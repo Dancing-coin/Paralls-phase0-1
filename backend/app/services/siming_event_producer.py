@@ -32,6 +32,15 @@ from app.services.siming_influence_gate import InfluenceGate
 
 logger = logging.getLogger(__name__)
 
+_DEFAULT_AUTHORITY_CLAIMS: dict[InfluenceKind, str] = {
+    InfluenceKind.environment: "siming.environment",
+    InfluenceKind.visual: "siming.visual",
+    InfluenceKind.presentation: "siming.presentation",
+    InfluenceKind.impulse: "siming.catalyst",
+    InfluenceKind.opportunity: "siming.narrative",
+    InfluenceKind.fact_reveal: "siming.storyline",
+}
+
 
 class SimingEventProducer:
     def __init__(
@@ -139,7 +148,7 @@ class SimingEventProducer:
             issued_at=event.producer_ts,
             expires_at=event.producer_ts + event.ttl if event.ttl is not None else None,
             payload=dict(payload),
-            authority_claim=payload.get("authority_claim", "siming"),
+            authority_claim=payload.get("authority_claim", _DEFAULT_AUTHORITY_CLAIMS[kind]),
         )
         known_targets = self._known_actor_refs if kind in {
             InfluenceKind.impulse, InfluenceKind.opportunity, InfluenceKind.fact_reveal,

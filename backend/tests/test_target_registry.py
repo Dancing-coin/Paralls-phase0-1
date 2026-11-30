@@ -19,7 +19,7 @@ def make_request(*target_refs: str) -> InfluenceRequest:
         correlation_id="correlation:1",
         target_refs=list(target_refs),
         issued_at=10,
-        authority_claim="siming",
+        authority_claim="siming.narrative",
     )
 
 

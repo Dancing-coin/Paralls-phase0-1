@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 from collections import OrderedDict
+from collections.abc import Mapping, Sequence
 
 from app.models.siming_influence_contract import (
     InfluenceKind,
@@ -17,6 +18,14 @@ _ALLOWED_SOURCES: dict[InfluenceKind, frozenset[str]] = {
     kind: frozenset({"siming."}) for kind in InfluenceKind
 }
 _IDEMPOTENCY_CACHE_SIZE = 2048
+_DEFAULT_ACL_RULES: dict[InfluenceKind, tuple[str, ...]] = {
+    InfluenceKind.impulse: ("siming.catalyst", "siming.mental"),
+    InfluenceKind.opportunity: ("siming.storyline", "siming.narrative"),
+    InfluenceKind.fact_reveal: ("siming.storyline", "siming.fairness"),
+    InfluenceKind.environment: ("siming.narrative_balance", "siming.environment"),
+    InfluenceKind.visual: ("siming.presentation", "siming.visual"),
+    InfluenceKind.presentation: ("siming.presentation",),
+}
 
 
 class InfluenceGate:
@@ -27,12 +36,17 @@ class InfluenceGate:
         *,
         target_registry: TargetRegistry | None = None,
         idempotency_cache_size: int = _IDEMPOTENCY_CACHE_SIZE,
+        acl_rules: Mapping[InfluenceKind, Sequence[str]] | None = None,
     ) -> None:
         if idempotency_cache_size <= 0:
             raise ValueError("idempotency_cache_size_must_be_positive")
         self._seen: OrderedDict[str, InfluenceReceipt] = OrderedDict()
         self._cache_size = idempotency_cache_size
         self._target_registry = target_registry
+        self._acl_rules = {
+            kind: tuple(prefixes)
+            for kind, prefixes in (acl_rules if acl_rules is not None else _DEFAULT_ACL_RULES).items()
+        }
 
     def attach_target_registry(self, target_registry: TargetRegistry) -> None:
         self._target_registry = target_registry
@@ -57,8 +71,20 @@ class InfluenceGate:
             return self._reject(request, f"unsupported_contract_version:{request.contract_version}")
         if not request.room_id:
             return self._reject(request, "room_id_empty")
-        if request.authority_claim != "siming":
+        if request.authority_claim != "siming" and not (
+            isinstance(request.authority_claim, str) and request.authority_claim.startswith("siming.")
+        ):
             return self._reject(request, f"authority_claim_not_allowed:{request.authority_claim}")
+        claim = request.authority_claim
+        allowed_claims = self._acl_rules.get(request.kind)
+        if allowed_claims is not None and not any(
+            claim.startswith(prefix) for prefix in allowed_claims
+        ):
+            logger.warning(
+                "influence_gate.unauthorized_claim kind=%s claim=%s allowed=%s",
+                request.kind, claim, allowed_claims,
+            )
+            return self._reject(request, "unauthorized_authority_claim")
         if not request.initiator_id:
             return self._reject(request, "initiator_id_empty")
         if not request.causation_id or not request.correlation_id:

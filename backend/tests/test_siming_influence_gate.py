@@ -20,7 +20,7 @@ def make_request(**updates):
         "correlation_id": "correlation:1",
         "target_refs": ["actor:1"],
         "issued_at": 10,
-        "authority_claim": "siming",
+        "authority_claim": "siming.catalyst",
     }
     values.update(updates)
     return InfluenceRequest(**values)
