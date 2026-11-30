@@ -1925,3 +1925,12 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - 项目负责人选择 Morale Owner 分类为 Native，以符合当前代码 Resolver 定位。该决定已写入审计，只解决 Owner 分类，不补充历史资格来源。
 - A 获取 B 分支 `d3b2b2dd10bfe1b7dc62546bec3e045f0171d0f7` 后复核差异，B 的交付是 Morale/Presence reader unavailable 零写入边界测试和协作文档，没有新增 Organization temporal qualification 事实流或 writer。A 未 cherry-pick B 分支改动。
 - M2-2 账本继续为阻塞。Morale 仍需 Organization 提供可按 `as_of_tick` 重建的资格事实流；Presence 仍需 Facility/Production 提供已提交 breach/impact 权威事实及完整时间与 revision 合同。当前交付仅文档，无新 pytest 运行。
+
+### H-A-282 | M2-2 `read_as` 下一批执行合同 | 2026-11-30
+
+- 新增 `docs/verification/m2-2-read-as-next-batch-contract-20261130.md`，面向 B 给出 Information 已接入基线、Morale selector-gated 候选、Presence 阻塞候选、Owner/scope/visibility/selector/EventSchema 矩阵、资格时间流门槛、拒绝结果、历史与 replay 向量、接线位置和最小选择集。
+- 当前 A 源码扫描与定向选择集已复核。Python `3.12.2`、SQLite `3.43.1`、A worktree import path 正确；5 个合同基线节点 `5 passed, 6 warnings`。原始输出与 `rg` 匹配位于 `F:/paralls-verification/thread-a/m2-2-read-as-contract-20261130-03/`。
+- 已验证：Information 两类 recipient-private FactType 的生产 reader/session binding/authoritative clock/replay 基线；Morale Pool casualty refold 的底层输入；Morale/Presence 当前 reader-unavailable 的零写入边界。
+- 仅静态：FactType 合同矩阵、源码接线与当前 Organization delegation/roster reader 边界。`read_as_qualification_unavailable` 作为新资格 reader 的 unknown 结果建议仍待 B 实现，目前该码只拒绝不受支持的 selector declaration。
+- B 可直接使用该合同开展 reader 设计；Morale 正向读取仍需 Organization Owner 提供已登记、按 `as_of_tick` 重建的历史 faction/role qualification stream。Presence 需 Facility/Production Owner 提供已提交 breach/impact、FactType/EventSchema、source stream/revision、effective tick 和 passability 输入规则。
+- 未覆盖：Morale/Presence 正向 `GameplayReadAs`、资格起止及跨角色/跨阵营主体测试、通用 Morale transport、Presence 权威生产输入、checkpoint + tail 资格 reader、冻结五组选集、全量 backend、生产 Gate 参数、部署、Unreal transport、完整 siege。M2-2/U7 仍未完成；本交付未修改 runtime、`integration` 或 `main`。
