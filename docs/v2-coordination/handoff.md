@@ -2052,3 +2052,9 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - 已验证：Information report 与 report_knowledge 私有读取、session binding、authoritative clock、历史 delivery/knowledge、durable checkpoint + tail replay；Morale/Presence 当前 reader-unavailable 边界。仅静态：Owner/FactType/scope/visibility/selector/EventSchema 接线矩阵及有限范围 producer/reader/replay 扫描。
 - B 后续正向 Morale reader 需要 Organization Owner 登记按 `as_of_tick` 可重建的资格事实流、事件时间/有效区间、状态、source stream/revision、receipt 与 checkpoint + tail 规则。Presence 需要 Facility/Production 给出 breach/impact 的历史有效时点、source revision 和 passability 输入合同，并由 Presence Owner 明确主体资格与 reader。不得用当前 roster/faction 或缺失时间代替历史资格/状态，也不得猜测 Gate 数值或新增 Owner。
 - 未覆盖：Morale/Presence 正向 reader 与其资格历史重建、跨角色/跨阵营/过期资格、冻结五组选集、全量 backend、Harness all、生产 Gate、部署、实时 Unreal transport、完整 siege。M2-2/U7 仍阻塞。本轮仅更新文档，未改 runtime、FactType registry、EventSchema、存储核心、`integration`、`main` 或外部文档仓库。
+
+### H-A-298 | M1-3 Pool/Morale 当前 A-tip 回归复验 | 2026-12-01
+
+- 在 A HEAD `de6d5b97f7ea5cbc4f67a2242c6fa6a338b844d6` 使用 Python `3.12.2`、SQLite `3.43.1`，并确认 `app.__file__` 指向 A worktree。Pool/Morale 定向测试为 `96 passed, 6 warnings`；M1-3 Pool `49/0/0`、Pool Domain Owner `1/0/0`；冻结 Ownership/Modifier/Equipment/Inventory/Shared Replay `24/12/87/56/990`，均 `problems=0 improvements=0`。证据：`docs/verification/m1-3-current-tip-recheck-20261201.md`；原始输出：`F:/paralls-verification/thread-a/m1-3-current-tip-20261201-01/`。
+- 已验证范围限于当前 Pool/Morale focused tests 与七组选集。M1-3/U7 主体 `read_as`、完整外部 reader 盘点、冻结迁移探针及依赖 M1-5 的时间调度/生产内容仍未闭环。全量 backend 与 Harness all 未运行，不能据此宣称 M1-3 或 v2 完成。
+- 本轮只新增验证记录并同步 A 线协调文档；未修改 runtime、registry、schema、共同/存储边界、`integration`、`main`、外部文档仓库或用户已有 `Godot/`。验证原始输出及临时目录均位于 F 盘。

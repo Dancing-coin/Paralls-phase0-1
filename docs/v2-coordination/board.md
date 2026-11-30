@@ -682,3 +682,12 @@
 - A 基线为 `ce76422fb700814fd513c4643bdc095fc9baca1c`。Information 7 节点定向测试 `7 passed, 6 warnings`；Morale/Presence unavailable 边界 5 节点 `5 passed, 6 warnings`。环境与逐项原始日志见 handoff H-A-289。
 - 合同和 B 的选择集入口见 `docs/verification/m2-2-read-as-next-batch-contract-20261130.md`。Information report 与 report_knowledge 是当前唯一可正向执行的 FactType 批次，已有主体 reader。Morale 和 Presence 继续 gated，M2-2/U7 未完成。
 - B 的未来 faction/role reader 对缺资格、unknown、无资格和过期/撤销资格统一返回 `read_as_qualification_unavailable` 并零写入，避免错误码透露事实存在性或资格状态。
+
+### M1-3 Pool/Morale current A-tip recheck | 2026-12-01
+
+- **状态**：进行中
+- **当前单元**：M1-3 Pool/Morale current A-tip regression recheck
+- **HEAD**：`de6d5b97f7ea5cbc4f67a2242c6fa6a338b844d6`
+- **证据**：`docs/verification/m1-3-current-tip-recheck-20261201.md`
+- **验证**：focused `96 passed, 6 warnings`; M1-3 Pool `49/0/0`; Pool Domain Owner `1/0/0`; frozen Ownership/Modifier/Equipment/Inventory/Shared Replay `24/12/87/56/990`, all zero differences.
+- **未决**：M1-3/U7 subject-facing Pool/Morale `read_as`, external reader completeness, frozen migration probe, and M1-5 temporal scheduling/production content remain open. Full backend and Harness all were not run. This recheck does not complete M1-3 or Architecture v2.
