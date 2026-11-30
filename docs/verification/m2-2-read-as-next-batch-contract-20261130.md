@@ -19,6 +19,20 @@
 | 后续候选，selector gated | `fact:unit:garrison-east:morale` | Morale，Native | `{organization_ref, role_ref}` | `faction`, `learnable_by=[faction:zhaoling-garrison]`, `channel=report`, `permanent` | `faction:zhaoling-garrison`，必须通过 Organization 历史资格事实流证明 | `gameplay.pool@1`，事件族 `gameplay.pool.initialized` 与 `gameplay.pool.adjusted`，均 v1 |
 | 阻塞候选 | `fact:place:gate-03:passability` | Presence | `{place_ref}`（运行时 scope 对应 `gate-03`） | `faction`, `learnable_by=[faction:zhaoling-garrison]`, `channel=direct`, `permanent` | `faction:zhaoling-garrison`，必须通过历史资格事实流证明 | `place@v1`，`gameplay.presence.place_passability_changed` 与 `gameplay.presence.place_passability_confirmed`，均 v1 |
 
+### 候选筛选与本批支持范围
+
+本合同的“支持名单”表示当前能正向读取并由选择集验收的 FactType，不表示下一项新 reader 已实现。当前没有额外的正向 FactType 能满足权威来源、主体资格和 `as_of_tick` 历史重建三项条件。B 可立即执行 Information 两项的可复跑验收；新的 selector reader 仍需等待其事实输入到位。
+
+| 筛选顺序 | FactType | Owner / 可见性 / selector / schema | 权威来源与资格事实检查 | 决定 |
+|---|---|---|---|---|
+| 当前可执行基线 | `fact:information:siege:report`、`fact:information:siege:report_knowledge` | Information；`private`；`recipient_of(subject)`；分别为 `gameplay.information.siege_report_published@1`、`gameplay.information.knowledge_updated@1` | 两类事件均由 Information 生产并有 recipient-private reader。可信 session actor 提供主体身份，不依赖 faction/role 资格流 | 支持，运行 Information 7 节点选择集 |
+| 下一优先候选 | `fact:unit:garrison-east:morale` | Morale，Native；`faction`；`faction:zhaoling-garrison`；`gameplay.pool@1` | Morale Pool 写入与 casualty refold 已验证。Organization 只有 `membership_delegation_recorded@1` 的 global-sequence delegation/roster 历史，没有 `as_of_tick` faction/role 资格来源 | 阻塞正向读取，运行 unavailable 边界，不推定资格来源 |
+| 后续候选 | `fact:place:gate-03:passability` | Presence；`faction`；`faction:zhaoling-garrison`；`place@v1` | Presence changed/confirmed 生产事件存在，但 Facility/Presence source 时间可缺失；未发现主体 reader 或历史 faction 资格来源 | 阻塞正向读取，保留 unavailable 边界 |
+| 后续候选 | `fact:facility:gate-03:integrity`、`fact:facility:gate-03:durability`、`fact:facility:gate-03:latch-durability`、`fact:facility:gate-03:latch` | Production；`faction`；`faction:zhaoling-garrison`；分别引用 `gameplay.pool@1` 或 `gameplay.machine.transitioned@1` | 包中已登记 FactType 与对应生产事件 schema。目标主体的 faction 历史资格流与这些 FactType 的 subject-facing reader 均未接入，当前合同不把它们开放为可读事实 | 阻塞，待历史资格与 reader 合同 |
+| 排除于本批 | `fact:credential:*:link` | Ownership；`private`；`role:credential_authority`；`credential_link_legacy_v1` | 当前规则包仍保留 legacy FactType 声明，现行 credential→Ownership Bond 迁移不等同于此 legacy FactType 的生产事件流。代码中也没有 `role:credential_authority` 的历史资格事实来源或该 FactType 的 `GameplayReadAs` reader | 不纳入本批。不得以旧包声明推导当前权威读取来源 |
+
+候选筛选由当前 A worktree 的规则包 `fact_types/*.yaml`、`read_as.py` reader map、各域生产 runtime/schema 和 Organization delegation/roster 实现交叉核对。上述阻塞决定为静态审计结果。若后续 Owner 注册新的资格事实流，必须先核实其 schema、事件时间、revision 与 receipt，再更新合同和选择集。
+
 Morale 的可确认权威来源限于其 Pool 生产事实。现有 `MoraleRefoldAuthority.refold_after_casualty` 消费 Organization roster 与 LifeState death 输入，按死亡事件的 `global_sequence` 重建，并向 Morale Pool 提交结果。四名守军全部存活为 100，一人死亡后为 75，属于底层 Morale 生产和回放验证。它没有证明查询主体在任意 `as_of_tick` 具备 faction 或 role 资格。
 
 ## 历史资格事实合同门槛

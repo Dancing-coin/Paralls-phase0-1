@@ -1998,3 +1998,12 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - Morale 仍需 Organization Owner 登记按 `as_of_tick` 重建的权威 faction/role 资格流及其 receipt/revision/replay 合同。Presence 仍需 Facility/Production 与 Presence Owner 确认可历史重建的 breach/impact 时间、source revision 和 passability 输入语义。当前不新增或推断 Owner、历史资格事实或生产 Gate 参数。
 - 冻结五组选集、全量 backend、Harness all、生产 Gate 参数、部署、实时 Unreal transport、完整 siege 和 Morale/Presence 正向 reader 均未验证；M2-2/U7 继续阻塞。
 - 本轮仅新增验证证据并更新 board/handoff，未改 runtime、Owner、FactType registry、EventSchema、存储核心、`integration`、`main`、外部文档仓库或用户已有 `Godot/`。
+
+### H-A-291 | M2-2 `read_as` 候选筛选与 A-tip 复验 | 2026-11-30
+
+- 新增 `docs/verification/m2-2-read-as-candidate-audit-20261130.md`，并在 `m2-2-read-as-next-batch-contract-20261130.md` 写入候选筛选结论。当前可执行正向批次仍为 Information `fact:information:siege:report` 与 `fact:information:siege:report_knowledge`，固定已有 reader 验收，不代表新增 reader。Morale 是下一优先候选但缺 Organization 历史资格流；Presence 缺完整历史来源时间、主体资格与 reader。未推测 Owner、事件 schema 或 Gate 参数。
+- 在 A HEAD `8f03b54647db58f097fa15cb2b3b23985779ce56` 复跑 Information 选择集为 `selected=7 problems=0 improvements=0`、`7 passed, 6 warnings`；Morale/Presence 边界选择集为 `selected=5 problems=0 improvements=0`、`5 passed, 6 warnings`。环境为 Python `3.12.2`、SQLite `3.43.1`，`app.__file__` 指向 A worktree。原始输出：`F:/paralls-verification/thread-a/m2-2-read-as-candidate-audit-20261130-02/`。
+- `rg`/AST 证据限定于 A `backend/app`、`backend/tests` 和规则包。AST 扫描 HEAD `53e25d53` 到本轮 HEAD 的 `backend/`、`packs/` 无差异，故可复核当前代码定义与调用位置；外部文档仓库、运行时动态装配、Unreal 客户端和端到端 siege 不在扫描范围。FactType 合同、候选矩阵与 B 选择集入口见新证据和执行合同。
+- 已验证：Information recipient-private 读取、session binding、服务端 authoritative clock、历史 delivery/knowledge 与 checkpoint + tail replay；Morale/Presence unavailable 边界。仅静态：FactType/Owner/scope/visibility/selector/EventSchema 矩阵、生产者/读取方/回放参与者与未覆盖调用方映射、Organization delegation/roster 的历史资格边界。未运行冻结五组选集、全量 backend、Harness all、生产 Gate、部署、Unreal 或完整 siege。
+- B 可立即复跑 Information 7 节点正向选择集及 Morale/Presence 5 节点拒绝边界。Morale 仍需 Organization Owner 登记并提供按 `as_of_tick` 重建的历史资格流、状态/有效区间、source stream/revision、连续 revision、durable receipt 与 checkpoint + tail 规则。Presence 仍需 Facility/Production breach/impact 的 FactType、EventSchema、payload、source stream/revision、有效时点，以及 Presence 的 passability/资格合同。M2-2/U7 继续阻塞。
+- 本轮仅改证据和协作文档，没有改 runtime、Owner、FactType registry、EventSchema、存储核心、`integration`、`main`、外部文档仓库或用户已有 `Godot/`。
