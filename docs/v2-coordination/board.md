@@ -3,7 +3,7 @@
 ### M2-2 `read_as` current-tip contract handoff | 2026-12-01
 
 - Contract: `../verification/m2-2-read-as-next-batch-contract-20261130.md`.
-- Current-tip evidence: `../verification/m2-2-read-as-contract-current-tip-20261201-28c67e5e.md`.
+- Current-tip evidence: `../verification/m2-2-read-as-contract-current-tip-20261201-767b0c00.md`.
 - Information selection `7/0/0`, Morale/Presence unavailable boundary `5/0/0`, deduplicated pytest `10 passed, 6 warnings`; Python 3.12.2, SQLite 3.43.1, and A-worktree import path verified.
 - M2-2/U7 remains blocked on Organization historical qualification and Facility/Production temporal source contracts. Full backend, Harness all, production Gate, deployment, live Unreal transport, and complete siege were not run.
 
