@@ -194,6 +194,10 @@ Presence 还需 Facility/Production 明确 breach/impact 的有效时点与 sour
 
 本次复验不提升 Morale 或 Presence 正向读取状态。Morale 仍需 Organization 提供可按 `as_of_tick` 重建的历史资格事实流，Presence 仍需 Facility/Production 完整的历史 breach/impact 时间和资格合同。读取方、生产者及回放参与者的 `rg`/AST 盘点仍为静态证据，原始扫描见 `F:/paralls-verification/thread-a/m2-2-read-as-contract-20261130-04/source-scan.log` 与 `ast-scan.log`。M2-2/U7 仍未完成。
 
+## Organization role-event candidate follow-up
+
+对 `gameplay.organization.role_assigned` 与 `gameplay.organization.role_term_recorded` 的补查没有发现可用的 faction qualification source。`role_assigned` 持久化 `RoleAssignment`，没有有效时点字段；`role_term_recorded` 是排班角色时间段，使用 ISO `effective_from` / `effective_to` 与 `observed_at` 比较，没有已定义的 `as_of_tick` 映射，也不声明 faction 资格。静态扫描和当前 A-tip 验证见 `docs/verification/m2-2-read-as-qualification-candidate-followup-20261130.md`。因此本合同的正向支持名单仍只包含已接入的 Information report 与 report_knowledge。Morale 仍等待 Organization Owner 登记权威历史资格流，Presence 仍等待来源时间和资格合同。
+
 ## A-tip 复验（2026-11-30）
 
 在 A HEAD `5646f50dc760efc2b7ee5a4fce9fedd9d1cdf398` 重新运行同一组 7 个 Information pytest 节点。Python 为 `3.12.2`，SQLite 为 `3.43.1`，`app.__file__` 指向本 A worktree。结果为 `7 passed, 6 warnings, exit 0`。执行前核实选择集代码基线 `38ed5a4d421d4f23fa84aef74e78b84351ad29fe` 到当前 HEAD 的 `backend/` 与 `packs/` 无差异。新原始输出位于 `F:/paralls-verification/thread-a/m2-2-read-as-contract-20261130-05/`，包括 `environment.log`、`pytest.log` 与 `exit-code.txt`。该复验未重跑选择集比较器、冻结五组选集或全量 backend。

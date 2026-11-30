@@ -2023,3 +2023,10 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - 本地登记的 90 个 JSON 选择集全部退出码 0，共 502 个节点，逐项均为 `problems=0 improvements=0`。这 90 组选集不是冻结五组的替代，本轮未重跑冻结五组或全量 backend。
 - 证据：`docs/verification/m3-1-owner-commit-builder-current-tip-20261130.md`。原始 focused、环境、汇总及逐选择集执行证据：`F:/paralls-verification/thread-a/m3-1-all-selections-current-20261130-01/`。
 - 已验证范围仅为此共享 builder 的定向消费者回归和登记选择集；U1-U10 不因本证据整体完成。M3-1 仍为 `待门禁`，`integration`、`main` 未修改。
+
+### H-A-294 | M2-2 Organization qualification 候选补查与 A-tip 复验 | 2026-11-30
+
+- 新增 `docs/verification/m2-2-read-as-qualification-candidate-followup-20261130.md`，并将结果补入 `docs/verification/m2-2-read-as-next-batch-contract-20261130.md`。限定检查 `gameplay.organization.role_assigned`、`gameplay.organization.role_term_recorded` 和 `membership_delegation_recorded@1`；这些已检查生产路径均不能证明主体在 `as_of_tick` 上的 faction/role 资格。未登记新的 Owner、EventSchema 或资格解释。
+- 在 A HEAD `6f11333edddf04e8ecfcb186ef8133be8a0bb6ed` 的 Information 7 节点和 Morale/Presence unavailable 5 节点选择集分别为 `selected=7 problems=0 improvements=0`、`selected=5 problems=0 improvements=0`；去重后 `10 passed, 6 warnings, exit 0`。Python `3.12.2`、SQLite `3.43.1`、A-worktree `app.__file__` 已核实。原始 pytest、选择集和静态扫描输出位于 `F:/paralls-verification/thread-a/m2-2-read-as-source-followup-20261130-01/`。
+- 已验证：当前 Information recipient-private 读取及 Morale/Presence unavailable 零写入边界。仅静态：Organization 候选生产路径字段、事件注册与 `as_of_tick` 缺口。仍需 Organization Owner 提供登记后的历史资格事实流，Presence 仍需 Facility/Production 历史 breach/impact 时间和 Presence 资格合同。
+- 未运行：冻结五组选集、全量 backend、Harness all、部署、生产 Gate、Unreal transport、完整 siege。M2-2/U7 仍阻塞。未修改 runtime、共同/存储边界、`integration`、`main`、外部文档仓库或用户已有 `Godot/`。
