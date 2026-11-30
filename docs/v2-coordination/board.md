@@ -1,5 +1,12 @@
 # 迁移任务账本
 
+### M3-3 LifeState case-death durable receipt validation | 2026-12-01
+
+- LifeState duplicate replay now validates the existing transaction and complete committed-event receipt, including the digest of the reconstructed command and pinned input revisions. Added a corrupted payload-digest regression case. Code and test remain in this unit's pending commit.
+- Focused test `22 passed, 2 warnings`; new selection `1/0/0`; frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections `24/12/87/56/990`, all zero differences. All 91 registered selections completed, 503 nodes, zero differences.
+- Backend full suite returned `10,919 passed, 5 failed, 2 skipped, 2 xfailed`, exit 1. The same five failures reproduced at clean base `eae6bcfe`. Repository-root pytest also stopped during collection due missing `jsonschema`. Evidence: `docs/verification/m3-3-life-state-case-death-replay-20261201.md`; raw outputs: `F:/paralls-verification/thread-a/m3-3-life-state-case-death-followup-20261201-01/`.
+- M3-3 remains in progress. The full suite is not reported as passed. `integration` and `main` were not modified.
+
 ### M2-2 `read_as` 合同 A-tip 复验 | 2026-12-01
 
 - A HEAD `58555d458dbcbfa7a43aa1bd3ce8842eb3d26b6b` 的 Information recipient-private 7 节点选择集为 `selected=7 problems=0 improvements=0`，Morale/Presence unavailable 边界 5 节点选择集为 `selected=5 problems=0 improvements=0`；对应定向测试分别 `7 passed, 6 warnings` 与 `5 passed, 6 warnings`。Python `3.12.2`、SQLite `3.43.1`，导入路径位于临时 A worktree。详细证据见 `docs/verification/m2-2-read-as-next-batch-contract-20261130.md`，原始输出在 `F:/paralls-verification/thread-a/m2-2-read-as-contract-20261201-01/`。

@@ -88,8 +88,19 @@ class CanonicalLifeStateAuthority:
             "visibility_policy": "project",
         }
         if prior is not None:
-            event = self._prior_event(prior, idempotency_key=idempotency_key,
-                                      principal_ref=_ALIVE_PRINCIPAL)
+            candidate = self._receipt_event(prior)
+            event = self._prior_event(
+                prior,
+                candidate=candidate,
+                command_id=command_id,
+                idempotency_key=idempotency_key,
+                expected_payload=payload,
+                read_stream_revisions={activation.stream_id: expected_activation_revision,
+                                       presence.stream_id: expected_presence_revision},
+                pinned_revisions={"activation": expected_activation_revision,
+                                  "presence": expected_presence_revision},
+                principal_ref=_ALIVE_PRINCIPAL,
+            )
             if (event is not None and event.event_type == _LIFE_EVENT and event.schema_version == 2
                     and event.stream_id == stream_id and event.visibility_policy == "project"
                     and event.command_id == command_id and event.causation_id == causation_id
@@ -181,12 +192,21 @@ class CanonicalLifeStateAuthority:
         stream_id = f"gameplay:character:life:{actor_ref}"
         existing = self._store.get_by_idempotency(_PRINCIPAL, idempotency_key)
         if existing is not None:
-            prior = self._prior_event(existing, idempotency_key=idempotency_key)
+            candidate = self._receipt_event(existing)
             expected_payload = self._expected_death_payload(
-                prior, actor_ref=actor_ref, confirmation_event_id=confirmation_event_id,
+                candidate, actor_ref=actor_ref, confirmation_event_id=confirmation_event_id,
                 expected_source_revision=expected_source_revision,
-            ) if prior is not None else None
-            if (expected_payload is not None and prior.event_type == _LIFE_EVENT
+            ) if candidate is not None else None
+            prior = self._prior_event(
+                existing,
+                candidate=candidate,
+                command_id=command_id,
+                idempotency_key=idempotency_key,
+                expected_payload=expected_payload,
+                read_stream_revisions={source.stream_id: expected_source_revision},
+                pinned_revisions={"confirmation": expected_source_revision},
+            ) if expected_payload is not None else None
+            if (expected_payload is not None and prior is not None and prior.event_type == _LIFE_EVENT
                     and prior.stream_id == stream_id
                     and prior.visibility_policy == "project"
                     and prior.command_id == command_id
@@ -289,29 +309,63 @@ class CanonicalLifeStateAuthority:
             return False
         return result is not None and event.event_id in result.committed_event_ids
 
-    def _prior_event(self, receipt: AppendBatchResult, *, idempotency_key: str,
-                     principal_ref: str = _PRINCIPAL) -> GameplayEvent | None:
+    def _receipt_event(self, receipt: AppendBatchResult) -> GameplayEvent | None:
         ids = receipt.committed_event_ids
         if not receipt.committed or receipt.failure is not None or len(ids) != 1:
             return None
         try:
-            event = self._store.get_event(ids[0])
+            return self._store.get_event(ids[0])
         except KeyError:
             return None
-        batch = self._store.get_transaction(receipt.transaction_id)
-        if (
-            batch is None
-            or batch.idempotency_record.principal_ref != principal_ref
-            or batch.idempotency_record.idempotency_key != idempotency_key
-            or batch.command_id != receipt.command_id
-            or event.command_id != receipt.command_id
-            or event.transaction_id != receipt.transaction_id
-            or tuple(batch.events) != (event,)
-            or receipt.resulting_stream_revisions != {event.stream_id: event.stream_revision}
-            or receipt.global_sequence_range != (event.global_sequence, event.global_sequence)
-        ):
+
+    def _prior_event(
+        self,
+        receipt: AppendBatchResult,
+        *,
+        candidate: GameplayEvent | None,
+        command_id: str,
+        idempotency_key: str,
+        expected_payload: dict,
+        read_stream_revisions: dict[str, int],
+        pinned_revisions: dict[str, int],
+        principal_ref: str = _PRINCIPAL,
+    ) -> GameplayEvent | None:
+        if candidate is None or candidate.stream_revision < 1:
             return None
-        return event
+        legacy_schema = candidate.schema_version == 1
+        expected_batch = build_atomic_event_batch(
+            command_id=command_id,
+            principal_ref=principal_ref,
+            stream_id=candidate.stream_id,
+            expected_revision=candidate.stream_revision - 1,
+            read_stream_revisions={} if legacy_schema else read_stream_revisions,
+            event_specs=((_LIFE_EVENT, expected_payload),),
+            idempotency_key=idempotency_key,
+            causation_id=candidate.causation_id,
+            correlation_id=candidate.correlation_id,
+            pinned_revisions={} if legacy_schema else pinned_revisions,
+            schema_version=candidate.schema_version,
+        )
+        try:
+            replay = replay_duplicate(
+                self._store,
+                principal=principal_ref,
+                idempotency_key=idempotency_key,
+                payload_digest=expected_batch.idempotency_record.payload_digest,
+                error_factory=ValueError,
+                missing_result_code="life_state_replay_missing_result",
+                transaction_mismatch_code="life_state_replay_transaction_mismatch",
+                event_count_mismatch_code="life_state_replay_event_count_mismatch",
+                event_missing_code="life_state_replay_event_missing",
+                expected_event_types=(_LIFE_EVENT,),
+                expected_command_id=command_id,
+                expected_transaction_id=receipt.transaction_id,
+            )
+        except (KeyError, TypeError, ValueError):
+            return None
+        if replay is None or candidate.event_id not in replay.committed_event_ids:
+            return None
+        return candidate
 
     @staticmethod
     def _reject(command_id: str, code: str) -> AppendBatchResult:

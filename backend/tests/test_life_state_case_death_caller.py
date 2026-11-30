@@ -237,7 +237,7 @@ def test_case_death_rejects_forged_source_transaction_and_second_dead_transition
     assert second.result.failure.error_code == "life_state_already_dead"
 
 
-@pytest.mark.parametrize("corruption", ["transaction", "event_identity", "principal", "sequence", "revision"])
+@pytest.mark.parametrize("corruption", ["transaction", "event_identity", "principal", "sequence", "revision", "payload_digest"])
 def test_case_death_duplicate_rejects_corrupted_receipt_or_transaction(corruption: str) -> None:
     store, confirmation_id = _seed()
     caller = CaseDeathLifeStateCaller(store=store)
@@ -256,6 +256,11 @@ def test_case_death_duplicate_rejects_corrupted_receipt_or_transaction(corruptio
         store._idempotency_results[key] = receipt.model_copy(update={"global_sequence_range": (1, 1)}, deep=True)
     elif corruption == "revision":
         store._idempotency_results[key] = receipt.model_copy(update={"resulting_stream_revisions": {}}, deep=True)
+    elif corruption == "payload_digest":
+        index = next(i for i, batch in enumerate(store._transactions) if batch.transaction_id == receipt.transaction_id)
+        batch = store._transactions[index]
+        record = batch.idempotency_record.model_copy(update={"payload_digest": "tampered-digest"}, deep=True)
+        store._transactions[index] = batch.model_copy(update={"idempotency_record": record}, deep=True)
     elif corruption == "event_identity":
         event_id = receipt.committed_event_ids[0]
         event = store.get_event(event_id)

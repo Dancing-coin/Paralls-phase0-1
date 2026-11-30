@@ -1,0 +1,11 @@
+{
+  "head": "58555d45",
+  "description": "Case-death retries reject corrupted durable idempotency digests without writes",
+  "tests": [
+    {
+      "test_name": "tests/test_life_state_case_death_caller.py::test_case_death_duplicate_rejects_corrupted_receipt_or_transaction[payload_digest]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
