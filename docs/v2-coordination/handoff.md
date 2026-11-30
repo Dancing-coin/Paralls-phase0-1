@@ -2111,3 +2111,11 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - Evidence is `docs/verification/m2-2-read-as-contract-current-tip-20261201-767b0c00.md`; raw output is `F:/paralls-verification/thread-a/m2-2-current-tip-767b0c00-20261201-02/`. The executable B contract remains `docs/verification/m2-2-read-as-next-batch-contract-20261130.md`.
 - The positive support list remains Information `report` and `report_knowledge`. Morale and Presence remain unavailable until Organization supplies historical faction/role qualification and Facility/Production supplies historical breach/impact time, revision, passability, and subject-qualification contracts. No new Owner, EventSchema, or production Gate value was inferred.
 - This verification did not run the frozen five groups, full backend, Harness all, production Gate, deployment, live Unreal transport, or complete siege. `integration`, `main`, the external documentation repository, and existing `Godot/` content were not modified.
+
+### H-A-306 | M2-2 `read_as` current-tip verification at `bc8e6f98` | 2026-12-01
+
+- Evidence: `docs/verification/m2-2-read-as-contract-current-tip-20261201-bc8e6f98.md`.
+- Direct A-worktree selection tests passed with Information `7 passed, 6 warnings` and Morale/Presence unavailable `5 passed, 6 warnings`; the four focused runtime files returned `75 passed, 6 warnings`. Python 3.12.2, SQLite 3.43.1, and the A-worktree import path were verified.
+- The required comparator against `paralls-merge-baseline-20261119-m` could not compare these nodes because that baseline lacks the selected test files. It returned `passed -> missing`, so the frozen comparator is marked unverified rather than passed.
+- The positive support list remains the two Information recipient-private FactTypes. Morale and Presence remain gated on Organization and Facility/Production owner inputs. B can use the two registered selection files for direct current-tip validation, but must not treat the baseline comparator result as a pass.
+- Full backend, Harness all, production Gate values, deployment, live Unreal transport, complete siege, and frozen five-group selections remain unverified. `integration`, `main`, external documentation, runtime/storage-core files, and existing `Godot/` content were not modified.
