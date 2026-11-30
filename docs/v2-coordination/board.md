@@ -663,3 +663,4 @@
 
 - A 基线为 `ce76422fb700814fd513c4643bdc095fc9baca1c`。Information 7 节点定向测试 `7 passed, 6 warnings`；Morale/Presence unavailable 边界 5 节点 `5 passed, 6 warnings`。环境与逐项原始日志见 handoff H-A-289。
 - 合同和 B 的选择集入口见 `docs/verification/m2-2-read-as-next-batch-contract-20261130.md`。Information report 与 report_knowledge 是当前唯一可正向执行的 FactType 批次，已有主体 reader。Morale 和 Presence 继续 gated，M2-2/U7 未完成。
+- B 的未来 faction/role reader 对缺资格、unknown、无资格和过期/撤销资格统一返回 `read_as_qualification_unavailable` 并零写入，避免错误码透露事实存在性或资格状态。

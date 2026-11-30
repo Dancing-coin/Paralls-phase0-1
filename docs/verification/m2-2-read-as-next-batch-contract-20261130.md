@@ -56,7 +56,7 @@ Presence 的权威生产路径已存在。Facility integrity 会在 `fact:facili
 | reader 未接入 | 当前 Morale/Presence 结果 | `read_as_fact_type_reader_unavailable` | 零写入 |
 | 已接入 reader，但资格历史不存在或无法确定 | 本合同要求返回 unknown，不返回事实 | 建议沿用 `read_as_qualification_unavailable`；当前该码用于 selector/visibility 声明不受支持，不代表已实现资格重建 | 零写入 |
 | 当前 Information reader 未找到属于该主体的 report/knowledge | 返回空 projection，不泄露事实值；WebSocket 入口从已绑定 actor 派生主体 | 读取 API 空结果；无 gameplay 写入 | 零写入 |
-| 未来 faction/role reader 已确认主体不具资格 | 拒绝泄露事实及其存在性 | 建议 `read_as_visibility_forbidden`，或由业务层统一映射 unavailable；该映射须确定且不可侧信道区分 | 零写入 |
+| 未来 faction/role reader 已确认主体不具资格，或资格在目标 tick 已过期/撤销 | 返回统一 unavailable，不区分事实不存在、资格缺失、未知或无权，避免泄露事实存在性或资格状态 | `read_as_qualification_unavailable` | 零写入 |
 | 注册了暂不支持的 delay/distortion visibility 模型 | 当前通用校验拒绝 | `read_as_visibility_model_unavailable` | 零写入 |
 | visibility 为 `secret` 或 `debug_only` | 当前通用校验拒绝 | `read_as_visibility_forbidden` | 零写入 |
 | scope 与 FactType 所需 key 不匹配 | 当前通用校验拒绝 | `read_as_scope_invalid` | 零写入 |
@@ -76,9 +76,9 @@ M 向量是未来 B 实现正向 Morale reader 时的行为，不代表当前已
 | M2 | 一名守军在 tick 11 死亡，refold 为 75 | `as_of_tick=10` 不含该 refold，`as_of_tick=11` 返回 75 |
 | M3 | 主体缺少历史 faction 资格事件 | unknown/`read_as_qualification_unavailable`，零写入 |
 | M4 | 资格从 tick 20 生效 | tick 19 不允许，tick 20 按已登记区间端点语义允许 |
-| M5 | 资格在 tick 30 到期或撤销 | tick 29 按有效状态读取，tick 30 不允许或 unknown，不能由当前重新加入改变旧时点结果 |
+| M5 | 资格在 tick 30 到期或撤销 | tick 29 按有效状态读取，tick 30 返回 `read_as_qualification_unavailable`，不能由当前重新加入改变旧时点结果 |
 | M6 | 资格/roster 与 Morale 事件跨 checkpoint 和 tail | 重开后 checkpoint + tail 与连续 replay 的 digest、revision vector、applied event IDs 相同 |
-| M7 | 另一 faction 的主体请求 `faction:zhaoling-garrison` | `read_as_visibility_forbidden` 或统一 unavailable，零写入且不泄露值 |
+| M7 | 另一 faction 的主体请求 `faction:zhaoling-garrison` | `read_as_qualification_unavailable`，零写入且不泄露值或资格状态 |
 | M8 | Pool receipt 或资格 source revision 损坏/不匹配 | reader-specific replay mismatch/unavailable，零写入 |
 | P1 | Presence 已提交 Facility breach/impact，主体有目标 tick 的 faction 资格且所有来源时间可重建 | 合同目标为返回对应历史 passability；当前 reader 与资格来源未接入，执行应为 `read_as_fact_type_reader_unavailable`，零写入 |
 | P2 | Presence breach/assessment 的 `event_time` 缺失 | `as_of_tick` 投影保持 unknown/空 projection，零写入，不得将当前状态回填为历史值 |
@@ -166,7 +166,7 @@ rg -n "class GameplayReadAs|_INFORMATION_READS|read_as_fact_type_reader_unavaila
 
 ### 权威资格与结果约束
 
-Information recipient selector 使用当前可信 session actor，不需要 faction/role 历史流。Morale 正向 reader 开放前，Organization Owner 必须登记事件类型与 schema，并提供可从其权威 stream 按 `as_of_tick` 重建的资格状态、`effective_from_tick`/`effective_to_tick`、source stream、source revision、连续 stream revision、可验证 Owner receipt 和 checkpoint/tail 起点。`membership_delegation_recorded@1` 与 `organization_garrison_roster_at` 的 global-sequence roster 折叠不满足这些条件，不能推导角色或阵营资格。缺失、区间歧义、revision 断档、receipt 无效或无法识别状态均为 unknown，目标结果为 `read_as_qualification_unavailable` 且零写入；该错误码在当前代码中的既有用途不等于已实现这项资格重建。
+Information recipient selector 使用当前可信 session actor，不需要 faction/role 历史流。Morale 正向 reader 开放前，Organization Owner 必须登记事件类型与 schema，并提供可从其权威 stream 按 `as_of_tick` 重建的资格状态、`effective_from_tick`/`effective_to_tick`、source stream、source revision、连续 stream revision、可验证 Owner receipt 和 checkpoint/tail 起点。`membership_delegation_recorded@1` 与 `organization_garrison_roster_at` 的 global-sequence roster 折叠不满足这些条件，不能推导角色或阵营资格。缺失、区间歧义、revision 断档、receipt 无效、明确无资格、资格过期/撤销或无法识别状态均返回统一 `read_as_qualification_unavailable` 且零写入，不区分事实是否存在或资格为何无效；该错误码在当前代码中的既有用途不等于已实现这项资格重建。
 
 Presence 还需 Facility/Production 明确 breach/impact 的有效时点与 source revision，并由资格权威流证明目标主体在同一 `as_of_tick` 的阵营资格。其 `event_time` 缺失时，结果必须保持 unknown，不能从当前 passability 回填历史。Production Gate 参数不属于此合同，也未核实。
 
