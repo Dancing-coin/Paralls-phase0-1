@@ -201,3 +201,11 @@ Presence 还需 Facility/Production 明确 breach/impact 的有效时点与 sour
 ## A-tip 复验（2026-11-30）
 
 在 A HEAD `5646f50dc760efc2b7ee5a4fce9fedd9d1cdf398` 重新运行同一组 7 个 Information pytest 节点。Python 为 `3.12.2`，SQLite 为 `3.43.1`，`app.__file__` 指向本 A worktree。结果为 `7 passed, 6 warnings, exit 0`。执行前核实选择集代码基线 `38ed5a4d421d4f23fa84aef74e78b84351ad29fe` 到当前 HEAD 的 `backend/` 与 `packs/` 无差异。新原始输出位于 `F:/paralls-verification/thread-a/m2-2-read-as-contract-20261130-05/`，包括 `environment.log`、`pytest.log` 与 `exit-code.txt`。该复验未重跑选择集比较器、冻结五组选集或全量 backend。
+
+## A-tip 复验（2026-12-01，HEAD `58555d458dbcbfa7a43aa1bd3ce8842eb3d26b6b`）
+
+在与 HEAD 相同的 detached worktree 复跑 Information recipient-private 选择集和 Morale/Presence unavailable 边界选择集。Information 为 `selected=7 problems=0 improvements=0`、`7 passed, 6 warnings, exit 0`；边界组为 `selected=5 problems=0 improvements=0`、`5 passed, 6 warnings, exit 0`。两个冻结比较器分别以退出码 0 完成。Python `3.12.2`、SQLite `3.43.1`，`app.__file__` 指向临时 A detached worktree。临时 worktree 已移除。
+
+原始 pytest 输出、比较器批次结果、环境、退出码和静态扫描保存在 `F:/paralls-verification/thread-a/m2-2-read-as-contract-20261201-01/`。本轮也在原 A 工作区复跑两组 pytest 选择，结果分别为 `7 passed, 6 warnings` 与 `5 passed, 6 warnings`。比较器实际运行位于干净 detached worktree，避免 M3-3 未提交修改影响结果。先前 AST 扫描基线 `53e25d53` 到本轮 HEAD 的 `backend/` 与 `packs/` 无差异；当前范围内 `rg` 静态复核输出见该目录 `static-scan-scope.log`。
+
+已验证仅包括 Information 两个 recipient-private FactType 的已接入读取、绑定主体与 authoritative clock、历史 delivery/knowledge、checkpoint + tail replay，以及 Morale/Presence reader unavailable 的零写入边界。FactType 合同矩阵、Owner 输入缺口、生产者/读取方/回放参与者与未覆盖调用方仍属限定范围静态证据。Morale 正向读取仍待 Organization Owner 登记并提供可按 `as_of_tick` 重建的历史 faction/role 资格流；Presence 正向读取仍待 Facility/Production 的历史 breach/impact 有效时间与 source revision、Presence 主体 reader 和资格合同。生产 Gate 数值、冻结五组选集、全量 backend、Harness all、部署、实时 Unreal transport 与完整 siege 未运行。M2-2/U7 仍阻塞。

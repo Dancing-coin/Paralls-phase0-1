@@ -2030,3 +2030,10 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - 在 A HEAD `6f11333edddf04e8ecfcb186ef8133be8a0bb6ed` 的 Information 7 节点和 Morale/Presence unavailable 5 节点选择集分别为 `selected=7 problems=0 improvements=0`、`selected=5 problems=0 improvements=0`；去重后 `10 passed, 6 warnings, exit 0`。Python `3.12.2`、SQLite `3.43.1`、A-worktree `app.__file__` 已核实。原始 pytest、选择集和静态扫描输出位于 `F:/paralls-verification/thread-a/m2-2-read-as-source-followup-20261130-01/`。
 - 已验证：当前 Information recipient-private 读取及 Morale/Presence unavailable 零写入边界。仅静态：Organization 候选生产路径字段、事件注册与 `as_of_tick` 缺口。仍需 Organization Owner 提供登记后的历史资格事实流，Presence 仍需 Facility/Production 历史 breach/impact 时间和 Presence 资格合同。
 - 未运行：冻结五组选集、全量 backend、Harness all、部署、生产 Gate、Unreal transport、完整 siege。M2-2/U7 仍阻塞。未修改 runtime、共同/存储边界、`integration`、`main`、外部文档仓库或用户已有 `Godot/`。
+
+### H-A-295 | M2-2 `read_as` 合同 A-tip 复验 | 2026-12-01
+
+- 在 A HEAD `58555d458dbcbfa7a43aa1bd3ce8842eb3d26b6b` 的干净 detached worktree 运行 Information 7 节点与 Morale/Presence unavailable 5 节点冻结比较选择集，分别为 `selected=7 problems=0 improvements=0` 与 `selected=5 problems=0 improvements=0`，两者退出码均为 0。直接 pytest 分别为 `7 passed, 6 warnings` 和 `5 passed, 6 warnings`。Python `3.12.2`、SQLite `3.43.1`，`app.__file__` 指向验证 worktree。临时 worktree 已移除。
+- 原始输出位于 `F:/paralls-verification/thread-a/m2-2-read-as-contract-20261201-01/`。既有执行合同已追加本轮证据。Information 两个 recipient-private FactType 的 reader、session binding、authoritative clock、历史 delivery/knowledge 与 durable checkpoint + tail replay 已验证；Morale/Presence unavailable 零写入边界已验证。资格来源合同和限定范围的生产者/读取方/回放参与者扫描为静态证据。
+- Morale 正向 reader 仍需 Organization Owner 登记可按 `as_of_tick` 重建的历史 faction/role 资格流及状态、有效区间、来源 stream/revision、连续 revision、Owner receipt 与 checkpoint/tail 恢复合同。Presence 正向 reader 仍需 Facility/Production 的历史 breach/impact 有效时间与 source revision、Presence 主体 reader 和资格合同。生产 Gate 数值、部署、实时 Unreal transport、完整 siege、冻结五组选集、全量 backend 与 Harness all 未覆盖。M2-2/U7 继续阻塞。
+- 本轮仅更新 M2-2 合同证据及协调账本，未改 runtime、FactType registry、EventSchema、存储核心、`integration`、`main` 或外部文档仓库；现有 M3-3 与 `Godot/` 未提交改动保留。

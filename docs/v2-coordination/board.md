@@ -1,5 +1,10 @@
 # 迁移任务账本
 
+### M2-2 `read_as` 合同 A-tip 复验 | 2026-12-01
+
+- A HEAD `58555d458dbcbfa7a43aa1bd3ce8842eb3d26b6b` 的 Information recipient-private 7 节点选择集为 `selected=7 problems=0 improvements=0`，Morale/Presence unavailable 边界 5 节点选择集为 `selected=5 problems=0 improvements=0`；对应定向测试分别 `7 passed, 6 warnings` 与 `5 passed, 6 warnings`。Python `3.12.2`、SQLite `3.43.1`，导入路径位于临时 A worktree。详细证据见 `docs/verification/m2-2-read-as-next-batch-contract-20261130.md`，原始输出在 `F:/paralls-verification/thread-a/m2-2-read-as-contract-20261201-01/`。
+- 已验证范围仍仅为 Information 的 report/report_knowledge 私有读取及 Morale/Presence reader-unavailable 零写入边界。M2-2/U7 继续阻塞。Morale 需 Organization Owner 登记历史 faction/role 资格事实流；Presence 需 Facility/Production 提供可历史重建的 breach/impact 时间及 source revision，并补主体 reader/资格合同。生产 Gate 数值未在本轮检查或配置。
+
 ### H-A-272 | A-tip Information/Morale/Presence 合并状态全量 | 2026-11-29
 
 - 当前 A tip 全量 backend 已完成，结果为 `10,909 passed, 12 failed, 2 skipped, 2 xfailed, 227 warnings`，退出码 1。原始输出：`F:/paralls-verification/thread-a/a-tip-full-backend-20261129-01/full.log`。
