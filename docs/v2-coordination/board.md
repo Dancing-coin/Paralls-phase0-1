@@ -2,6 +2,12 @@
 
 ### M2-2 `read_as` 当前 A-tip 合同复验 | 2026-12-01
 
+- 在 A HEAD `02b1d90b4ed38353188f7f5e0d29029072e9b901` 复跑 Information recipient-private 7 节点和 Morale/Presence unavailable 5 节点选择集，结果分别为 `selected=7 problems=0 improvements=0`、`selected=5 problems=0 improvements=0`。去重直接 pytest 为 `10 passed, 6 warnings in 1.95s`。Python `3.12.2`、SQLite `3.43.1`，`app.__file__` 位于 A worktree。
+- 当前 tip 证据 `../verification/m2-2-read-as-contract-current-tip-20261201-02b1d90b.md`；完整执行合同 `../verification/m2-2-read-as-next-batch-contract-20261130.md`；原始输出 `F:/paralls-verification/thread-a/m2-2-read-as-contract-20261201-06/`。
+- 正向支持范围仍限 Information 两个 recipient-private FactType。Morale 历史资格流和 Presence breach/impact 有效时间、revision 与主体资格合同仍待相关 Owner。M2-2/U7 继续阻塞。冻结五组选集、全量 backend、Harness all、生产 Gate、部署、Unreal transport 与完整 siege 未运行。
+
+### M2-2 `read_as` 当前 A-tip 合同复验 | 2026-12-01
+
 - 在 `ffce84c5b36775caad27dc93590406fd8a406473` 复跑 Information recipient-private 7 节点和 Morale/Presence unavailable 5 节点冻结选择集，分别 `selected=7 problems=0 improvements=0`、`selected=5 problems=0 improvements=0`。去重后直接 pytest 为 `10 passed, 6 warnings`。Python `3.12.2`、SQLite `3.43.1`，`app.__file__` 指向 A worktree。
 - 当前 tip 证据：`docs/verification/m2-2-read-as-contract-current-tip-20261201-ffce84c5.md`；完整合同与测试向量：`docs/verification/m2-2-read-as-next-batch-contract-20261130.md`。原始输出：`F:/paralls-verification/thread-a/m2-2-read-as-contract-current-tip-ffce84c5-20261201-03/`。
 - 已验证限 Information 两个 recipient-private FactType 和 Morale/Presence unavailable 边界。Morale 仍需 Organization 历史资格事实流；Presence 仍需 Facility/Production 历史 breach/impact 时间、source revision 与主体资格合同。M2-2/U7 仍阻塞。冻结五组、全量 backend、Harness all、生产 Gate、部署、Unreal transport 与完整 siege 未运行。
@@ -384,7 +390,7 @@
 | M1-4 Place 原语 | A | 待决 | 静态合同审计 `docs/verification/m1-4-place-contract-audit-20261127.md`；当前仅有 Presence 通行性路径 | 需要空间注册表、通用 Place Owner/权限、持久事件字段及生产读写合同。不得复用 Presence 作为通用 Place 权威 | 3 |
 | M1-5 Process 归并 | A | 阻塞 | 当前 tip 的 Process 合同静态审计见 H-A-275 | 正式合同仍缺 tick namespace、exit-condition namespace、scheduler ownership/dispatch、durable process-instance、package migration 与 Pool settlement；不得把 `SimulationClock` 或 `PopulationDriver.current_tick` 擅自提升为统一 Process runtime | 3 |
 | M2-1 读取边界清单更新 | A | 进行中 | Ownership / Credential、Holdings / Pool、M6-5 Information / Morale / Presence / impact Pipeline、SocialDelivery 当前调用静态分类见 `docs/verification/g2-visibility-budget/m2-1-ownership-credential-read-paths-20261122.md`；H-A-074、H-A-086、H-A-109、H-A-116、H-A-170、H-A-174、H-A-177、H-A-276 | 当前 tip 复扫确认仅 Information 两个 recipient-private FactType 通过 `GameplayReadAs` 作为生产主体读取；Ownership/Credential、Holdings/Pool、Morale、Presence、Facility 仍为内部验证/恢复/测试读。其他 projection/view_for 路径属于 B/共同边界/未分配范围，未越界修改。M2-2 的通用 selector/visibility、legacy attribution 和 U7 仍未完成 | 4 |
-| M2-2 `read_as` | A | 阻塞 | 合同与当前 A-tip 复验：`../verification/m2-2-read-as-next-batch-contract-20261130.md`、`../verification/m2-2-read-as-contract-current-tip-20261201-9ccd407f.md`；B 最小选择集：`../verification/selection/m2-2-information-recipient-read-contract.json`、`../verification/selection/m2-2-read-as-next-batch.json`；H-A-302 | A HEAD `9ccd407f` 的 Information 7 节点与 Morale/Presence unavailable 5 节点选择集均零差异，去重定向测试 `10 passed`；当前合同只验证 Information 正向读取。Morale 历史资格与 Presence 历史 breach/impact 资格输入仍缺。M2-2/U7 未完成 | 4 |
+| M2-2 `read_as` | A | 阻塞 | 合同与当前 A-tip 复验：`../verification/m2-2-read-as-next-batch-contract-20261130.md`、`../verification/m2-2-read-as-contract-current-tip-20261201-02b1d90b.md`；B 最小选择集：`../verification/selection/m2-2-information-recipient-read-contract.json`、`../verification/selection/m2-2-read-as-next-batch.json`；H-A-303 | A HEAD `02b1d90b` 的 Information 7 节点与 Morale/Presence unavailable 5 节点选择集均零差异，去重定向测试 `10 passed`；当前合同只验证 Information 正向读取。Morale 历史资格与 Presence 历史 breach/impact 资格输入仍缺。M2-2/U7 未完成 | 4 |
 | M2-3 known_time 推广 | A | 待开工 | 同上 | 随 M2-2 | 4 |
 | M2-4 投影增量推进 | A | 待门禁 | 现有 `GameplayProjectionReplay` / `GameplayProjectionStartup`；证据 `docs/verification/m2-4-projection-incremental-20261123.md` | replay/startup 定向 15 passed；cursor、stream 连续性、失败关闭与 checkpoint-free rebuild 有测试；未修改共享 replay 源码。缓存性能方案已由共享 Owner 文档改列 M3-2 `StoreReadSnapshot` | 7 |
 | M2-5 B4 前置设计 | A | 待门禁 | `docs/verification/g2-visibility-budget/b4-handoff-design-20261122.md` | 当前调用链与事务接口已静态核对。实施须负责人确认。 | 4 |
