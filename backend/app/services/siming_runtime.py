@@ -1,5 +1,6 @@
 import os
 import hashlib
+import logging
 import time
 from uuid import uuid4
 from dataclasses import asdict
@@ -50,6 +51,9 @@ from app.services.siming_llm_provider import (
 from app.services.siming_narrative_core import SimingNarrativeCore
 from app.services.siming_observe import SimingObservePipeline
 from app.services.siming_policy import SimingInterventionPolicy
+from app.services.mental_catalyst_processor import MentalCatalystProcessor
+from app.services.policy_gate import PolicyGate
+from app.services.policy_gate_presets import register_core_schemas
 from app.services.siming_projection import (
     GroupSimulationBridgePort,
     StorylineProjectionPort,
@@ -94,6 +98,9 @@ from app.services.siming_population_capability import PopulationSimulationCapabi
 from app.population_continuity.prepared_frame import discard_frame_for_changed_parser
 
 
+logger = logging.getLogger(__name__)
+
+
 def _behavior_correlation_key(correlation_id: str) -> bytes:
     encoded = str.encode(correlation_id, 'utf-8', 'surrogatepass')
     prefix = b'population-runtime:cadence:'
@@ -127,6 +134,7 @@ class SimingRuntime:
         feature_registry: SimingFeatureRegistry | None = None,
         llm_provider: SimingLlmCandidateProvider | None = None,
         policy: SimingInterventionPolicy | None = None,
+        policy_gate: PolicyGate | None = None,
         feasibility: SimingExecutionFeasibility | None = None,
         observe_pipeline: SimingObservePipeline | None = None,
         fact_core: SimingFactCore | None = None,
@@ -156,6 +164,9 @@ class SimingRuntime:
         conflict_generator: SimingConflictGenerator | None = None,
         narrative_conflict_generator: ConflictGenerator | None = None,
     ) -> None:
+        self._policy_gate = policy_gate if policy_gate is not None else PolicyGate()
+        register_core_schemas(self._policy_gate)
+        self._catalyst_processor = MentalCatalystProcessor()
         self._feature_registry = feature_registry or SimingFeatureRegistry()
         from app.services.siming_influence_gate import InfluenceGate
         self._influence_gate = InfluenceGate()
@@ -236,6 +247,15 @@ class SimingRuntime:
         self._population_capability = population_capability
         self._population_read_set_builder = population_read_set_builder or default_population_read_set_builder
         self._population_model_observer = population_model_observer
+
+    def get_rule(self, rule_key: str, world_ts: int) -> object:
+        try:
+            value = self._policy_gate.get_rule(rule_key=rule_key, at_world_ts=world_ts)
+        except ValueError:
+            logger.warning("rule_not_found key=%s world_ts=%s", rule_key, world_ts)
+            raise
+        logger.debug("rule_read key=%s world_ts=%s value=%r", rule_key, world_ts, value)
+        return value
 
     def attach_world_runtime(self, world_runtime) -> None:
         if world_runtime is None:

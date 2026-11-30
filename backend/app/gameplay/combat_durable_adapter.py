@@ -153,6 +153,7 @@ class DurableEmbodiedCombatAdapter:
         command_id: str,
         idempotency_key: str,
         contact_receipt: PhysicsContactReceipt | None = None,
+        world_ts: int = 0,
     ) -> CombatDurableResult:
         if source is None or not source.valid():
             return CombatDurableResult(
@@ -193,7 +194,7 @@ class DurableEmbodiedCombatAdapter:
                 authority_result=self._reject(attempt, "combat_truth_source_unavailable"),
                 error_code="combat_truth_source_unavailable",
             )
-        authority_result = self._authority.settle_street_combat(attempt)
+        authority_result = self._authority.settle_street_combat(attempt, world_ts=world_ts)
         if authority_result.outcome != "committed":
             return CombatDurableResult(authority_result=authority_result, error_code=authority_result.failed_code or "combat_rejected")
 

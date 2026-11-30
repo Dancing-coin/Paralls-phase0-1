@@ -148,7 +148,7 @@ class SimingCatalystInput(BaseModel):
     presentation_hint: str | None = None
     pressure_hint: str | None = None
     salience_boost: float | None = None
-    intensity: float = 0.0
+    intensity: float = Field(default=0.0, ge=0.0, le=1.0)
     reason_scope: str | None = None
     evidence_refs: list[str] = Field(default_factory=list)
     conflict_refs: list[str] = Field(default_factory=list)
@@ -164,8 +164,6 @@ class SimingCatalystInput(BaseModel):
     @model_validator(mode="after")
     def validate_boundary(self) -> "SimingCatalystInput":
         _reject_private_ref_fields(self, _REF_FIELD_NAMES)
-        if self.intensity > 0.35:
-            raise ValueError("catalyst intensity exceeds 0.35")
         if self.catalyst_type == "impulse_hint":
             if self.impulse_axis is None:
                 raise ValueError("impulse_hint requires impulse_axis")

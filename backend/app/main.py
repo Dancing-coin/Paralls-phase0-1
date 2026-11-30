@@ -2030,7 +2030,10 @@ def _reset_runtime_state(*, restore_gameplay: bool = False) -> None:
                               if _population_runtime_driver is not None else None)),
     )
     character_agent_runtime.set_target_catalog_resolver(character_object_execution.project_character_targets)
-    unified_character_action_settlement_service = EmbodiedAuthoritySettlementService(store=gameplay_event_store)
+    unified_character_action_settlement_service = EmbodiedAuthoritySettlementService(
+        store=gameplay_event_store,
+        rule_reader=getattr(runtime_state.siming_runtime, "get_rule", None),
+    )
     # The character execution contract has already been source-verified before
     # reaching this owner.  Compose the durable owner on the same gameplay
     # store so the normal backend path emits receipts and can recover them.
@@ -5166,10 +5169,19 @@ def _handle_envelope(
             life_state_source_event_ids=tuple(encounter["source_event_ids"][2:4]),
             faction_source_event_id=encounter["source_event_ids"][4],
         )
+        driver = _population_runtime_driver
+        world_ts = (
+            driver.current_tick
+            if driver is not None
+            and driver.world_runtime.mode.world_ref == source.world_ref
+            and driver.clock.timeline.timeline_id == source.timeline_ref
+            else 0
+        )
         durable = adapter.settle_and_record(
             attempt, source=source, command_id=f"combat:{attempt.attempt_id}",
             idempotency_key=f"combat:{attempt.attempt_id}",
             contact_receipt=contact_receipt,
+            world_ts=world_ts,
         )
         if durable.error_code or durable.authority_result.outcome != "committed" or durable.append_result is None:
             return [_as_envelope("street_combat_result", {

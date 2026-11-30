@@ -43,6 +43,9 @@ class SimingEventPipeline:
         self._consumer = consumer
         self._runtime = runtime
         self._producer = producer
+        catalyst_processor = getattr(runtime, "_catalyst_processor", None)
+        if catalyst_processor is not None:
+            self._producer._catalyst_processor = catalyst_processor
         if hasattr(runtime, "_influence_gate"):
             self._producer._influence_gate = runtime._influence_gate
         tracker = getattr(runtime, "proposal_tracker", None)

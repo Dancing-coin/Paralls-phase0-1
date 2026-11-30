@@ -83,7 +83,7 @@ def test_impulse_hint_rejects_over_limit_intensity() -> None:
         {
             "target_actor_id": "char_a",
             "impulse_axis": "narrative",
-            "intensity": 0.36,
+            "intensity": 1.01,
             "evidence_refs": ["public_fact:letter_seen"],
         }
     )

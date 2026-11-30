@@ -3,7 +3,9 @@ from __future__ import annotations
 from hashlib import sha256
 from math import dist
 from copy import copy, deepcopy
+from collections.abc import Callable
 from threading import RLock
+from typing import cast
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -49,7 +51,9 @@ class EmbodiedAuthoritySettlementService:
         physical_channel: PhysicalInteractionChannel | None = None,
         gameplay_event_batch_writer_available: bool = False,
         store: GameplayEventStore | None = None,
+        rule_reader: Callable[[str, int], object] | None = None,
     ) -> None:
+        self._rule_reader = rule_reader
         self._auth = auth_service
         self._physical_channel = physical_channel or PhysicalInteractionChannel()
         self._writer_selector = EmbodiedSettlementWriterSelector(
@@ -232,9 +236,9 @@ class EmbodiedAuthoritySettlementService:
         self._street_snapshot_ready = True
         return True
 
-    def settle_street_combat(self, attempt: ActionAttempt) -> AuthorityResult:
+    def settle_street_combat(self, attempt: ActionAttempt, *, world_ts: int = 0) -> AuthorityResult:
         if self._street_store is None:
-            return self._settle_street_combat_volatile(attempt)
+            return self._settle_street_combat_volatile(attempt, world_ts=world_ts)
         with self._street_lock:
             self._restore_street_owner()
             prior = self._street_results_by_key.get(attempt.idempotency_key)
@@ -248,7 +252,7 @@ class EmbodiedAuthoritySettlementService:
             staged = copy(self)
             for name in ("_street_actors", "_street_results_by_key", "_attempt_results", "_aggregate_revisions"):
                 setattr(staged, name, deepcopy(getattr(self, name)))
-            result = staged._settle_street_combat_volatile(attempt)
+            result = staged._settle_street_combat_volatile(attempt, world_ts=world_ts)
             if result.outcome != "committed":
                 self._street_next_client_sequence = staged._street_next_client_sequence
                 return result
@@ -289,7 +293,7 @@ class EmbodiedAuthoritySettlementService:
             self._street_next_client_sequence = staged._street_next_client_sequence
             return self._street_results_by_key[attempt.idempotency_key][1].model_copy(deep=True)
 
-    def _settle_street_combat_volatile(self, attempt: ActionAttempt) -> AuthorityResult:
+    def _settle_street_combat_volatile(self, attempt: ActionAttempt, *, world_ts: int) -> AuthorityResult:
         existing = self._street_results_by_key.get(attempt.idempotency_key)
         if existing is not None:
             digest, result = existing
@@ -366,13 +370,18 @@ class EmbodiedAuthoritySettlementService:
         planar_distance = dist((actor_position[0], actor_position[2]), (target_position[0], target_position[2]))
         if planar_distance > 2.4:
             return self._result(attempt, outcome="rejected", failed_stage="range", failed_code="target_out_of_range", recovery_action="approach_target")
+        multiplier = (
+            cast(float, self._rule_reader("combat.damage_multiplier", world_ts))
+            if self._rule_reader is not None else 1.0
+        )
+        damage = round(20 * multiplier)
         result = self.settle(attempt, _transport_admitted=True)
         if result.outcome != "committed":
             return result
-        target["hp"] = max(0, int(target["hp"]) - 20)
+        target["hp"] = max(0, int(target["hp"]) - damage)
         actor["stamina"] = int(actor["stamina"]) - stamina_cost
         projection = dict(result.committed_projection)
-        projection.update({"target_hp": target["hp"], "target_ref": attempt.target_refs[0], "actor_stamina": actor["stamina"], "actor_ref": attempt.actor_ref, "damage": 20, "distance_m": round(planar_distance, 3)})
+        projection.update({"target_hp": target["hp"], "target_ref": attempt.target_refs[0], "actor_stamina": actor["stamina"], "actor_ref": attempt.actor_ref, "damage": damage, "distance_m": round(planar_distance, 3)})
         result = result.model_copy(update={"committed_projection": projection})
         self._street_results_by_key[attempt.idempotency_key] = (attempt.payload_digest, result.model_copy(deep=True))
         return result

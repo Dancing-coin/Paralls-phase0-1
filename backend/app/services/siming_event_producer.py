@@ -1,5 +1,7 @@
 import hashlib
+import logging
 import os
+from collections.abc import Callable
 
 from app.models.environment_proposal import EnvironmentProposal
 from app.services.siming_proposal_tracker import SimingProposalTracker
@@ -10,6 +12,12 @@ from app.models.authority_event import (
 )
 from app.models.siming_catalyst import validate_siming_authority_event
 from app.models.siming_event import SimingOutput
+from app.models.mental_catalyst_contract import (
+    CatalystKind,
+    CatalystReceipt,
+    MentalCatalystRequest,
+)
+from app.services.mental_catalyst_processor import MentalCatalystProcessor
 from app.models.siming_influence_contract import (
     InfluenceKind,
     InfluenceReceipt,
@@ -20,6 +28,9 @@ from app.services.authority_event_bus import AuthorityEventBusPort
 from app.services.siming_influence_gate import InfluenceGate
 
 
+logger = logging.getLogger(__name__)
+
+
 class SimingEventProducer:
     def __init__(
         self,
@@ -28,14 +39,18 @@ class SimingEventProducer:
         authority_event_bus: AuthorityEventBusPort | None = None,
         proposal_tracker: SimingProposalTracker | None = None,
         influence_gate: InfluenceGate | None = None,
+        resistance_resolver: Callable[[str], float] | None = None,
     ) -> None:
         self._bus = bus or authority_event_bus
         if self._bus is None:
             raise ValueError("SimingEventProducer requires an authority event bus")
         self.proposal_tracker = proposal_tracker or SimingProposalTracker()
         self._influence_gate = influence_gate or InfluenceGate()
+        self._catalyst_processor = MentalCatalystProcessor()
+        self._resistance_resolver = resistance_resolver or (lambda _target_ref: 0.3)
         self._influence_receipts: list[tuple[AuthorityEvent, InfluenceReceipt]] = []
         self._known_actor_refs: frozenset[str] | None = None
+        self._prepared_catalyst_event_ids: set[str] = set()
 
     def publish_outputs(self, outputs: list[SimingOutput]) -> list[AuthorityEvent]:
         return self.publish_events(self.materialize_outputs(outputs))
@@ -47,16 +62,21 @@ class SimingEventProducer:
             event = (self._proposal_event(output) if output.selected_path == "environment_change_path"
                 and output.output_type == "dispatch_intent" and not output.payload.get("proposal_ref")
                 and self._use_proposal_protocol() else self._to_authority_event(output))
-            validate_siming_authority_event(event)
             gated = self._gate_event(event)
             if gated is not None:
+                if gated.event_type in {
+                    "siming.impulse", "siming.opportunity", "siming.fact_reveal",
+                }:
+                    self._prepared_catalyst_event_ids.add(gated.event_id)
                 events.append(gated)
         return events
 
     def publish_events(self, events: list[AuthorityEvent]) -> list[AuthorityEvent]:
         published_events: list[AuthorityEvent] = []
         for event in events:
-            event = self._gate_event(event)
+            prepared = event.event_id in self._prepared_catalyst_event_ids
+            event = self._gate_event(event, process_catalyst=not prepared)
+            self._prepared_catalyst_event_ids.discard(event.event_id)
             if event is None:
                 continue
             if event.event_type == "siming.environment_proposal":
@@ -67,7 +87,15 @@ class SimingEventProducer:
             published_events.append(event)
         return published_events
 
-    def _gate_event(self, event: AuthorityEvent) -> AuthorityEvent | None:
+    def _gate_event(
+        self, event: AuthorityEvent, *, process_catalyst: bool = True
+    ) -> AuthorityEvent | None:
+        validate_siming_authority_event(event)
+        if process_catalyst:
+            event = self._process_catalyst(event)
+            if event is None:
+                return None
+        validate_siming_authority_event(event)
         kinds = {
             "siming.environment_request": InfluenceKind.environment,
             "siming.environment_proposal": InfluenceKind.environment,
@@ -125,6 +153,51 @@ class SimingEventProducer:
                 "routing": event.routing.model_copy(update={"target_ids": kept})
             })
         return event
+
+    def _process_catalyst(self, event: AuthorityEvent) -> AuthorityEvent | None:
+        kind = {
+            "siming.impulse": CatalystKind.impulse,
+            "siming.opportunity": CatalystKind.opportunity,
+            "siming.fact_reveal": CatalystKind.fact_reveal,
+        }.get(event.event_type)
+        if kind is None:
+            return event
+        payload = dict(event.payload)
+        target_ref = str(payload.get("target_actor_id", "") or "").strip()
+        if not target_ref:
+            raise ValueError("catalyst_target_required")
+        issued_at = event.producer_ts
+        expires_at = payload.get("expires_at")
+        if expires_at is None and event.ttl is not None:
+            expires_at = issued_at + event.ttl
+        request = MentalCatalystRequest(
+            request_id=f"catalyst:{event.event_id}",
+            kind=kind,
+            target_ref=target_ref,
+            intensity=payload.get("intensity", 0.5),
+            issued_at=issued_at,
+            expires_at=expires_at,
+            source_ref=event.source.system,
+            reason=str(payload.get("reason") or payload.get("reason_scope") or "siming_catalyst"),
+            payload=payload,
+        )
+        response = self._catalyst_processor.process(
+            request, self._resistance_resolver(target_ref), issued_at
+        )
+        if response.receipt == CatalystReceipt.immune:
+            logger.info(
+                "catalyst.immune request_id=%s reason=%s",
+                request.request_id,
+                response.reason,
+            )
+            return None
+        payload.update({
+            "request_id": request.request_id,
+            "receipt": response.receipt.value,
+            "intensity": response.effective_intensity,
+            "effective_intensity": response.effective_intensity,
+        })
+        return event.model_copy(update={"payload": payload})
 
     def drain_influence_receipts(self) -> list[tuple[AuthorityEvent, InfluenceReceipt]]:
         receipts, self._influence_receipts = self._influence_receipts, []
@@ -185,7 +258,7 @@ class SimingEventProducer:
         durability: str = "replayable",
         causation_id: str = "siming:manual",
         correlation_id: str = "siming:manual",
-    ) -> AuthorityEvent:
+    ) -> AuthorityEvent | None:
         event = AuthorityEvent(
             event_id=f"{event_type}:{producer_ts}:{causation_id}",
             event_type=event_type,
@@ -208,6 +281,10 @@ class SimingEventProducer:
             correlation_id=correlation_id,
             payload=dict(payload),
         )
+        validate_siming_authority_event(event)
+        event = self._process_catalyst(event)
+        if event is None:
+            return None
         validate_siming_authority_event(event)
         self._bus.publish(event)
         return event
