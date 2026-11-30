@@ -1940,3 +1940,10 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - 当前 A HEAD `b8081e24b97c321a188d6321074d372a51b0fdf5` 的 OwnerCommitBuilder、Ownership、Credential、Holdings、Pool 五个定向测试 `64 passed, 2 warnings`；M6-5 siege runtime 定向 `41 passed, 6 warnings`，其中包含新增 Morale/Presence unavailable-reader 零写入边界。
 - 冻结五组选集 Ownership/Modifier/Equipment/Inventory/shared-replay 为 `24/12/87/56/990`，全部 `problems=0 improvements=0`。Python `3.12.2`、SQLite `3.43.1`、A-worktree import path 已核实。原始结果位于 `F:/paralls-verification/thread-a/m3-1-current-tip-20261130-01/`。
 - `d1ddf01e..HEAD` 的 `backend/` 与 `packs/` 差异只有 `test_m6_5_siege_runtime.py` 中的两个测试节点，没有生产源码变化。当前 tip 全量 backend 未运行；此前全量结果不得归到本次切片。M3-1 仍为待门禁，未修改 `integration` 或 `main`。
+
+### H-A-284 | M1-3 Pool/Morale 当前 A-tip 复验 | 2026-11-30
+
+- 依据 A HEAD `9467ff80145b2387f066cca09adb195acea6a2c0` 的留存原始产物，Pool/Morale focused log 为 `253 passed, 6 warnings`，M1-3 Pool selection `49/0/0`，Domain Owner selection `1/0/0`；冻结 Ownership/Modifier/Equipment/Inventory/Shared Replay selections 为 `24/12/87/56/990`，均零差异。证据：`docs/verification/m1-3-current-tip-recheck-20261130.md`；原始输出：`F:/paralls-verification/thread-a/m1-3-current-tip-20261130-01/`。
+- 留存选择集环境元数据核实 Python `3.12.2`、解释器和 A worktree 路径、测试前 `?? Godot/`。本轮独立环境检查确认 SQLite `3.43.1`、`app.__file__` 位于 A worktree；`backend/` 与 `backend/tests/` 相对前一提交 `b8081e24` 无差异。
+- 本条只归档和复核已有原始测试结果，没有在本轮重新运行 pytest。未运行 A-tip 全量 backend。M1-3 保持进行中，U7 subject-facing Pool/Morale `read_as`、U9 冻结后探针、U6 外部消费者完整性及 M1-5 `temporal_process` 生产调度/权威内容依赖仍未闭环。U1 声明项不因本次复验提升状态，Morale 子域分类依据项目负责人已确认的 Native 决策和既有声明证据。
+- 未修改 runtime、schema、storage core、共同边界、`integration`、`main`、外部文档仓库或 `Godot/`。全量、生产 Gate、部署、Unreal transport、完整 siege 仍未验证。
