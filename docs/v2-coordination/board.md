@@ -1,4 +1,11 @@
 # 迁移任务账本
+### M2-2 A-owned authoritative input contracts current-tip verification | 2026-12-01
+
+- Evidence: `../verification/m2-2-authoritative-contracts-and-selection-diagnostics-20261201.md`.
+- At A HEAD `b297ef9b`, focused Pool/Morale, Organization qualification, Facility/Presence and replay participant tests returned `130 passed, 6 warnings`; Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` verified. Raw output: `F:/paralls-verification/thread-a/a-tip-authoritative-contracts-direct-20261201-e132711bb12c/`.
+- The three nonzero registered comparisons for Pool, Facility/Presence and Organization report selected tests as `passed -> missing` because the frozen baseline collection lacks those nodes. They remain unverified comparisons, not current-tip test failures or zero-difference claims. Full backend collection remains unverified because the recorded attempt used `/D:/python/Lib` and lacked `jsonschema`.
+- A-owned historical input contracts are delivered. B still owns positive Morale/Presence `GameplayReadAs`, selector and cross-role/cross-faction reads, and checkpoint + tail reader verification. M2-2/U7 remains incomplete.
+
 ### M2-2 `read_as` Facility/Production → Presence source contract | 2026-12-01
 
 - 状态：待门禁，提交待创建。

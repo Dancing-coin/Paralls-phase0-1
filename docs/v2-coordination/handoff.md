@@ -2196,3 +2196,11 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - 在 implementation commit 的 detached worktree 验证定向测试 `7 passed, 2 warnings`、B evidence 选择集 `selected=3 problems=0 improvements=0`、冻结五组选集 `24/12/87/56/990` 全零差异，以及 SQLite durable reopen 对损坏第二事件引用拒绝且快照不变。首次比较因选择集文件只存在于 evidence commit 而未执行，修正后以 evidence commit 中的 JSON 对 implementation commit 重跑，只有修正结果计入结论。
 - 证据：`docs/verification/m3-3-b-public-milling-fulfillment-review-20261201.md`。原始输出：`F:/paralls-verification/thread-a/b-m3-3-public-milling-review-20261201-01/`。环境 Python `3.12.2`、SQLite `3.43.1`、`app.__file__` 指向临时 worktree。
 - 结论限于该 M3-3 增量。未覆盖完整 backend、Harness all、其他 receipt 损坏分支、生产 Gate 数值、部署、实时 Unreal transport 和完整 siege。临时验证 worktree 含原有未跟踪 `Godot/` 与 `backend/0`，为保留数据而未删除。
+
+### H-A-318 | M2-2 A-owned historical input contracts current-tip verification | 2026-12-01
+
+- At A HEAD `b297ef9b1935d2aa822b2e3cf2448bbe0bc1ac30`, direct focused Pool/Morale, Organization qualification, Facility/Presence, and replay-participant tests returned `130 passed, 6 warnings`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified.
+- Evidence: `docs/verification/m2-2-authoritative-contracts-and-selection-diagnostics-20261201.md`. Raw output: `F:/paralls-verification/thread-a/a-tip-authoritative-contracts-direct-20261201-e132711bb12c/`.
+- A-owned Organization qualification and Facility/Production → Presence historical input contracts have been delivered and current-tip tested. B can proceed with the positive Morale/Presence `GameplayReadAs` reader using those contracts.
+- The Pool, Facility/Presence, and Organization registered selection comparisons remain unverified because the frozen baseline collection does not contain the selected test nodes (`passed -> missing`). The recorded full-backend attempt stopped during collection under the wrong interpreter path and missing `jsonschema`.
+- B-owned positive reader, selector evaluation, cross-role/cross-faction isolation, historical subject-facing reads, and checkpoint + tail reader validation remain outstanding. M2-2/U7 is incomplete.
