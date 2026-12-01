@@ -11,6 +11,12 @@
 - Current A tip focused contract/replay tests returned `79 passed, 2 warnings`. Organization qualification, Morale/Pool refold, Place passability, and Presence source paths are reverified. This does not test B's subject-facing reader.
 - M2-2/U7 remains blocked on B positive reader implementation and validation.
 
+### M3-3 Organization replay current-tip audit | 2026-12-02
+
+- Evidence: `../verification/m3-3-organization-replay-current-tip-20261202.md`; raw output: `F:/paralls-verification/thread-a/m3-3-organization-replay-current-20261202-51ccee42/`.
+- Scanned Organization, qualification, Facility integrity, Holdings, and package migration duplicate paths. Focused tests returned `60 passed, 2 warnings`. No production change was warranted.
+- This closes only the reviewed A-owned slice. M3-3 remains in progress, with common-boundary, B-owned, unassigned, production Gate, full backend, Harness, deployment, live transport, and complete siege coverage open.
+
 ### M2-2 B Morale read branch delivery audit | 2026-12-02
 
 - Evidence: `../verification/m2-2-b-morale-read-delivery-audit-20261202.md`.
