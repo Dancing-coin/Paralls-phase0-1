@@ -1,7 +1,7 @@
 # 迁移任务账本
 ### M3-3 A-owned Population member-ledger replay boundary | 2026-12-02
 
-- Evidence: `../verification/m3-3-a-population-member-replay-20261202.md`; raw output: `F:/paralls-verification/thread-a/m3-3-population-member-replay-20261202-2e05d906-final/`.
+- Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`. Evidence: `../verification/m3-3-a-population-member-replay-20261202.md`; raw output: `F:/paralls-verification/thread-a/m3-3-population-member-replay-20261202-2e05d906-final/`.
 - Added durable receipt validation to the member-ledger duplicate command path. Incomplete event vectors and missing receipts are rejected without writes. Focused tests returned `43 passed, 2 warnings`; frozen shared-replay returned `selected=990 problems=0 improvements=0`.
 - This closes only this A-owned replay case. M3-3 remains in progress; full backend, Harness all, production Gate values, deployment, live Unreal transport, and complete siege remain unverified.
 

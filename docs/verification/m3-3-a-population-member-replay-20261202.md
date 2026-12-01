@@ -18,7 +18,7 @@
 - 环境核验原始输出：`F:\paralls-verification\thread-a\m3-3-population-member-replay-20261202-2e05d906-final\environment.log`。
 - 冻结 `shared-replay` 选择集：`selected=990 problems=0 improvements=0`，exit 0。原始输出与分批日志：`F:\paralls-verification\thread-a\m3-3-population-member-replay-20261202-2e05d906-final\shared-replay\`；控制台汇总：`shared-replay-console.log`。
 
-- P-1 final staged-additions scan: `patterns-scanned=5 credential-pattern-hits=0` across 101 added lines. Raw output: `F:/paralls-verification/thread-a/m3-3-population-member-replay-20261202-2e05d906-final/p1-scan.log`.
+- P-1 final staged-additions scan: `patterns-scanned=5 credential-pattern-hits=0` across 103 added lines. The scan covered the staged code, tests, and evidence before the commit; the later documentation-only correction was rescanned with `patterns-scanned=5 credential-pattern-hits=0` across 5 added lines, raw output `p1-scan-followup.log`. Raw output: `F:/paralls-verification/thread-a/m3-3-population-member-replay-20261202-2e05d906-final/p1-scan.log`.
 
 ## 静态证据
 
