@@ -1,4 +1,11 @@
 # 迁移任务账本
+### M1-3 Pool/Morale current A-tip recheck | 2026-12-02
+
+- Evidence: `../verification/m1-3-current-tip-recheck-20261202-8fd06bf4.md`; raw output: `F:/paralls-verification/thread-a/m1-3-current-tip-20261202-8fd06bf4/`.
+- At A HEAD `8fd06bf4`, the focused Pool/Morale/Owner declaration/schema/siege run returned `98 passed, 6 warnings` under Python 3.12.2. M1-3 domain-owner returned `1/0/0`; frozen Ownership/Modifier/Equipment/Inventory/shared-replay returned `24/12/87/56/990`, all with zero problems and improvements.
+- The registered 49-node M1-3 Pool selection is stale. Its comparator collected zero nodes because two parameterized test IDs changed, returning `selected=49 problems=41 improvements=0`. This is recorded as a selection-manifest mismatch and does not count as a runtime failure. The registered Pool selection remains unverified until refreshed.
+- M1-3 remains in progress. M1-5 temporal scheduling, production Gate values, full backend, Harness all, deployment, live transport, and complete siege remain unverified.
+
 ### M3-3 A-owned Population member-ledger replay boundary | 2026-12-02
 
 - Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`. Evidence: `../verification/m3-3-a-population-member-replay-20261202.md`; raw output: `F:/paralls-verification/thread-a/m3-3-population-member-replay-20261202-2e05d906-final/`.
