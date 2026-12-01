@@ -2408,3 +2408,9 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - 五个失败的环境或基础设施原因已列明。此次运行证明合并状态仍未全量通过，不归因于 M1-3、M2-2 或任何单个切片。没有修改生产代码。
 - pytest 使用的 `D:\codex-temp\user-temp\pytest-of-User\pytest-7488` 与其他测试运行共享，归属不足以安全删除或搬移，故保留并报告。
 - A-owned Organization 历史资格与 Facility/Production → Presence 输入合同仍可供 B 使用。M2-2/U7 的正向 `GameplayReadAs`、selector/session/authoritative-clock、跨角色/跨阵营、过期/unknown、durable reopen 和 checkpoint + tail replay 仍由 B 完成。
+
+### H-A-345 | M2-2 A-owned input contract current-tip recheck | 2026-12-02
+
+- Fresh A-tip validation at `9bfd5ebc4bce6798a275e9e77d7985ac309d0daf` returned `118 passed, 6 warnings` for the Organization qualification and Facility/Production → Presence input-contract suite.
+- Evidence: `docs/verification/m2-2-a-owned-input-contracts-current-tip-20261202-9bfd5ebc.md`; raw output: `F:/paralls-verification/thread-a/m2-2-a-owned-input-contracts-current-tip-20261202-9bfd5ebc/`.
+- This verifies A-owned inputs only. M2-2/U7 remains with B for positive `GameplayReadAs`, selector/session/authoritative-clock wiring and replay validation across role/faction, historical `as_of_tick`, expiry/revocation/unknown, durable reopen and checkpoint + tail replay.

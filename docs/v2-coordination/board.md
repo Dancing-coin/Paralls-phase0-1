@@ -995,3 +995,9 @@
 - 代码状态对应 A tip `3a87f2d16b1316044ffc203e1909055f73a61ff3`，Python `3.12.2`，SQLite `3.43.1`，A-worktree `app.__file__` 已核验。
 - 全量 backend 结果为 `5 failed, 10967 passed, 2 skipped, 2 xfailed, 228 warnings`，退出码 1。失败为缺少 `tokenizers`、两项 Godot 类型解析、恢复报告缺 `resource_bounds`、恢复子进程继承无效 `GIT_CONFIG_VALUE_0`。
 - 这是合并状态证据，不归因于任何单片。pytest 临时目录位于 D 盘且与其他运行共享，未在缺乏归属证据时清理。M2-2/U7、M1-5、Harness all、生产 Gate、部署、实时 Unreal transport 和完整 siege 仍未完成或未验证。
+
+### H-A-345 | M2-2 A-owned input contract current-tip recheck
+
+- 当前 A tip `9bfd5ebc4bce6798a275e9e77d7985ac309d0daf` 对 Organization qualification 与 Facility/Production → Presence 输入合同运行 7 个定向测试文件，结果 `118 passed, 6 warnings`，退出码 0。
+- Python `3.12.2`、SQLite `3.43.1`，`app.__file__` 指向 A worktree。证据：`docs/verification/m2-2-a-owned-input-contracts-current-tip-20261202-9bfd5ebc.md`，原始输出目录：`F:/paralls-verification/thread-a/m2-2-a-owned-input-contracts-current-tip-20261202-9bfd5ebc/`。
+- 该结果只证明 A-owned 输入合同可复验，不关闭 M2-2/U7。B 仍需接入正向 `GameplayReadAs`、selector/session/authoritative-clock，以及跨角色/跨阵营、历史 `as_of_tick`、过期/撤销/unknown、持久重开和 checkpoint + tail replay。
