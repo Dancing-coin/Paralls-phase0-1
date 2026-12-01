@@ -2241,3 +2241,9 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - Existing corruption tests cover missing event id, event-count mismatch and missing transaction. Focused tests returned `4 passed, 2 warnings`.
 - No production change was warranted. This closes the shared helper audit only. M3-3 remains incomplete, and full backend, Harness all, production Gate values, deployment, live Unreal transport and complete siege remain unverified.
 
+## H-A-325 | M2-2 B Morale read branch delivery audit | 2026-12-02
+
+- Audited `origin/thread-b/m2-2-morale-read` at `8e83b7c6`. The commit changes four documentation paths only and contains no `GameplayReadAs`, selector, session-binding, authoritative-clock, or Morale/Presence reader code.
+- Its own evidence covers Information and unavailable boundaries, while leaving positive Morale/Presence reads, historical qualification, expiry, durable reopen, and checkpoint + tail uncovered. No code was cherry-picked into A.
+- M2-2/U7 remains blocked on B-owned implementation and verification. A's Organization and Facility/Presence input contracts remain available on the A branch.
+

@@ -1,4 +1,10 @@
 # 迁移任务账本
+### M2-2 B Morale read branch delivery audit | 2026-12-02
+
+- Evidence: `../verification/m2-2-b-morale-read-delivery-audit-20261202.md`.
+- Remote `thread-b/m2-2-morale-read` at `8e83b7c6` is documentation-only. It contains no positive Morale/Presence `GameplayReadAs` implementation or tests and its own evidence leaves U7 positive reads and historical qualification reconstruction uncovered. No code was cherry-picked.
+- M2-2/U7 remains blocked on B implementation and verification.
+
 ### M3-3 shared Owner replay helper audit | 2026-12-02
 
 - Evidence: `../verification/m3-3-owner-replay-helper-audit-20261202.md`.
