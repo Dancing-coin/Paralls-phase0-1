@@ -1904,3 +1904,8 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - B tip `67ba5322b5a668545cf3ce40ef42d89819fa217b` 五文件定向组合 `110 passed, 6 warnings`；Morale 选择集 `5/0/0`，冻结 Ownership/Modifier/Equipment/Inventory/shared-replay 为 `24/12/87/56/990`，均零差异。检查范围是阻塞边界加 Information 回归，不是 11 项下一批合同全覆盖。初次选择集比较因旧参数化节点 ID 收集不匹配，修正为两个普通测试节点后重跑通过。
 - Morale selector 正向读取等 Organization 提供有效 tick、资格状态、连续 revision 和 durable receipt；Presence reader 等权威 breach 来源及时间合同。M2-2/U7 仍阻塞。全量 backend 与 Harness all 未运行。
 - 最终原始输出 `F:/paralls-verification/thread-b/m2-2-morale-read-20261129-02/`；首次收集不匹配的诊断保留在 `...-01/`。
+
+### H-B-013 | M2-2 A 分支复验（2026-12-01）
+
+- 被测 A 提交 `6f1c084b1dae53de240fa3e0c5e727cda5620ce5`。B 独立复验 Information recipient-private `7/0/0`、Morale/Presence unavailable `5/0/0`，三文件定向 `64 passed, 6 warnings`。证据 [A 分支复验](../verification/m2-2-read-as-a-tip-recheck-20261201.md)，原始输出 `F:/paralls-verification/thread-b/a-tip-read-as-recheck-20261201-01/`。
+- M2-2/U7 仍阻塞。Organization 交付 R-B-001 后，B 可优先接 Morale 的按 tick 授权，覆盖生效/撤销、跨角色/跨阵营及 checkpoint + tail。Presence 已有 breach → passability 生产路径，仍需 Facility/Production 的历史时间和 source revision 合同，以及 Presence Owner 的主体资格定义。

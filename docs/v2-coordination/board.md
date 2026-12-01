@@ -623,3 +623,8 @@
 ### M2-2 B read_as Morale 阻塞边界 | 2026-11-29
 
 - 对 A 的 H-A-278 合同完成一段式续进。Morale/Presence `reader_unavailable` 零写入回归和 Information 正向读取回归在五文件定向组合中 `110 passed, 6 warnings`；Morale 选择集 `5/0/0`，冻结五组选集 `24/12/87/56/990` 均零差异。Morale 正向 faction reader 等 R-B-001 的 Organization 历史资格源；Presence 等权威 breach/time 来源。证据 `docs/verification/m2-2-read-as-morale-boundary-20261129.md`，选择集不表示 11 个合同向量都已实现。M2-2/U7 仍阻塞。
+
+### H-B-013 | M2-2 A 分支复验（2026-12-01）
+
+- B 独立复验 A 提交 `6f1c084b`，Information 选择集 `7/0/0`、Morale/Presence unavailable 选择集 `5/0/0`，三文件定向 `64 passed, 6 warnings`。证据 [A 分支复验](../verification/m2-2-read-as-a-tip-recheck-20261201.md)。
+- M2-2/U7 仍阻塞。Morale 等 R-B-001 的 Organization 历史资格流。Presence 已有 breach → passability 生产路径，历史有效时间、source revision 和主体资格合同仍待域负责人。
