@@ -211,6 +211,37 @@ def test_activation_lock_records_replayable_schedule_pending_then_releases() -> 
     assert authority.pending_projection("world:bakery")["pending:1"]["status"] == "released"
 
 
+@pytest.mark.parametrize("operation", ["lock", "release", "suspend"])
+@pytest.mark.parametrize("durable", [False, True])
+def test_activation_rejects_corrupted_duplicate_receipt_without_writes(monkeypatch, tmp_path, operation, durable) -> None:
+    store = DurableGameplayEventStore(tmp_path / "activation.db") if durable else GameplayEventStore()
+    authority = ProfileActivationAuthority(registry=registry(), store=store)
+    if operation == "lock":
+        first = authority.lock(world_ref="world:bakery", profile_ref="character:char_a", expected_revision=0)
+        retry = lambda: authority.lock(world_ref="world:bakery", profile_ref="character:char_a", expected_revision=0)
+    elif operation == "release":
+        lock = authority.lock(world_ref="world:bakery", profile_ref="character:char_a", expected_revision=0)
+        assert lock.committed
+        first = authority.release_lock(lock_ref="lock:world:bakery:character:char_a", expected_revision=1)
+        retry = lambda: authority.release_lock(lock_ref="lock:world:bakery:character:char_a", expected_revision=1)
+    else:
+        first = authority.suspend("world:bakery", "character:char_a", expected_revision=0)
+        retry = lambda: authority.suspend("world:bakery", "character:char_a", expected_revision=0)
+    assert first.committed
+    original = store.get_by_idempotency
+    def corrupted(principal, key):
+        result = original(principal, key)
+        return result.model_copy(update={"resulting_stream_revisions": {"population:world:bakery": 999}}) if result else None
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted)
+    before = store.get_last_global_sequence()
+    rejected = retry()
+    assert not rejected.committed and rejected.zero_write
+    assert rejected.stop_reason == "owner_replay_transaction_mismatch"
+    assert store.get_last_global_sequence() == before
+    if durable:
+        store.close()
+
+
 def test_activation_lease_never_reads_or_replays_global_history(monkeypatch) -> None:
     store = GameplayEventStore()
     authority = ProfileActivationAuthority(registry=registry(), store=store)

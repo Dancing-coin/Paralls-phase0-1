@@ -23,6 +23,12 @@
 
 ## 条目
 
+### H-A-333 | M3-3 Population activation replay receipt validation | 2026-12-02
+- 提交：待本条证据提交
+- 证据：`docs/verification/m3-3-activation-replay-20261202.md`；基线原始输出：`F:/paralls-verification/thread-a/m3-3-activation-replay-20261202/baseline.log`；修复后原始输出：`F:/paralls-verification/thread-a/m3-3-activation-replay-20261202/focused-final/`。
+- `backend/app/population_continuity/activation.py` 的 `lock`、`release_lock`、`suspend`、`requeue` 重试现在统一调用共享 `replay_duplicate`，损坏的持久 result/event/transaction 向量拒绝且不写入。该文件不在 BOUNDARIES 的 A 独占表中，本次范围已在 `comms/2026-12-02-thread-a.md` 登记，仅覆盖 M3-3 activation replay 审计。
+- 定向回归 `57 passed, 2 warnings`，含内存与 durable store。M3-3 仍未完成，B-owned `GameplayReadAs`、全量 backend、Harness all、生产 Gate、部署、实时 Unreal transport 和完整 siege 未覆盖。
+
 ### H-A-332 | M3-3 A-owned replay candidate audit | 2026-12-02
 - 提交：待本条证据提交
 - 证据：`docs/verification/m3-3-a-owned-replay-candidate-audit-20261202-7fe6f155.md`；原始候选扫描：`F:/paralls-verification/thread-a/m3-3-a-direct-replay-candidates-20261202.log`。
@@ -2321,3 +2327,7 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - A tip `688ded9024f055ac2dcc6738a88524c5239dbe48` was rechecked with the A-owned Owner, Ownership/Bond, municipal certificate, Credential/reference-chain and Pool/Morale replay suite. Result: `64 passed, 2 warnings`, Python `3.12.2`, SQLite `3.43.1`, and `app.__file__` in the A worktree. Evidence: `docs/verification/m3-3-a-owned-replay-current-tip-20261202-688ded90.md`; raw output: `F:/paralls-verification/thread-a/m3-3-a-owned-replay-current-20261202-688ded90/`.
 - No production change was needed. A-owned direct idempotency reads either discover a prior record before `replay_duplicate` or are covered by existing receipt validation. `world_runtime/obligations.py`, `batch_settlement.py`, `temporal_migration.py`, `ability_runtime.py` and `construction_production_runtime.py` were classified as unowned or other-domain candidates and were not modified.
 - M3-3 remains in progress. M2-2/U7 remains blocked on B's positive Morale/Presence reader and replay validation. M1-5 Process contracts, production Gate values, full backend, Harness all, deployment, live Unreal transport and complete siege remain unverified.
+## H-A-333 | M3-3 Population activation replay boundary notice | 2026-12-02
+- 文件：`backend/app/population_continuity/activation.py`（BOUNDARIES 未明确归属）。
+- 说明：A 发现 `lock`、`release_lock` 及 `_lifecycle` 的旧幂等发现路径需要核对是否完整校验持久 transaction、event vector、result vector。A 将先以最小回归测试复现，再决定是否需要局部修复。此次登记仅覆盖 M3-3 replay 审计，不改变共同存储核心或 B-owned runtime。
+- 影响：若损坏 receipt 被直接返回，重试可能产生伪造 `duplicate_replayed` 结果。修复范围限于该文件与其对应测试，完成后补充 evidence 与 daily。

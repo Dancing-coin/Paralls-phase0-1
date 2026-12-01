@@ -9,6 +9,7 @@ from app.character_agent.profile.registry import CharacterProfileRegistry
 from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.models import AppendBatchResult, GameplayEvent, GameplayOutboxEntry, OwnerAuthorizedFragment
 from app.gameplay.replay import GameplayProjectionReplay
+from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.settlement_plan import (
     AppendDerivedSettlementRecipe,
     build_atomic_event_batch,
@@ -386,10 +387,18 @@ class ProfileActivationAuthority:
         stream = f"population:{world_ref}"
         if type(expected_revision) is not int or expected_revision < 0:
             return ActivationReceipt(committed=False, status="rejected", profile_ref=profile_ref, zero_write=True, stop_reason="revision_conflict")
-        previous = self.store.get_by_idempotency(self._PRINCIPAL, f"lock:{world_ref}:{profile_ref}:{expected_revision}")
-        if previous is not None:
-            return self._receipt_from_result(previous.model_copy(update={"idempotency_status": "duplicate_replayed"}),
-                profile_ref, self.registry.authored_identity_digest(profile_ref), "locked")
+        digest = self.registry.authored_identity_digest(profile_ref)
+        command_id = f"lock:{world_ref}:{profile_ref}:{expected_revision}"
+        replay = self._replay_lifecycle(
+            world_ref=world_ref,
+            profile_ref=profile_ref,
+            expected_revision=expected_revision,
+            status="locked",
+            command_id=command_id,
+            digest=digest,
+        )
+        if replay is not None:
+            return replay
         if self.is_lock_active(world_ref=world_ref, profile_ref=profile_ref):
             return ActivationReceipt(committed=False, status="rejected", profile_ref=profile_ref, zero_write=True, stop_reason="activation_lock_active")
         if self.store.get_stream_head(stream) != expected_revision:
@@ -492,20 +501,32 @@ class ProfileActivationAuthority:
     def release_lock(self, *, lock_ref: str, expected_revision: int) -> ActivationReceipt:
         if type(expected_revision) is not int or expected_revision < 0:
             return ActivationReceipt(committed=False, status="rejected", profile_ref="unknown", zero_write=True, stop_reason="revision_conflict")
-        previous = self.store.get_by_idempotency(self._PRINCIPAL, f"release:{lock_ref}:{expected_revision}")
-        if previous is not None:
-            event = self.store.get_event(previous.committed_event_ids[0])
-            return self._receipt_from_result(previous.model_copy(update={"idempotency_status": "duplicate_replayed"}),
-                event.payload["profile_ref"], event.payload["identity_digest"], "requeued")
         self._sync_lock(lock_ref)
         lock = self._locks.get(lock_ref)
-        if lock is None or lock.status != "active":
+        if lock is None:
             return ActivationReceipt(committed=False, status="rejected", profile_ref="unknown", zero_write=True, stop_reason="activation_lock_missing")
         stream = f"population:{lock.world_ref}"
-        if self.store.get_stream_head(stream) != expected_revision:
-            return ActivationReceipt(committed=False, status="rejected", profile_ref=lock.profile_ref, zero_write=True, stop_reason="revision_conflict")
         pending = self._pending.get(lock_ref, ())
         digest = self.registry.authored_identity_digest(lock.profile_ref)
+        command_id = f"release:{lock_ref}:{expected_revision}"
+        replay = self._replay_lifecycle(
+            world_ref=lock.world_ref,
+            profile_ref=lock.profile_ref,
+            expected_revision=expected_revision,
+            status="requeued",
+            command_id=command_id,
+            digest=digest,
+            payload={"lock_ref": lock_ref, "pending_change_refs": [item.change_ref for item in pending]},
+            causation_id=lock_ref,
+            event_type="population.activation.released",
+            include_world_ref=False,
+        )
+        if replay is not None:
+            return replay
+        if lock is None or lock.status != "active":
+            return ActivationReceipt(committed=False, status="rejected", profile_ref="unknown", zero_write=True, stop_reason="activation_lock_missing")
+        if self.store.get_stream_head(stream) != expected_revision:
+            return ActivationReceipt(committed=False, status="rejected", profile_ref=lock.profile_ref, zero_write=True, stop_reason="revision_conflict")
         batch = build_atomic_event_batch(
             command_id=f"release:{lock_ref}:{expected_revision}", principal_ref="world_runtime.activation_authority", stream_id=stream, expected_revision=expected_revision,
             event_specs=[("population.activation.released", {"profile_ref": lock.profile_ref, "identity_digest": digest, "lock_ref": lock_ref, "pending_change_refs": [item.change_ref for item in pending]})],
@@ -516,6 +537,60 @@ class ProfileActivationAuthority:
             return ActivationReceipt(committed=False, status="rejected", profile_ref=lock.profile_ref, zero_write=True, stop_reason=result.failure.error_code if result.failure else "append_rejected")
         self._apply_own_lock_commit(lock.world_ref, result)
         return self._receipt_from_result(result, lock.profile_ref, digest, "requeued")
+
+    def _replay_lifecycle(
+        self,
+        *,
+        world_ref: str,
+        profile_ref: str,
+        expected_revision: int,
+        status: str,
+        command_id: str,
+        digest: str,
+        payload: dict[str, object] | None = None,
+        causation_id: str | None = None,
+        event_type: str | None = None,
+        include_world_ref: bool = True,
+    ) -> ActivationReceipt | None:
+        event_payload = {"profile_ref": profile_ref, "identity_digest": digest}
+        if include_world_ref:
+            event_payload["world_ref"] = world_ref
+        event_type = event_type or f"population.activation.{status}"
+        if payload:
+            event_payload.update(payload)
+        candidate = build_atomic_event_batch(
+            command_id=command_id,
+            principal_ref=self._PRINCIPAL,
+            stream_id=f"population:{world_ref}",
+            expected_revision=expected_revision,
+            event_specs=[(event_type, event_payload)],
+            idempotency_key=command_id,
+            causation_id=causation_id or command_id,
+            correlation_id=f"correlation:{world_ref}",
+        )
+        try:
+            result = replay_duplicate(
+                self.store,
+                principal=self._PRINCIPAL,
+                idempotency_key=command_id,
+                payload_digest=candidate.idempotency_record.payload_digest,
+                error_factory=ValueError,
+                missing_result_code="activation_replay_result_missing",
+                expected_event_types=(event_type,),
+                expected_command_id=command_id,
+            )
+        except ValueError as error:
+            return ActivationReceipt(
+                committed=False,
+                status="rejected",
+                profile_ref=profile_ref,
+                identity_digest=digest,
+                zero_write=True,
+                stop_reason=str(error),
+            )
+        if result is None:
+            return None
+        return self._receipt_from_result(result, profile_ref, digest, status)
 
     def pending_projection(self, world_ref: str) -> dict[str, dict[str, object]]:
         """Rebuild the admitted pending schedule rows from the activation stream."""
@@ -776,6 +851,28 @@ class ProfileActivationAuthority:
             causation_id=command_id,
             correlation_id=f"correlation:{world_ref}",
         )
+        try:
+            replay = replay_duplicate(
+                self.store,
+                principal=self._PRINCIPAL,
+                idempotency_key=command_id,
+                payload_digest=batch.idempotency_record.payload_digest,
+                error_factory=ValueError,
+                missing_result_code="activation_replay_result_missing",
+                expected_event_types=(f"population.activation.{status}",),
+                expected_command_id=command_id,
+            )
+        except ValueError as error:
+            return ActivationReceipt(
+                committed=False,
+                status="rejected",
+                profile_ref=profile_ref,
+                identity_digest=digest,
+                zero_write=True,
+                stop_reason=str(error),
+            )
+        if replay is not None:
+            return self._receipt_from_result(replay, profile_ref, digest, status)
         result = self.store.append_batch(batch)
         if not result.committed:
             return ActivationReceipt(
