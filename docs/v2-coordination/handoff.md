@@ -2235,3 +2235,9 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - `canonical_combat_authority.py` encounter begin/end paths use `get_by_idempotency` only for prior-receipt discovery, then `_lifecycle_replay` reconstructs the command and delegates integrity checks to `replay_duplicate`.
 - Static review confirms transaction, event count/type, command, digest, schema, visibility, exact payload, stream identity and transaction ownership checks. Focused combat authority/lifecycle tests returned `41 passed, 2 warnings`.
 - No production change was warranted. This closes only the reviewed combat lifecycle case. M3-3 remains incomplete. Full backend, Harness all, production Gate values, deployment, live Unreal transport and complete siege remain unverified.
+## H-A-324 | M3-3 shared Owner replay helper audit | 2026-12-02
+
+- `owner_runtime_base.replay_duplicate` validates the durable idempotency digest, transaction and command identity, principal/key, event count and vector, event identity, optional event types, global sequence range and resulting stream revisions before returning `duplicate_replayed`.
+- Existing corruption tests cover missing event id, event-count mismatch and missing transaction. Focused tests returned `4 passed, 2 warnings`.
+- No production change was warranted. This closes the shared helper audit only. M3-3 remains incomplete, and full backend, Harness all, production Gate values, deployment, live Unreal transport and complete siege remain unverified.
+

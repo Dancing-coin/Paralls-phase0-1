@@ -1,4 +1,10 @@
 # 迁移任务账本
+### M3-3 shared Owner replay helper audit | 2026-12-02
+
+- Evidence: `../verification/m3-3-owner-replay-helper-audit-20261202.md`.
+- Audited `owner_runtime_base.replay_duplicate` and its corruption tests. It validates digest, transaction, command, principal, event count/vector, event identity, optional event types, sequence range and resulting stream revisions. Focused tests returned `4 passed, 2 warnings`.
+- No production change was needed. M3-3 remains in progress and broad regression evidence is still open.
+
 ### M3-3 Combat lifecycle replay audit | 2026-12-02
 
 - Evidence: `../verification/m3-3-combat-lifecycle-replay-audit-20261202.md`.
