@@ -6,6 +6,12 @@
 - 全量 backend 结果为 `7 failed, 10964 passed, 2 skipped, 2 xfailed, 227 warnings`，退出码 1。失败原因已逐项登记。
 - 这是当前 A tip 的合并状态证据，不归因于任何单片。M2-2/U7、M1-5、Harness all、生产 Gate、部署、实时 Unreal transport 和完整 siege 仍未完成或未验证。
 # 迁移任务账本
+### M2-2 A-owned input contract current-tip recheck | 2026-12-02
+
+- Evidence: `docs/verification/m2-2-a-owned-input-contracts-current-tip-20261202-e6ad22d6.md`; raw output: `F:/paralls-verification/thread-a/m2-2-input-contracts-e6ad22d6-20261202-rerun/`.
+- At A HEAD `e6ad22d6f54250a47f7228ea3ee81fb42fbcdf0f`, the seven-file Organization qualification, Facility/Production to Presence, Presence admission, replay-participant and checkpoint run returned `118 passed, 6 warnings` under Python `3.12.2` and SQLite `3.43.1`. The A-worktree `app.__file__` was verified.
+- This is merged-state evidence for A-owned inputs only. B-owned positive Morale/Presence `GameplayReadAs`, selector/session/authoritative-clock wiring, cross-role/cross-faction historical reads, expiry/revocation/unknown, durable reopen, and checkpoint + tail reader validation remain outstanding. M2-2/U7 remains incomplete. Full backend, Harness all, production Gate values, deployment, live Unreal transport and complete siege were not run.
+
 ### M3-3 municipal certificate replay boundary | 2026-12-02
 
 - 状态：待门禁。Evidence: `docs/verification/m3-3-municipal-certificate-replay-20261202.md`; raw output: `F:/paralls-verification/thread-a/m3-3-municipal-certificate-replay-20261202-1/`。

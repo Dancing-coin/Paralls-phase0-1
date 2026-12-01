@@ -2420,3 +2420,8 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - A refreshed the remote B references. `origin/thread-b/m2-2-morale-read-20261129` remains documentation and unavailable-boundary tests only, with no positive Morale/Presence `GameplayReadAs` reader or replay implementation.
 - A-owned Organization and Facility/Production input contracts are delivered and revalidated. No further A-owned input implementation is justified by current evidence.
 - M2-2/U7 remains B-owned for positive reader wiring and validation. M1-5 remains blocked on formal Process/tick/scheduler/settlement inputs.
+### H-A-347 | M2-2 A-owned input contract current-tip recheck | 2026-12-02
+
+- At A HEAD `e6ad22d6f54250a47f7228ea3ee81fb42fbcdf0f`, the seven-file Organization qualification, Facility/Production to Presence, Presence admission, replay-participant and checkpoint focused run returned `118 passed, 6 warnings` under Python `3.12.2` and SQLite `3.43.1`. The A-worktree `app.__file__` resolved to `F:\codex-temp\paralls-v2-thread-a-bond-20261121\backend\app\__init__.py`.
+- Evidence: `docs/verification/m2-2-a-owned-input-contracts-current-tip-20261202-e6ad22d6.md`; raw output: `F:\paralls-verification\thread-a\m2-2-input-contracts-e6ad22d6-20261202-rerun\`.
+- This recheck verifies A-owned inputs only. B still owns positive Morale/Presence `GameplayReadAs`, selector/session/authoritative-clock wiring, cross-role/cross-faction historical reads, expiry/revocation/unknown, durable reopen, and checkpoint + tail reader validation. M2-2/U7 remains incomplete. Full backend, Harness all, production Gate values, deployment, live Unreal transport and complete siege remain unverified.
