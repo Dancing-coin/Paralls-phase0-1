@@ -55,7 +55,8 @@ from app.models.environment_request import EnvironmentRequest
 from app.models.character_agent_runtime import CharacterGoalCommand
 from app.models.character_agent_runtime import CharacterSuggestionPacket
 from app.models.character_agent_runtime import CharacterSuggestionDecision
-from app.character_agent.models.character_execution import CharacterExecutionContract
+from app.character_agent.models.character_execution import CharacterExecutionContract, CharacterExecutionFeedback
+from app.character_agent.models.action_capability import ActionCapabilityProjection
 from app.character_agent.models.speech_lifecycle import SpeechPlaybackReceipt
 from app.contracts.l1.action_request import ActionRequest
 from app.models.player_input import DialogueAudioSubmit, DialogueSubmit, FocusTargetChange, InteractIntent, MoveIntent, PickupIntent, RetrieveIntent, StowIntent
@@ -3824,6 +3825,10 @@ def _disconnect_dialogue_connection(coordinator, context):
             return
         _drop_mirror_transport_session(context, context.binding.session_ref)
         coordinator.auth.disconnect_session(context.binding.session_ref, now=int(time()))
+        if character_agent_runtime is not None:
+            character_agent_runtime.invalidate_action_capability_snapshots(
+                session_ref=context.binding.session_ref,
+            )
 
 
 @app.websocket("/ws")
@@ -5022,6 +5027,30 @@ def _admit_local_coordination_signal(
     return event if admitted else event.model_copy(update={"coordination_signal": None})
 
 
+def _admit_ue_observer_event(
+    event: RawFactEvent,
+    connection_context: WebSocketConnectionContext,
+) -> dict[str, object]:
+    evidence = event.observer_evidence
+    if evidence is None:
+        raise ValueError("observer_evidence_required")
+    binding = connection_context.binding
+    if binding is None or connection_context.connection_ref == "direct_handler":
+        raise ValueError("observer_session_required")
+    current_binding = websocket_session_auth_service.resolve_binding(binding.session_ref)
+    if (current_binding != binding or binding.binding_state != "bound_active"
+            or binding.lease_expires_at <= connection_context.observed_at):
+        raise ValueError("observer_session_stale")
+    if (evidence.observer_actor_ref not in binding.allowed_actor_refs
+            or event.source.system != "ue_character_observer"):
+        raise ValueError("observer_actor_scope_denied")
+    actor_id = evidence.observer_actor_ref.removeprefix("character:")
+    identity = character_agent_runtime.action_capability_snapshot_identity(actor_id)
+    if identity is None or identity.get("connection_epoch") != binding.connection_epoch:
+        raise ValueError("observer_binding_unavailable")
+    return character_agent_runtime.admit_observer_evidence(event, identity=identity)
+
+
 def _player_activation_decision(
     event: DialogueSubmit | FocusTargetChange | InteractIntent,
     *,
@@ -5189,6 +5218,79 @@ def _handle_envelope(
 ) -> list[dict[str, object]] | _PreparedAgentSpeech:
     global unified_character_action_settlement_service
     connection_context = connection_context or WebSocketConnectionContext.direct_handler_compatibility()
+    if envelope.message_type == "character_agent_action_capability_snapshot":
+        payload = envelope.payload if isinstance(envelope.payload, dict) else {}
+        binding = connection_context.binding
+        try:
+            if payload.get("schema_version") != "ue-action-capability.v1":
+                raise ValueError("capability_schema_version_unsupported")
+            if binding is None or connection_context.connection_ref == "direct_handler":
+                raise ValueError("capability_session_required")
+            current_binding = websocket_session_auth_service.resolve_binding(binding.session_ref)
+            if (current_binding != binding or binding.binding_state != "bound_active"
+                    or binding.lease_expires_at <= connection_context.observed_at):
+                raise ValueError("capability_session_stale")
+            actor_ref = payload.get("actor_ref")
+            if not isinstance(actor_ref, str) or actor_ref not in binding.allowed_actor_refs:
+                raise ValueError("capability_actor_scope_denied")
+            projection = ActionCapabilityProjection.model_validate(payload.get("projection"))
+            result = character_agent_runtime.publish_action_capability_snapshot(
+                projection,
+                actor_ref=actor_ref,
+                allowed_actor_refs=binding.allowed_actor_refs,
+                capability_tick=payload.get("capability_tick"),
+                cancellation_generation=payload.get("cancellation_generation"),
+                binding_revision=payload.get("binding_revision", ""),
+                connection_epoch=binding.connection_epoch,
+                clock_domain=payload.get("clock_domain", ""),
+                session_ref=binding.session_ref,
+                session_lease_expires_at=binding.lease_expires_at,
+            )
+            current_binding = websocket_session_auth_service.resolve_binding(binding.session_ref)
+            if (current_binding != binding or binding.binding_state != "bound_active"
+                    or binding.lease_expires_at <= connection_context.observed_at):
+                character_agent_runtime.invalidate_action_capability_snapshots(
+                    session_ref=binding.session_ref,
+                )
+                raise ValueError("capability_session_stale")
+        except (ValidationError, ValueError, TypeError) as error:
+            return [_as_error_ack(source_type=envelope.message_type,
+                                  route="action_capability_snapshot", error=error)]
+        return [_as_envelope("character_agent_action_capability_snapshot_result", result)]
+    if envelope.message_type == "character_agent_execution_feedback":
+        payload = envelope.payload if isinstance(envelope.payload, dict) else {}
+        binding = connection_context.binding
+        try:
+            if binding is None or connection_context.connection_ref == "direct_handler":
+                raise ValueError("execution_feedback_session_required")
+            current_binding = websocket_session_auth_service.resolve_binding(binding.session_ref)
+            if (current_binding != binding or binding.binding_state != "bound_active"
+                    or binding.lease_expires_at <= connection_context.observed_at):
+                raise ValueError("execution_feedback_session_stale")
+            feedback = CharacterExecutionFeedback.model_validate(payload)
+            if feedback.actor_ref not in binding.allowed_actor_refs:
+                raise ValueError("execution_feedback_actor_scope_denied")
+            contract = character_agent_runtime.read_recorded_execution_contract(
+                feedback.actor_ref.removeprefix("character:"), feedback.execution_contract_ref,
+            )
+            if contract.actor_ref != feedback.actor_ref:
+                raise ValueError("execution_feedback_actor_mismatch")
+            identity = character_agent_runtime.action_capability_snapshot_identity(
+                contract.actor_id,
+            )
+            if identity is None or identity.get("connection_epoch") != binding.connection_epoch:
+                raise ValueError("execution_feedback_binding_unavailable")
+            event = character_agent_runtime.record_execution_feedback(
+                contract, feedback, identity=identity,
+            )
+        except (ValidationError, ValueError, TypeError) as error:
+            return [_as_error_ack(source_type=envelope.message_type,
+                                  route="execution_feedback", error=error)]
+        return [_as_envelope("character_agent_execution_feedback_result", {
+            "accepted": True, "feedback_id": feedback.feedback_id,
+            "receipt_ref": event["event_id"],
+            "replayed": bool(event.get("replayed", False)),
+        })]
     if envelope.message_type == "character_agent_speech_playback_receipt":
         try:
             receipt = SpeechPlaybackReceipt.model_validate(envelope.payload)
@@ -5224,6 +5326,30 @@ def _handle_envelope(
                     route="speech_playback_receipt_session",
                     error=ValueError("speech_playback_actor_scope_denied"),
                 )]
+            if receipt.schema_version == "character-speech-playback.v1":
+                if not all((receipt.speech_lease_ref, receipt.audio_ref,
+                            receipt.binding_revision, receipt.clock_domain,
+                            receipt.playback_observer_actor_ref)) or receipt.connection_epoch is None:
+                    return [_as_error_ack(source_type=envelope.message_type,
+                        route="speech_playback_receipt_session",
+                        error=ValueError("speech_playback_identity_required"))]
+                if receipt.connection_epoch != binding.connection_epoch:
+                    return [_as_error_ack(source_type=envelope.message_type,
+                        route="speech_playback_receipt_session",
+                        error=ValueError("speech_playback_epoch_stale"))]
+                observer_actor_ref = f"character:{receipt.receiver_actor_id}"
+                identity = character_agent_runtime.action_capability_snapshot_identity(
+                    receipt.receiver_actor_id,
+                )
+                if (receipt.playback_observer_actor_ref != observer_actor_ref
+                        or observer_actor_ref not in binding.allowed_actor_refs
+                        or identity is None
+                        or identity.get("binding_revision") != receipt.binding_revision
+                        or identity.get("connection_epoch") != receipt.connection_epoch
+                        or identity.get("clock_domain") != receipt.clock_domain):
+                    return [_as_error_ack(source_type=envelope.message_type,
+                        route="speech_playback_receipt_session",
+                        error=ValueError("speech_playback_binding_mismatch"))]
         speech_runtime = globals().get("character_agent_runtime")
         if speech_runtime is None:
             return [_as_envelope("character_agent_speech_playback_receipt_result", {
@@ -6149,6 +6275,14 @@ def _handle_envelope(
         event = _admit_local_coordination_signal(
             RawFactEvent(**raw_payload), connection_context
         )
+        if event.observer_evidence is not None:
+            try:
+                admission = _admit_ue_observer_event(event, connection_context)
+            except ValueError as error:
+                return [_as_error_ack(source_type=envelope.message_type,
+                                      route="observer_admission", error=error)]
+            if admission.get("replayed"):
+                return [_as_envelope("observer_admission_result", admission)]
         _publish_debug_event(
             build_debug_event(
                 producer_ts=event.producer_ts,
@@ -6170,15 +6304,17 @@ def _handle_envelope(
                 detail=event.model_dump(),
             )
         )
-        projected_facts = _ingest_l1_world_fact_foundation(event)
+        is_observer_sample = event.observer_evidence is not None
+        projected_facts = [] if is_observer_sample else _ingest_l1_world_fact_foundation(event)
         character_agent_messages = _character_agent_messages_from_fact_candidates(
             event, now_ts=connection_context.observed_at
         )
-        messages = route_raw_fact_event(
-            event,
-            source_type=envelope.message_type,
-            context=_build_visual_fact_handler_context(),
-        )
+        messages = ([ _as_envelope("observer_admission_result", admission) ]
+                    if is_observer_sample else route_raw_fact_event(
+                        event,
+                        source_type=envelope.message_type,
+                        context=_build_visual_fact_handler_context(),
+                    ))
         messages.extend(character_agent_messages)
         messages.extend(_messages_from_projected_l1_facts(
             projected_facts,
@@ -7297,6 +7433,8 @@ def _revoke_websocket_session_for_transport(
     )
     if not revoked:
         return False
+    if character_agent_runtime is not None:
+        character_agent_runtime.invalidate_action_capability_snapshots(session_ref=session_ref)
     if _dialogue_coordinator is not None:
         _dialogue_coordinator.cancel_connection(connection_ref, reason="revoked")
     _cancel_transport_cognition(connection_ref)
@@ -9194,6 +9332,11 @@ def _character_agent_messages_from_fact_candidates(
     *,
     now_ts: int | None = None,
 ) -> list[dict[str, object]]:
+    if (event.observer_evidence is not None
+            and event.observer_evidence.sample_result in {
+                "not_visible", "not_audible", "not_detected", "unknown",
+            }):
+        return []
     character_agent_messages: list[dict[str, object]] = []
     candidates = compile_candidate_percepts(event)
     for candidate in candidates:
@@ -9208,7 +9351,9 @@ def _character_agent_messages_from_fact_candidates(
             )
         )
         candidate_actor_ids: list[str] = []
-        if candidate.percept_channel == "visual" and candidate.source_actor_id != "":
+        if event.observer_evidence is not None:
+            candidate_actor_ids.append(event.observer_evidence.observer_actor_ref.removeprefix("character:"))
+        elif candidate.percept_channel == "visual" and candidate.source_actor_id != "":
             candidate_actor_ids.append(candidate.source_actor_id)
         elif candidate.target_actor_id != "":
             candidate_actor_ids.append(candidate.target_actor_id)

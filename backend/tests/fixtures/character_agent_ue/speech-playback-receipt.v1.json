@@ -1,0 +1,16 @@
+{
+  "schema_version": "character-speech-playback.v1",
+  "speech_ref": "speech-request-1",
+  "speech_lease_ref": "speech-request-1",
+  "audio_ref": "audio:sha256:6faf1c3341a1b3ec3b74376d3c1020640092eb28e7f4ff068eccf602b714e3ed",
+  "speaker_actor_id": "char_a",
+  "receiver_actor_id": "char_b",
+  "playback_observer_actor_ref": "character:char_b",
+  "binding_revision": "pawn-binding:5",
+  "connection_epoch": 2,
+  "clock_domain": "ue:scene:town",
+  "stage": "playback_started",
+  "listener_reachability": "unknown",
+  "receipt_id": "playback:char_b:1",
+  "producer_ts": 42
+}

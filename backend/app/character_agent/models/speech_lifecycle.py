@@ -28,10 +28,18 @@ class SpeechPlaybackReceipt(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
+    schema_version: Literal["character-speech-playback.v1"] | None = None
     speech_ref: str = Field(min_length=1)
+    speech_lease_ref: str = ""
+    audio_ref: str = ""
     speaker_actor_id: str = Field(min_length=1)
     receiver_actor_id: str = Field(min_length=1)
-    stage: Literal["playback_started", "playback_completed", "playback_interrupted"]
+    playback_observer_actor_ref: str = ""
+    binding_revision: str = ""
+    connection_epoch: int | None = Field(default=None, ge=1)
+    clock_domain: str = ""
+    stage: Literal["playback_started", "playback_completed", "playback_interrupted", "playback_startup_failed"]
+    listener_reachability: Literal["audible", "not_audible", "unknown"] = "unknown"
     receipt_id: str = Field(min_length=1)
     producer_ts: int = Field(ge=0)
 

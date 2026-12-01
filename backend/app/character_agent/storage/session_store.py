@@ -285,7 +285,9 @@ class CharacterAgentSessionStore:
                    (speech_ref, receiver_actor_id, stage)):
             raise ValueError("speech_playback_receipt_invalid")
         key = f"{speech_ref}:{receiver_actor_id}:{stage}"
-        terminal_stages = ("playback_completed", "playback_interrupted")
+        terminal_stages = (
+            "playback_completed", "playback_interrupted", "playback_startup_failed",
+        )
 
         with self.transaction():
             response_event = self.read_event(actor_id, event_id=response_event_id)
@@ -323,11 +325,12 @@ class CharacterAgentSessionStore:
                 raise ValueError("speech_playback_receipt_conflict")
 
             audio = response.get("audio")
-            if (not isinstance(audio, dict) or audio.get("mode") != "clip"
+            if (stage != "playback_startup_failed" and (
+                    not isinstance(audio, dict) or audio.get("mode") != "clip"
                     or audio.get("status") != "ready"
                     or audio.get("content_type") != "audio/wav"
                     or audio.get("encoding") != "base64"
-                    or not audio.get("payload")):
+                    or not audio.get("payload"))):
                 raise ValueError("speech_playback_audio_unavailable")
 
             if stage == "playback_started":
@@ -335,7 +338,11 @@ class CharacterAgentSessionStore:
                     raise ValueError("speech_playback_transition_invalid")
             elif stage in terminal_stages:
                 other_terminal = "playback_interrupted" if stage == "playback_completed" else "playback_completed"
-                if not any(stage_receipts("playback_started")) or any(stage_receipts(other_terminal)):
+                if stage == "playback_startup_failed":
+                    if (any(stage_receipts("playback_started"))
+                            or any(any(stage_receipts(terminal)) for terminal in terminal_stages)):
+                        raise ValueError("speech_playback_transition_invalid")
+                elif not any(stage_receipts("playback_started")) or any(stage_receipts(other_terminal)):
                     raise ValueError("speech_playback_transition_invalid")
             else:
                 raise ValueError("speech_playback_receipt_invalid")

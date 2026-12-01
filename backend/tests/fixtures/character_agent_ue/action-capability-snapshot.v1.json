@@ -1,0 +1,17 @@
+{
+  "schema_version": "ue-action-capability.v1",
+  "actor_ref": "character:char_a",
+  "binding_revision": "pawn-binding:4",
+  "clock_domain": "ue:scene:town",
+  "capability_tick": 20,
+  "cancellation_generation": 3,
+  "projection": {
+    "actor_id": "char_a",
+    "runtime_id": "runtime:a:1",
+    "revision": "capabilities:7",
+    "expires_at": 120,
+    "max_composite_steps": 2,
+    "composition_operators": ["then"],
+    "capabilities": []
+  }
+}

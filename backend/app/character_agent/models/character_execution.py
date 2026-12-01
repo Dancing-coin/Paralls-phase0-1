@@ -407,9 +407,16 @@ class CharacterExecutionFeedback(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True, validate_default=True)
 
+    schema_version: Literal["character-execution-feedback.v1"] | None = None
+    feedback_id: str = ""
     execution_contract_ref: str = Field(min_length=1)
+    plan_ref: str = ""
+    step_ref: str = ""
     turn_id: str = Field(min_length=1)
     actor_ref: str = Field(min_length=1)
+    binding_revision: str = ""
+    connection_epoch: int | None = Field(default=None, ge=1)
+    clock_domain: str = ""
     producer_ts: int = Field(ge=0)
     lifecycle: Literal[
         "queued", "accepted", "startup", "active", "recovery", "completed",

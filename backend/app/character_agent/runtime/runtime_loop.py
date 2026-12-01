@@ -189,7 +189,10 @@ class CharacterAgentRuntime:
             raise ValueError("learning_reader_world_binding_required")
         self._learning_authority = learning_authority
         self._suggestion_ttl_seconds = suggestion_ttl_seconds
-        self._action_capability_reader: Callable[[str], tuple[ActionCapabilityProjection, int, int] | None] | None = None
+        self._action_capability_reader: Callable[[str], tuple[ActionCapabilityProjection, int, int] | None] | None = self._read_published_action_capability_snapshot
+        self._action_capability_snapshot_lock = RLock()
+        self._action_capability_snapshots: dict[str, tuple[ActionCapabilityProjection, int, int]] = {}
+        self._action_capability_snapshot_identity: dict[str, dict[str, object]] = {}
         self._learning_world_ref = learning_world_ref
         if os.getenv("CHARACTER_GRAPH_REQUIRE_CONTINUITY", "").strip() == "1" and continuity_store is None:
             raise ValueError("graph continuity store is required in production continuity mode")
@@ -227,6 +230,7 @@ class CharacterAgentRuntime:
         self._l2 = CharacterAgentL2Service(profile_registry=self._profile_registry)
         self._l3 = CharacterAgentL3Service(committed_affect_reader=self.get_committed_affect)
         self._l4 = CharacterAgentL4Adapter()
+        self._l4_admitted_execution_contracts: dict[str, CharacterExecutionContract] = {}
         self._l4_executor = CharacterAgentL4Executor()
         self._skill_service = skill_service or CharacterSkillService(
             registry=create_runtime_skill_registry()
@@ -2950,6 +2954,86 @@ class CharacterAgentRuntime:
         """Bind a host reader for the projection, its clock tick and cancellation generation."""
         self._action_capability_reader = reader
 
+    def publish_action_capability_snapshot(
+        self,
+        projection: ActionCapabilityProjection,
+        *,
+        actor_ref: str,
+        allowed_actor_refs: tuple[str, ...],
+        capability_tick: int,
+        cancellation_generation: int,
+        binding_revision: str,
+        connection_epoch: int,
+        clock_domain: str,
+        session_ref: str = "",
+        session_lease_expires_at: int | None = None,
+    ) -> dict[str, object]:
+        """Publish a session-authorized UE snapshot to this runtime's existing reader owner."""
+        actor_id = projection.actor_id
+        if actor_ref != f"character:{actor_id}" or actor_ref not in allowed_actor_refs:
+            raise ValueError("capability_actor_scope_denied")
+        if (type(capability_tick) is not int or type(cancellation_generation) is not int
+                or capability_tick < 0 or cancellation_generation < 0
+                or type(connection_epoch) is not int or connection_epoch < 1
+                or not binding_revision.strip() or not clock_domain.strip()
+                or ((session_ref == "") != (session_lease_expires_at is None))
+                or (session_lease_expires_at is not None
+                    and type(session_lease_expires_at) is not int)):
+            raise ValueError("capability_snapshot_identity_invalid")
+        if capability_tick >= projection.expires_at:
+            raise ValueError("capability_snapshot_expired")
+        with self._action_capability_snapshot_lock:
+            previous = self._action_capability_snapshot_identity.get(actor_id)
+            current = self._action_capability_snapshots.get(actor_id)
+            if previous is not None:
+                if connection_epoch < previous["connection_epoch"]:
+                    raise ValueError("capability_snapshot_epoch_stale")
+                if connection_epoch == previous["connection_epoch"] and current is not None:
+                    if capability_tick < current[1]:
+                        raise ValueError("capability_snapshot_tick_stale")
+                    if cancellation_generation < current[2]:
+                        raise ValueError("capability_snapshot_generation_stale")
+                if (connection_epoch == previous["connection_epoch"]
+                        and projection.revision == current[0].revision
+                        and projection != current[0]):
+                    raise ValueError("capability_snapshot_revision_conflict")
+            self._action_capability_snapshots[actor_id] = (
+                projection, capability_tick, cancellation_generation,
+            )
+            self._action_capability_snapshot_identity[actor_id] = {
+                "binding_revision": binding_revision,
+                "connection_epoch": connection_epoch,
+                "clock_domain": clock_domain,
+                "session_ref": session_ref,
+                "session_lease_expires_at": session_lease_expires_at,
+            }
+        return {"accepted": True, "actor_ref": actor_ref, "revision": projection.revision}
+
+    def invalidate_action_capability_snapshots(self, *, session_ref: str) -> None:
+        with self._action_capability_snapshot_lock:
+            actors = [actor_id for actor_id, identity in self._action_capability_snapshot_identity.items()
+                      if identity["session_ref"] == session_ref]
+            for actor_id in actors:
+                self._action_capability_snapshot_identity.pop(actor_id, None)
+                self._action_capability_snapshots.pop(actor_id, None)
+
+    def action_capability_snapshot_identity(self, actor_id: str) -> dict[str, object] | None:
+        with self._action_capability_snapshot_lock:
+            identity = self._action_capability_snapshot_identity.get(actor_id)
+            return dict(identity) if identity is not None else None
+
+    def _read_published_action_capability_snapshot(
+        self, actor_id: str,
+    ) -> tuple[ActionCapabilityProjection, int, int] | None:
+        with self._action_capability_snapshot_lock:
+            identity = self._action_capability_snapshot_identity.get(actor_id)
+            if (identity is not None and identity["session_lease_expires_at"] is not None
+                    and time() >= identity["session_lease_expires_at"]):
+                self._action_capability_snapshot_identity.pop(actor_id, None)
+                self._action_capability_snapshots.pop(actor_id, None)
+                return None
+            return self._action_capability_snapshots.get(actor_id)
+
     def read_action_capability_snapshot(self, actor_id: str) -> tuple[ActionCapabilityProjection, int, int] | None:
         if self._action_capability_reader is None:
             return None
@@ -3044,6 +3128,25 @@ class CharacterAgentRuntime:
 
     def get_session_timeline(self, actor_id: str) -> list[dict[str, object]]:
         return self._session_timeline_after(actor_id, 0)
+
+    def read_recorded_execution_contract(
+        self, actor_id: str, contract_ref: str,
+    ) -> CharacterExecutionContract:
+        for event in self.get_session_timeline(actor_id):
+            if event.get("event_type") != "character_agent_execution_request":
+                continue
+            payload = event.get("payload")
+            if not isinstance(payload, dict):
+                continue
+            raw = payload.get("execution_contract", payload)
+            if not isinstance(raw, dict) or raw.get("idempotency_key") != contract_ref:
+                continue
+            contract = CharacterExecutionContract.model_validate(raw)
+            if contract.actor_id != actor_id or event.get("actor_id") != actor_id:
+                raise ValueError("execution_source_mismatch")
+            self.verify_recorded_execution_contract(contract)
+            return contract
+        raise ValueError("execution_source_missing")
 
     def verify_recorded_execution_contract(self, contract: CharacterExecutionContract) -> str:
         """Bind ingress to the original session contract; this grants no world authority."""
@@ -5971,23 +6074,203 @@ class CharacterAgentRuntime:
         if (response.get("actor_id") != receipt.speaker_actor_id
                 or not isinstance(response.get("audio"), dict)):
             raise ValueError("speech_playback_response_unavailable")
+        if receipt.schema_version == "character-speech-playback.v1":
+            audio = response["audio"]
+            payload = audio.get("payload")
+            if not isinstance(payload, str) or not payload:
+                raise ValueError("speech_playback_audio_unavailable")
+            expected_audio_ref = "audio:sha256:" + hashlib.sha256(payload.encode("ascii")).hexdigest()
+            expected_lease_ref = str(
+                response.get("speech_lease_ref") or response.get("request_id")
+                or response.get("idempotency_key") or ""
+            )
+            if receipt.audio_ref != expected_audio_ref:
+                raise ValueError("speech_playback_audio_ref_mismatch")
+            if receipt.speech_lease_ref != expected_lease_ref:
+                raise ValueError("speech_playback_lease_ref_mismatch")
+            if receipt.playback_observer_actor_ref != f"character:{receipt.receiver_actor_id}":
+                raise ValueError("speech_playback_observer_mismatch")
         delivery_plan = response.get("expression_delivery_plan")
         receivers = delivery_plan.get("receivers") if isinstance(delivery_plan, dict) else None
         admitted_receivers = {
             str(item.get("actor_id", ""))
             for item in receivers if isinstance(item, dict)
         } if isinstance(receivers, list) else set()
-        if receipt.receiver_actor_id not in admitted_receivers:
+        if (receipt.receiver_actor_id not in admitted_receivers
+                and receipt.stage != "playback_startup_failed"):
             raise ValueError("speech_playback_receiver_not_admitted")
 
         self._finish_session_projections(receipt.speaker_actor_id)
         event = self._session_store.commit_speech_playback_receipt(
             actor_id=receipt.speaker_actor_id,
             response_event_id=str(response_event["event_id"]),
-            receipt=receipt.model_dump(mode="json"),
+            receipt=receipt.model_dump(mode="json", exclude_unset=True),
         )
         self._project_session_event(event)
         return event
+
+    def record_execution_feedback(
+        self,
+        contract: CharacterExecutionContract,
+        feedback,
+        *,
+        identity: dict[str, object],
+    ) -> dict[str, object]:
+        from app.character_agent.models.character_execution import CharacterExecutionFeedback
+
+        if not isinstance(feedback, CharacterExecutionFeedback):
+            feedback = CharacterExecutionFeedback.model_validate(feedback)
+        if feedback.schema_version != "character-execution-feedback.v1" or not all((
+            feedback.feedback_id, feedback.plan_ref, feedback.step_ref,
+            feedback.binding_revision, feedback.clock_domain,
+        )) or feedback.connection_epoch is None:
+            raise ValueError("execution_feedback_identity_required")
+        if (feedback.binding_revision != identity.get("binding_revision")
+                or feedback.connection_epoch != identity.get("connection_epoch")
+                or feedback.clock_domain != identity.get("clock_domain")):
+            raise ValueError("execution_feedback_binding_mismatch")
+        if contract.composite_action_plan is None:
+            if feedback.plan_ref != contract.idempotency_key or feedback.step_ref != "step:single":
+                raise ValueError("execution_feedback_step_mismatch")
+        elif (feedback.plan_ref != contract.composite_action_plan.plan_id
+              or feedback.step_ref not in {
+                  step.step_id for step in contract.composite_action_plan.steps
+              }):
+            raise ValueError("execution_feedback_step_mismatch")
+
+        actor_id = contract.actor_id
+        receipt = feedback.model_dump(mode="json")
+        receipt_key = feedback.feedback_id
+        with self._session_store.transaction():
+            previous = self._session_store.read_receipt(
+                actor_id, kind="execution_feedback", key=receipt_key,
+            )
+            if previous is not None:
+                event = self._session_store.read_committed_event_for_receipt(
+                    actor_id, kind="execution_feedback", key=receipt_key,
+                )
+                if previous != receipt or event is None or event["payload"].get("feedback") != receipt:
+                    raise ValueError("execution_feedback_receipt_conflict")
+                self._l4.admit_execution_contract(contract)
+                self._l4.accept_execution_feedback(contract, feedback)
+                self._l4_admitted_execution_contracts[contract.idempotency_key] = contract
+                return event
+            source_event_id = self.verify_recorded_execution_contract(contract)
+            contract_event = self._session_store.read_committed_event_for_receipt(
+                actor_id, kind="execution_contract", key=contract.idempotency_key,
+            )
+            if contract_event is None:
+                self._session_store.save_receipt(
+                    actor_id, kind="execution_contract", key=contract.idempotency_key,
+                    receipt={"contract": contract.model_dump(mode="json")},
+                    event_id=source_event_id,
+                )
+                self._l4.admit_execution_contract(contract)
+            self.verify_recorded_execution_contract(contract)
+            if contract.idempotency_key not in self._l4_admitted_execution_contracts:
+                self._l4.admit_execution_contract(contract)
+            admission = self._l4.accept_execution_feedback(contract, feedback)
+            if not admission.accepted:
+                raise ValueError(admission.reason)
+            self._l4_admitted_execution_contracts[contract.idempotency_key] = contract
+            event = self._append_session_event(
+                actor_id=actor_id,
+                event_type="character_agent_execution_feedback",
+                producer_ts=feedback.producer_ts,
+                payload={"feedback": receipt, "admission": {
+                    "accepted": True, "lifecycle": admission.lifecycle,
+                    "authority_receipt_ref": admission.authority_receipt_ref,
+                }},
+            )
+            self._session_store.save_receipt(
+                actor_id, kind="execution_feedback", key=receipt_key,
+                receipt=receipt, event_id=str(event["event_id"]),
+            )
+        self._project_session_event(event)
+        return event
+
+    def admit_observer_evidence(
+        self,
+        event,
+        *,
+        identity: dict[str, object],
+    ) -> dict[str, object]:
+        from app.models.raw_fact import RawFactEvent
+
+        if not isinstance(event, RawFactEvent):
+            event = RawFactEvent.model_validate(event)
+        evidence = event.observer_evidence
+        if evidence is None:
+            raise ValueError("observer_evidence_required")
+        if event.ttl_ms is not None and (type(event.ttl_ms) is not int or event.ttl_ms < 0):
+            raise ValueError("observer_ttl_invalid")
+        expected_family = {
+            "vision": "visual", "hearing": "auditory_fact",
+            "spatial": "spatial_access_fact", "gameplay": event.fact_family,
+        }[evidence.sensor_channel]
+        if event.fact_family != expected_family:
+            raise ValueError("observer_sensor_channel_mismatch")
+        expected_results = {
+            "vision": {"visible", "not_visible", "unknown"},
+            "hearing": {"audible", "not_audible", "unknown"},
+            "spatial": {"detected", "not_detected", "unknown"},
+            "gameplay": {"detected", "not_detected", "unknown"},
+        }
+        if evidence.sample_result not in expected_results[evidence.sensor_channel]:
+            raise ValueError("observer_sample_result_mismatch")
+        actor_id = evidence.observer_actor_ref.removeprefix("character:")
+        if (evidence.observer_actor_ref != f"character:{actor_id}"
+                or event.source.actor_id != actor_id
+                or evidence.binding_revision != identity.get("binding_revision")
+                or evidence.connection_epoch != identity.get("connection_epoch")
+                or evidence.source_clock_domain != event.clock_domain):
+            raise ValueError("observer_binding_mismatch")
+        store = self._session_store
+        receipt = {"event": event.model_dump(mode="json"), "sequence": evidence.sequence,
+                   "binding_revision": evidence.binding_revision,
+                   "connection_epoch": evidence.connection_epoch,
+                   "sensor_channel": evidence.sensor_channel}
+        with store.transaction():
+            previous = store.read_receipt(actor_id, kind="ue_observer_admission", key=evidence.event_id)
+            if previous is not None:
+                if previous != receipt:
+                    raise ValueError("observer_event_id_conflict")
+                committed_event = store.read_committed_event_for_receipt(
+                    actor_id, kind="ue_observer_admission", key=evidence.event_id,
+                )
+                expected_payload = {
+                    "event_id": evidence.event_id, "phenomenon_ref": evidence.phenomenon_ref,
+                    "sensor_channel": evidence.sensor_channel, "sample_result": evidence.sample_result,
+                    "sequence": evidence.sequence, "binding_revision": evidence.binding_revision,
+                    "connection_epoch": evidence.connection_epoch,
+                }
+                if (committed_event is None
+                        or committed_event.get("event_type") != "character_agent_observer_admission"
+                        or committed_event.get("payload") != expected_payload):
+                    raise ValueError("observer_receipt_corrupt")
+                return {"accepted": True, "event_id": evidence.event_id, "replayed": True}
+            latest_sequence = max((
+                saved["sequence"] for saved in store.list_receipts(actor_id, "ue_observer_admission").values()
+                if saved.get("binding_revision") == evidence.binding_revision
+                and saved.get("connection_epoch") == evidence.connection_epoch
+                and saved.get("sensor_channel") == evidence.sensor_channel
+            ), default=0)
+            if evidence.sequence <= latest_sequence:
+                raise ValueError("observer_sequence_stale")
+            admission_event = self._append_session_event(
+                actor_id=actor_id,
+                event_type="character_agent_observer_admission",
+                producer_ts=event.producer_ts,
+                payload={"event_id": evidence.event_id, "phenomenon_ref": evidence.phenomenon_ref,
+                         "sensor_channel": evidence.sensor_channel,
+                         "sample_result": evidence.sample_result,
+                         "sequence": evidence.sequence,
+                         "binding_revision": evidence.binding_revision,
+                         "connection_epoch": evidence.connection_epoch},
+            )
+            store.save_receipt(actor_id, kind="ue_observer_admission", key=evidence.event_id,
+                               receipt=receipt, event_id=str(admission_event["event_id"]))
+        return {"accepted": True, "event_id": evidence.event_id, "replayed": False}
 
     def record_speech_synthesis_failure(
         self,

@@ -1,4 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
+import hashlib
+import json
+from pathlib import Path
 from threading import Event, Lock
 
 import pytest
@@ -225,6 +228,43 @@ def test_playback_receipt_uses_one_lifecycle_across_response_refs_after_reopen(t
         assert restored.get_session_timeline("char_b") == before
     finally:
         restored.close()
+
+
+def test_v1_playback_receipt_pins_audio_and_lease_and_records_startup_failure(tmp_path):
+    runtime = CharacterAgentRuntime(storage_root=tmp_path)
+    response = _response_payload()
+    runtime.record_dialogue_response(actor_id="char_b", producer_ts=10, payload=response)
+    audio_text = response["audio"]["payload"]
+    receipt = json.loads((Path(__file__).parent / "fixtures" / "character_agent_ue"
+                          / "speech-playback-receipt.v1.json").read_text())
+    receipt["speaker_actor_id"] = "char_b"
+    receipt["stage"] = "playback_startup_failed"
+    receipt["receipt_id"] = "playback:char_a:1"
+    receipt["audio_ref"] = "audio:sha256:" + hashlib.sha256(audio_text.encode("ascii")).hexdigest()
+
+    event = runtime.record_speech_playback_receipt(receipt)
+
+    assert event["payload"]["stage"] == "playback_startup_failed"
+    assert event["payload"]["listener_reachability"] == "unknown"
+    runtime.close()
+
+
+def test_v1_playback_receipt_rejects_audio_reference_that_does_not_match_admitted_response(tmp_path):
+    runtime = CharacterAgentRuntime(storage_root=tmp_path)
+    runtime.record_dialogue_response(actor_id="char_b", producer_ts=10, payload=_response_payload())
+    receipt = {
+        "schema_version": "character-speech-playback.v1",
+        "speech_ref": "speech-request-1", "speech_lease_ref": "speech-request-1",
+        "audio_ref": "audio:sha256:wrong", "speaker_actor_id": "char_b",
+        "receiver_actor_id": "char_a", "playback_observer_actor_ref": "character:char_a",
+        "binding_revision": "pawn-binding:4", "connection_epoch": 2,
+        "clock_domain": "ue:scene:town", "stage": "playback_started",
+        "receipt_id": "playback:char_a:1", "producer_ts": 20,
+    }
+
+    with pytest.raises(ValueError, match="speech_playback_audio_ref_mismatch"):
+        runtime.record_speech_playback_receipt(receipt)
+    runtime.close()
 
 
 @pytest.mark.parametrize(

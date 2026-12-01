@@ -1,0 +1,19 @@
+{
+  "schema_version": "character-execution-feedback.v1",
+  "feedback_id": "feedback:char_a:42",
+  "execution_contract_ref": "contract:char_a:9",
+  "plan_ref": "contract:char_a:9",
+  "step_ref": "step:single",
+  "turn_id": "turn:9",
+  "actor_ref": "character:char_a",
+  "binding_revision": "pawn-binding:4",
+  "connection_epoch": 2,
+  "clock_domain": "ue:scene:town",
+  "producer_ts": 42,
+  "lifecycle": "active",
+  "local_feedback_ref": "ue-feedback:42",
+  "authority_receipt_ref": "",
+  "authority_status": "pending",
+  "animation_completed": false,
+  "reason": ""
+}

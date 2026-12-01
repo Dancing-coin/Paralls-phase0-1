@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field, SerializerFunctionWrapHandler, model_serializer, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, model_serializer, model_validator
 from app.character_agent.models.local_coordination import LocalCoordinationSignal
 
 from app.models.capture_clock import (
@@ -52,8 +52,24 @@ class RawFactAcoustics(BaseModel):
     ambient_noise: str = ""
 
 
+class RawFactObserverEvidence(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+
+    schema_version: Literal["ue-observer.v1"]
+    event_id: str = Field(min_length=1)
+    phenomenon_ref: str = Field(min_length=1)
+    observer_actor_ref: str = Field(min_length=1)
+    binding_revision: str = Field(min_length=1)
+    connection_epoch: int = Field(ge=1)
+    sequence: int = Field(ge=1)
+    sensor_channel: Literal["vision", "hearing", "spatial", "gameplay"]
+    sample_result: Literal["visible", "not_visible", "audible", "not_audible", "detected", "not_detected", "unknown"]
+    source_clock_domain: str = Field(min_length=1)
+
+
 class RawFactEvent(BaseModel):
     coordination_signal: LocalCoordinationSignal | None = None
+    observer_evidence: RawFactObserverEvidence | None = Field(default=None, exclude=True)
     event_type: str = "raw_fact_event"
     fact_family: str
     fact_type: str
@@ -89,6 +105,8 @@ class RawFactEvent(BaseModel):
         payload = handler(self)
         if self.coordination_signal is None:
             payload.pop("coordination_signal", None)
+        if self.observer_evidence is not None:
+            payload["observer_evidence"] = self.observer_evidence.model_dump(mode="json")
         return payload
 
     @model_validator(mode="after")

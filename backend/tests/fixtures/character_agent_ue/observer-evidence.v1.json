@@ -1,0 +1,24 @@
+{
+  "event_type": "raw_fact_event",
+  "fact_family": "visual",
+  "fact_type": "actor_visible",
+  "producer_ts": 42,
+  "clock_domain": "ue:scene:town",
+  "room_id": "room:town",
+  "scene_id": "scene:town",
+  "zone_id": "zone:gate",
+  "source": {"system": "ue_character_observer", "actor_id": "char_a"},
+  "targets": {"actor_id": "char_b"},
+  "observer_evidence": {
+    "schema_version": "ue-observer.v1",
+    "event_id": "observer-event:42",
+    "phenomenon_ref": "phenomenon:messenger",
+    "observer_actor_ref": "character:char_a",
+    "binding_revision": "pawn-binding:4",
+    "connection_epoch": 2,
+    "sequence": 18,
+    "sensor_channel": "vision",
+    "sample_result": "visible",
+    "source_clock_domain": "ue:scene:town"
+  }
+}
