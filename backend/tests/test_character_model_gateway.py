@@ -150,6 +150,23 @@ def test_l3_request_declares_goal_portfolio_schema_accepted_by_validator():
         assert validated["active_goal_frame"]["goal_portfolio"][0]["status"] == status
 
 
+def test_l3_prompt_includes_and_constrains_frozen_candidate_labels():
+    request = CharacterModelGateway().prepare_run_request(
+        task_kind="l3_planning",
+        context={
+            "actor_id": "char_a",
+            "candidate_intents": ["observe:lamp", "wait:near_lamp"],
+        },
+        route_override="online_default",
+    )
+
+    prompt = request["prompt"]
+    assert 'frozen_candidate_intents=["observe:lamp","wait:near_lamp"]' in prompt["user_instruction"]
+    instruction = prompt["system_instruction"].lower()
+    assert "use only the exact labels in frozen_candidate_intents" in instruction
+    assert "preserve their supplied order" in instruction
+
+
 def test_l3_gateway_rejects_observed_invalid_pending_goal_status():
     output = _complete_l3_output()
     output["active_goal_frame"]["goal_portfolio"] = [dict(

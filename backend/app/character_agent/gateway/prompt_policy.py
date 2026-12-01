@@ -215,6 +215,13 @@ class CharacterPromptPolicy:
         user_instruction = self._user_instruction(
             actor_id=actor_id, control_mode=control_mode, context=context,
         )
+        if task_kind == "l3_planning":
+            candidates = context.get("candidate_intents", [])
+            if isinstance(candidates, list):
+                labels = [str(item).strip() for item in candidates if str(item).strip()]
+                user_instruction += "; frozen_candidate_intents=" + json.dumps(
+                    labels, ensure_ascii=False, separators=(",", ":"),
+                )
         speech_affect = context.get("speech_affect")
         if task_kind == "dialogue_generation" and speech_affect:
             cues = [f"{field}={speech_affect[field]}" for field in ("fear", "stress_load") if field in speech_affect]
@@ -264,6 +271,7 @@ class CharacterPromptPolicy:
                 '"planning_status", "fallback_mode"] and no extra text. '
                 'candidate_intents must be a non-empty list of strings. selected_intent must be one of candidate_intents. '
                 'recommended_intents must be a non-empty list of strings and must include selected_intent. '
+                'Use only the exact labels in frozen_candidate_intents; do not invent or rename labels, and preserve their supplied order. '
                 'active_goal_tags must be a list of strings. '
                 'active_goal_frame must be an object with keys '
                 '["primary_goal", "long_term_goal", "mid_term_strategy", "immediate_goal", '
