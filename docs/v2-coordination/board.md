@@ -1001,3 +1001,9 @@
 - 当前 A tip `9bfd5ebc4bce6798a275e9e77d7985ac309d0daf` 对 Organization qualification 与 Facility/Production → Presence 输入合同运行 7 个定向测试文件，结果 `118 passed, 6 warnings`，退出码 0。
 - Python `3.12.2`、SQLite `3.43.1`，`app.__file__` 指向 A worktree。证据：`docs/verification/m2-2-a-owned-input-contracts-current-tip-20261202-9bfd5ebc.md`，原始输出目录：`F:/paralls-verification/thread-a/m2-2-a-owned-input-contracts-current-tip-20261202-9bfd5ebc/`。
 - 该结果只证明 A-owned 输入合同可复验，不关闭 M2-2/U7。B 仍需接入正向 `GameplayReadAs`、selector/session/authoritative-clock，以及跨角色/跨阵营、历史 `as_of_tick`、过期/撤销/unknown、持久重开和 checkpoint + tail replay。
+
+### H-A-346 | B M2-2 reader delivery audit | 2026-12-02
+
+- Fresh `git fetch origin` and history review found `origin/thread-b/m2-2-morale-read-20261129` at `8e83b7c6` with documentation and unavailable-boundary tests only. No positive `GameplayReadAs` Morale/Presence reader, selector, session binding, or checkpoint/tail replay implementation is present in that branch.
+- A's Organization qualification and Facility/Production → Presence authoritative input contracts are available at the current A tip and were revalidated in H-A-345. B can consume them directly.
+- No A code change is warranted from this audit. M2-2/U7 remains B-owned for positive reader implementation and validation. M1-5 remains blocked on the formal Process/tick/scheduler/settlement contract and non-zero Pool declarations.

@@ -2414,3 +2414,9 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - Fresh A-tip validation at `9bfd5ebc4bce6798a275e9e77d7985ac309d0daf` returned `118 passed, 6 warnings` for the Organization qualification and Facility/Production → Presence input-contract suite.
 - Evidence: `docs/verification/m2-2-a-owned-input-contracts-current-tip-20261202-9bfd5ebc.md`; raw output: `F:/paralls-verification/thread-a/m2-2-a-owned-input-contracts-current-tip-20261202-9bfd5ebc/`.
 - This verifies A-owned inputs only. M2-2/U7 remains with B for positive `GameplayReadAs`, selector/session/authoritative-clock wiring and replay validation across role/faction, historical `as_of_tick`, expiry/revocation/unknown, durable reopen and checkpoint + tail replay.
+
+### H-A-346 | B M2-2 reader delivery audit | 2026-12-02
+
+- A refreshed the remote B references. `origin/thread-b/m2-2-morale-read-20261129` remains documentation and unavailable-boundary tests only, with no positive Morale/Presence `GameplayReadAs` reader or replay implementation.
+- A-owned Organization and Facility/Production input contracts are delivered and revalidated. No further A-owned input implementation is justified by current evidence.
+- M2-2/U7 remains B-owned for positive reader wiring and validation. M1-5 remains blocked on formal Process/tick/scheduler/settlement inputs.
