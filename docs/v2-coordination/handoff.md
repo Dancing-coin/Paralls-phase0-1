@@ -2393,3 +2393,10 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - 新证据：`docs/verification/m3-3-a-owned-replay-audit-20261202-2.md`；原始输出目录：`F:/paralls-verification/thread-a/m3-3-a-owned-replay-audit-20261202-2/`。
 - 新鲜定向验证覆盖 population activation/presence/replay：`41 passed, 1 xfailed, 2 warnings`，退出码 0。静态 `rg` 扫描确认 A-owned gameplay runtime 没有直接 `get_by_idempotency`，已登记的 activation、activation_sources 和 activation_presence 读取均在返回前做完整 receipt/transaction/event/revision 或等价字段校验。
 - 本轮没有生产代码改动。M3-3 仍未完成。M2-2/U7 的下一步是 B-owned Morale/Presence `GameplayReadAs`、selector/session/authoritative-clock 接线及历史、过期、unknown、durable reopen、checkpoint + tail replay 验证。A 已交付输入合同 `dc2add1c`、`900945b0`、`2d38f923`，无需重复实现。
+
+### H-A-343 | M1-3 Pool/Morale current A-tip recheck | 2026-12-02
+
+- 当前 A tip `3e8d9173` 的 Pool/Morale/Owner declaration/EventSchema/M6-5 定向测试为 `98 passed, 6 warnings`。登记的 M1-3 Pool 50 节点直接运行结果为 `50 passed, 6 warnings`。
+- 冻结 Ownership/Modifier/Equipment/Inventory/shared-replay 比较器结果为 `24/12/87/56/990`，均 `problems=0 improvements=0`。原始输出在 `F:/paralls-verification/thread-a/m1-3-current-tip-20261202-20261202-062525/`，证据为 `docs/verification/m1-3-current-tip-recheck-20261202-3e8d9173.md`。
+- 把新增 50 节点选择集交给旧冻结基线会因基线缺少这些测试而报告 `selected=50 problems=52`，该结果记录为基线节点缺失，不计为当前代码失败；当前 tip 的 50 节点已直接通过。
+- M1-3 仍依赖 M1-5 Process/tick/scheduler/settlement 合同和非零生产内容。M2-2/U7 仍等待 B 的正向 Morale/Presence `GameplayReadAs`、selector/session/authoritative-clock、历史/过期/unknown、durable reopen 和 checkpoint + tail replay。生产 Gate、全量 backend、Harness all、部署、实时 transport 和完整 siege 未验证。

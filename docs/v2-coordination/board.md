@@ -980,3 +980,10 @@
 - Fresh focused validation returned `41 passed, 1 xfailed, 2 warnings`, with Python 3.12.2, SQLite 3.43.1, and the A-worktree import path verified.
 - Static call-site scan found no new A-owned direct replay bypass. Existing population activation/presence candidate reads perform receipt, transaction, event, revision, and source-field checks before replay.
 - No production change was warranted. M3-3 remains incomplete. M2-2/U7 remains blocked on B-owned positive Morale/Presence reader and replay validation. Production Gate values, full backend, Harness all, deployment, live transport, and complete siege remain unverified.
+
+### M1-3 Pool/Morale current A-tip recheck | 待门禁 | 2026-12-02
+
+- Evidence: `docs/verification/m1-3-current-tip-recheck-20261202-3e8d9173.md`; raw output: `F:/paralls-verification/thread-a/m1-3-current-tip-20261202-20261202-062525/`.
+- At A HEAD `3e8d9173`, the five-file focused run returned `98 passed, 6 warnings`. The refreshed registered M1-3 Pool selection ran directly against the current tip with `50 passed, 6 warnings`.
+- Frozen Ownership/Modifier/Equipment/Inventory/shared-replay comparisons returned `24/12/87/56/990`, each `problems=0 improvements=0`.
+- Passing the current 50-node selection directly does not make the old baseline comparator pass because the baseline predates those nodes and reports them missing. M1-3 remains in progress. M1-5 Process scheduling/content, subject-facing read_as, production Gate values, full backend, Harness all, deployment, live transport and complete siege remain unverified.
