@@ -1,4 +1,10 @@
 # 迁移任务账本
+### M3-3 A-owned activation source and resource replay audit | 2026-12-02
+
+- 状态：待门禁。Evidence: `docs/verification/m3-3-activation-source-resource-replay-audit-20261202.md`; raw output: `F:/paralls-verification/thread-a/m3-3-activation-source-resource-audit-20261202-final/`。
+- 静态审计确认 `activation_sources.py` 与 `activation_presence.py` 的持久幂等索引读取在返回成功前分别校验完整 transaction、event vector、receipt、source facts 和原始 timeline。定向测试 `56 passed, 1 xfailed, 2 warnings`，Python 3.12.2、SQLite 3.43.1、A-worktree import 已核验。未改生产代码。
+- 仅关闭本次候选路径审计。M3-3、M2-2/U7、M1-5、全量 backend、Harness all、生产 Gate、部署、实时 Unreal transport 和完整 siege 仍未完成或未验证。
+
 ### M3-3 Profile region assignment replay ordering | 2026-12-02
 
 - 状态：待门禁。Evidence: `docs/verification/m3-3-profile-region-duplicate-replay-20261202.md`。精确重复命令现在先验证持久 receipt，再检查新提交所需的当前 stream revisions。流头推进后重复重试仍返回 duplicate，损坏 revision vector 零写入拒绝。

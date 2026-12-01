@@ -2342,3 +2342,9 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - `record_pending` 追加纳入 H-A-333 审计范围。它现在校验持久 transaction、事件 payload、事件类型和结果向量，损坏 receipt 返回 `owner_replay_transaction_mismatch` 且零写入。
 - 提交 `45af4b6b` 已推送 A 分支。当前定向回归 `59 passed, 2 warnings`，Python `3.12.2`、SQLite `3.43.1`，原始输出 `F:/paralls-verification/thread-a/m3-3-activation-replay-20261202-final2/focused.log`。
 - 该增量不解除 M3-3 总体、M2-2/U7、M1-5、生产 Gate 或 Architecture v2 完成状态。
+## H-A-336 | M3-3 activation source and resource replay audit | 2026-12-02
+
+- Audited `activation_sources.py` and `activation_presence.py` candidate idempotency reads. Activation source recovery validates the reconstructed transaction, event, receipt, revisions, and sequence. Resource handoff validates the owner's complete receipt and original resource facts/timeline before returning a duplicate.
+- Focused tests returned `56 passed, 1 xfailed, 2 warnings` under Python 3.12.2 and SQLite 3.43.1. Evidence: `docs/verification/m3-3-activation-source-resource-replay-audit-20261202.md`; raw output: `F:/paralls-verification/thread-a/m3-3-activation-source-resource-audit-20261202-final/`.
+- No production change was warranted. This closes only the reviewed A-owned candidate paths. M3-3, M2-2/U7, M1-5, production Gate values, full backend, Harness all, deployment, live Unreal transport, and complete siege remain unverified.
+
