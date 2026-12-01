@@ -5,6 +5,12 @@
 - A-owned inputs are ready at the current A history. B can consume `dc2add1c` (Organization qualification authority) and `900945b0` (Facility/Production → Presence source contract), together with their follow-up authoritative-tick fix `2d38f923`.
 - M2-2/U7 remains blocked on B-owned positive reader wiring and validation. No new A runtime change is justified by this recheck.
 
+### M2-2 A-owned input contract recheck | 2026-12-02
+
+- Evidence: `../verification/m2-2-a-owned-contracts-current-tip-20261202.md`; raw output: `F:/paralls-verification/thread-a/m2-2-a-owned-contracts-recheck-20261202-92c64c9f/`.
+- Current A tip focused contract/replay tests returned `79 passed, 2 warnings`. Organization qualification, Morale/Pool refold, Place passability, and Presence source paths are reverified. This does not test B's subject-facing reader.
+- M2-2/U7 remains blocked on B positive reader implementation and validation.
+
 ### M2-2 B Morale read branch delivery audit | 2026-12-02
 
 - Evidence: `../verification/m2-2-b-morale-read-delivery-audit-20261202.md`.

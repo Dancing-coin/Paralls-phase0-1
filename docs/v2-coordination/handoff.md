@@ -2253,3 +2253,9 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - A's authoritative inputs are ready for consumption. The relevant A history is `dc2add1c` for Organization qualification authority, `900945b0` for the Facility/Production → Presence source contract, and `2d38f923` for the authoritative-tick boundary. These provide role/faction validity intervals, source stream/revision pinning, event time, fail-closed unknown behavior, and durable receipt contracts.
 - M2-2/U7 remains blocked on B-owned positive reader wiring and validation for cross-role/cross-faction reads, historical `as_of_tick`, expiry, durable reopen, and checkpoint + tail replay. No A runtime change was made in this recheck. Production Gate values, full backend, Harness all, deployment, live Unreal transport, and complete siege remain unverified.
 
+## H-A-326 | M2-2 A-owned input contract current-tip recheck | 2026-12-02
+
+- Evidence: `docs/verification/m2-2-a-owned-contracts-current-tip-20261202.md`; raw output: `F:/paralls-verification/thread-a/m2-2-a-owned-contracts-recheck-20261202-92c64c9f/`.
+- At A HEAD `92c64c9f`, focused Organization qualification, Morale/Pool, Place passability, and Presence source tests returned `79 passed, 2 warnings`. Python `3.12.2`, SQLite `3.43.1`, and the A-worktree import path were verified.
+- This confirms the A-owned input contracts remain usable for B. It does not provide the B-owned positive `GameplayReadAs` reader. M2-2/U7 remains blocked on selector, cross-role/cross-faction, historical `as_of_tick`, expiry, durable reopen, and checkpoint + tail reader implementation and validation. Production Gate values, full backend, Harness all, deployment, live Unreal transport, and complete siege remain unverified.
+
