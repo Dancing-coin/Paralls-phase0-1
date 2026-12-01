@@ -867,3 +867,9 @@
 - Evidence: `../verification/m3-3-a-credential-landright-replay-20261202.md`; raw output: `F:/paralls-verification/thread-a/m3-3-a-credential-landright-replay-20261202-30454b17/`.
 - Current A-owned Credential issue/revoke/supersede and LandRight/Adventure transfer replay tests returned `42 passed, 2 warnings`. Corrupted receipts, missing events, event-count mismatch, transaction mismatch, sequence/revision mismatch, stale commit and durable facade replay were covered.
 - Static call-chain review found all reviewed A-owned write retries route through shared `replay_duplicate`; no production change was needed. This closes only the reviewed Credential/LandRight slice. M3-3 remains in progress. B-owned, common-boundary, unassigned paths, production Gate values, full backend, Harness all, deployment, live transport and complete siege remain unverified.
+
+### M3-3 A-owned Owner replay current-tip recheck | 2026-12-02
+
+- Evidence: `../verification/m3-3-a-owner-replay-current-tip-20261202.md`; raw output: `F:/paralls-verification/thread-a/m3-3-a-owner-replay-current-tip-20261202-fb93f08f/`.
+- Shared Owner helper, OwnerCommitBuilder, Ownership/Bond lifecycle, Holdings, Pool/Morale and package migration focused tests returned `85 passed, 2 warnings`.
+- No new A-owned direct replay bypass was found. M1-3 scheduler remains blocked on unresolved Process/tick-policy/scheduler/settlement contracts. M3-3 remains in progress. Frozen comparator, full backend, Harness all, production Gate, deployment, live transport and complete siege remain unverified.
