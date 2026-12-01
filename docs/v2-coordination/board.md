@@ -737,3 +737,9 @@
 - **证据**：`docs/verification/m1-3-current-tip-recheck-20261201.md`
 - **验证**：focused `96 passed, 6 warnings`; M1-3 Pool `49/0/0`; Pool Domain Owner `1/0/0`; frozen Ownership/Modifier/Equipment/Inventory/Shared Replay `24/12/87/56/990`, all zero differences.
 - **未决**：M1-3/U7 subject-facing Pool/Morale `read_as`, external reader completeness, frozen migration probe, and M1-5 temporal scheduling/production content remain open. Full backend and Harness all were not run. This recheck does not complete M1-3 or Architecture v2.
+
+### M2-2 Organization temporal qualification | 2026-12-01
+
+- 状态为待门禁。A 已按跨域授权交付 R-B-001 的资格 writer、schema 和历史 reader，提交前验证已完成。合同与 U 状态见 `docs/verification/m2-2-organization-qualification-20261201.md`，选择集见 `docs/verification/selection/m2-2-organization-qualification.json`，原始输出在 `F:/paralls-verification/thread-a/organization-qualification-a-tip-8512c572-20261201-171039/`。B 可吸收后接入 Morale/Presence 正向 `GameplayReadAs`。
+- 已验证：Python `3.12.2`、SQLite `3.43.1`、A-worktree `app.__file__`；31 个 Organization 资格节点 `31 passed, 2 warnings`；A `backend/app` 617 个 Python 文件 AST `parse_errors=0`；变更范围 4 个文件 AST `parse_errors=0`。
+- 未覆盖：Morale/Presence 正向 reader、Facility/Production breach 历史输入、联合 checkpoint + tail、冻结五组选集、全量 backend、生产 Gate、部署、实时 Unreal transport 和完整 siege。全 `backend` AST 的 1,713 个文件中有一个既有 BOM 测试文件，未修改。
