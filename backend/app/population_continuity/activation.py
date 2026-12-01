@@ -445,25 +445,48 @@ class ProfileActivationAuthority:
             "world_runtime.activation_authority", f"pending:{change.change_ref}"
         )
         if existing is not None:
-            if len(existing.committed_event_ids) == 1:
-                prior = self.store.get_event(existing.committed_event_ids[0])
-                expected_payload = {
-                    "profile_ref": change.profile_ref,
-                    "identity_digest": digest,
-                    "world_ref": lock.world_ref,
-                    "lock_ref": change.lock_ref,
-                    "change_ref": change.change_ref,
-                    "kind": kind,
-                    "plan_digest": plan_digest,
-                    "privacy_scope": change.privacy_scope,
-                    "obligation_id": change.payload.get("obligation_id"),
-                    "policy_revision": change.payload.get("policy_revision"),
-                    "expected_survival_revision": change.payload.get("expected_survival_revision"),
-                    "binding_ref": binding_ref,
-                }
-                if prior.event_type == "population.activation.pending_recorded" and prior.payload == expected_payload:
-                    replayed = existing.model_copy(update={"idempotency_status": "duplicate_replayed"})
-                    return self._receipt_from_result(replayed, change.profile_ref, digest, "locked")
+            expected_payload = {
+                "profile_ref": change.profile_ref,
+                "identity_digest": digest,
+                "world_ref": lock.world_ref,
+                "lock_ref": change.lock_ref,
+                "change_ref": change.change_ref,
+                "kind": kind,
+                "plan_digest": plan_digest,
+                "privacy_scope": change.privacy_scope,
+                "obligation_id": change.payload.get("obligation_id"),
+                "policy_revision": change.payload.get("policy_revision"),
+                "expected_survival_revision": change.payload.get("expected_survival_revision"),
+                "binding_ref": binding_ref,
+            }
+            try:
+                transaction = self.store.get_transaction(existing.transaction_id)
+                prior = (
+                    self.store.get_event(existing.committed_event_ids[0])
+                    if len(existing.committed_event_ids) == 1
+                    else None
+                )
+                if (
+                    transaction is None
+                    or prior is None
+                    or prior.event_type != "population.activation.pending_recorded"
+                    or prior.payload != expected_payload
+                ):
+                    raise ValueError("owner_replay_transaction_mismatch")
+                replayed = replay_duplicate(
+                    self.store,
+                    principal="world_runtime.activation_authority",
+                    idempotency_key=f"pending:{change.change_ref}",
+                    payload_digest=transaction.idempotency_record.payload_digest,
+                    error_factory=ValueError,
+                    missing_result_code="activation_replay_result_missing",
+                    expected_event_types=("population.activation.pending_recorded",),
+                    expected_command_id=f"pending:{change.change_ref}",
+                )
+            except (KeyError, ValueError) as error:
+                return ActivationReceipt(committed=False, status="rejected", profile_ref=change.profile_ref, zero_write=True, stop_reason=str(error))
+            if replayed is not None:
+                return self._receipt_from_result(replayed, change.profile_ref, digest, "locked")
             return ActivationReceipt(committed=False, status="rejected", profile_ref=change.profile_ref, zero_write=True, stop_reason="idempotency_key_reused")
         expected_revision = self.store.get_stream_head(stream)
         batch = build_atomic_event_batch(

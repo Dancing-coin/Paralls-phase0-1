@@ -374,6 +374,33 @@ def test_activation_schedule_pending_duplicate_is_idempotent() -> None:
     assert first.committed and duplicate.committed and duplicate.idempotency_status == "duplicate_replayed"
 
 
+@pytest.mark.parametrize("durable", [False, True])
+def test_activation_schedule_pending_rejects_corrupted_duplicate_receipt(monkeypatch, tmp_path, durable) -> None:
+    store = DurableGameplayEventStore(tmp_path / "pending.db") if durable else GameplayEventStore()
+    authority = ProfileActivationAuthority(registry=registry(), store=store)
+    assert authority.lock(world_ref="world:bakery", profile_ref="character:char_a", expected_revision=0).committed
+    change = PendingChange(
+        change_ref="pending:corrupt", lock_ref="lock:world:bakery:character:char_a", profile_ref="character:char_a", expected_revision=0,
+        payload={"kind": "schedule_gated_supply", "plan_digest": "sha256:corrupt-plan"}, privacy_scope="actor:self",
+    )
+    first = authority.record_pending(change)
+    assert first.committed
+    original = store.get_by_idempotency
+    def corrupted(principal, key):
+        result = original(principal, key)
+        if result is not None and key == "pending:pending:corrupt":
+            return result.model_copy(update={"resulting_stream_revisions": {"population:world:bakery": 999}})
+        return result
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted)
+    before = store.get_last_global_sequence()
+    rejected = authority.record_pending(change)
+    assert not rejected.committed and rejected.zero_write
+    assert rejected.stop_reason == "owner_replay_transaction_mismatch"
+    assert store.get_last_global_sequence() == before
+    if durable:
+        store.close()
+
+
 def test_activation_schedule_pending_privacy_scope_filters_view() -> None:
     store = GameplayEventStore()
     authority = ProfileActivationAuthority(registry=registry(), store=store)

@@ -2331,3 +2331,8 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - 文件：`backend/app/population_continuity/activation.py`（BOUNDARIES 未明确归属）。
 - 说明：A 发现 `lock`、`release_lock` 及 `_lifecycle` 的旧幂等发现路径需要核对是否完整校验持久 transaction、event vector、result vector。A 将先以最小回归测试复现，再决定是否需要局部修复。此次登记仅覆盖 M3-3 replay 审计，不改变共同存储核心或 B-owned runtime。
 - 影响：若损坏 receipt 被直接返回，重试可能产生伪造 `duplicate_replayed` 结果。修复范围限于该文件与其对应测试，完成后补充 evidence 与 daily。
+
+## H-A-334 | M3-3 Population activation replay receipt validation update | 2026-12-02
+- `record_pending` 追加纳入 H-A-333 审计范围。它现在校验持久 transaction、事件 payload、事件类型和结果向量，损坏 receipt 返回 `owner_replay_transaction_mismatch` 且零写入。
+- 当前定向回归 `59 passed, 2 warnings`，Python `3.12.2`、SQLite `3.43.1`，原始输出 `F:/paralls-verification/thread-a/m3-3-activation-replay-20261202-final2/focused.log`。追加改动尚未提交。
+- 该增量不解除 M3-3 总体、M2-2/U7、M1-5、生产 Gate 或 Architecture v2 完成状态。
