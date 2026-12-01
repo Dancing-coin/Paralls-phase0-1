@@ -23,6 +23,12 @@
 
 ## 条目
 
+### H-A-332 | M3-3 A-owned replay candidate audit | 2026-12-02
+- 提交：待本条证据提交
+- 证据：`docs/verification/m3-3-a-owned-replay-candidate-audit-20261202-7fe6f155.md`；原始候选扫描：`F:/paralls-verification/thread-a/m3-3-a-direct-replay-candidates-20261202.log`。
+- 当前 tip 的 A-owned Organization、Ownership/Bond、Credential/LandRight、Facility/Presence 和 signed physical input 候选路径未发现新的直接重放绕过。发现读取均为候选发现，随后由 `replay_duplicate` 或等价完整 receipt、transaction、event、payload、stream/revision 校验收束。
+- A 不修改共同边界、B-owned 或未分配候选。共用定向测试为 `156 passed, 6 warnings`。M3-3 仍未完成，全量 backend、Harness all、生产 Gate、部署、实时 Unreal transport 和完整 siege 未运行。
+
 ### H-A-331 | M2-2 A-owned input contracts current-tip recheck | 2026-12-02
 - 提交：`6bacf555`
 - 证据：`docs/verification/m2-2-a-owned-input-contracts-current-tip-20261202-7fe6f155.md`；原始输出：`F:/paralls-verification/thread-a/m2-2-a-tip-7fe6-20261202/`；静态接线：`F:/paralls-verification/thread-a/m2-2-a-tip-7fe6-rg.log`。

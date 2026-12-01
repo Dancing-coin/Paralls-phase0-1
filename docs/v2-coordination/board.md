@@ -1,4 +1,10 @@
 # 迁移任务账本
+### M3-3 A-owned replay candidate audit | 2026-12-02
+
+- Evidence: `docs/verification/m3-3-a-owned-replay-candidate-audit-20261202-7fe6f155.md`; raw candidate scan: `F:/paralls-verification/thread-a/m3-3-a-direct-replay-candidates-20261202.log`.
+- The current-tip audit found no new A-owned direct replay bypass. Reviewed candidate paths either delegate receipt integrity to `replay_duplicate` or are discovery-only reads followed by complete event/transaction/payload validation. Non-A-owned and common-boundary candidates were not modified.
+- The shared focused run returned `156 passed, 6 warnings`. M3-3 remains in progress. Full backend, Harness all, production Gate values, deployment, live Unreal transport and complete siege remain unverified.
+
 ### M2-2 A-owned input contract current-tip recheck | 2026-12-02
 
 - Evidence: `docs/verification/m2-2-a-owned-input-contracts-current-tip-20261202-7fe6f155.md`; raw output: `F:/paralls-verification/thread-a/m2-2-a-tip-7fe6-20261202/`; static rg output: `F:/paralls-verification/thread-a/m2-2-a-tip-7fe6-rg.log`.
