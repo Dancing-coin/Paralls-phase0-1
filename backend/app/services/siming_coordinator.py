@@ -585,10 +585,18 @@ class SimingCoordinator:
             # 发布可同步入站同房间 ACK；保留真实队尾，不拿发布前的 head 覆盖新入站。
             entry, head = self._entry_and_head(key)
             # 全部输出/真实子入站已获回执；父 handoff 完成不等于子认知已完成。
-            return self.admissions.advance(key, expected_revision=entry.revision, now=now,
+            completed = self.admissions.advance(key, expected_revision=entry.revision, now=now,
                 transition=SimingAdmissionTransition(state="completed", receipts=list(receipts.values()),
                     room_head=head.model_copy(update={"revision": head.revision + 1,
                         "completed_sequence": entry.room_sequence})))
+            monitor = self.runtime.health_monitor
+            monitor.record_tick(max(0.0, now - entry.admitted_at) * 1000)
+            monitor.record_event_consumed()
+            for output in plan.after.result.outputs:
+                if (output.output_type == "intervention_candidate"
+                        and output.payload.get("narrative_conflict_generated") is True):
+                    monitor.record_conflict_generated()
+            return completed
         return self.admissions.read(key)
 
     def _outstanding(self, entry, *, now, reason):

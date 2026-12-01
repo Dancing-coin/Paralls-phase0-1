@@ -41,6 +41,9 @@ class JsonSnapshotStore:
     def delete(self, snapshot_id: str) -> None:
         self._file_path(snapshot_id).unlink(missing_ok=True)
 
+    def count(self) -> int:
+        return sum(path.is_file() for path in self._path.glob("*.json"))
+
     def _file_path(self, snapshot_id: str) -> Path:
         if not snapshot_id or snapshot_id in {".", ".."}:
             raise ValueError("snapshot_id_invalid")

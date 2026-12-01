@@ -28,6 +28,7 @@ from app.models.siming_influence_contract import (
 from app.contracts.owner_fact_query import OwnerFactQuery
 from app.services.authority_event_bus import AuthorityEventBusPort
 from app.services.siming_influence_gate import InfluenceGate
+from app.services.siming_health_monitor import SimingHealthMonitor
 
 
 logger = logging.getLogger(__name__)
@@ -52,6 +53,7 @@ class SimingEventProducer:
         influence_gate: InfluenceGate | None = None,
         resistance_resolver: Callable[[str], float] | None = None,
         owner_query: OwnerFactQuery | None = None,
+        health_monitor: SimingHealthMonitor | None = None,
     ) -> None:
         self._bus = bus or authority_event_bus
         if self._bus is None:
@@ -61,6 +63,7 @@ class SimingEventProducer:
         self._catalyst_processor = MentalCatalystProcessor()
         self._resistance_resolver = resistance_resolver
         self._owner_query = owner_query
+        self.health_monitor = health_monitor
         self._influence_receipts: list[tuple[AuthorityEvent, InfluenceReceipt]] = []
         self._known_actor_refs: frozenset[str] | None = None
         self._prepared_catalyst_event_ids: set[str] = set()
@@ -97,6 +100,8 @@ class SimingEventProducer:
                 if not self.proposal_tracker.register_proposal(proposal.proposal_id, event):
                     continue
             self._bus.publish(event)
+            if self.health_monitor is not None:
+                self.health_monitor.record_event_produced()
             published_events.append(event)
         return published_events
 
@@ -197,6 +202,8 @@ class SimingEventProducer:
         response = self._catalyst_processor.process(
             request, self._get_resistance(target_ref, issued_at), issued_at
         )
+        if self.health_monitor is not None:
+            self.health_monitor.record_catalyst_receipt(response.receipt.value)
         if response.receipt == CatalystReceipt.immune:
             logger.info(
                 "catalyst.immune request_id=%s reason=%s",
@@ -352,6 +359,8 @@ class SimingEventProducer:
             return None
         validate_siming_authority_event(event)
         self._bus.publish(event)
+        if self.health_monitor is not None:
+            self.health_monitor.record_event_produced()
         return event
 
     def _to_authority_event(self, output: SimingOutput) -> AuthorityEvent:

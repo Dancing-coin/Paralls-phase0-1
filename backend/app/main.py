@@ -129,6 +129,7 @@ from app.services.behavior_turn_recorder import BehaviorTurnRecorder
 from app.services.authority_graph_projector import HeavenlyAuthorityEventProjector
 from app.services.owner_fact_query_impl import OwnerFactQueryImpl
 from app.services.json_snapshot_store import JsonSnapshotStore
+from app.services.json_grant_store import DEFAULT_GRANT_PATH
 from app.services.siming_data_layer import SimingDataLayer
 from app.character_agent.storage.graph_continuity_store import CharacterGraphContinuityStore
 from app.services.character_runtime_state_service import CharacterRuntimeStateService
@@ -1714,6 +1715,8 @@ def _assemble_runtime_state(runtime_settings: Settings, cleanup: ExitStack) -> R
             llm_provider=llm_provider,
             owner_fact_query=OwnerFactQueryImpl(owner_fact_query_store, FACT_TYPE_REGISTRY),
             event_store=owner_fact_query_store,
+            snapshot_count=siming_snapshot_store.count,
+            grant_count=lambda: sum(path.is_file() for path in DEFAULT_GRANT_PATH.glob("*.json")),
             actor_roster_resolver=lambda event: character_agent_runtime._profile_registry.actor_ids(),
             heavenly_support=support,
             population_capability=PopulationSimulationCapability(
@@ -2282,7 +2285,10 @@ def _reset_runtime_state(*, restore_gameplay: bool = False) -> None:
         bus=authority_event_bus,
         consumer=SimingEventConsumer(),
         runtime=runtime_state.siming_runtime,
-        producer=SimingEventProducer(authority_event_bus, owner_query=owner_fact_query),
+        producer=SimingEventProducer(
+            authority_event_bus, owner_query=owner_fact_query,
+            health_monitor=runtime_state.siming_runtime.health_monitor,
+        ),
         audit_writer=siming_audit_writer,
         character_dispatch_adapter=FrontendSimingCharacterDispatchAdapter(runtime=character_agent_runtime),
     )
@@ -2998,6 +3004,11 @@ def health() -> dict[str, object]:
         "build": BACKEND_BUILD,
         "worktree_root": WORKTREE_ROOT,
     }
+
+
+@app.get("/health/siming")
+def siming_health() -> dict:
+    return siming_event_pipeline._runtime.get_health_report()
 
 
 @app.get("/debug/panel", response_class=HTMLResponse)

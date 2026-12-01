@@ -2,6 +2,7 @@ import os
 import hashlib
 import logging
 import time
+from collections.abc import Callable
 from uuid import uuid4
 from dataclasses import asdict
 from collections import OrderedDict
@@ -54,6 +55,7 @@ from app.services.siming_narrative_core import SimingNarrativeCore
 from app.services.siming_observe import SimingObservePipeline
 from app.services.siming_policy import SimingInterventionPolicy
 from app.services.mental_catalyst_processor import MentalCatalystProcessor
+from app.services.siming_health_monitor import SimingHealthMonitor
 from app.services.target_registry import TargetRegistry, TargetType
 from app.services.policy_gate import PolicyGate
 from app.services.policy_gate_presets import register_core_schemas
@@ -168,6 +170,9 @@ class SimingRuntime:
         conflict_generator: SimingConflictGenerator | None = None,
         narrative_conflict_generator: ConflictGenerator | None = None,
         event_store=None,
+        health_monitor: SimingHealthMonitor | None = None,
+        snapshot_count: Callable[[], int] | None = None,
+        grant_count: Callable[[], int] | None = None,
     ) -> None:
         self._policy_gate = policy_gate if policy_gate is not None else PolicyGate()
         register_core_schemas(self._policy_gate)
@@ -192,6 +197,9 @@ class SimingRuntime:
         self._balance_checker = NarrativeBalanceChecker()
         self._narrative_conflict_generator = narrative_conflict_generator or ConflictGenerator()
         self._event_store = event_store
+        self.health_monitor = health_monitor if health_monitor is not None else SimingHealthMonitor()
+        self._snapshot_count = snapshot_count
+        self._grant_count = grant_count
         self._storyline_history: list[dict[str, object]] = []
         self._recorded_storyline_snapshots: set[str] = set()
         self._state_tree = state_tree or InMemorySimingStateTree(owner_query=owner_fact_query)
@@ -296,6 +304,7 @@ class SimingRuntime:
     def tick(self, inputs: list[SimingInput]) -> SimingTickResult:
         # 兼容工具入口；与异步入口共用下面的显式阶段，串行 drain。
         with self._sync_tick_lock:
+            started_at = time.perf_counter()
             if self._siming_owner_thread is not None:
                 self._assert_siming_owner()
             result = SimingTickResult()
@@ -311,7 +320,19 @@ class SimingRuntime:
                 finally:
                     self._siming_pending.pop(frame.turn_id, None)
             self._handle_intervention_candidates(result)
+            self.health_monitor.record_tick((time.perf_counter() - started_at) * 1000)
+            self.health_monitor.record_event_consumed(len(inputs))
             return result
+
+    def get_health_report(self) -> dict:
+        metrics = self.health_monitor.get_metrics()
+        event_count = getattr(self._event_store, "get_last_global_sequence", None)
+        self.health_monitor.update_storage_metrics(
+            event_store_size=event_count() if callable(event_count) else metrics.event_store_size,
+            snapshot_count=self._snapshot_count() if self._snapshot_count is not None else metrics.snapshot_count,
+            grant_count=self._grant_count() if self._grant_count is not None else metrics.grant_count,
+        )
+        return self.health_monitor.get_health_report()
 
     def _handle_intervention_candidates(self, result: SimingTickResult) -> None:
         for output in tuple(result.outputs):
@@ -320,8 +341,9 @@ class SimingRuntime:
 
     def _handle_intervention_candidate(self, output: SimingOutput) -> None:
         payload = output.payload
-        if not payload.get("narrative_conflict_generated"):
+        if payload.get("narrative_conflict_generated") is not True:
             return
+        self.health_monitor.record_conflict_generated()
         suggested_event_type = payload.get("suggested_event_type")
         target_actor_id = payload.get("target_actor_id")
         if not suggested_event_type or not target_actor_id:
@@ -354,7 +376,7 @@ class SimingRuntime:
         if isinstance(self._event_store, GameplayEventStore):
             stream_id = f"environment:{event.room_id}"
             revision = self._event_store.get_stream_head(stream_id)
-            self._event_store.append_batch(AtomicEventBatch(
+            append_result = self._event_store.append_batch(AtomicEventBatch(
                 transaction_id=event.event_id, command_id=event.event_id,
                 expected_stream_revisions={stream_id: revision},
                 events=[GameplayEvent(
@@ -372,6 +394,8 @@ class SimingRuntime:
                     payload_digest=event.event_id,
                 ), result_digest=event.event_id,
             ))
+            if append_result.idempotency_status != "new_commit":
+                return
         elif self._event_store is not None:
             append = getattr(self._event_store, "append", None)
             if callable(append):
@@ -388,7 +412,7 @@ class SimingRuntime:
                         correlation_id=event.correlation_id,
                         visibility_policy="project", payload=event.payload,
                     )
-                    append_batch(AtomicEventBatch(
+                    append_result = append_batch(AtomicEventBatch(
                         transaction_id=event.event_id, command_id=event.event_id,
                         events=[gameplay_event],
                         idempotency_record=IdempotencyRecord(
@@ -397,6 +421,14 @@ class SimingRuntime:
                             payload_digest=event.event_id,
                         ), result_digest=event.event_id,
                     ))
+                    if getattr(append_result, "idempotency_status", None) != "new_commit":
+                        return
+                else:
+                    return
+        else:
+            return
+        self.health_monitor.record_conflict_applied()
+        self.health_monitor.record_event_produced()
         logger.info(
             "intervention_candidate.applied event_type=%s actor=%s",
             event.event_type, target_actor_id,
