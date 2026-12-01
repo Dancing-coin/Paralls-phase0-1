@@ -713,31 +713,6 @@ class ProfileActivationAuthority:
             "source_record_revision": evidence.payload.get("source_revision"),
             "privacy_scope": "project",
         }
-        existing = self.store.get_by_idempotency(
-            self._PRINCIPAL, command.idempotency_key
-        )
-        if existing is not None:
-            if len(existing.committed_event_ids) == 1:
-                prior = self.store.get_event(existing.committed_event_ids[0])
-                if (
-                    prior.event_type == self._REGION_ASSIGNMENT_EVENT
-                    and prior.payload == event_payload
-                ):
-                    return self._receipt_from_result(
-                        existing.model_copy(update={"idempotency_status": "duplicate_replayed"}),
-                        profile_ref,
-                        digest,
-                        "active",
-                        scope=("project",),
-                    )
-            return self._region_assignment_rejected(profile_ref, "idempotency_key_reused")
-        if (
-            set(command.expected_revisions) != {stream}
-            or set(command.read_set_revisions) != {ecology_stream}
-            or expected_activation_revision != self.store.get_stream_head(stream)
-            or expected_ecology_revision != self.store.get_stream_head(ecology_stream)
-        ):
-            return self._region_assignment_rejected(profile_ref, "revision_conflict")
         fragment = OwnerAuthorizedFragment(
             fragment_id=f"fragment:activation:region:{world_ref}:{profile_ref}:{command.command_id}",
             owner_principal_ref=self._PRINCIPAL,
@@ -756,6 +731,43 @@ class ProfileActivationAuthority:
             correlation_id=command.correlation_id,
             fragments=(fragment,),
         )
+        try:
+            replayed = replay_duplicate(
+                self.store,
+                principal=self._PRINCIPAL,
+                idempotency_key=command.idempotency_key,
+                payload_digest=recipe.batch.idempotency_record.payload_digest,
+                error_factory=ValueError,
+                missing_result_code="activation_replay_result_missing",
+                expected_event_types=(self._REGION_ASSIGNMENT_EVENT,),
+                expected_command_id=command.command_id,
+            )
+            prior = (
+                self.store.get_event(replayed.committed_event_ids[0])
+                if replayed is not None and len(replayed.committed_event_ids) == 1
+                else None
+            )
+        except (KeyError, ValueError):
+            return self._region_assignment_rejected(
+                profile_ref, "owner_replay_transaction_mismatch"
+            )
+        if replayed is not None:
+            if prior is not None and prior.payload == event_payload:
+                return self._receipt_from_result(
+                    replayed,
+                    profile_ref,
+                    digest,
+                    "active",
+                    scope=("project",),
+                )
+            return self._region_assignment_rejected(profile_ref, "idempotency_key_reused")
+        if (
+            set(command.expected_revisions) != {stream}
+            or set(command.read_set_revisions) != {ecology_stream}
+            or expected_activation_revision != self.store.get_stream_head(stream)
+            or expected_ecology_revision != self.store.get_stream_head(ecology_stream)
+        ):
+            return self._region_assignment_rejected(profile_ref, "revision_conflict")
         event = recipe.batch.events[0]
         batch = recipe.batch.model_copy(
             update={

@@ -1,4 +1,10 @@
 # 迁移任务账本
+### M3-3 Profile region assignment replay ordering | 2026-12-02
+
+- 状态：待门禁。Evidence: `docs/verification/m3-3-profile-region-duplicate-replay-20261202.md`。精确重复命令现在先验证持久 receipt，再检查新提交所需的当前 stream revisions。流头推进后重复重试仍返回 duplicate，损坏 revision vector 零写入拒绝。
+- 验证：activation 定向三文件 `71 passed, 2 warnings`，Python 3.12.2、SQLite 3.43.1，A worktree import 已核验。原始输出：`F:/paralls-verification/thread-a/assign-profile-region-replay-20261202/final.log`。
+- 仅关闭该重放顺序子项。M3-3、M2-2/U7、M1-5、全量 backend、Harness all、生产 Gate、部署、实时 Unreal transport 和完整 siege 未完成或未验证。
+
 ### M3-3 Population activation replay receipt validation | 2026-12-02
 
 - 状态：待门禁。Evidence: `docs/verification/m3-3-activation-replay-20261202.md`。修复 `ProfileActivationAuthority` 的 `lock`、`release_lock`、`suspend`、`requeue` 和 `record_pending` 重试路径，使持久幂等结果先经共享 `replay_duplicate` 完整校验。修复前基线可复现损坏 `resulting_stream_revisions` 被作为 `duplicate_replayed` 返回，修复后拒绝且零写入。

@@ -23,6 +23,12 @@
 
 ## 条目
 
+### H-A-335 | M3-3 profile region assignment replay ordering | 2026-12-02
+- `assign_profile_region` 现在在当前 head/revision 检查前调用 `replay_duplicate` 验证已存在的幂等结果。这样在 population 或 Ecology stream 推进后，原命令精确重试仍返回 `duplicate_replayed`；新命令仍受原 revision fence 约束。
+- 新增流头推进后精确重试回归，并保留损坏 `resulting_stream_revisions` 的零写入拒绝。三文件定向测试 `71 passed, 2 warnings`，Python 3.12.2、SQLite 3.43.1，`app.__file__` 在 A worktree。Evidence: `docs/verification/m3-3-profile-region-duplicate-replay-20261202.md`; raw output: `F:/paralls-verification/thread-a/assign-profile-region-replay-20261202/final.log`。
+- `backend/app/population_continuity/activation.py` 不在 BOUNDARIES 的明确 A 独占表中。本次是已登记的 H-A-333 M3-3 activation replay 审计的窄延续，只改该 runtime 与对应测试，不涉及存储核心或其他 Owner。
+- 该增量只关闭此 replay 顺序子项。M3-3 总体、M2-2/U7、M1-5、生产 Gate、全量 backend、Harness all、部署、实时 Unreal transport 和完整 siege 仍未完成或未验证。
+
 ### H-A-333 | M3-3 Population activation replay receipt validation | 2026-12-02
 - 提交：待本条证据提交
 - 证据：`docs/verification/m3-3-activation-replay-20261202.md`；基线原始输出：`F:/paralls-verification/thread-a/m3-3-activation-replay-20261202/baseline.log`；修复后原始输出：`F:/paralls-verification/thread-a/m3-3-activation-replay-20261202/focused-final/`。

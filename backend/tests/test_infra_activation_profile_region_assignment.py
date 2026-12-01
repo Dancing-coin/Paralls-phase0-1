@@ -176,6 +176,75 @@ def test_profile_region_assignment_exact_duplicate_replays_without_second_write(
     assert len(store.read_events()) == before
 
 
+def test_profile_region_assignment_exact_duplicate_replays_after_stream_advances() -> None:
+    store, evidence_event_id = _region_evidence()
+    activation = _activation(store=store)
+    original_command = _command()
+    first = activation.assign_profile_region(
+        command=original_command,
+        world_ref=WORLD_REF,
+        profile_ref=PROFILE_REF,
+        region_ref=REGION_REF,
+        region_evidence_event_id=evidence_event_id,
+    )
+    advanced = activation.assign_profile_region(
+        command=_command(expected_revision=2, key="region-assignment:advance"),
+        world_ref=WORLD_REF,
+        profile_ref=PROFILE_REF,
+        region_ref=REGION_REF,
+        region_evidence_event_id=evidence_event_id,
+    )
+    before = store.get_last_global_sequence()
+
+    duplicate = activation.assign_profile_region(
+        command=original_command,
+        world_ref=WORLD_REF,
+        profile_ref=PROFILE_REF,
+        region_ref=REGION_REF,
+        region_evidence_event_id=evidence_event_id,
+    )
+
+    assert first.committed and advanced.committed
+    assert duplicate.idempotency_status == "duplicate_replayed"
+    assert store.get_last_global_sequence() == before
+
+
+def test_profile_region_assignment_rejects_corrupted_duplicate_receipt_without_write(monkeypatch) -> None:
+    store, evidence_event_id = _region_evidence()
+    activation = _activation(store=store)
+    command = _command()
+    assert activation.assign_profile_region(
+        command=command,
+        world_ref=WORLD_REF,
+        profile_ref=PROFILE_REF,
+        region_ref=REGION_REF,
+        region_evidence_event_id=evidence_event_id,
+    ).committed
+    original = store.get_by_idempotency
+
+    def corrupted(principal, key):
+        result = original(principal, key)
+        if result is not None and key == command.idempotency_key:
+            return result.model_copy(
+                update={"resulting_stream_revisions": {f"population:{WORLD_REF}": 999}}
+            )
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted)
+    before = store.get_last_global_sequence()
+    rejected = activation.assign_profile_region(
+        command=command,
+        world_ref=WORLD_REF,
+        profile_ref=PROFILE_REF,
+        region_ref=REGION_REF,
+        region_evidence_event_id=evidence_event_id,
+    )
+
+    assert not rejected.committed and rejected.zero_write
+    assert rejected.stop_reason == "owner_replay_transaction_mismatch"
+    assert store.get_last_global_sequence() == before
+
+
 def test_profile_region_assignment_rejects_stale_activation_revision_without_write() -> None:
     store, evidence_event_id = _region_evidence()
     activation = _activation(store=store)
