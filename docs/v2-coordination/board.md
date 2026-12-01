@@ -962,3 +962,9 @@
 - At A HEAD `9ad9d7bd2e1b0da618f6f1e04b8f60f0a7770e01`, Python `3.12.2`, SQLite `3.43.1`, and A-worktree import path were verified.
 - Full backend returned `5 failed, 10966 passed, 2 skipped, 2 xfailed, 227 warnings`, exit code 1. The two prior pending-retry failures are absent. Remaining failures are calibration repair, character Task45, population cold-ready, population recovery measurement, and role-presentation adapter.
 - This is merged-state evidence only. It does not close M3-3, M2-2/U7, M1-5, Harness all, production Gate, deployment, live Unreal transport, or complete siege.
+
+### H-A-340 | M3-3 activation replay current-tip verification | 2026-12-02
+
+- Evidence: `docs/verification/m3-3-activation-current-tip-20261202.md`; raw output: `F:/paralls-verification/thread-a/m3-3-activation-current-tip-20261202-1b3f8b55/`.
+- At A tip `1b3f8b55`, activation dehydration/survival/overheated/profile-region/source/presence focused tests returned `79 passed, 1 xfailed, 2 warnings` under Python 3.12.2 and SQLite 3.43.1. The A-worktree import path was verified.
+- Static call-chain review found no additional A-owned direct replay bypass. This closes only the reviewed activation slice. M3-3 remains in progress; M2-2/U7, M1-5, full backend, Harness all, production Gate, deployment, live transport and complete siege remain open.

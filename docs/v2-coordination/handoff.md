@@ -2373,3 +2373,8 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - The current A tip `9ad9d7bd` full backend run returned `5 failed, 10966 passed, 2 skipped, 2 xfailed, 227 warnings`, exit code 1. Evidence: `docs/verification/full-backend-current-tip-20261202-9ad9d7bd.md`; raw output: `F:/paralls-verification/thread-a/full-backend-current-tip-20261202-9ad9d7bd/`.
 - The two earlier `record_pending` failures are gone after `29fd5697`. Remaining failures are calibration repair, character Task45, population cold-ready, population recovery measurement, and role-presentation adapter.
 - This is merged-state evidence only. M3-3, M2-2/U7, M1-5, Harness all, production Gate values, deployment, live Unreal transport, and complete siege remain open.
+
+## H-A-340 | M3-3 activation replay current-tip verification | 2026-12-02
+
+- A re-ran the activation replay-focused suite at current tip `1b3f8b55`: `79 passed, 1 xfailed, 2 warnings`, exit code 0. Evidence `docs/verification/m3-3-activation-current-tip-20261202.md`; raw output `F:/paralls-verification/thread-a/m3-3-activation-current-tip-20261202-1b3f8b55/`.
+- No additional A-owned replay bypass was found. This closes only the reviewed activation slice and does not complete M3-3 or M2-2/U7.
