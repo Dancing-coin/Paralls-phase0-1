@@ -1,4 +1,10 @@
 # 迁移任务账本
+### M2-2 A-owned input contract current-tip recheck | 2026-12-02
+
+- Evidence: `docs/verification/m2-2-a-owned-input-contracts-current-tip-20261202-8a08736a.md`; raw output: `F:/paralls-verification/thread-a/m2-2-a-tip-8a08736a-20261202/`.
+- At A tip `8a08736aa2193f33d35e3a4ca00ef83426e7a7db`, the seven-file Organization, Facility/Production, signed physical input, Presence/Place, M6-5 and checkpoint replay run returned `156 passed, 6 warnings` under Python 3.12.2 and SQLite 3.43.1. The A-worktree import path was verified.
+- The remote B Morale reader tip remains documentation-only. A-owned Organization qualification and Facility/Production → Presence inputs are ready. M2-2/U7 remains blocked on B-owned positive reader wiring and validation for selectors, session binding, cross-role/cross-faction historical reads, expiry, durable reopen and checkpoint + tail replay.
+
 ### M3-3 A-owned replay candidate audit | 2026-12-02
 
 - Evidence: `docs/verification/m3-3-a-owned-replay-candidate-audit-20261202-7fe6f155.md`; raw candidate scan: `F:/paralls-verification/thread-a/m3-3-a-direct-replay-candidates-20261202.log`.
