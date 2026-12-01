@@ -768,3 +768,9 @@
 
 - The scheduler boundary audit remains valid. No production scheduler or world-tick dispatch was added.
 - Required next input is the M1-5 temporal-process contract covering scheduler Owner, cadence, revision/threshold/pause/handoff/version boundaries, and non-zero rate-bearing Pool declarations. A will not infer these values.
+
+### M1-5 Process contract audit at current tip | 阻塞 | 2026-12-01
+
+- 证据：`docs/verification/m1-5-process-contract-audit-current-tip-20261201.md`。当前 HEAD `699d17675ad0616cb218cded75351bccc49010db` 的静态审计确认 `temporal_effects` 仍只有 provisional validator 形状，`PoolAuthorityService.integrate` 在生产树没有调用方，只有 `backend/tests/test_pool_runtime.py:391,393,395` 的测试调用。
+- 已验证：Python 3.12.2、SQLite 3.43.1、A-worktree `app.__file__`、正式 temporal process 字段/事件词汇、validator 引用和 Pool 调用图。未运行 pytest。
+- 仍缺：tick/exit namespace、scheduler Owner/dispatch、world-window identity、revision/threshold/pause/handoff/version 边界、durable process instance/replay、Process EventSchema、package migration、Pool settlement consumer、非零 rate-bearing Pool 声明及零轨迹持久化语义。不得从 `SimulationClock`、`PopulationDriver.current_tick`、demo 或测试推断。M1-5 保持阻塞。

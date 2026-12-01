@@ -2168,3 +2168,10 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - Organization qualification 和 Facility/Presence source 已交付并联合复验 `82 passed, 6 warnings`。当前生产 `GameplayReadAs` 仍只支持 Information 的两个 recipient-private FactType。A 没有把内部 `qualification_at`、`PlacePassabilityAuthority.state` 或 Pool/Facility projector 当成主体读取接口。
 - B 可直接使用 `docs/verification/m2-2-organization-qualification-20261201.md` 与 `docs/verification/m2-2-facility-presence-source-contract-20261201.md` 实现正向 Morale/Presence reader。必须保留 selector、session binding、authoritative clock、source stream/revision、as_of_tick、过期/unknown fail-closed、durable reopen 和 checkpoint + tail replay 语义。
 - 已验证：输入合同定向测试和当前 tip 环境。仅静态：读取方调用图和未发现正向 Morale/Presence `read_as(principal)` 的范围。仍未验证：B-owned 正向 reader、生产 Gate 数值、全量 backend、Harness all、部署、实时 Unreal transport、完整 siege。
+
+### H-A-314 | M1-5 Process 当前 tip 合同审计 | 2026-12-01
+
+- 当前 A tip `699d17675ad0616cb218cded75351bccc49010db` 的静态审计见 `docs/verification/m1-5-process-contract-audit-current-tip-20261201.md`。正式规格要求 `tick_policy`、`next_tick`、`exit_condition`、`process_id + scheduled_world_tick` 幂等键，以及由 Process 向 Pool Owner 请求结算的事件边界。
+- 当前 `rule_pack_validator.py` 只验证 provisional `temporal_effects` 引用 `process_fact_type_ref`、`pool_fact_type_ref`、`tick_policy_ref`、`exit_condition_ref`。`PoolAuthorityService.integrate` 的全树调用只有 `backend/tests/test_pool_runtime.py:391,393,395`，未发现生产 scheduler 或 world-tick dispatch。`SimulationClock`、`PopulationDriver.current_tick`、现有域 temporal consumer 和 `runtime_process.py` 均未被提升为 v2 Process runtime。
+- M1-5 继续阻塞，等待 tick/exit namespace、scheduler Owner/dispatch、world-window identity、revision/threshold/pause/handoff/version 边界、durable process instance/replay、Process EventSchema、package migration、Pool settlement consumer、非零 rate-bearing Pool 内容及零轨迹持久化语义。A 不猜测这些合同，也未新增 runtime、Owner、事件或 scheduler。`pack.migrated` 继续按 L4 平台控制面事件处理。
+- 已验证：Python 3.12.2、SQLite 3.43.1、A-worktree `app.__file__`、正式字段/事件词汇、provisional validator 形状和生产 Pool 调用缺口。仅静态：现有时钟/consumer 分类和依赖判断。未运行 pytest、全量 backend、Harness all、生产 Gate、部署、实时 Unreal transport 或完整 siege。
