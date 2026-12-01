@@ -511,6 +511,7 @@ def create_stormnight_event_schema_registry() -> EventSchemaRegistry:
         register_siege_physical_input_event_schemas,
     )
     from app.gameplay.information_event_schema import register_information_event_schemas
+    from app.gameplay.organization_qualification_event_schema import register_organization_qualification_event_schemas
     registry = EventSchemaRegistry()
     for registration in ECONOMY_RANDOM_COMMAND_SCHEMAS:
         registry.register(registration)
@@ -523,6 +524,7 @@ def create_stormnight_event_schema_registry() -> EventSchemaRegistry:
     register_siege_physical_input_event_schemas(registry)
     register_social_delivery_event_schemas(registry)
     register_information_event_schemas(registry)
+    register_organization_qualification_event_schemas(registry)
     for registration in PLATFORM_PACKAGE_MIGRATION_EVENT_SCHEMAS:
         registry.register(registration)
     for event_type, digest in (
