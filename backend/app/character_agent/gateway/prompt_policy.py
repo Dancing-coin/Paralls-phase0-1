@@ -37,7 +37,9 @@ class CharacterPromptPolicy:
         instruction = (
             "Analyze only the frozen job context and supplied round history. "
             "Never start another Deep job, write character state, emit a command, or claim execution. "
-            "Every evidence reference must come from the frozen job source refs."
+            "Every evidence reference must come from the frozen job source refs. "
+            "Every goal_portfolio supporting_evidence ref must exactly match one of job.source_refs. "
+            "Do not copy historical goal sources or supporting_evidence unless they appear in job.source_refs."
         )
         job = context["job"]
         compact = context.get("deepseek_v4_compact") is True

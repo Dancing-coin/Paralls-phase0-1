@@ -115,6 +115,17 @@ def test_gateway_uses_remaining_output_budget_after_prior_model_rounds():
     assert request["policy"]["max_tokens"] == 500
 
 
+def test_noncompact_deepseek_prompt_limits_goal_supporting_evidence_to_frozen_refs():
+    job = DeepCognitionJob.model_validate(job_payload())
+    request = CharacterModelGateway().prepare_deep_cognition_request(
+        job, model_role="deep", round_history=(),
+    )
+
+    instruction = request["prompt"]["system_instruction"]
+    assert "Every goal_portfolio supporting_evidence ref must exactly match one of job.source_refs" in instruction
+    assert "Do not copy historical goal sources or supporting_evidence unless they appear in job.source_refs" in instruction
+
+
 def test_deepseek_v4_deep_round_uses_the_explicit_remaining_job_budget():
     payload = job_payload()
     payload["deep_model"] = model_config("deep", model_ref="deepseek-v4-pro", effort="high")
