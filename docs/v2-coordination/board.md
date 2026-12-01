@@ -787,3 +787,10 @@
 - 在 A HEAD `7d252d1c` 对 Organization qualification 与 Facility/Production → Presence 输入重新运行 5 个定向测试文件，`85 passed, 6 warnings`。Python `3.12.2`、SQLite `3.43.1`、`app.__file__` 指向 A worktree。
 - 证据追加于 `docs/verification/m2-2-input-contracts-current-tip-20261201.md`，原始输出在 `F:/paralls-verification/thread-a/m2-2-authoritative-contracts-current-tip-20261201-02/`。首个测试命令引用不存在的测试文件，未收集测试，已更正且未计入结果。
 - A-owned 权威输入合同当前 tip 可复验。M2-2/U7 仍等 B-owned 正向 `GameplayReadAs` 接线与历史/跨角色/跨阵营/过期/checkpoint-tail 验证。
+
+### M3-3 B public milling fulfillment replay delivery review | 已审查增量 | 2026-12-01
+
+- 独立审查 B evidence `49dbf8013b90d565822c2abb4f84195809b69d19` 与 implementation `af68af743633e8bdd28ecc81da755215da462bd5`。A 未合并或拣取 B 代码。
+- 在 B implementation commit 的 F 盘 detached worktree 验证：定向测试 `7 passed, 2 warnings`；使用 evidence commit 中选择集对 implementation commit 比较为 `selected=3 problems=0 improvements=0`；冻结五组选集 `24/12/87/56/990` 均零差异；SQLite durable reopen 损坏第二事件引用拒绝且快照不变。
+- 原始输出：`F:/paralls-verification/thread-a/b-m3-3-public-milling-review-20261201-01/`。证据：`docs/verification/m3-3-b-public-milling-fulfillment-review-20261201.md`。该审查仅覆盖此 M3-3 增量，不表示 M3-3 完成。
+- 未覆盖：完整 backend、Harness all、其他 receipt 损坏分支、生产 Gate、部署、实时 Unreal transport、完整 siege。临时 worktree 因存在未跟踪 `Godot/` 与 `backend/0` 而保留，未删除用户数据。

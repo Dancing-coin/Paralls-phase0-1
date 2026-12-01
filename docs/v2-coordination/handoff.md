@@ -2189,3 +2189,10 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - 原始输出：`F:/paralls-verification/thread-a/m2-2-authoritative-contracts-current-tip-20261201-02/`。首次命令引用不存在的 `test_facility_presence_source_contract.py`，pytest 未收集测试；更正后的命令为唯一计数结果。
 - 合同和证据：`docs/verification/m2-2-input-contracts-current-tip-20261201.md`。已验证 A-owned 输入 writer、历史资格/来源、replay 和 durable reopen 的当前 tip 定向行为。仅静态：合同如何接入主体 `GameplayReadAs`。
 - B 的正向 reader、跨角色/跨阵营、历史 selector、过期资格、持久重开和 checkpoint + tail 读路径仍未验证。M2-2/U7 未完成。全量 backend、Harness all、生产 Gate、部署、实时 Unreal transport 和完整 siege 未运行。
+
+### H-A-317 | M3-3 B public milling fulfillment replay review | 2026-12-01
+
+- 独立审查 B evidence commit `49dbf8013b90d565822c2abb4f84195809b69d19` 与 implementation commit `af68af743633e8bdd28ecc81da755215da462bd5`。A 分支未合并或拣取该交付。
+- 在 implementation commit 的 detached worktree 验证定向测试 `7 passed, 2 warnings`、B evidence 选择集 `selected=3 problems=0 improvements=0`、冻结五组选集 `24/12/87/56/990` 全零差异，以及 SQLite durable reopen 对损坏第二事件引用拒绝且快照不变。首次比较因选择集文件只存在于 evidence commit 而未执行，修正后以 evidence commit 中的 JSON 对 implementation commit 重跑，只有修正结果计入结论。
+- 证据：`docs/verification/m3-3-b-public-milling-fulfillment-review-20261201.md`。原始输出：`F:/paralls-verification/thread-a/b-m3-3-public-milling-review-20261201-01/`。环境 Python `3.12.2`、SQLite `3.43.1`、`app.__file__` 指向临时 worktree。
+- 结论限于该 M3-3 增量。未覆盖完整 backend、Harness all、其他 receipt 损坏分支、生产 Gate 数值、部署、实时 Unreal transport 和完整 siege。临时验证 worktree 含原有未跟踪 `Godot/` 与 `backend/0`，为保留数据而未删除。
