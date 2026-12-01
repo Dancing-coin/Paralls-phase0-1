@@ -1,4 +1,11 @@
 # 迁移任务账本
+### M2-2 `read_as` Facility/Production → Presence source contract | 2026-12-01
+
+- 状态：待门禁，提交待创建。
+- 合同与证据：`../verification/m2-2-facility-presence-source-contract-20261201.md`；选择集 `../verification/selection/m2-2-facility-presence-source-contract.json`。
+- 当前 A tip 定向测试 `112 passed, 6 warnings`，Python `3.12.2`、SQLite `3.43.1`、A-worktree `app.__file__` 已核验。原始输出 `F:/paralls-verification/thread-a/m2-2-facility-presence-source-contract-20261201-01/`。
+- 已交付给 B：Facility legacy/layered input、signed impact/assessment、source event/revision、event_time、receipt/replay、Place passability 的可执行合同和最小向量。
+- 仍阻塞：B-owned 正向 `GameplayReadAs`、Facility/Presence `as_of_tick` 主体 reader、跨角色/跨阵营正向验证、联合 checkpoint + tail reader。生产 Gate 数值、全量 backend、Harness all、实时 Unreal transport 和完整 siege 未验证。
 
 ### M2-2 `read_as` current-tip verification | 2026-12-01
 

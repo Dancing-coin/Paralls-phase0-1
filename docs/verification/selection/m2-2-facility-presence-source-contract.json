@@ -1,0 +1,566 @@
+{
+  "head": "dc2add1c7e473a4ae0f8982c73f50eeb016b99ed",
+  "description": "Facility/Production historical source and Presence passability input contract verification selection",
+  "tests": [
+    {
+      "test_name": "backend/test_facility_integrity_runtime.py::test_facility_integrity_owner_commits_damage_and_breach_crossing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_integrity_runtime.py::test_facility_integrity_exact_retry_replays_original_commit",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_integrity_runtime.py::test_facility_integrity_rejects_stale_revision_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_integrity_runtime.py::test_facility_integrity_requires_a_breach_threshold",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_gate_layered_runtime.py::test_layered_impact_applies_to_first_available_durability_layer",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_gate_layered_runtime.py::test_layered_impact_rejects_an_incomplete_physical_input_receipt_without_writes",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_gate_layered_runtime.py::test_impact_gate_rebuild_ignores_an_incomplete_impact_receipt",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_gate_layered_runtime.py::test_impact_gate_rebuild_pins_the_shared_input_revision_vector",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_gate_layered_runtime.py::test_impact_pipeline_binds_the_durable_input_snapshot",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_gate_layered_runtime.py::test_presence_owner_rejects_pipeline_plan_that_disagrees_with_signed_input",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_gate_layered_runtime.py::test_facility_owner_rejects_pipeline_plan_without_writing_pool_facts",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_gate_layered_runtime.py::test_layered_initialization_reuses_existing_integrity_stream",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_gate_layered_runtime.py::test_layered_impact_carries_residual_damage_and_updates_latch_machine",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_gate_layered_runtime.py::test_layered_impact_rejects_corrupt_latch_source_receipt",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_gate_layered_runtime.py::test_layered_impact_exact_retry_replays_after_pool_revisions_advance",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_gate_layered_runtime.py::test_layered_impact_rejects_incomplete_replay_receipt_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_gate_layered_runtime.py::test_stale_layer_vector_rejects_without_writing_facility_facts",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_gate_layered_runtime.py::test_second_impact_with_stale_vector_does_not_apply_again",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_gate_layered_runtime.py::test_unknown_impact_kind_rejects_without_writing_facility_facts",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_gate_layered_runtime.py::test_breach_does_not_write_place_facts",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_gate_layered_runtime.py::test_committed_gate_breach_dispatches_presence_and_keeps_unknown_unwritten",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_gate_layered_runtime.py::test_signed_impact_presence_gateway_settles_without_requiring_breach[20]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_gate_layered_runtime.py::test_signed_impact_presence_gateway_settles_without_requiring_breach[270]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_gate_layered_runtime.py::test_m6_5_owner_facts_keep_the_first_authoritative_world_tick_on_retry",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_gate_layered_runtime.py::test_presence_assessment_uses_signed_revisions_and_confirms_unchanged_state",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_gate_layered_runtime.py::test_presence_input_rejects_corrupt_facility_receipt_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_gate_layered_runtime.py::test_presence_rejects_corrupt_replay_receipt_without_writing[False]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_gate_layered_runtime.py::test_presence_rejects_corrupt_replay_receipt_without_writing[True]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_gate_layered_runtime.py::test_impact_presence_recovery_settles_durable_assessment_without_double_damage",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_facility_gate_layered_runtime.py::test_layered_impact_recovers_after_durable_store_restart",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_siege_physical_input_runtime.py::test_gate_impact_evidence_is_signed_persisted_and_exact_retry_replays",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_siege_physical_input_runtime.py::test_gate_impact_rejects_invalid_event_time_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_siege_physical_input_runtime.py::test_physical_input_retry_rejects_incomplete_receipt_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_siege_physical_input_runtime.py::test_layered_gate_impact_evidence_has_its_own_registered_version_and_replays",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_siege_physical_input_runtime.py::test_layered_gate_impact_receipt_requires_exact_layer_revision_vector",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_siege_physical_input_runtime.py::test_v2_presence_input_is_registered_and_reconstructed_with_physical_inputs",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_siege_physical_input_runtime.py::test_v2_presence_rejects_incomplete_impact_receipt_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_siege_physical_input_runtime.py::test_forged_gate_impact_evidence_is_rejected_without_a_write",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_siege_physical_input_runtime.py::test_presence_assessment_is_a_separate_registered_trusted_input_event",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_siege_physical_input_runtime.py::test_presence_receipt_rejects_a_breach_without_independent_source_evidence",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_siege_physical_input_runtime.py::test_presence_receipt_rejects_incomplete_breach_transaction_receipt_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_siege_physical_input_runtime.py::test_facility_consumes_signed_input_using_server_impact_profile_and_exact_retry",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_siege_physical_input_runtime.py::test_facility_retry_rejects_corrupt_pool_receipt_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_siege_physical_input_runtime.py::test_facility_rejects_unknown_impact_profile_without_owner_write",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_siege_physical_input_runtime.py::test_facility_rejects_stale_impact_revision_without_owner_write",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_place_passability_runtime.py::test_breach_does_not_write_passability_until_presence_commits_its_decision",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_place_passability_runtime.py::test_place_state_rejects_incomplete_durable_receipt",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_place_passability_runtime.py::test_legacy_presence_retry_rejects_incomplete_receipt_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_place_passability_runtime.py::test_place_assessment_rejects_incomplete_breach_transaction_receipt_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_place_passability_runtime.py::test_place_assessment_rejects_incomplete_presence_evidence_receipt_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_place_passability_runtime.py::test_missing_presence_assessment_returns_unknown_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_place_passability_runtime.py::test_breach_without_independent_presence_evidence_returns_unknown",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_place_passability_runtime.py::test_presence_assessment_rejects_stale_integrity_revision_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_place_passability_runtime.py::test_place_passability_event_is_registered_in_factory_and_graph_registry",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_place_passability_runtime.py::test_place_passability_rejects_unowned_breach_source_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_m6_5_package_registers_morale_pool_and_casualty_refold",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_morale_read_as_waits_for_historical_qualification",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_presence_read_as_waits_for_authoritative_source",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_m6_5_runtime_can_consume_world_pinned_package_archive",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_m6_5_runtime_keeps_legacy_package_pin_without_compiled_pipeline",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_m6_5_runtime_can_bootstrap_from_deployment_manifest",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_m6_5_runtime_rejects_incomplete_package_consumer_configuration",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_m6_5_production_dispatch_refolds_morale_and_keeps_missing_presence_input_unknown",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_m6_5_production_runtime_routes_signed_gate_input_through_facility_owner",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_m6_5_recovery_replays_committed_gate_input_without_a_second_obligation_ledger",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_m6_5_gate_input_recovery_survives_durable_store_restart",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_m6_5_recovery_completes_presence_from_persisted_signed_assessment",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_m6_5_gate_impact_http_gateway_commits_facility_fact",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_m6_5_layered_gate_impact_http_gateway_commits_facility_layers",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_m6_5_presence_assessment_http_gateway_commits_place_fact",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_configured_gate_content_profile_builds_facility_authority_without_defaults",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_empty_gate_content_configuration_keeps_facility_unconfigured",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_layered_gate_profile_builds_three_owner_pools_without_demo_defaults",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_layered_gate_profile_requires_all_durability_layer_values",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_settings_reject_duplicate_gate_content_profiles",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_rule_pack_deployment_contract_requires_all_manifest_inputs",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_rule_pack_deployment_contract_rejects_partial_manifest",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_gate_profile_defaults_to_compatible_v1_contract",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_gate_profile_accepts_explicit_v1_schema_version",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_gate_profile_rejects_unsupported_schema_version",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_gate_profile_rejects_invalid_v1_contract_values[updates0-siege_facility_gate_ref_invalid]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_gate_profile_rejects_invalid_v1_contract_values[updates1-siege_facility_gate_ref_invalid]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_gate_profile_rejects_invalid_v1_contract_values[updates2-siege_facility_integrity_bounds_invalid]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_gate_profile_rejects_invalid_v1_contract_values[updates3-siege_facility_integrity_initial_invalid]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_gate_profile_rejects_invalid_v1_contract_values[updates4-siege_facility_breach_thresholds_invalid]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_gate_profile_rejects_invalid_v1_contract_values[updates5-siege_facility_breach_thresholds_invalid]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_gate_profile_rejects_invalid_v1_contract_values[updates6-siege_facility_numeric_value_invalid]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_gate_profile_rejects_invalid_v1_contract_values[updates7-siege_facility_decimal_string_required]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_gate_profile_rejects_invalid_v1_contract_values[updates8-siege_facility_decimal_string_required]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_gate_profile_rejects_invalid_v1_contract_values[updates9-siege_facility_impact_profile_invalid]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_gate_profile_rejects_invalid_v1_contract_values[updates10-siege_facility_impact_profile_invalid]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_gate_profile_rejects_invalid_v1_contract_values[updates11-siege_facility_impact_profile_invalid]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_gate_profile_rejects_invalid_v1_contract_values[updates12-siege_facility_impact_profile_invalid]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_gate_profile_rejects_invalid_v1_contract_values[updates13-siege_facility_layer_bounds_invalid]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_gate_profile_rejects_invalid_v1_contract_values[updates14-siege_facility_layer_initial_invalid]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_m6_5_siege_runtime.py::test_gate_profile_rejects_unknown_fields",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_gameplay_event_schema_registry.py::test_optional_registry_rejects_unregistered_event_without_mutation",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_gameplay_event_schema_registry.py::test_registered_event_version_commits_while_default_store_remains_compatible",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_gameplay_event_schema_registry.py::test_schema_registration_identity_is_immutable_and_snapshot_round_trips",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_gameplay_event_schema_registry.py::test_stormnight_case_schema_bundle_is_registered",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_gameplay_event_schema_registry.py::test_platform_package_migration_schema_is_registered_outside_gameplay_discovery",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_gameplay_event_schema_registry.py::test_stormnight_case_schema_bundle_includes_pool_write_events",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_gameplay_event_schema_registry.py::test_stormnight_explicit_world_death_confirmation_schemas_are_registered",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_gameplay_event_schema_registry.py::test_place_fact_type_schema_reference_resolves_registered_place_events",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_gameplay_event_schema_registry.py::test_event_schema_reference_resolves_exact_event_type_and_version_keys",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_gameplay_event_schema_registry.py::test_event_schema_reference_rejects_unknown_aliases",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_gameplay_event_schema_registry.py::test_durable_snapshot_restores_opt_in_write_gate",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_gameplay_event_schema_registry.py::test_durable_writes_reuse_unchanged_registry_serialization",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_gameplay_event_schema_registry.py::test_durable_registry_rebuilds_only_after_successful_registration",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_gameplay_event_schema_registry.py::test_registry_change_survives_group_rollback_and_retry",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_gameplay_event_schema_registry.py::test_registry_change_retries_after_later_sql_write_failure",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "backend/test_gameplay_event_schema_registry.py::test_registration_during_snapshot_export_is_not_cached_as_current",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

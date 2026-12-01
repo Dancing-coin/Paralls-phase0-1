@@ -2133,3 +2133,13 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - Raw output and static evidence are under `F:/paralls-verification/thread-a/organization-qualification-a-tip-8512c572-20261201-171039/`. The first attempt used stale `tests/...` paths and collected no tests. It is retained as an evidence correction, not counted as a pass. The corrected selection uses `backend/tests/...` paths.
 - B can now consume `qualification_at` and the registered event schema when implementing Morale/Presence subject-facing `GameplayReadAs`. B must pin `source_stream_id/source_revision`, preserve session binding and authoritative clock checks, map missing/unknown/denied/expired qualification to `read_as_qualification_unavailable` with zero writes, and verify durable reopen plus checkpoint + tail.
 - This does not complete Morale/Presence positive readers or M2-2/U7. Facility/Production breach/impact historical source, passability contract, production Gate values, frozen five selections, full backend, deployment, live Unreal transport, and complete siege remain uncovered. The full-backend AST scan also found one pre-existing BOM in `backend/tests/test_session_input_router.py`; A did not modify it.
+
+## H-A-309 | M2-2 Facility/Production → Presence 历史来源合同 | 2026-12-01
+
+- 状态：已交付合同，待 B 接线与门禁验证。
+- 合同：`docs/verification/m2-2-facility-presence-source-contract-20261201.md`。
+- 选择集：`docs/verification/selection/m2-2-facility-presence-source-contract.json`，当前 A tip 112 个节点，`112 passed, 6 warnings`。
+- A 提供的权威输入包括 `fact:facility:{gate}:integrity`、三层 Facility revision vector、`gameplay.facility.gate_impact_input_received`/`@2`、`gameplay.presence.assessment_input_received`/`@2` 和 Place passability 事件链。合同固定 Owner、scope、visibility、selector、EventSchema、source event/revision、event_time、pinned revisions、拒绝零写入、幂等回放和 durable reopen。
+- `event_time` 缺失时不得推断历史时间。当前 `PlacePassabilityAuthority.state()` 只能读取当前态，B 仍需实现主体 `GameplayReadAs` 与 `as_of_tick` reader。
+- B 输入：使用 Organization `qualification_at` 作为 role/faction 资格来源，接入 session binding、authoritative clock、FactType registry，并覆盖跨角色、跨阵营、过期资格、持久重开和 checkpoint + tail。
+- 已验证：定向运行结果和环境路径。仅静态：调用图、Owner/visibility、Gateway/L5、主体 reader 缺口。未覆盖：正向 reader、生产 Gate 数值、冻结五组选集、全量 backend、Harness all、实时 Unreal transport、完整 siege。
