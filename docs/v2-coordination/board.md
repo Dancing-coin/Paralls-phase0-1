@@ -973,3 +973,10 @@
 - Evidence: `docs/verification/m3-3-activation-current-tip-20261202.md`; raw output: `F:/paralls-verification/thread-a/m3-3-activation-current-tip-20261202-1b3f8b55/`.
 - At A tip `1b3f8b55`, activation dehydration/survival/overheated/profile-region/source/presence focused tests returned `79 passed, 1 xfailed, 2 warnings` under Python 3.12.2 and SQLite 3.43.1. The A-worktree import path was verified.
 - Static call-chain review found no additional A-owned direct replay bypass. This closes only the reviewed activation slice. M3-3 remains in progress; M2-2/U7, M1-5, full backend, Harness all, production Gate, deployment, live transport and complete siege remain open.
+
+### M3-3 A-owned replay audit follow-up | 待门禁 | 2026-12-02
+
+- Evidence: `docs/verification/m3-3-a-owned-replay-audit-20261202-2.md`; current tip `e88bdc7e`.
+- Fresh focused validation returned `41 passed, 1 xfailed, 2 warnings`, with Python 3.12.2, SQLite 3.43.1, and the A-worktree import path verified.
+- Static call-site scan found no new A-owned direct replay bypass. Existing population activation/presence candidate reads perform receipt, transaction, event, revision, and source-field checks before replay.
+- No production change was warranted. M3-3 remains incomplete. M2-2/U7 remains blocked on B-owned positive Morale/Presence reader and replay validation. Production Gate values, full backend, Harness all, deployment, live transport, and complete siege remain unverified.

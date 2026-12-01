@@ -2386,3 +2386,10 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 
 - A re-ran the activation replay-focused suite at current tip `1b3f8b55`: `79 passed, 1 xfailed, 2 warnings`, exit code 0. Evidence `docs/verification/m3-3-activation-current-tip-20261202.md`; raw output `F:/paralls-verification/thread-a/m3-3-activation-current-tip-20261202-1b3f8b55/`.
 - No additional A-owned replay bypass was found. This closes only the reviewed activation slice and does not complete M3-3 or M2-2/U7.
+
+### H-A-342 | M3-3 A-owned replay audit follow-up | 2026-12-02
+
+- 当前 A tip 为 `e88bdc7e`，此前 H-A-341 的“提交：待提交”已由本条更正为实际提交 `e88bdc7e`，该提交已推送 A 分支。
+- 新证据：`docs/verification/m3-3-a-owned-replay-audit-20261202-2.md`；原始输出目录：`F:/paralls-verification/thread-a/m3-3-a-owned-replay-audit-20261202-2/`。
+- 新鲜定向验证覆盖 population activation/presence/replay：`41 passed, 1 xfailed, 2 warnings`，退出码 0。静态 `rg` 扫描确认 A-owned gameplay runtime 没有直接 `get_by_idempotency`，已登记的 activation、activation_sources 和 activation_presence 读取均在返回前做完整 receipt/transaction/event/revision 或等价字段校验。
+- 本轮没有生产代码改动。M3-3 仍未完成。M2-2/U7 的下一步是 B-owned Morale/Presence `GameplayReadAs`、selector/session/authoritative-clock 接线及历史、过期、unknown、durable reopen、checkpoint + tail replay 验证。A 已交付输入合同 `dc2add1c`、`900945b0`、`2d38f923`，无需重复实现。
