@@ -1,18 +1,30 @@
 # 迁移任务账本
+### M3-3 LifeState initial-alive receipt boundary | 2026-12-02
+
+- Evidence: `../verification/m3-3-life-state-alive-replay-20261202.md`; raw output: `F:/paralls-verification/thread-a/m3-3-life-state-alive-replay-20261202-2d38f923/`.
+- Added a regression for a corrupted initial-alive idempotency receipt. The focused LifeState/Population run returned `41 passed, 1 xfailed, 2 warnings` under Python 3.12.2. The retry rejects with `life_state_idempotency_key_reused` and performs no write.
+- Static review confirms the existing `_prior_event` path delegates receipt integrity to shared `replay_duplicate`, so no production runtime change was needed for this case. The direct lookup at `life_state_runtime.py:79` remains only candidate discovery.
+- M3-3 remains in progress. The new test has no frozen-baseline comparator result because the baseline lacks the node. Full backend, Harness all, production Gate values, deployment, live Unreal transport and complete siege remain unverified.
+
+### M2-2 A-owned historical inputs current-tip recheck | 2026-12-02
+
+- Evidence: `../verification/m2-2-a-owned-input-contracts-current-tip-20261202.md`.
+- At A HEAD `2d38f92350720aeed0b33af60f889a7acdba1be4`, seven focused A-owned Pool/Morale, Organization, Facility/Presence, Place and replay-participant test files returned `112 passed, 6 warnings`. Python `3.12.2`, SQLite `3.43.1`, and the A-worktree `app.__file__` were verified. Raw output: `F:/paralls-verification/thread-a/m2-2-a-owned-input-contracts-current-tip-20261202-2d38f923/`.
+- A's Organization historical qualification and Facility/Production→Presence source inputs remain available to B. A bounded AST scan parsed 617 `backend/app` Python files and found no direct-name `qualification_at` call. B still owns positive Morale/Presence `GameplayReadAs`, selector and cross-role/cross-faction reads, historical subject reads, expiry behavior, durable reopen, and checkpoint + tail reader verification. M2-2/U7 remains incomplete.
+
 ### M2-2 A-owned authoritative input contracts current-tip verification | 2026-12-01
 
-- Evidence: `../verification/m2-2-authoritative-contracts-and-selection-diagnostics-20261201.md`.
-- At A HEAD `b297ef9b`, focused Pool/Morale, Organization qualification, Facility/Presence and replay participant tests returned `130 passed, 6 warnings`; Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` verified. Raw output: `F:/paralls-verification/thread-a/a-tip-authoritative-contracts-direct-20261201-e132711bb12c/`.
-- The three nonzero registered comparisons for Pool, Facility/Presence and Organization report selected tests as `passed -> missing` because the frozen baseline collection lacks those nodes. They remain unverified comparisons, not current-tip test failures or zero-difference claims. Full backend collection remains unverified because the recorded attempt used `/D:/python/Lib` and lacked `jsonschema`.
-- A-owned historical input contracts are delivered. B still owns positive Morale/Presence `GameplayReadAs`, selector and cross-role/cross-faction reads, and checkpoint + tail reader verification. M2-2/U7 remains incomplete.
+- Evidence: `../verification/m2-2-organization-qualification-20261201.md`, `../verification/m2-2-facility-presence-source-contract-20261201.md`, and `../verification/m2-2-input-contracts-current-tip-20261201.md`.
+- At A HEAD `2d38f92350720aeed0b33af60f889a7acdba1be4`, the direct seven-file focused run returned `112 passed, 6 warnings`; Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified. Raw output and exact command: `F:/paralls-verification/thread-a/a-owned-input-contracts-final-20261201-2d38f923/`.
+- Organization historical qualification and Facility/Production→Presence source inputs are available to B from this A branch. B still owns positive Morale/Presence `GameplayReadAs`, selector and cross-role/cross-faction reads, historical subject reads, expiration behavior, durable reopen, and checkpoint + tail reader verification. M2-2/U7 remains incomplete.
 
 ### M2-2 `read_as` Facility/Production → Presence source contract | 2026-12-01
 
-- 状态：待门禁，提交待创建。
-- 合同与证据：`../verification/m2-2-facility-presence-source-contract-20261201.md`；选择集 `../verification/selection/m2-2-facility-presence-source-contract.json`。
-- 当前 A tip 定向测试 `112 passed, 6 warnings`，Python `3.12.2`、SQLite `3.43.1`、A-worktree `app.__file__` 已核验。原始输出 `F:/paralls-verification/thread-a/m2-2-facility-presence-source-contract-20261201-01/`。
-- 已交付给 B：Facility legacy/layered input、signed impact/assessment、source event/revision、event_time、receipt/replay、Place passability 的可执行合同和最小向量。
-- 仍阻塞：B-owned 正向 `GameplayReadAs`、Facility/Presence `as_of_tick` 主体 reader、跨角色/跨阵营正向验证、联合 checkpoint + tail reader。生产 Gate 数值、全量 backend、Harness all、实时 Unreal transport 和完整 siege 未验证。
+- 状态：A 输入合同已交付，待 B reader 接线与门禁验证。
+- 合同与证据：`../verification/m2-2-facility-presence-source-contract-20261201.md`、`../verification/m2-2-organization-qualification-20261201.md`；当前 tip 联合记录见 `../verification/m2-2-input-contracts-current-tip-20261201.md`。
+- 当前 A tip 定向测试 `112 passed, 6 warnings`，Python `3.12.2`、SQLite `3.43.1`、A-worktree `app.__file__` 已核验。原始输出 `F:/paralls-verification/thread-a/a-owned-input-contracts-final-20261201-2d38f923/`。
+- 已交付给 B：Organization 历史角色/阵营资格、服务端 authoritative tick 上界、Facility layered input、signed impact/assessment、source event/revision、event_time、receipt/replay、Place passability 的可执行合同和最小向量。
+- 仍阻塞：B-owned 正向 `GameplayReadAs`、跨角色/跨阵营正向验证、历史 subject reader、过期资格、联合 checkpoint + tail reader。生产 Gate 数值、全量 backend、Harness all、实时 Unreal transport 和完整 siege 未验证。
 
 ### M1-3 Pool production scheduler boundary audit | 2026-12-01
 
@@ -438,7 +450,7 @@
 | M1-4 Place 原语 | A | 待决 | 静态合同审计 `docs/verification/m1-4-place-contract-audit-20261127.md`；当前仅有 Presence 通行性路径 | 需要空间注册表、通用 Place Owner/权限、持久事件字段及生产读写合同。不得复用 Presence 作为通用 Place 权威 | 3 |
 | M1-5 Process 归并 | A | 阻塞 | 当前 tip 的 Process 合同静态审计见 H-A-275 | 正式合同仍缺 tick namespace、exit-condition namespace、scheduler ownership/dispatch、durable process-instance、package migration 与 Pool settlement；不得把 `SimulationClock` 或 `PopulationDriver.current_tick` 擅自提升为统一 Process runtime | 3 |
 | M2-1 读取边界清单更新 | A | 待门禁 | Ownership / Credential、Holdings / Pool、M6-5 Information / Morale / Presence / impact Pipeline、SocialDelivery，以及 Organization qualification、Facility/Presence source 当前调用静态分类见 `docs/verification/g2-visibility-budget/m2-1-ownership-credential-read-paths-20261122.md`；H-A-074、H-A-086、H-A-109、H-A-116、H-A-170、H-A-174、H-A-177、H-A-276、H-A-313 | 当前 tip 仍只有 Information 两个 recipient-private FactType 通过 `GameplayReadAs` 作为生产主体读取。Organization qualification 与 Facility/Presence source 已有 Owner writer、EventSchema、历史回放和内部 settlement/recovery 读者，但没有 Morale/Presence 正向主体 reader。其他 projection/view_for 路径属于 B/共同边界/未分配范围，未越界修改。M2-2 的通用 selector/visibility、legacy attribution 和 U7 仍未完成 | 4 |
-| M2-2 `read_as` | A | 阻塞 | 输入合同与当前 A-tip 联合复验：`../verification/m2-2-organization-qualification-20261201.md`、`../verification/m2-2-facility-presence-source-contract-20261201.md`、`../verification/m2-2-input-contracts-current-tip-20261201-5c3c49ec.md`、B 最小选择集 `../verification/selection/m2-2-information-recipient-read-contract.json`、`../verification/selection/m2-2-read-as-next-batch.json`；H-A-308、H-A-309、H-A-311、H-A-312、H-A-313 | Organization 与 Facility/Presence 输入合同已交付，联合定向 `82 passed, 6 warnings`。B-owned 正向 Morale/Presence `GameplayReadAs`、跨角色/跨阵营、历史时点、过期/unknown 资格、durable reopen 与 checkpoint + tail reader 仍未验证，M2-2/U7 未完成 | 4 |
+| M2-2 `read_as` | A | 阻塞 | 输入合同与当前 A-tip 联合复验：`../verification/m2-2-organization-qualification-20261201.md`、`../verification/m2-2-facility-presence-source-contract-20261201.md`、`../verification/m2-2-input-contracts-current-tip-20261201.md`、`../verification/m2-2-a-owned-input-contracts-current-tip-20261202.md`、B 最小选择集 `../verification/selection/m2-2-information-recipient-read-contract.json`、`../verification/selection/m2-2-read-as-next-batch.json`；H-A-308、H-A-309、H-A-311、H-A-312、H-A-313、H-A-320、H-A-321 | A 已交付 Organization 历史资格与 Facility/Presence 权威输入合同，A-tip 定向 `112 passed, 6 warnings`。B-owned 正向 Morale/Presence `GameplayReadAs`、跨角色/跨阵营、历史时点、过期/unknown 资格、durable reopen 与 checkpoint + tail reader 仍未验证，M2-2/U7 未完成 | 4 |
 | M2-3 known_time 推广 | A | 待开工 | 同上 | 随 M2-2 | 4 |
 | M2-4 投影增量推进 | A | 待门禁 | 现有 `GameplayProjectionReplay` / `GameplayProjectionStartup`；证据 `docs/verification/m2-4-projection-incremental-20261123.md` | replay/startup 定向 15 passed；cursor、stream 连续性、失败关闭与 checkpoint-free rebuild 有测试；未修改共享 replay 源码。缓存性能方案已由共享 Owner 文档改列 M3-2 `StoreReadSnapshot` | 7 |
 | M2-5 B4 前置设计 | A | 待门禁 | `docs/verification/g2-visibility-budget/b4-handoff-design-20261122.md` | 当前调用链与事务接口已静态核对。实施须负责人确认。 | 4 |

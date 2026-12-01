@@ -65,3 +65,24 @@ D:\\Temp\\paralls-g0-py312\\Scripts\\python.exe -m pytest -q \\
 - Raw output: `F:\\paralls-verification\\thread-a\\m2-2-authoritative-contracts-current-tip-20261201-02\\` (`environment.log`, `focused.log`).
 - An initial command referenced the nonexistent `test_facility_presence_source_contract.py` and collected no tests. The corrected command above is the only result counted.
 - This recheck covers the Organization qualification and Facility/Presence input tests at the current A tip. It does not implement or verify B-owned positive `GameplayReadAs`, cross-role/cross-faction reads, expiration through the subject reader, or qualification checkpoint + tail reconstruction. M2-2/U7 remains incomplete.
+
+## Final A-tip direct verification | 2026-12-01
+
+- A branch HEAD: `2d38f92350720aeed0b33af60f889a7acdba1be4`.
+- Environment: Python `3.12.2`, SQLite `3.43.1`, `app.__file__` resolved to `F:\\codex-temp\\paralls-v2-thread-a-bond-20261121\\backend\\app\\__init__.py`.
+- Command, from the A worktree root with `PYTHONPATH=F:\\codex-temp\\paralls-v2-thread-a-bond-20261121\\backend`:
+
+```text
+D:\\Temp\\paralls-g0-py312\\Scripts\\python.exe -m pytest -q --disable-warnings \\
+  backend/tests/test_pool_runtime.py \\
+  backend/tests/test_morale_refold_runtime.py \\
+  backend/tests/test_organization_qualification_runtime.py \\
+  backend/tests/test_facility_gate_layered_runtime.py \\
+  backend/tests/test_place_passability_runtime.py \\
+  backend/tests/test_presence_owner_admission.py \\
+  backend/tests/test_population_presence_replay_participant.py
+112 passed, 6 warnings in 5.01s
+```
+
+- Raw output, command, and environment: `F:\\paralls-verification\\thread-a\\a-owned-input-contracts-final-20261201-2d38f923\\`.
+- This confirms A-owned qualification and Facility/Presence input behavior at the current tip, including the Organization authoritative-tick boundary and selected replay participant tests. It does not verify B's subject-facing positive reader, full backend, Harness all, production Gate values, deployment, live Unreal transport, or complete siege. M2-2/U7 remains incomplete.

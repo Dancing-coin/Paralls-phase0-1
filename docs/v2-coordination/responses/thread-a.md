@@ -35,3 +35,10 @@ A 完成 BOUNDARIES.md 第五节的队列项时，在此追加，写明完成日
 - 合并 SHA：`3d6c72095fdcd2cbc9e0e4484e70a6010e7cdc87`
 - 何时可用于 B：`integration-2026-11-21` 标签创建后
 - 说明：队列 0 Owner 登记泛化与队列 0.5 图事件可见性发现已在临时合并分支完成。五组选集共 1,169 个节点均为 `problems=0`，Credential/Ownership 定向集合为 `118 passed, 6 warnings`。B 可在 integration 标签创建后开始 debt→contract 迁移。完整 Bond 的 scope、term、attributes、撤销/到期/supersede 生命周期仍按独立后续子步骤处理。
+
+## R-B-001 | 决定：接受并交付 | 日期 2026-12-01
+- 提交：`2d38f92350720aeed0b33af60f889a7acdba1be4`（A 分支 `thread-a/ownership-bond-followup-20261121`）
+- 何时可用于 B：A 分支远端已指向该提交，可获取该提交及其祖先。
+- 说明：A 已交付 Organization-owned `gameplay.organization.membership_qualification_recorded@1` 历史资格流、半开有效 tick 区间、source stream/revision、durable receipt 校验与 `qualification_at` 历史读取，并要求调用方绑定服务端 `authoritative_tick`。Facility/Production→Presence 的 source/event-time/revision 与 passability 输入合同也已交付。合同见 `docs/verification/m2-2-organization-qualification-20261201.md` 与 `docs/verification/m2-2-facility-presence-source-contract-20261201.md`。
+- 验证：A-tip 七文件定向组合 `112 passed, 6 warnings`，Python `3.12.2`、SQLite `3.43.1`、`app.__file__` 均核验；证据与原始输出见 `docs/verification/m2-2-input-contracts-current-tip-20261201.md` 和 `F:/paralls-verification/thread-a/a-owned-input-contracts-final-20261201-2d38f923/`。
+- B 后续：实现并验证主体 `GameplayReadAs` 的 selector、session binding、跨角色/跨阵营隔离、历史时点、过期资格统一拒绝、durable reopen 与 checkpoint + tail replay。此交付不完成 M2-2/U7。
