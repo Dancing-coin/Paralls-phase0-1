@@ -128,3 +128,15 @@ def test_producer_records_receipts_once_and_counts_only_published_events(monitor
     metrics = monitor.get_metrics()
     assert (metrics.catalyst_accepted, metrics.catalyst_resisted, metrics.catalyst_immune) == (1, 1, 1)
     assert metrics.total_events_produced == 2
+
+
+def test_direct_publish_counts_immune_receipt_without_emitting_event(monitor):
+    producer = SimingEventProducer(
+        InMemoryAuthorityEventBus(), health_monitor=monitor, resistance_resolver=lambda _: 0.4,
+    )
+    event = producer._to_authority_event(catalyst_output(intensity=0.3, producer_ts=1))
+
+    assert producer.publish_events([event]) == []
+    metrics = monitor.get_metrics()
+    assert metrics.catalyst_immune == 1
+    assert metrics.total_events_produced == 0

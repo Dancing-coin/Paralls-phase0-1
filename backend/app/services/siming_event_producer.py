@@ -91,8 +91,8 @@ class SimingEventProducer:
         published_events: list[AuthorityEvent] = []
         for event in events:
             prepared = event.event_id in self._prepared_catalyst_event_ids
-            event = self._gate_event(event, process_catalyst=not prepared)
             self._prepared_catalyst_event_ids.discard(event.event_id)
+            event = self._gate_event(event, process_catalyst=not prepared)
             if event is None:
                 continue
             if event.event_type == "siming.environment_proposal":

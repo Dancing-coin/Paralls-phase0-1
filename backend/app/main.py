@@ -2287,7 +2287,7 @@ def _reset_runtime_state(*, restore_gameplay: bool = False) -> None:
         runtime=runtime_state.siming_runtime,
         producer=SimingEventProducer(
             authority_event_bus, owner_query=owner_fact_query,
-            health_monitor=runtime_state.siming_runtime.health_monitor,
+            health_monitor=getattr(runtime_state.siming_runtime, "health_monitor", None),
         ),
         audit_writer=siming_audit_writer,
         character_dispatch_adapter=FrontendSimingCharacterDispatchAdapter(runtime=character_agent_runtime),

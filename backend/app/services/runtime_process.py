@@ -12,6 +12,7 @@ from uuid import uuid4
 
 IPC_CAPACITY = 128
 RUNTIME_HTTP_ROUTE_NAMES = frozenset({
+    "siming_health",
     "debug_siming_read_model", "orchestrate_structured_interaction",
     "issue_trusted_local_gameplay_mirror_enrollment", "issue_trusted_local_embodied_controller_enrollment",
     "commit_trusted_local_gameplay_mirror_live_probe", "commit_trusted_local_gameplay_mirror_live_probe_reconnect",

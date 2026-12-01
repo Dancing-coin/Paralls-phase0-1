@@ -36,6 +36,11 @@ def test_production_app_uses_actual_child_http_ws_and_cached_health(monkeypatch)
         health = client.get('/health')
         assert health.status_code == 200 and health.json()['status'] == 'ok'
         assert health.json()['child_pid'] == host.process.pid
+        siming_health = client.get('/health/siming')
+        assert siming_health.status_code == 200
+        report = siming_health.json()
+        assert report['is_healthy'] == (not report['issues'])
+        assert report['metrics']['total_ticks'] >= 0
         assert client.post('/interaction/orchestrate', json={}).status_code == 422
         assert client.get('/debug/panel').status_code == 200
         with client.websocket_connect('/ws') as socket:
