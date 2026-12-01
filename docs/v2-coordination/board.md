@@ -7,6 +7,13 @@
 - 已交付给 B：Facility legacy/layered input、signed impact/assessment、source event/revision、event_time、receipt/replay、Place passability 的可执行合同和最小向量。
 - 仍阻塞：B-owned 正向 `GameplayReadAs`、Facility/Presence `as_of_tick` 主体 reader、跨角色/跨阵营正向验证、联合 checkpoint + tail reader。生产 Gate 数值、全量 backend、Harness all、实时 Unreal transport 和完整 siege 未验证。
 
+### M1-3 Pool production scheduler boundary audit | 2026-12-01
+
+- 证据：`../verification/m1-3-pool-scheduler-boundary-audit-20261201.md`。
+- 当前 A tip `900945b0` 的 AST 扫描在 `backend/` 全树只找到 `PoolAuthorityService.integrate` 的 3 个测试调用（`backend/tests/test_pool_runtime.py:391,393,395`），没有生产调度调用方。现有 `PoolDefinition.rate_per_tick` 与显式 `integrate` 原语仍可用。
+- 本单元已验证生产调用缺口为静态事实，未新增 scheduler、事件字段或 Owner。M1-5 temporal process 合同、scheduler ownership、world-window cadence、revision/threshold/pause/handoff/version 边界和非零 rate-bearing Pool 声明仍需输入。
+- M1-3 保持进行中。全量 backend、Harness all、生产 Gate、部署、实时 Unreal transport 和完整 siege 未运行。
+
 ### M2-2 `read_as` current-tip verification | 2026-12-01
 
 - HEAD `2abfd11e4865246990945a2eabcab37312434fdd`; evidence `../verification/m2-2-read-as-contract-current-tip-20261201-2abfd11e.md`.

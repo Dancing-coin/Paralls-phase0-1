@@ -2143,3 +2143,10 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - `event_time` 缺失时不得推断历史时间。当前 `PlacePassabilityAuthority.state()` 只能读取当前态，B 仍需实现主体 `GameplayReadAs` 与 `as_of_tick` reader。
 - B 输入：使用 Organization `qualification_at` 作为 role/faction 资格来源，接入 session binding、authoritative clock、FactType registry，并覆盖跨角色、跨阵营、过期资格、持久重开和 checkpoint + tail。
 - 已验证：定向运行结果和环境路径。仅静态：调用图、Owner/visibility、Gateway/L5、主体 reader 缺口。未覆盖：正向 reader、生产 Gate 数值、冻结五组选集、全量 backend、Harness all、实时 Unreal transport、完整 siege。
+
+## H-A-310 | M1-3 Pool production scheduler boundary audit | 2026-12-01
+
+- Organization 历史资格合同和 Facility/Production → Presence 历史来源合同均已交付，B 可据此实现正向 `GameplayReadAs`。A 本轮转向 M1-3 的独立边界审计。
+- 当前 A tip `900945b0` 的全 backend AST 扫描只发现 `PoolAuthorityService.integrate` 的测试调用，未发现生产 scheduler 或 world-tick dispatch。证据：`docs/verification/m1-3-pool-scheduler-boundary-audit-20261201.md`。
+- 没有在缺少 M1-5 temporal process 合同的情况下新增 scheduler。仍需明确 scheduler Owner、world-window cadence、revision/threshold/pause/handoff/version 结算边界、非零 rate-bearing Pool 声明，以及 within-window zero trajectory 是否需要持久采样。
+- 已验证：静态调用缺口。仅静态：上述依赖判断。未验证：全量 backend、Harness all、生产 Gate、部署、实时 Unreal transport、完整 siege。M1-3 继续进行中。
