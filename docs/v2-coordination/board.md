@@ -1,4 +1,10 @@
 # 迁移任务账本
+### M2-2 B reader handoff recheck | 2026-12-02
+
+- Rechecked `origin/thread-b/m2-2-morale-read-20261129` at `8e83b7c63a135cf274e00d0220a9f05a802b39ed`. The tip changes coordination documents only and contains no positive Morale/Presence `GameplayReadAs`, selector, session-binding, authoritative-clock, or replay-reader implementation.
+- A-owned inputs are ready at the current A history. B can consume `dc2add1c` (Organization qualification authority) and `900945b0` (Facility/Production → Presence source contract), together with their follow-up authoritative-tick fix `2d38f923`.
+- M2-2/U7 remains blocked on B-owned positive reader wiring and validation. No new A runtime change is justified by this recheck.
+
 ### M2-2 B Morale read branch delivery audit | 2026-12-02
 
 - Evidence: `../verification/m2-2-b-morale-read-delivery-audit-20261202.md`.

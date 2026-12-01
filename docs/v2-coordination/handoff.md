@@ -2247,3 +2247,9 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - Its own evidence covers Information and unavailable boundaries, while leaving positive Morale/Presence reads, historical qualification, expiry, durable reopen, and checkpoint + tail uncovered. No code was cherry-picked into A.
 - M2-2/U7 remains blocked on B-owned implementation and verification. A's Organization and Facility/Presence input contracts remain available on the A branch.
 
+## H-A-325 | M2-2 B reader handoff recheck | 2026-12-02
+
+- Rechecked `origin/thread-b/m2-2-morale-read-20261129` at `8e83b7c63a135cf274e00d0220a9f05a802b39ed`. The branch tip is documentation-only and has no positive Morale/Presence `GameplayReadAs`, selector, session binding, authoritative clock, or replay-reader implementation. Its own evidence leaves those U7 paths uncovered.
+- A's authoritative inputs are ready for consumption. The relevant A history is `dc2add1c` for Organization qualification authority, `900945b0` for the Facility/Production → Presence source contract, and `2d38f923` for the authoritative-tick boundary. These provide role/faction validity intervals, source stream/revision pinning, event time, fail-closed unknown behavior, and durable receipt contracts.
+- M2-2/U7 remains blocked on B-owned positive reader wiring and validation for cross-role/cross-faction reads, historical `as_of_tick`, expiry, durable reopen, and checkpoint + tail replay. No A runtime change was made in this recheck. Production Gate values, full backend, Harness all, deployment, live Unreal transport, and complete siege remain unverified.
+
