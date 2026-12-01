@@ -9,6 +9,14 @@ from starlette.testclient import WebSocketTestSession
 from app.config import Settings
 
 
+@pytest.fixture(scope="session", autouse=True)
+def isolate_git_runtime_config():
+    with pytest.MonkeyPatch.context() as patch:
+        # Windows 子进程可能丢失空的配置值。移除计数后 Git 会忽略整组键值。
+        patch.delenv("GIT_CONFIG_COUNT", raising=False)
+        yield
+
+
 async def _receive_websocket_message_with_timeout(stream: object) -> dict[str, object]:
     with anyio.fail_after(5.0):
         return await stream.receive()  # type: ignore[attr-defined, no-any-return]
