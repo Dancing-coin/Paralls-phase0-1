@@ -6,6 +6,7 @@ import json
 from collections.abc import Mapping
 
 from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.replay import GameplayProjectionReplay
 from app.gameplay.settlement_plan import build_atomic_event_batch
 from app.gameplay.settlement_plan import build_multi_stream_atomic_event_batch
@@ -168,7 +169,25 @@ class WorldContinuityRuntime:
 
     def _prior_member_operation(self, cohort_ref: str, idempotency_key: str, digest: str):
         key = self._member_operation_key(cohort_ref, idempotency_key)
-        previous = self.store.get_by_idempotency(MEMBER_LEDGER_OWNER, key)
+        idempotency_record = self.store.get_idempotency_record(MEMBER_LEDGER_OWNER, key)
+        indexed_result = self.store.get_by_idempotency(MEMBER_LEDGER_OWNER, key)
+        previous = indexed_result
+        if idempotency_record is not None:
+            previous = replay_duplicate(
+                self.store,
+                principal=MEMBER_LEDGER_OWNER,
+                idempotency_key=key,
+                payload_digest=idempotency_record.payload_digest,
+                error_factory=ValueError,
+                missing_result_code="member_idempotency_receipt_missing",
+                transaction_mismatch_code="member_idempotency_receipt_invalid",
+                event_count_mismatch_code="member_idempotency_receipt_invalid",
+                event_missing_code="member_idempotency_receipt_invalid",
+            )
+            if previous is None:
+                raise ValueError("member_idempotency_receipt_invalid")
+        elif previous is not None:
+            previous = previous.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
         if previous is not None:
             event = self.store.get_event(previous.committed_event_ids[0])
             record = parse_member_record(self.store, event)
@@ -176,7 +195,7 @@ class WorldContinuityRuntime:
             if (record.world_ref != self.mode.world_ref or recorded_cohort != cohort_ref
                     or record.request_digest != digest):
                 raise ValueError("member_idempotency_conflict")
-            return previous.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+            return previous
         return None
 
     def _check_member_actor_scope(self, actor_ref: str) -> None:

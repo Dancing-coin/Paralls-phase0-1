@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.population_continuity.member_ledger import pending_member_results
+from app.population_continuity.member_ledger import MEMBER_LEDGER_OWNER, pending_member_results
 from test_population_member_ledger import ACTORS, ledger_case
 
 
@@ -68,6 +68,40 @@ def test_duplicate_consumption_and_changed_idempotency_are_distinguished(ledger_
         ledger_case.world.consume_member_result(cohort_ref="cohort:test", actor_ref=ACTORS[1], result_ref=ref,
             continuity_runtime=ledger_case.core, continuity_idempotency_key=f"apply:{ref}",
             expected_revision=ledger_case.revision(), idempotency_key=f"consume:{ref}")
+    assert ledger_case.store.get_last_global_sequence() == before
+
+@pytest.mark.parametrize(
+    ("mutation", "error_code"),
+    [
+        ("incomplete_event_vector", "member_idempotency_receipt_invalid"),
+        ("missing_receipt", "member_idempotency_receipt_missing"),
+    ],
+)
+def test_member_retry_rejects_incomplete_duplicate_receipt(ledger_case, monkeypatch, mutation, error_code):
+    stream = ledger_case.world.member_ledger_stream("cohort:test")
+    event = ledger_case.store.read_stream(stream)[0]
+    transaction = ledger_case.store.get_transaction(event.transaction_id)
+    key = transaction.idempotency_record.idempotency_key
+    original = ledger_case.store.get_by_idempotency
+    corrupted = (
+        None
+        if mutation == "missing_receipt"
+        else original(MEMBER_LEDGER_OWNER, key).model_copy(
+            update={"committed_event_ids": []}, deep=True
+        )
+    )
+    before = ledger_case.store.get_last_global_sequence()
+
+    def read_result(principal, idempotency_key):
+        if principal == MEMBER_LEDGER_OWNER and idempotency_key == key:
+            return corrupted
+        return original(principal, idempotency_key)
+
+    monkeypatch.setattr(ledger_case.store, "get_by_idempotency", read_result)
+    with pytest.raises(ValueError, match=error_code):
+        ledger_case.world.register_member_ledger(
+            ledger_case.initial, continuity_runtime=ledger_case.core, idempotency_key="register"
+        )
     assert ledger_case.store.get_last_global_sequence() == before
 
 
