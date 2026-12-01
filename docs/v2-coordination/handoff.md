@@ -2367,3 +2367,9 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - `ProfileActivationAuthority.record_pending` now distinguishes a changed request payload from a corrupted persisted receipt. Changed payloads return the established `idempotency_key_reused`; missing or inconsistent transaction/event data remains `owner_replay_transaction_mismatch`, with zero writes in both cases.
 - Commit pending this evidence update. Focused activation/dehydration/overheated/continuity tests returned `59 passed, 2 warnings` under Python `3.12.2` and SQLite `3.43.1`. Evidence: `docs/verification/m3-3-activation-pending-retry-contract-20261202.md`; raw output: `F:/paralls-verification/thread-a/activation-pending-replay-fix-20261202-3593b9c3/`.
 - This closes the two A-owned pending retry assertion failures from the earlier full run only. The full backend evidence remains the pre-fix merged-state result. M3-3, M2-2/U7, M1-5, production Gate values, Harness all, deployment, live Unreal transport, and complete siege remain incomplete or unverified.
+
+## H-A-339 | A tip full backend regression after pending-retry fix | 2026-12-02
+
+- The current A tip `9ad9d7bd` full backend run returned `5 failed, 10966 passed, 2 skipped, 2 xfailed, 227 warnings`, exit code 1. Evidence: `docs/verification/full-backend-current-tip-20261202-9ad9d7bd.md`; raw output: `F:/paralls-verification/thread-a/full-backend-current-tip-20261202-9ad9d7bd/`.
+- The two earlier `record_pending` failures are gone after `29fd5697`. Remaining failures are calibration repair, character Task45, population cold-ready, population recovery measurement, and role-presentation adapter.
+- This is merged-state evidence only. M3-3, M2-2/U7, M1-5, Harness all, production Gate values, deployment, live Unreal transport, and complete siege remain open.

@@ -955,3 +955,10 @@
 - Evidence: `docs/verification/m3-3-activation-pending-retry-contract-20261202.md`; raw output: `F:/paralls-verification/thread-a/activation-pending-replay-fix-20261202-3593b9c3/`。
 - `record_pending` 现在将 changed payload 返回 `idempotency_key_reused`，将损坏 transaction/event receipt 返回 `owner_replay_transaction_mismatch`，两者均零写入。定向回归 `59 passed, 2 warnings`。
 - 该修复仅覆盖前一轮全量中的两个 A-owned pending retry 断言失败。前一轮全量证据早于本修复，仍为失败结果。M3-3、M2-2/U7、M1-5、全量 backend、Harness all、生产 Gate、部署、实时 Unreal transport 和完整 siege 仍未完成或未验证。
+
+### H-A-339 | A tip full backend regression after pending-retry fix | 2026-12-02
+
+- Evidence: `docs/verification/full-backend-current-tip-20261202-9ad9d7bd.md`; raw output: `F:/paralls-verification/thread-a/full-backend-current-tip-20261202-9ad9d7bd/`.
+- At A HEAD `9ad9d7bd2e1b0da618f6f1e04b8f60f0a7770e01`, Python `3.12.2`, SQLite `3.43.1`, and A-worktree import path were verified.
+- Full backend returned `5 failed, 10966 passed, 2 skipped, 2 xfailed, 227 warnings`, exit code 1. The two prior pending-retry failures are absent. Remaining failures are calibration repair, character Task45, population cold-ready, population recovery measurement, and role-presentation adapter.
+- This is merged-state evidence only. It does not close M3-3, M2-2/U7, M1-5, Harness all, production Gate, deployment, live Unreal transport, or complete siege.
