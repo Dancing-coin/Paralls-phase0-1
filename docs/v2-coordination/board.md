@@ -1,4 +1,11 @@
 # 迁移任务账本
+### M2-2 A-owned input contract current-tip recheck | 2026-12-02
+
+- Evidence: `docs/verification/m2-2-a-owned-input-contracts-current-tip-20261202-7fe6f155.md`; raw output: `F:/paralls-verification/thread-a/m2-2-a-tip-7fe6-20261202/`; static rg output: `F:/paralls-verification/thread-a/m2-2-a-tip-7fe6-rg.log`.
+- At A tip `7fe6f15506ee1c0f6eeb7d5bd7b65536c5dcb903`, Organization qualification, Facility/Production, signed physical input, Presence/Place, M6-5 orchestration and checkpoint replay focused tests returned `156 passed, 6 warnings` under Python 3.12.2 and SQLite 3.43.1. The A-worktree `app.__file__` was verified.
+- This confirms the A-owned historical input contracts remain consumable. M2-2/U7 is still blocked on B-owned positive Morale/Presence `GameplayReadAs`, selector/session binding, cross-role/cross-faction historical reads, expiry, durable reopen and checkpoint + tail reader validation.
+- Full backend, Harness all, frozen five-group selections, production Gate values, deployment, live Unreal transport and complete siege were not run.
+
 ### M1-3 Pool selection refresh | 2026-12-02
 
 - Commit: pending. Evidence: `../verification/m1-3-selection-refresh-20261202-0ecfb2ff.md`; raw output: `F:/paralls-verification/thread-a/m1-3-current-tip-20261202-0ecfb2ff/`.

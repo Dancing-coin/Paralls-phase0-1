@@ -23,6 +23,13 @@
 
 ## 条目
 
+### H-A-331 | M2-2 A-owned input contracts current-tip recheck | 2026-12-02
+- 提交：`6bacf555`
+- 证据：`docs/verification/m2-2-a-owned-input-contracts-current-tip-20261202-7fe6f155.md`；原始输出：`F:/paralls-verification/thread-a/m2-2-a-tip-7fe6-20261202/`；静态接线：`F:/paralls-verification/thread-a/m2-2-a-tip-7fe6-rg.log`。
+- A tip `7fe6f155` 的 Organization qualification、Facility/Production、signed physical input、Presence/Place、M6-5 和 checkpoint replay 定向测试为 `156 passed, 6 warnings`。Python `3.12.2`、SQLite `3.43.1` 和 A-worktree `app.__file__` 已核验。
+- A-owned 输入合同可供 B 消费。B 仍需实现并验证 Morale/Presence 主体 `GameplayReadAs`、session/selector、跨角色跨阵营、历史 `as_of_tick`、过期资格、durable reopen 和 checkpoint + tail reader。A 不把本次输入合同解释为 U7 或 Architecture v2 完成。
+- 全量 backend、Harness all、冻结五组选集、生产 Gate、部署、实时 Unreal transport 和完整 siege 未运行。
+
 ### H-A-021 | M1-3 current-tip recheck and stale selection notice | 2026-12-02
 - 提交：待本条证据提交
 - 说明：A 在 `8fd06bf4` 重跑 M1-3 相关定向测试，`98 passed, 6 warnings`。M1-3 domain-owner 选择集为 `selected=1 problems=0 improvements=0`，冻结 Ownership/Modifier/Equipment/Inventory/shared-replay 为 `24/12/87/56/990`，均零差异。登记的 49 节点 M1-3 Pool 选择集因两个参数化节点 ID 已过期而收集为零，比较器报告 `selected=49 problems=41 improvements=0`。该结果登记为选择集清单失配，未将其当作运行时失败。证据：`docs/verification/m1-3-current-tip-recheck-20261202-8fd06bf4.md`，原始输出在 `F:/paralls-verification/thread-a/m1-3-current-tip-20261202-8fd06bf4/`。M1-3 继续进行中，需刷新登记选择集后再复验。
