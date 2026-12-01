@@ -334,6 +334,43 @@ def test_initial_alive_owner_replays_its_durable_receipt_after_reopen(tmp_path):
     reopened.close()
 
 
+def test_initial_alive_owner_rejects_corrupted_duplicate_receipt():
+    from app.gameplay.life_state_runtime import CanonicalLifeStateAuthority
+
+    store, service = _service()
+    first = service.commit_and_spawn(
+        _proposal(), presence_idempotency_key="presence:alive-corrupt-receipt",
+        presence_expected_revision=0,
+    )
+    assert first.presence is not None and first.presence.committed
+    activation = store.get_event(first.activation.committed_event_ids[0])
+    presence = store.get_event(first.presence.committed_event_ids[0])
+    key = (
+        "authority:character:life-state:presence-admission",
+        f"life-state:presence:{presence.event_id}",
+    )
+    receipt = store._idempotency_results[key]
+    store._idempotency_results[key] = receipt.model_copy(
+        update={"resulting_stream_revisions": {}}, deep=True
+    )
+    before = store.export_snapshot()
+
+    retry = CanonicalLifeStateAuthority(store=store).initialize_alive_from_presence(
+        activation_event_id=activation.event_id,
+        presence_event_id=presence.event_id,
+        expected_activation_revision=activation.stream_revision,
+        expected_presence_revision=presence.stream_revision,
+        command_id=f"life-state:presence:{presence.event_id}",
+        idempotency_key=f"life-state:presence:{presence.event_id}",
+        causation_id=presence.event_id,
+        correlation_id=activation.correlation_id,
+    )
+
+    assert not retry.committed
+    assert retry.failure.error_code == "life_state_idempotency_key_reused"
+    assert store.export_snapshot() == before
+
+
 def test_application_retry_rejects_tampered_initial_alive_transaction():
     store, service = _service()
     first = service.commit_and_spawn(
