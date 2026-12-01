@@ -1,4 +1,10 @@
 # 迁移任务账本
+### M3-3 Population Presence owner replay audit | 2026-12-02
+
+- 状态：待门禁。Evidence: `docs/verification/m3-3-presence-owner-replay-audit-20261202.md`; raw output: `F:/paralls-verification/thread-a/m3-3-presence-owner-replay-20261202-01/`。
+- 对 `presence_runtime.py` 的幂等索引候选读取做只读审计。`_recover` 后续完整重建请求、校验持久事件和 receipt，并重放历史；定向测试 `6 passed, 2 warnings`，Python 3.12.2、SQLite 3.43.1、A-worktree import 已核验。文件不在 BOUNDARIES 明确归属表中，未修改代码。
+- 仅关闭本次审计。M3-3、M2-2/U7、M1-5、全量 backend、Harness all、生产 Gate、部署、实时 Unreal transport 和完整 siege 仍未完成或未验证。
+
 ### M3-3 A-owned activation source and resource replay audit | 2026-12-02
 
 - 状态：待门禁。Evidence: `docs/verification/m3-3-activation-source-resource-replay-audit-20261202.md`; raw output: `F:/paralls-verification/thread-a/m3-3-activation-source-resource-audit-20261202-final/`。

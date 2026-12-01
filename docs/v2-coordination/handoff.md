@@ -23,6 +23,12 @@
 
 ## 条目
 
+### H-A-337 | M3-3 Presence duplicate recovery audit | 2026-12-02
+
+- 证据：`docs/verification/m3-3-presence-owner-replay-audit-20261202.md`；原始输出：`F:/paralls-verification/thread-a/m3-3-presence-owner-replay-20261202-01/`。
+- 对 `population_continuity/presence_runtime.py` 的持久幂等候选读取做只读核对。恢复路径在返回重复成功前验证完整持久 transaction/event/receipt/revision/sequence，并验证原始请求和对应历史。定向测试 `6 passed, 2 warnings`，Python 3.12.2、SQLite 3.43.1，`app.__file__` 位于 A worktree。
+- 该 runtime 未在 BOUNDARIES 明确归属表中，本次未改代码。只关闭本次 Presence 恢复路径审计。M3-3 总体、M2-2/U7、M1-5、生产 Gate、全量 backend、Harness all、部署、实时 Unreal transport、完整 siege 仍未完成或未验证。
+
 ### H-A-335 | M3-3 profile region assignment replay ordering | 2026-12-02
 - `assign_profile_region` 现在在当前 head/revision 检查前调用 `replay_duplicate` 验证已存在的幂等结果。这样在 population 或 Ecology stream 推进后，原命令精确重试仍返回 `duplicate_replayed`；新命令仍受原 revision fence 约束。
 - 新增流头推进后精确重试回归，并保留损坏 `resulting_stream_revisions` 的零写入拒绝。三文件定向测试 `71 passed, 2 warnings`，Python 3.12.2、SQLite 3.43.1，`app.__file__` 在 A worktree。Evidence: `docs/verification/m3-3-profile-region-duplicate-replay-20261202.md`; raw output: `F:/paralls-verification/thread-a/assign-profile-region-replay-20261202/final.log`。
