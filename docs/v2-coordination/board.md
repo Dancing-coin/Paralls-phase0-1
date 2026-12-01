@@ -1,4 +1,10 @@
 # 迁移任务账本
+### M3-3 Combat lifecycle replay audit | 2026-12-02
+
+- Evidence: `../verification/m3-3-combat-lifecycle-replay-audit-20261202.md`.
+- Audited `canonical_combat_authority.py` encounter begin/end replay. The prior-receipt lookup is followed by shared `replay_duplicate` plus exact transaction, event, payload, stream, schema, visibility, and ownership checks. Focused combat tests returned `41 passed, 2 warnings`.
+- No production change was needed. M3-3 remains in progress. Full backend, Harness all, production Gate values, deployment, live Unreal transport and complete siege remain unverified.
+
 ### M3-3 LifeState initial-alive receipt boundary | 2026-12-02
 
 - Evidence: `../verification/m3-3-life-state-alive-replay-20261202.md`; raw output: `F:/paralls-verification/thread-a/m3-3-life-state-alive-replay-20261202-2d38f923/`.
