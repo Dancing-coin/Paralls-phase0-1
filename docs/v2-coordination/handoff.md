@@ -2265,3 +2265,10 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - The current A tip scan covered Organization/qualification, Facility integrity, Holdings, and package migration duplicate paths. Focused tests returned `60 passed, 2 warnings`. Organization duplicate paths use `replay_duplicate`; the Facility precheck delegates committed replay validation to `apply_delta`; no production change was warranted.
 - This is an A-owned slice audit only. M3-3 remains incomplete. Common-boundary, B-owned and unassigned paths, production Gate values, full backend, Harness all, deployment, live Unreal transport, and complete siege remain unverified.
 
+### H-A-326 | M2-2 A-owned input current-tip recheck | 2026-12-02
+
+- A re-ran the Organization qualification, Morale/Pool, Place passability, and Presence source selections at tip `f445eb405d85282af01c34e6269790363f6deb22`. Python 3.12.2, the A-worktree `app.__file__`, and SQLite 3.43.1 were verified. Result: `79 passed, 2 warnings`.
+- Evidence is `docs/verification/m2-2-a-owned-contracts-current-tip-20261202-f445eb40.md`; raw output is under `F:/paralls-verification/thread-a/m2-2-a-owned-contracts-recheck-20261202-f445eb40/`.
+- The remote `thread-b/m2-2-morale-read-20261129` remains documentation-only at `8e83b7c6`. It does not provide positive Morale/Presence `GameplayReadAs` or replay-reader code, so A did not cherry-pick it and did not repeat Information validation.
+- A-owned inputs are ready for B. Remaining B inputs are the positive reader, selector/session/authoritative-clock wiring, cross-role and cross-faction isolation, historical and expired reads, durable reopen, and checkpoint + tail replay validation. M2-2/U7 remains incomplete. Production Gate values, full backend, Harness all, deployment, live Unreal transport, and complete siege remain unverified.
+

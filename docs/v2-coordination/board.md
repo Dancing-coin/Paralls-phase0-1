@@ -1,4 +1,10 @@
 # 迁移任务账本
+### M2-2 A-owned input contract current-tip recheck | 2026-12-02
+
+- Evidence: `../verification/m2-2-a-owned-contracts-current-tip-20261202-f445eb40.md`; raw output: `F:/paralls-verification/thread-a/m2-2-a-owned-contracts-recheck-20261202-f445eb40/`.
+- At A tip `f445eb405d85282af01c34e6269790363f6deb22`, the five focused A-owned input/replay files returned `79 passed, 2 warnings` under Python 3.12.2. The A-worktree `app.__file__` and SQLite 3.43.1 were verified.
+- The remote B Morale branch remains documentation-only at `8e83b7c6`. M2-2/U7 is still blocked on B-owned positive Morale/Presence `GameplayReadAs`, selectors, session binding, historical reads, expiry, durable reopen, and checkpoint + tail validation. No A runtime change was warranted.
+
 ### M2-2 B reader handoff recheck | 2026-12-02
 
 - Rechecked `origin/thread-b/m2-2-morale-read-20261129` at `8e83b7c63a135cf274e00d0220a9f05a802b39ed`. The tip changes coordination documents only and contains no positive Morale/Presence `GameplayReadAs`, selector, session-binding, authoritative-clock, or replay-reader implementation.
