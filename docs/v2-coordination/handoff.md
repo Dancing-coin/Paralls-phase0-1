@@ -2156,3 +2156,8 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - B 需要按合同接入正向 GameplayReadAs，使用 Organization qualification_at 重建 faction/role 资格，固定 Facility/Production 的 source stream/revision 与 event time，并验证跨角色、跨阵营、历史时点、过期资格、拒绝零写入、持久重开和 checkpoint + tail replay。B 不应从 delegation/roster 或缺失 event time 推断历史资格。
 - 已验证的是两个输入合同、签名/回放/拒绝零写入和 durable reopen。仅静态的是跨域 reader 接线盘点。M2-2/U7 尚未完成，生产 Gate 数值、全量 backend、Harness all、部署、实时 Unreal transport 和完整 siege 未验证。
 - M1-3 仍等待 M1-5 temporal-process 合同，不新增 scheduler 或猜测 cadence、Owner、revision/threshold/pause/handoff/version 边界。
+### H-A-312 | M2-2 current A-tip recheck | 2026-12-01
+
+- 在已推送 A tip 5c3c49ecae66e97339d636a3eaeeab36a737ee9d 重跑 Organization、Facility/Production、Place passability 和 signed Presence 输入合同的联合定向测试，结果为 82 passed, 6 warnings in 3.34s，退出码 0。
+- 证据：docs/verification/m2-2-input-contracts-current-tip-20261201-5c3c49ec.md；原始输出：F:/paralls-verification/thread-a/m2-2-input-contracts-current-tip-5c3c49ec-20261201-01/。
+- 这只确认输入合同在当前 tip 仍成立。B-owned 正向 GameplayReadAs、跨角色/跨阵营、过期资格、资格 checkpoint + tail replay、生产 Gate、全量 backend、Harness all、部署、实时 Unreal transport 和完整 siege 仍未验证。
