@@ -861,3 +861,9 @@
 - `qualification_at` 现要求调用方提供 `authoritative_tick`，超前读取或无效 tick 返回 `unknown`。回归节点先按预期因参数缺失失败，修复后 Organization qualification runtime 定向测试 `32 passed, 2 warnings`。
 - 合同及证据更新于 `docs/verification/m2-2-organization-qualification-20261201.md`。原始输出：`F:/paralls-verification/thread-a/organization-qualification-clock-boundary-20261201-01/`。Python `3.12.2`、SQLite `3.43.1`、A-worktree `app.__file__` 已核验。
 - A-owned 输入 reader 现在要求 B 的正向 reader 绑定服务端 authoritative clock。M2-2/U7 仍阻塞于 B-owned `GameplayReadAs`、selector/跨角色跨阵营读取及 durable reopen、checkpoint + tail reader 验证；本增量未运行冻结选择集或全量 backend。
+
+### M3-3 A-owned Credential/LandRight replay current-tip audit | 2026-12-02
+
+- Evidence: `../verification/m3-3-a-credential-landright-replay-20261202.md`; raw output: `F:/paralls-verification/thread-a/m3-3-a-credential-landright-replay-20261202-30454b17/`.
+- Current A-owned Credential issue/revoke/supersede and LandRight/Adventure transfer replay tests returned `42 passed, 2 warnings`. Corrupted receipts, missing events, event-count mismatch, transaction mismatch, sequence/revision mismatch, stale commit and durable facade replay were covered.
+- Static call-chain review found all reviewed A-owned write retries route through shared `replay_duplicate`; no production change was needed. This closes only the reviewed Credential/LandRight slice. M3-3 remains in progress. B-owned, common-boundary, unassigned paths, production Gate values, full backend, Harness all, deployment, live transport and complete siege remain unverified.
