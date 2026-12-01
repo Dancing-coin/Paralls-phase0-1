@@ -911,3 +911,10 @@
 - Evidence: `../verification/m3-3-a-owner-replay-current-tip-20261202.md`; raw output: `F:/paralls-verification/thread-a/m3-3-a-owner-replay-current-tip-20261202-fb93f08f/`.
 - Shared Owner helper, OwnerCommitBuilder, Ownership/Bond lifecycle, Holdings, Pool/Morale and package migration focused tests returned `85 passed, 2 warnings`.
 - No new A-owned direct replay bypass was found. M1-3 scheduler remains blocked on unresolved Process/tick-policy/scheduler/settlement contracts. M3-3 remains in progress. Frozen comparator, full backend, Harness all, production Gate, deployment, live transport and complete siege remain unverified.
+
+### M3-3 A-owned replay current-tip audit | 待门禁 | 2026-12-02
+
+- Evidence: `docs/verification/m3-3-a-owned-replay-current-tip-20261202-688ded90.md`; raw output: `F:/paralls-verification/thread-a/m3-3-a-owned-replay-current-20261202-688ded90/`.
+- At A HEAD `688ded9024f055ac2dcc6738a88524c5239dbe48`, A-owned Owner, Ownership/Bond, municipal certificate, Credential/reference-chain, Pool/Morale replay tests returned `64 passed, 2 warnings` under Python 3.12.2 and SQLite 3.43.1. The A-worktree import path was verified.
+- No new A-owned direct replay bypass was found. The `world_runtime` and `construction_production_runtime` candidates are not A-owned in BOUNDARIES and were not modified. M3-3 remains in progress.
+- M2-2/U7, M1-5 Process, full backend, Harness all, production Gate values, deployment, live Unreal transport and complete siege remain unverified.
