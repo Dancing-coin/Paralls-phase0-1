@@ -238,6 +238,69 @@ def test_public_workshop_duplicate_rejects_corrupt_receipt_refs_without_write() 
     assert store.get_transaction(first.transaction_id) is not None
 
 
+def test_public_workshop_duplicate_rejects_event_index_transaction_mismatch_without_write() -> None:
+    store, _authority, source_event = _source()
+    contracts = _contracts(store)
+    request = _request(store, source_event.event_id)
+    first = contracts.create_public_workshop_session_from_public_use(request)
+    event_id = first.committed_event_ids[0]
+    event = store.get_event(event_id)
+    store._events_by_id[event_id] = event.model_copy(
+        update={"payload": {**event.payload, "terms_ref": "service:tampered@1"}},
+        deep=True,
+    )
+    before = store.export_snapshot()
+
+    duplicate = contracts.create_public_workshop_session_from_public_use(request)
+
+    assert not duplicate.committed
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "idempotency_key_reused"
+    assert store.export_snapshot() == before
+
+
+def test_public_workshop_fulfillment_rejects_result_for_wrong_transaction_without_write() -> None:
+    store, _authority, source_event = _source()
+    contracts = _contracts(store)
+    created = contracts.create_public_workshop_session_from_public_use(
+        _request(store, source_event.event_id)
+    )
+    created_event = store.get_event(created.committed_event_ids[0])
+    fulfillment_type = contract_runtime.PublicWorkshopSessionFulfillmentIntentV1
+    head = store.get_stream_head("gameplay:contracts")
+    request = fulfillment_type.model_validate(
+        {
+            "contract_created_event_id": created_event.event_id,
+            "expected_contract_created_revision": created_event.stream_revision,
+            "expected_public_use_revision": source_event.stream_revision,
+            "expected_contract_head": head,
+            "command_id": "command:facility-public-workshop:fulfill-corrupt",
+            "idempotency_key": (
+                f"contract:public-workshop-session:fulfillment:{created_event.event_id}:"
+                f"{created_event.stream_revision}:{source_event.stream_revision}:{head}:v1"
+            ),
+            "causation_id": created_event.event_id,
+            "correlation_id": "corr:facility-public-workshop:corrupt",
+            "submitted_at": "2026-08-27T12:03:00Z",
+        }
+    )
+    fulfilled = contracts.fulfill_public_workshop_session_by_policy(request)
+    assert fulfilled.committed
+    key = (contracts._PRINCIPAL, request.idempotency_key)
+    store._idempotency_results[key] = fulfilled.model_copy(
+        update={"transaction_id": "transaction:missing"},
+        deep=True,
+    )
+    before = store.export_snapshot()
+
+    replay = contracts.fulfill_public_workshop_session_by_policy(request)
+
+    assert not replay.committed
+    assert replay.failure is not None
+    assert replay.failure.error_code == "public_workshop_fulfillment_replay_transaction_mismatch"
+    assert store.export_snapshot() == before
+
+
 def test_public_workshop_requires_exact_operational_verification_pin() -> None:
     store, _authority, source_event = _source()
     source = store.get_event(source_event.event_id)

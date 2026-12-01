@@ -968,13 +968,46 @@ class ContractAuthorityService:
         self, intent: FacilityCommissioningReviewFulfillmentIntentV1
     ) -> AppendBatchResult:
         request_digest = _digest(intent.model_dump(mode="json"))
-        existing = self._store.get_by_idempotency(self._PRINCIPAL, intent.idempotency_key)
-        if existing is not None:
-            if len(existing.committed_event_ids) == 2:
-                completion = self._store.get_event(existing.committed_event_ids[0])
-                fulfilled = self._store.get_event(existing.committed_event_ids[1])
-                if completion.event_type == "gameplay.contract.service_completion_recorded" and fulfilled.event_type == "gameplay.contract.record_fulfilled" and completion.payload.get("contract_created_event_id") == intent.contract_created_event_id and completion.payload.get("fulfillment_request_digest") == request_digest and completion.command_id == intent.command_id and completion.causation_id == intent.causation_id and completion.correlation_id == intent.correlation_id:
-                    return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+        idempotency_record = self._store.get_idempotency_record(
+            self._PRINCIPAL, intent.idempotency_key
+        )
+        if idempotency_record is not None:
+            try:
+                replayed = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=intent.idempotency_key,
+                    payload_digest=idempotency_record.payload_digest,
+                    error_factory=ContractRuntimeError,
+                    missing_result_code="replay_missing_result",
+                    transaction_mismatch_code="replay_transaction_mismatch",
+                    event_count_mismatch_code="replay_event_count_mismatch",
+                    event_missing_code="replay_event_missing",
+                    expected_event_types=(
+                        "gameplay.contract.service_completion_recorded",
+                        "gameplay.contract.record_fulfilled",
+                    ),
+                )
+            except ContractRuntimeError as exc:
+                return self._rejected_append(
+                    intent.command_id, f"facility_commissioning_fulfillment_{exc}"
+                )
+            if replayed is None:
+                return self._rejected_append(
+                    intent.command_id,
+                    "facility_commissioning_fulfillment_replay_missing_result",
+                )
+            completion = self._store.get_event(replayed.committed_event_ids[0])
+            if (
+                replayed.command_id == intent.command_id
+                and replayed.transaction_id == f"transaction:{intent.command_id}"
+                and completion.payload.get("contract_created_event_id")
+                == intent.contract_created_event_id
+                and completion.payload.get("fulfillment_request_digest") == request_digest
+                and completion.causation_id == intent.causation_id
+                and completion.correlation_id == intent.correlation_id
+            ):
+                return replayed
             return self._rejected_append(intent.command_id, "idempotency_key_reused")
         try:
             created = self._store.get_event(intent.contract_created_event_id)
@@ -1012,14 +1045,41 @@ class ContractAuthorityService:
     ) -> AppendBatchResult:
         """Fulfill only the public-workshop terms admitted by INF-2AG."""
         request_digest = _digest(intent.model_dump(mode="json"))
-        existing = self._store.get_by_idempotency(self._PRINCIPAL, intent.idempotency_key)
-        if existing is not None:
-            if existing.committed:
-                prior_ids = tuple(existing.committed_event_ids)
-                if len(prior_ids) == 2:
-                    prior = self._store.get_event(prior_ids[0])
-                    if prior.payload.get("fulfillment_request_digest") == request_digest:
-                        return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+        idempotency_record = self._store.get_idempotency_record(
+            self._PRINCIPAL, intent.idempotency_key
+        )
+        if idempotency_record is not None:
+            try:
+                replayed = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=intent.idempotency_key,
+                    payload_digest=idempotency_record.payload_digest,
+                    error_factory=ContractRuntimeError,
+                    missing_result_code="replay_missing_result",
+                    transaction_mismatch_code="replay_transaction_mismatch",
+                    event_count_mismatch_code="replay_event_count_mismatch",
+                    event_missing_code="replay_event_missing",
+                    expected_event_types=(
+                        "gameplay.contract.service_completion_recorded",
+                        "gameplay.contract.record_fulfilled",
+                    ),
+                )
+            except ContractRuntimeError as exc:
+                return self._rejected_append(
+                    intent.command_id, f"public_workshop_fulfillment_{exc}"
+                )
+            if replayed is None:
+                return self._rejected_append(
+                    intent.command_id, "public_workshop_fulfillment_replay_missing_result"
+                )
+            prior = self._store.get_event(replayed.committed_event_ids[0])
+            if (
+                replayed.command_id == intent.command_id
+                and replayed.transaction_id == f"transaction:{intent.command_id}"
+                and prior.payload.get("fulfillment_request_digest") == request_digest
+            ):
+                return replayed
             return self._rejected_append(intent.command_id, "idempotency_key_reused")
         try:
             created = self._store.get_event(intent.contract_created_event_id)
@@ -1139,23 +1199,47 @@ class ContractAuthorityService:
         self, intent: MunicipalDroughtAssessmentFulfillmentIntentV1
     ) -> AppendBatchResult:
         request_digest = _digest(intent.model_dump(mode="json"))
-        existing = self._store.get_by_idempotency(self._PRINCIPAL, intent.idempotency_key)
-        if existing is not None:
-            if len(existing.committed_event_ids) == 2:
-                completion = self._store.get_event(existing.committed_event_ids[0])
-                fulfilled = self._store.get_event(existing.committed_event_ids[1])
-                if (
-                    completion.event_type == "gameplay.contract.service_completion_recorded"
-                    and fulfilled.event_type == "gameplay.contract.record_fulfilled"
-                    and completion.payload.get("contract_created_event_id")
-                    == intent.contract_created_event_id
-                    and completion.payload.get("fulfillment_request_digest")
-                    == request_digest
-                    and completion.command_id == intent.command_id
-                    and completion.causation_id == intent.causation_id
-                    and completion.correlation_id == intent.correlation_id
-                ):
-                    return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+        idempotency_record = self._store.get_idempotency_record(
+            self._PRINCIPAL, intent.idempotency_key
+        )
+        if idempotency_record is not None:
+            try:
+                replayed = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=intent.idempotency_key,
+                    payload_digest=idempotency_record.payload_digest,
+                    error_factory=ContractRuntimeError,
+                    missing_result_code="replay_missing_result",
+                    transaction_mismatch_code="replay_transaction_mismatch",
+                    event_count_mismatch_code="replay_event_count_mismatch",
+                    event_missing_code="replay_event_missing",
+                    expected_event_types=(
+                        "gameplay.contract.service_completion_recorded",
+                        "gameplay.contract.record_fulfilled",
+                    ),
+                )
+            except ContractRuntimeError as exc:
+                return self._rejected_append(
+                    intent.command_id, f"municipal_drought_fulfillment_{exc}"
+                )
+            if replayed is None:
+                return self._rejected_append(
+                    intent.command_id,
+                    "municipal_drought_fulfillment_replay_missing_result",
+                )
+            completion = self._store.get_event(replayed.committed_event_ids[0])
+            if (
+                replayed.command_id == intent.command_id
+                and replayed.transaction_id == f"transaction:{intent.command_id}"
+                and completion.payload.get("contract_created_event_id")
+                == intent.contract_created_event_id
+                and completion.payload.get("fulfillment_request_digest")
+                == request_digest
+                and completion.causation_id == intent.causation_id
+                and completion.correlation_id == intent.correlation_id
+            ):
+                return replayed
             return self._rejected_append(intent.command_id, "idempotency_key_reused")
         try:
             created = self._store.get_event(intent.contract_created_event_id)
@@ -1401,24 +1485,35 @@ class ContractAuthorityService:
         if not result.committed or not result.transaction_id or not result.command_id:
             return None
         transaction = self._store.get_transaction(result.transaction_id)
-        if (
-            transaction is None
-            or transaction.command_id != result.command_id
-            or tuple(result.committed_event_ids) != tuple(event.event_id for event in transaction.events)
-            or tuple(event.event_type for event in transaction.events) != expected_event_types
-        ):
+        if transaction is None:
             return None
-        event = transaction.events[0]
         record = self._store.get_idempotency_record(
             self._PRINCIPAL,
             transaction.idempotency_record.idempotency_key,
         )
-        if any(
-            item.transaction_id != transaction.transaction_id
-            or item.command_id != transaction.command_id
-            or item.visibility_policy != "authority_only"
-            for item in transaction.events
-        ) or record != transaction.idempotency_record:
+        if record is None or record != transaction.idempotency_record:
+            return None
+        try:
+            replayed = replay_duplicate(
+                self._store,
+                principal=self._PRINCIPAL,
+                idempotency_key=record.idempotency_key,
+                payload_digest=record.payload_digest,
+                error_factory=ContractRuntimeError,
+                missing_result_code="contract_idempotency_missing_result",
+                transaction_mismatch_code="contract_replay_transaction_mismatch",
+                event_count_mismatch_code="contract_replay_event_count_mismatch",
+                event_missing_code="contract_replay_event_missing",
+                expected_event_types=expected_event_types,
+                expected_command_id=result.command_id,
+                expected_transaction_id=result.transaction_id,
+            )
+        except ContractRuntimeError:
+            return None
+        if replayed is None:
+            return None
+        event = self._store.get_event(replayed.committed_event_ids[0])
+        if event.visibility_policy != "authority_only":
             return None
         return event
 

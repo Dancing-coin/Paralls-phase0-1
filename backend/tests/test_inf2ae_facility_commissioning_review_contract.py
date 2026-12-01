@@ -118,6 +118,22 @@ def test_commissioning_review_fulfillment_has_fixed_evidence_and_replay() -> Non
         store.read_events(), checkpoint_at=events[0].global_sequence - 1
     )
 
+    key = (contracts._PRINCIPAL, request.idempotency_key)
+    store._idempotency_results[key] = result.model_copy(
+        update={"transaction_id": "transaction:missing"},
+        deep=True,
+    )
+    before = store.export_snapshot()
+
+    replay = contracts.fulfill_facility_commissioning_review_by_policy(request)
+
+    assert not replay.committed
+    assert replay.failure is not None
+    assert replay.failure.error_code == (
+        "facility_commissioning_fulfillment_replay_transaction_mismatch"
+    )
+    assert store.export_snapshot() == before
+
 
 def test_commissioning_review_source_and_generic_contract_paths_are_zero_write() -> None:
     store, _construction, source_event_id = _source()

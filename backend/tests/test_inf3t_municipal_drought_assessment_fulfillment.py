@@ -71,7 +71,8 @@ def _request(store: GameplayEventStore, source_event_id: str, **updates: object)
 def test_exact_inf3s_assessment_contract_fulfills_with_fixed_two_event_vector_and_replay() -> None:
     store, contracts, source_event_id = _create_assessment_contract()
 
-    result = contracts.fulfill_municipal_drought_assessment_by_policy(_request(store, source_event_id))
+    request = _request(store, source_event_id)
+    result = contracts.fulfill_municipal_drought_assessment_by_policy(request)
 
     assert result.committed, result.failure
     events = [store.get_event(event_id) for event_id in result.committed_event_ids]
@@ -89,6 +90,22 @@ def test_exact_inf3s_assessment_contract_fulfills_with_fixed_two_event_vector_an
     projection = ContractProjector().rebuild(store.read_events())
     assert projection.contracts[events[0].payload["contract_id"]].status == "fulfilled"
     assert projection == ContractProjector().rebuild(store.read_events(), checkpoint_at=events[0].global_sequence - 1)
+
+    key = (contracts._PRINCIPAL, request.idempotency_key)
+    store._idempotency_results[key] = result.model_copy(
+        update={"transaction_id": "transaction:missing"},
+        deep=True,
+    )
+    before = store.export_snapshot()
+
+    replay = contracts.fulfill_municipal_drought_assessment_by_policy(request)
+
+    assert not replay.committed
+    assert replay.failure is not None
+    assert replay.failure.error_code == (
+        "municipal_drought_fulfillment_replay_transaction_mismatch"
+    )
+    assert store.export_snapshot() == before
 
 
 def test_fulfillment_duplicate_and_stale_or_forged_source_are_zero_write() -> None:
