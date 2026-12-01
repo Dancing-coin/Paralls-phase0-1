@@ -987,3 +987,11 @@
 - At A HEAD `3e8d9173`, the five-file focused run returned `98 passed, 6 warnings`. The refreshed registered M1-3 Pool selection ran directly against the current tip with `50 passed, 6 warnings`.
 - Frozen Ownership/Modifier/Equipment/Inventory/shared-replay comparisons returned `24/12/87/56/990`, each `problems=0 improvements=0`.
 - Passing the current 50-node selection directly does not make the old baseline comparator pass because the baseline predates those nodes and reports them missing. M1-3 remains in progress. M1-5 Process scheduling/content, subject-facing read_as, production Gate values, full backend, Harness all, deployment, live transport and complete siege remain unverified.
+
+### A tip full backend regression recheck | 2026-12-02
+
+- 状态：待门禁。
+- Evidence: `docs/verification/full-backend-current-tip-20261202-3a87f2d1.md`；原始输出：`F:/paralls-verification/thread-a/full-backend-current-tip-20261202-20261202-063853/`。
+- 代码状态对应 A tip `3a87f2d16b1316044ffc203e1909055f73a61ff3`，Python `3.12.2`，SQLite `3.43.1`，A-worktree `app.__file__` 已核验。
+- 全量 backend 结果为 `5 failed, 10967 passed, 2 skipped, 2 xfailed, 228 warnings`，退出码 1。失败为缺少 `tokenizers`、两项 Godot 类型解析、恢复报告缺 `resource_bounds`、恢复子进程继承无效 `GIT_CONFIG_VALUE_0`。
+- 这是合并状态证据，不归因于任何单片。pytest 临时目录位于 D 盘且与其他运行共享，未在缺乏归属证据时清理。M2-2/U7、M1-5、Harness all、生产 Gate、部署、实时 Unreal transport 和完整 siege 仍未完成或未验证。

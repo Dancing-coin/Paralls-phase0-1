@@ -2400,3 +2400,11 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - 冻结 Ownership/Modifier/Equipment/Inventory/shared-replay 比较器结果为 `24/12/87/56/990`，均 `problems=0 improvements=0`。原始输出在 `F:/paralls-verification/thread-a/m1-3-current-tip-20261202-20261202-062525/`，证据为 `docs/verification/m1-3-current-tip-recheck-20261202-3e8d9173.md`。
 - 把新增 50 节点选择集交给旧冻结基线会因基线缺少这些测试而报告 `selected=50 problems=52`，该结果记录为基线节点缺失，不计为当前代码失败；当前 tip 的 50 节点已直接通过。
 - M1-3 仍依赖 M1-5 Process/tick/scheduler/settlement 合同和非零生产内容。M2-2/U7 仍等待 B 的正向 Morale/Presence `GameplayReadAs`、selector/session/authoritative-clock、历史/过期/unknown、durable reopen 和 checkpoint + tail replay。生产 Gate、全量 backend、Harness all、部署、实时 transport 和完整 siege 未验证。
+
+## H-A-344 | A tip full backend regression recheck
+
+- 当前 A 代码状态对应 `3a87f2d16b1316044ffc203e1909055f73a61ff3`。全量 `backend/tests` 使用 Python `3.12.2`、SQLite `3.43.1` 和 A-worktree import，结果为 `5 failed, 10967 passed, 2 skipped, 2 xfailed, 228 warnings`，退出码 1。
+- 证据：`docs/verification/full-backend-current-tip-20261202-3a87f2d1.md`；原始输出：`F:/paralls-verification/thread-a/full-backend-current-tip-20261202-20261202-063853/`。
+- 五个失败的环境或基础设施原因已列明。此次运行证明合并状态仍未全量通过，不归因于 M1-3、M2-2 或任何单个切片。没有修改生产代码。
+- pytest 使用的 `D:\codex-temp\user-temp\pytest-of-User\pytest-7488` 与其他测试运行共享，归属不足以安全删除或搬移，故保留并报告。
+- A-owned Organization 历史资格与 Facility/Production → Presence 输入合同仍可供 B 使用。M2-2/U7 的正向 `GameplayReadAs`、selector/session/authoritative-clock、跨角色/跨阵营、过期/unknown、durable reopen 和 checkpoint + tail replay 仍由 B 完成。
