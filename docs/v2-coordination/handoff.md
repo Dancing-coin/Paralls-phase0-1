@@ -2204,3 +2204,10 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - A-owned Organization qualification and Facility/Production → Presence historical input contracts have been delivered and current-tip tested. B can proceed with the positive Morale/Presence `GameplayReadAs` reader using those contracts.
 - The Pool, Facility/Presence, and Organization registered selection comparisons remain unverified because the frozen baseline collection does not contain the selected test nodes (`passed -> missing`). The recorded full-backend attempt stopped during collection under the wrong interpreter path and missing `jsonschema`.
 - B-owned positive reader, selector evaluation, cross-role/cross-faction isolation, historical subject-facing reads, and checkpoint + tail reader validation remain outstanding. M2-2/U7 is incomplete.
+
+### H-A-319 | Organization qualification authoritative clock bound | 2026-12-01
+
+- `qualification_at` now requires `authoritative_tick` and returns `unknown` if the requested `as_of_tick` exceeds it or either tick is invalid. This closes the gap between the Organization input contract and its historical reader.
+- Added regression `test_as_of_tick_cannot_exceed_authoritative_tick`. The test failed before the implementation with `TypeError: unexpected keyword argument 'authoritative_tick'`; after the fix, `backend/tests/test_organization_qualification_runtime.py` returned `32 passed, 2 warnings` under Python `3.12.2`, SQLite `3.43.1`, with `app.__file__` in the A worktree. Raw output: `F:/paralls-verification/thread-a/organization-qualification-clock-boundary-20261201-01/`.
+- Production `backend/app` currently has no `qualification_at` caller. B's `GameplayReadAs` wiring must bind this argument to the authoritative clock and retain fail-closed `unknown` behavior. The test helper's authoritative tick is a fixture value only.
+- This validates the A-owned input reader boundary. It does not validate B's positive read path, U7, frozen selections, full backend, production Gate, deployment, live Unreal transport, or full siege.

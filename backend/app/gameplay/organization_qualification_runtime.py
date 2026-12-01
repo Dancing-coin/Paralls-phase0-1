@@ -110,7 +110,7 @@ def _history(store: GameplayEventStore, key: QualificationKey):
 
 def qualification_at(
     store: GameplayEventStore, *, organization_ref: str, subject_ref: str,
-    selector: str, as_of_tick: int,
+    selector: str, as_of_tick: int, authoritative_tick: int,
 ) -> QualificationView:
     stream_id = qualification_stream(organization_ref, subject_ref, selector)
     unknown = QualificationView("unknown", stream_id, 0)
@@ -118,7 +118,11 @@ def qualification_at(
         key = QualificationKey(organization_ref=organization_ref, subject_ref=subject_ref, selector=selector)
     except ValidationError:
         return unknown
-    if type(as_of_tick) is not int or as_of_tick < 0:
+    if (
+        type(as_of_tick) is not int or as_of_tick < 0
+        or type(authoritative_tick) is not int or authoritative_tick < 0
+        or as_of_tick > authoritative_tick
+    ):
         return unknown
     history = _history(store, key)
     if not history:

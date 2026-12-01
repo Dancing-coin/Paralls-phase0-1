@@ -38,7 +38,8 @@ def command(**changes):
 
 def read(store, tick, **changes):
     return qualification_at(store, organization_ref=ORG, subject_ref=SUBJECT,
-                            selector=SELECTOR, as_of_tick=tick, **changes)
+                            selector=SELECTOR, as_of_tick=tick,
+                            authoritative_tick=changes.pop("authoritative_tick", 100), **changes)
 
 
 @pytest.mark.parametrize("tick,status", [(0, "unknown"), (9, "unknown"),
@@ -53,6 +54,15 @@ def test_half_open_grant_and_expiry(tick, status):
     assert view.source_stream_revision == (1 if tick >= 10 else 0)
     assert view.validated_stream_revision == 1
     assert store.export_snapshot() == before
+
+
+def test_as_of_tick_cannot_exceed_authoritative_tick():
+    store = GameplayEventStore()
+    assert OrganizationQualificationAuthority(store, current_tick=lambda: 5).record(command()).committed
+    query = dict(organization_ref=ORG, subject_ref=SUBJECT, selector=SELECTOR)
+
+    assert qualification_at(store, **query, as_of_tick=10, authoritative_tick=9).status == "unknown"
+    assert qualification_at(store, **query, as_of_tick=10, authoritative_tick=10).status == "allowed"
 
 
 def test_revoke_preserves_historical_grant_and_exact_retry_after_clock_advance():
@@ -81,7 +91,8 @@ def test_revoke_preserves_historical_grant_and_exact_retry_after_clock_advance()
 def test_scope_and_selector_isolation(field, value):
     store = GameplayEventStore()
     assert OrganizationQualificationAuthority(store, current_tick=lambda: 5).record(command()).committed
-    query = dict(organization_ref=ORG, subject_ref=SUBJECT, selector=SELECTOR, as_of_tick=10)
+    query = dict(organization_ref=ORG, subject_ref=SUBJECT, selector=SELECTOR,
+                 as_of_tick=10, authoritative_tick=10)
     query[field] = value
     assert qualification_at(store, **query).status == "unknown"
 
@@ -89,7 +100,7 @@ def test_scope_and_selector_isolation(field, value):
 @pytest.mark.parametrize("selector", ["world", "role:", "role:bad name", "faction:"])
 def test_unsupported_selector_is_unknown(selector):
     assert qualification_at(GameplayEventStore(), organization_ref=ORG, subject_ref=SUBJECT,
-                            selector=selector, as_of_tick=10).status == "unknown"
+                            selector=selector, as_of_tick=10, authoritative_tick=10).status == "unknown"
 
 
 @pytest.mark.parametrize("changes,code", [
@@ -127,7 +138,8 @@ def test_explicit_unknown_state_and_faction_grant():
     assert authority.record(command(command_id="faction", idempotency_key="faction",
                                     selector="faction:county@1")).committed
     assert qualification_at(store, organization_ref=ORG, subject_ref=SUBJECT,
-                            selector="faction:county@1", as_of_tick=10).status == "allowed"
+                            selector="faction:county@1", as_of_tick=10,
+                            authoritative_tick=10).status == "allowed"
 
 
 @pytest.mark.parametrize("damage", ["receipt", "gap", "payload", "overlap"])
