@@ -1,4 +1,10 @@
 # 迁移任务账本
+### M1-3 Pool selection refresh | 2026-12-02
+
+- Commit: pending. Evidence: `../verification/m1-3-selection-refresh-20261202-0ecfb2ff.md`; raw output: `F:/paralls-verification/thread-a/m1-3-current-tip-20261202-0ecfb2ff/`.
+- Refreshed `docs/verification/selection/m1-3-pool.json` for the current parameterized node IDs and added the existing write/deny overlap regression. The current selection returned `selected=50 problems=0 improvements=0`.
+- This resolves the prior selection-manifest mismatch only. M1-3 remains in progress because M1-5 temporal scheduling, production content, full backend, Harness all, production Gate values, deployment, live transport, and complete siege remain unverified.
+
 ### M1-3 Pool/Morale current A-tip recheck | 2026-12-02
 
 - Evidence: `../verification/m1-3-current-tip-recheck-20261202-8fd06bf4.md`; raw output: `F:/paralls-verification/thread-a/m1-3-current-tip-20261202-8fd06bf4/`.

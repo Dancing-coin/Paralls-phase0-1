@@ -1,5 +1,5 @@
 {
-  "head": "08283bf9",
+  "head": "8fd06bf4",
   "description": "M1-3 Pool primitives, casualty refold, versioned Morale package Resolver, Owner declaration compilation, M6-5 package assembly, compatibility, schemas, and hysteresis",
   "tests": [
     {
@@ -28,7 +28,12 @@
       "failures": []
     },
     {
-      "test_name": "tests/test_owner_declaration_registry.py::test_owner_declaration_rejects_invalid_classification_or_patterns[changes4-owner_declaration_field_invalid]",
+      "test_name": "tests/test_owner_declaration_registry.py::test_owner_declaration_rejects_invalid_classification_or_patterns[changes5-owner_declaration_field_invalid]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_owner_declaration_registry.py::test_owner_declaration_rejects_write_patterns_that_overlap_its_denies",
       "outcome": "passed",
       "failures": []
     },

@@ -27,6 +27,10 @@
 - 提交：待本条证据提交
 - 说明：A 在 `8fd06bf4` 重跑 M1-3 相关定向测试，`98 passed, 6 warnings`。M1-3 domain-owner 选择集为 `selected=1 problems=0 improvements=0`，冻结 Ownership/Modifier/Equipment/Inventory/shared-replay 为 `24/12/87/56/990`，均零差异。登记的 49 节点 M1-3 Pool 选择集因两个参数化节点 ID 已过期而收集为零，比较器报告 `selected=49 problems=41 improvements=0`。该结果登记为选择集清单失配，未将其当作运行时失败。证据：`docs/verification/m1-3-current-tip-recheck-20261202-8fd06bf4.md`，原始输出在 `F:/paralls-verification/thread-a/m1-3-current-tip-20261202-8fd06bf4/`。M1-3 继续进行中，需刷新登记选择集后再复验。
 
+### H-A-022 | 回应 H-A-021 | 决定：接受 | 日期 2026-12-02
+- 提交：待本条证据提交
+- 说明：已刷新 `docs/verification/selection/m1-3-pool.json` 的参数化节点 ID，并加入现有 Owner write/deny overlap 回归。当前 tip 选择集返回 `selected=50 problems=0 improvements=0`。证据：`docs/verification/m1-3-selection-refresh-20261202-0ecfb2ff.md`，原始输出在 `F:/paralls-verification/thread-a/m1-3-current-tip-20261202-0ecfb2ff/`。该修复只清理选择集清单失配，不关闭 M1-3 的调度和生产内容缺口。
+
 ### 承接自版本 1 的已完成事项（只作历史摘要，原文见 `responses/thread-a.md`）
 
 - A 队列 0（Owner 登记泛化）与 0.5（图可见性发现机制）：已完成，合并 SHA `3d6c72095fdcd2cbc9e0e4484e70a6010e7cdc87`，随 `integration-2026-11-21` 可用。
