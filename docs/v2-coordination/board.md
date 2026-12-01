@@ -1,5 +1,12 @@
 # 迁移任务账本
 
+### M3-3 Contract commissioning, workshop, and drought fulfillment replay follow-up | 2026-12-01
+
+- Code/test commit `5e1b4fda39395da5695dd30a489af039f5ef9743` validates complete durable replay receipts for three Contract fulfillment paths and the shared Contract admission replay helper.
+- RED reproduced four malformed receipt acceptance paths. Focused Contract tests returned `38 passed, 2 warnings`; the Contract selection and frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections returned `5/24/12/87/56/990`, all with `problems=0 improvements=0`.
+- Evidence: `docs/verification/m3-3-contract-fulfillment-replay-followup-20261201.md`; raw output: `F:/paralls-verification/thread-b/contract-r2-followup-20261201-04/` and `F:/paralls-verification/thread-b/contract-r2-followup-20261201-02/`.
+- This increment does not complete M3-3. Full backend, Harness all, production Gate values, deployment, live Unreal transport, complete siege, and M2-2/U7 source contracts remain unverified or blocked.
+
 ### H-A-272 | A-tip Information/Morale/Presence 合并状态全量 | 2026-11-29
 
 - 当前 A tip 全量 backend 已完成，结果为 `10,909 passed, 12 failed, 2 skipped, 2 xfailed, 227 warnings`，退出码 1。原始输出：`F:/paralls-verification/thread-a/a-tip-full-backend-20261129-01/full.log`。

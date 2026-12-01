@@ -1885,3 +1885,10 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - 两项红测复现第二条事件缺失或误指现有事件仍重放成功。定向 49 项通过，登记选集 3 项零差异，SQLite 重开探针验证损坏回执零写入拒绝。[验证证据](../verification/m3-3-contract-public-milling-fulfillment-replay-20261129.md)
 - 切片待门禁。全量 backend 和 Harness all 本轮未运行。
 - 冻结五组选集共 1,169 项，各组均为 problems=0、improvements=0。原始输出位于 `F:/paralls-verification/thread-b/contract-r2-20261129-01/`。
+
+### H-B-012 | M3-3 Contract fulfillment replay receipt follow-up | 2026-12-01
+
+- Code/test commit `5e1b4fda39395da5695dd30a489af039f5ef9743` extends shared `replay_duplicate` validation to facility commissioning review, public workshop, and municipal drought fulfillment, and validates the event selected by Contract admission replay against its durable transaction.
+- RED reproduced four malformed receipt acceptance paths. Focused tests returned `38 passed, 2 warnings`; Contract selection returned `5/0/0`; frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections returned `24/12/87/56/990`, all with zero problems or improvements.
+- Evidence: `docs/verification/m3-3-contract-fulfillment-replay-followup-20261201.md`. Raw outputs: `F:/paralls-verification/thread-b/contract-r2-followup-20261201-01/`, `...-02/`, and `...-04/`.
+- Full backend and Harness all were not run. M3-3 remains in progress. M2-2/U7 Organization qualification history and Presence historical breach/impact contracts remain unresolved. No integration or main change is claimed.

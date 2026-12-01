@@ -1,0 +1,31 @@
+{
+  "head": "5e1b4fda39395da5695dd30a489af039f5ef9743",
+  "description": "Contract admission and fulfillment replay reject transaction/event index divergence and preserve valid retries without writes",
+  "tests": [
+    {
+      "test_name": "tests/test_inf2ag_public_workshop_service_contract.py::test_public_workshop_contract_duplicate_and_generic_paths_are_zero_write",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_inf2ag_public_workshop_service_contract.py::test_public_workshop_duplicate_rejects_event_index_transaction_mismatch_without_write",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_inf2ag_public_workshop_service_contract.py::test_public_workshop_fulfillment_rejects_result_for_wrong_transaction_without_write",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_inf2ae_facility_commissioning_review_contract.py::test_commissioning_review_fulfillment_has_fixed_evidence_and_replay",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_inf3t_municipal_drought_assessment_fulfillment.py::test_exact_inf3s_assessment_contract_fulfills_with_fixed_two_event_vector_and_replay",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
