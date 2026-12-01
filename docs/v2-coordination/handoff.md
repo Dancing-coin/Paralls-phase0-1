@@ -2354,3 +2354,10 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - Focused tests returned `56 passed, 1 xfailed, 2 warnings` under Python 3.12.2 and SQLite 3.43.1. Evidence: `docs/verification/m3-3-activation-source-resource-replay-audit-20261202.md`; raw output: `F:/paralls-verification/thread-a/m3-3-activation-source-resource-audit-20261202-final/`.
 - No production change was warranted. This closes only the reviewed A-owned candidate paths. M3-3, M2-2/U7, M1-5, production Gate values, full backend, Harness all, deployment, live Unreal transport, and complete siege remain unverified.
 
+
+## H-A-337 | A tip full backend regression
+
+- At A HEAD `249fa0e46591ef17e82e72bc76e9abab3d97bd9e`, the full `backend/tests` run used Python `3.12.2`, SQLite `3.43.1`, and the A-worktree import path.
+- The run returned `7 failed, 10964 passed, 2 skipped, 2 xfailed, 227 warnings` with exit code 1. Evidence is `docs/verification/full-backend-current-tip-20261202-249fa0e4.md`; raw output is under `F:/paralls-verification/thread-a/full-backend-current-tip-20261202-249fa0e4/`.
+- Failures are recorded individually. They include missing `tokenizers`, two Godot type-resolution failures, two receipt-code expectation mismatches, a missing `resource_bounds` report field, and an invalid inherited `GIT_CONFIG_VALUE_0`.
+- This is merged-state evidence for the current A tip and does not establish any single-slice result. No code was changed by this run. M2-2/U7 remains blocked on B positive Morale/Presence reader implementation and validation. M1-5 remains blocked on formal scheduler and settlement inputs. Production Gate values, Harness all, deployment, live Unreal transport and complete siege remain unverified.

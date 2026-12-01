@@ -1,3 +1,10 @@
+### A tip full backend regression | 2026-12-02
+
+- 状态：待门禁。
+- Evidence: `docs/verification/full-backend-current-tip-20261202-249fa0e4.md`；原始输出：`F:/paralls-verification/thread-a/full-backend-current-tip-20261202-249fa0e4/`。
+- 当前 HEAD `249fa0e46591ef17e82e72bc76e9abab3d97bd9e`，Python `3.12.2`，SQLite `3.43.1`，A-worktree `app.__file__` 已核验。
+- 全量 backend 结果为 `7 failed, 10964 passed, 2 skipped, 2 xfailed, 227 warnings`，退出码 1。失败原因已逐项登记。
+- 这是当前 A tip 的合并状态证据，不归因于任何单片。M2-2/U7、M1-5、Harness all、生产 Gate、部署、实时 Unreal transport 和完整 siege 仍未完成或未验证。
 # 迁移任务账本
 ### M3-3 Population Presence owner replay audit | 2026-12-02
 
