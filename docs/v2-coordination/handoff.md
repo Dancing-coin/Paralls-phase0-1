@@ -2334,5 +2334,5 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 
 ## H-A-334 | M3-3 Population activation replay receipt validation update | 2026-12-02
 - `record_pending` 追加纳入 H-A-333 审计范围。它现在校验持久 transaction、事件 payload、事件类型和结果向量，损坏 receipt 返回 `owner_replay_transaction_mismatch` 且零写入。
-- 当前定向回归 `59 passed, 2 warnings`，Python `3.12.2`、SQLite `3.43.1`，原始输出 `F:/paralls-verification/thread-a/m3-3-activation-replay-20261202-final2/focused.log`。追加改动尚未提交。
+- 提交 `45af4b6b` 已推送 A 分支。当前定向回归 `59 passed, 2 warnings`，Python `3.12.2`、SQLite `3.43.1`，原始输出 `F:/paralls-verification/thread-a/m3-3-activation-replay-20261202-final2/focused.log`。
 - 该增量不解除 M3-3 总体、M2-2/U7、M1-5、生产 Gate 或 Architecture v2 完成状态。
