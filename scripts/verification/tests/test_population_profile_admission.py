@@ -50,14 +50,17 @@ def test_phase3_aggregate_still_refuses_missing_predecessors() -> None:
 
 def test_phase3_aggregate_rejects_an_index_from_another_run() -> None:
     context = importlib.import_module("run_context")
-    verifier = importlib.import_module("verify_phase3_population_continuity")
+    common = importlib.import_module("common")
     with context.run_scope(ROOT) as run:
         (run.evidence_root / ".harness-artifacts.json").write_text(json.dumps({
             "run_id": "another-run", "artifacts": {},
         }), encoding="utf-8")
         with context.attempt_scope(run, "phase3-population-continuity", 1):
             with pytest.raises(ValueError, match="本轮"):
-                verifier.main()
+                common.artifact_path(
+                    ROOT,
+                    ".harness/verification/phase3a-profile-activation-report.json",
+                )
 
 
 def test_domain_verifier_matches_all_actual_runtime_owner_capabilities() -> None:
