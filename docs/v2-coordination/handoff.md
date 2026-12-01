@@ -2182,3 +2182,10 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - `docs/verification/selection/m3-3-life-state-case-death-replay.json` 经冻结比较器返回 `selected=1 problems=2 improvements=0`，唯一节点为 `passed -> missing`，原因是冻结基线没有该测试文件。该项标记为未验证，不得解释为通过。
 - 已验证：case-death admission、伪造/损坏 receipt 拒绝、精确/变更重试、stale revision、durable reopen、append response 丢失恢复、terminal-source 检查和 replay reconstruction 的当前 tip 定向测试。
 - 仅静态：该结果与更广 M3-3 replay inventory 的映射。未覆盖：冻结等价性、完整 M3-3、全量 backend、Harness all、生产 Gate、部署、实时 Unreal transport 和完整 siege。M3-3 与 Architecture v2 仍未完成。
+
+### H-A-316 | M2-2 Organization/Presence authoritative input current-tip recheck | 2026-12-01
+
+- 在 A HEAD `7d252d1c44f93acb9a250e822a00d84342614421` 对 Organization qualification、Facility layered input、Place passability、Presence admission 和 replay participant 定向测试复验，`85 passed, 6 warnings`。Python `3.12.2`、SQLite `3.43.1`、A-worktree `app.__file__` 已核验。
+- 原始输出：`F:/paralls-verification/thread-a/m2-2-authoritative-contracts-current-tip-20261201-02/`。首次命令引用不存在的 `test_facility_presence_source_contract.py`，pytest 未收集测试；更正后的命令为唯一计数结果。
+- 合同和证据：`docs/verification/m2-2-input-contracts-current-tip-20261201.md`。已验证 A-owned 输入 writer、历史资格/来源、replay 和 durable reopen 的当前 tip 定向行为。仅静态：合同如何接入主体 `GameplayReadAs`。
+- B 的正向 reader、跨角色/跨阵营、历史 selector、过期资格、持久重开和 checkpoint + tail 读路径仍未验证。M2-2/U7 未完成。全量 backend、Harness all、生产 Gate、部署、实时 Unreal transport 和完整 siege 未运行。

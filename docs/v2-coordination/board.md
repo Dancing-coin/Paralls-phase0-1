@@ -781,3 +781,9 @@
 - 当前 A tip 定向测试 `27 passed, 2 warnings`，Python `3.12.2`、SQLite `3.43.1`、A-worktree `app.__file__` 已核验。
 - 冻结选择比较器返回 `selected=1 problems=2 improvements=0`，节点为 `passed -> missing`，因冻结基线缺少该测试文件而未验证，不计为零差异通过。
 - 仅确认当前 tip 的 LifeState case-death/replay 定向行为。M3-3、全量 backend、Harness all、生产 Gate、部署、实时 Unreal transport 和完整 siege 仍未完成或未验证。
+
+### M2-2 authoritative input contracts current A-tip recheck | 待门禁 | 2026-12-01
+
+- 在 A HEAD `7d252d1c` 对 Organization qualification 与 Facility/Production → Presence 输入重新运行 5 个定向测试文件，`85 passed, 6 warnings`。Python `3.12.2`、SQLite `3.43.1`、`app.__file__` 指向 A worktree。
+- 证据追加于 `docs/verification/m2-2-input-contracts-current-tip-20261201.md`，原始输出在 `F:/paralls-verification/thread-a/m2-2-authoritative-contracts-current-tip-20261201-02/`。首个测试命令引用不存在的测试文件，未收集测试，已更正且未计入结果。
+- A-owned 权威输入合同当前 tip 可复验。M2-2/U7 仍等 B-owned 正向 `GameplayReadAs` 接线与历史/跨角色/跨阵营/过期/checkpoint-tail 验证。
