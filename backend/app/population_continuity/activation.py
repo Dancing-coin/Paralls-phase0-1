@@ -470,9 +470,16 @@ class ProfileActivationAuthority:
                     transaction is None
                     or prior is None
                     or prior.event_type != "population.activation.pending_recorded"
-                    or prior.payload != expected_payload
                 ):
                     raise ValueError("owner_replay_transaction_mismatch")
+                if prior.payload != expected_payload:
+                    return ActivationReceipt(
+                        committed=False,
+                        status="rejected",
+                        profile_ref=change.profile_ref,
+                        zero_write=True,
+                        stop_reason="idempotency_key_reused",
+                    )
                 replayed = replay_duplicate(
                     self.store,
                     principal="world_runtime.activation_authority",

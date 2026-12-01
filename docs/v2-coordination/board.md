@@ -949,3 +949,9 @@
 - At A HEAD `688ded9024f055ac2dcc6738a88524c5239dbe48`, A-owned Owner, Ownership/Bond, municipal certificate, Credential/reference-chain, Pool/Morale replay tests returned `64 passed, 2 warnings` under Python 3.12.2 and SQLite 3.43.1. The A-worktree import path was verified.
 - No new A-owned direct replay bypass was found. The `world_runtime` and `construction_production_runtime` candidates are not A-owned in BOUNDARIES and were not modified. M3-3 remains in progress.
 - M2-2/U7, M1-5 Process, full backend, Harness all, production Gate values, deployment, live Unreal transport and complete siege remain unverified.
+### M3-3 activation pending retry contract | 2026-12-02
+
+- 状态：待门禁。
+- Evidence: `docs/verification/m3-3-activation-pending-retry-contract-20261202.md`; raw output: `F:/paralls-verification/thread-a/activation-pending-replay-fix-20261202-3593b9c3/`。
+- `record_pending` 现在将 changed payload 返回 `idempotency_key_reused`，将损坏 transaction/event receipt 返回 `owner_replay_transaction_mismatch`，两者均零写入。定向回归 `59 passed, 2 warnings`。
+- 该修复仅覆盖前一轮全量中的两个 A-owned pending retry 断言失败。前一轮全量证据早于本修复，仍为失败结果。M3-3、M2-2/U7、M1-5、全量 backend、Harness all、生产 Gate、部署、实时 Unreal transport 和完整 siege 仍未完成或未验证。
