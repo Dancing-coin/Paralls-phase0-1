@@ -774,3 +774,10 @@
 - 证据：`docs/verification/m1-5-process-contract-audit-current-tip-20261201.md`。当前 HEAD `699d17675ad0616cb218cded75351bccc49010db` 的静态审计确认 `temporal_effects` 仍只有 provisional validator 形状，`PoolAuthorityService.integrate` 在生产树没有调用方，只有 `backend/tests/test_pool_runtime.py:391,393,395` 的测试调用。
 - 已验证：Python 3.12.2、SQLite 3.43.1、A-worktree `app.__file__`、正式 temporal process 字段/事件词汇、validator 引用和 Pool 调用图。未运行 pytest。
 - 仍缺：tick/exit namespace、scheduler Owner/dispatch、world-window identity、revision/threshold/pause/handoff/version 边界、durable process instance/replay、Process EventSchema、package migration、Pool settlement consumer、非零 rate-bearing Pool 声明及零轨迹持久化语义。不得从 `SimulationClock`、`PopulationDriver.current_tick`、demo 或测试推断。M1-5 保持阻塞。
+
+### M3-3 LifeState case-death current-tip recheck | 待门禁 | 2026-12-01
+
+- 证据：`docs/verification/m3-3-life-state-case-death-current-tip-20261201.md`。
+- 当前 A tip 定向测试 `27 passed, 2 warnings`，Python `3.12.2`、SQLite `3.43.1`、A-worktree `app.__file__` 已核验。
+- 冻结选择比较器返回 `selected=1 problems=2 improvements=0`，节点为 `passed -> missing`，因冻结基线缺少该测试文件而未验证，不计为零差异通过。
+- 仅确认当前 tip 的 LifeState case-death/replay 定向行为。M3-3、全量 backend、Harness all、生产 Gate、部署、实时 Unreal transport 和完整 siege 仍未完成或未验证。

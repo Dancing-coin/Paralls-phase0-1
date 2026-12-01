@@ -2175,3 +2175,10 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - 当前 `rule_pack_validator.py` 只验证 provisional `temporal_effects` 引用 `process_fact_type_ref`、`pool_fact_type_ref`、`tick_policy_ref`、`exit_condition_ref`。`PoolAuthorityService.integrate` 的全树调用只有 `backend/tests/test_pool_runtime.py:391,393,395`，未发现生产 scheduler 或 world-tick dispatch。`SimulationClock`、`PopulationDriver.current_tick`、现有域 temporal consumer 和 `runtime_process.py` 均未被提升为 v2 Process runtime。
 - M1-5 继续阻塞，等待 tick/exit namespace、scheduler Owner/dispatch、world-window identity、revision/threshold/pause/handoff/version 边界、durable process instance/replay、Process EventSchema、package migration、Pool settlement consumer、非零 rate-bearing Pool 内容及零轨迹持久化语义。A 不猜测这些合同，也未新增 runtime、Owner、事件或 scheduler。`pack.migrated` 继续按 L4 平台控制面事件处理。
 - 已验证：Python 3.12.2、SQLite 3.43.1、A-worktree `app.__file__`、正式字段/事件词汇、provisional validator 形状和生产 Pool 调用缺口。仅静态：现有时钟/consumer 分类和依赖判断。未运行 pytest、全量 backend、Harness all、生产 Gate、部署、实时 Unreal transport 或完整 siege。
+
+### H-A-315 | M3-3 LifeState case-death current-tip recheck | 2026-12-01
+
+- 新增证据 `docs/verification/m3-3-life-state-case-death-current-tip-20261201.md`。当前 A tip 定向运行 `27 passed, 2 warnings`，环境为 Python `3.12.2`、SQLite `3.43.1`，`app.__file__` 位于 A worktree。
+- `docs/verification/selection/m3-3-life-state-case-death-replay.json` 经冻结比较器返回 `selected=1 problems=2 improvements=0`，唯一节点为 `passed -> missing`，原因是冻结基线没有该测试文件。该项标记为未验证，不得解释为通过。
+- 已验证：case-death admission、伪造/损坏 receipt 拒绝、精确/变更重试、stale revision、durable reopen、append response 丢失恢复、terminal-source 检查和 replay reconstruction 的当前 tip 定向测试。
+- 仅静态：该结果与更广 M3-3 replay inventory 的映射。未覆盖：冻结等价性、完整 M3-3、全量 backend、Harness all、生产 Gate、部署、实时 Unreal transport 和完整 siege。M3-3 与 Architecture v2 仍未完成。
