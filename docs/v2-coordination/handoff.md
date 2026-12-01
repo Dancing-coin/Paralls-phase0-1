@@ -2150,3 +2150,9 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - 当前 A tip `900945b0` 的全 backend AST 扫描只发现 `PoolAuthorityService.integrate` 的测试调用，未发现生产 scheduler 或 world-tick dispatch。证据：`docs/verification/m1-3-pool-scheduler-boundary-audit-20261201.md`。
 - 没有在缺少 M1-5 temporal process 合同的情况下新增 scheduler。仍需明确 scheduler Owner、world-window cadence、revision/threshold/pause/handoff/version 结算边界、非零 rate-bearing Pool 声明，以及 within-window zero trajectory 是否需要持久采样。
 - 已验证：静态调用缺口。仅静态：上述依赖判断。未验证：全量 backend、Harness all、生产 Gate、部署、实时 Unreal transport、完整 siege。M1-3 继续进行中。
+### H-A-311 | M2-2 authoritative input contracts delivered | 2026-12-01
+
+- A 已交付 Organization 历史资格合同和 Facility/Production to Presence 历史来源合同。联合当前 tip 定向验证为 82 passed, 6 warnings，环境为 Python 3.12.2、SQLite 3.43.1，app.__file__ 位于本 A worktree。证据：docs/verification/m2-2-input-contracts-current-tip-20261201.md，原始输出位于 F:/paralls-verification/thread-a/m2-2-input-contracts-current-tip-20261201-01/。
+- B 需要按合同接入正向 GameplayReadAs，使用 Organization qualification_at 重建 faction/role 资格，固定 Facility/Production 的 source stream/revision 与 event time，并验证跨角色、跨阵营、历史时点、过期资格、拒绝零写入、持久重开和 checkpoint + tail replay。B 不应从 delegation/roster 或缺失 event time 推断历史资格。
+- 已验证的是两个输入合同、签名/回放/拒绝零写入和 durable reopen。仅静态的是跨域 reader 接线盘点。M2-2/U7 尚未完成，生产 Gate 数值、全量 backend、Harness all、部署、实时 Unreal transport 和完整 siege 未验证。
+- M1-3 仍等待 M1-5 temporal-process 合同，不新增 scheduler 或猜测 cadence、Owner、revision/threshold/pause/handoff/version 边界。
