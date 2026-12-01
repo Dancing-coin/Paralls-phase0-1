@@ -2161,3 +2161,10 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - 在已推送 A tip 5c3c49ecae66e97339d636a3eaeeab36a737ee9d 重跑 Organization、Facility/Production、Place passability 和 signed Presence 输入合同的联合定向测试，结果为 82 passed, 6 warnings in 3.34s，退出码 0。
 - 证据：docs/verification/m2-2-input-contracts-current-tip-20261201-5c3c49ec.md；原始输出：F:/paralls-verification/thread-a/m2-2-input-contracts-current-tip-5c3c49ec-20261201-01/。
 - 这只确认输入合同在当前 tip 仍成立。B-owned 正向 GameplayReadAs、跨角色/跨阵营、过期资格、资格 checkpoint + tail replay、生产 Gate、全量 backend、Harness all、部署、实时 Unreal transport 和完整 siege 仍未验证。
+
+### H-A-313 | M2-1 读取边界更新与 M2-2 输入合同状态 | 2026-12-01
+
+- A 在当前 tip `f50ec1a2ad106bde5c85fd455b61f56bbf6ed8e8` 更新 `docs/verification/g2-visibility-budget/m2-1-ownership-credential-read-paths-20261122.md`，补入 Organization qualification 与 Facility/Production → Presence source 的生产 writer、EventSchema、历史回放、内部 settlement/recovery 读者和主体 reader 缺口的静态分类。
+- Organization qualification 和 Facility/Presence source 已交付并联合复验 `82 passed, 6 warnings`。当前生产 `GameplayReadAs` 仍只支持 Information 的两个 recipient-private FactType。A 没有把内部 `qualification_at`、`PlacePassabilityAuthority.state` 或 Pool/Facility projector 当成主体读取接口。
+- B 可直接使用 `docs/verification/m2-2-organization-qualification-20261201.md` 与 `docs/verification/m2-2-facility-presence-source-contract-20261201.md` 实现正向 Morale/Presence reader。必须保留 selector、session binding、authoritative clock、source stream/revision、as_of_tick、过期/unknown fail-closed、durable reopen 和 checkpoint + tail replay 语义。
+- 已验证：输入合同定向测试和当前 tip 环境。仅静态：读取方调用图和未发现正向 Morale/Presence `read_as(principal)` 的范围。仍未验证：B-owned 正向 reader、生产 Gate 数值、全量 backend、Harness all、部署、实时 Unreal transport、完整 siege。
