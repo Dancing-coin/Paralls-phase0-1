@@ -6,6 +6,11 @@
 - 全量 backend 结果为 `7 failed, 10964 passed, 2 skipped, 2 xfailed, 227 warnings`，退出码 1。失败原因已逐项登记。
 - 这是当前 A tip 的合并状态证据，不归因于任何单片。M2-2/U7、M1-5、Harness all、生产 Gate、部署、实时 Unreal transport 和完整 siege 仍未完成或未验证。
 # 迁移任务账本
+### M3-3 municipal certificate replay boundary | 2026-12-02
+
+- 状态：待门禁。Evidence: `docs/verification/m3-3-municipal-certificate-replay-20261202.md`; raw output: `F:/paralls-verification/thread-a/m3-3-municipal-certificate-replay-20261202-1/`。
+- 修复市政证书 advisory 缺失/无效分支绕过持久 receipt 校验的问题。定向测试 `12 passed, 2 warnings`。仅关闭该 A-owned replay 子项，未改变 M3-3、M2-2/U7、M1-5 或 Architecture v2 总体状态。
+
 ### M3-3 Population Presence owner replay audit | 2026-12-02
 
 - 状态：待门禁。Evidence: `docs/verification/m3-3-presence-owner-replay-audit-20261202.md`; raw output: `F:/paralls-verification/thread-a/m3-3-presence-owner-replay-20261202-01/`。

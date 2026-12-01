@@ -1115,10 +1115,35 @@ class OwnershipAuthorityService:
         idempotency_record = self._store.get_idempotency_record(
             self._PRINCIPAL, intent.idempotency_key
         )
+
+        def validate_existing_receipt() -> AppendBatchResult | None:
+            if idempotency_record is None:
+                return None
+            try:
+                return replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=intent.idempotency_key,
+                    payload_digest=idempotency_record.payload_digest,
+                    error_factory=OwnershipRuntimeError,
+                    missing_result_code="ownership_idempotency_missing_result",
+                    transaction_mismatch_code="ownership_replay_transaction_mismatch",
+                    event_count_mismatch_code="ownership_replay_event_count_mismatch",
+                    event_missing_code="ownership_replay_event_missing",
+                    expected_event_types=("gameplay.ownership.right_granted",),
+                    expected_command_id=intent.command_id,
+                    expected_transaction_id=f"transaction:{intent.command_id}",
+                )
+            except OwnershipRuntimeError as exc:
+                return self._rejected_append(intent.command_id, str(exc))
+
         try:
             advisory = self._store.get_event(intent.advisory_event_id)
         except KeyError:
-            if idempotency_record is not None:
+            existing = validate_existing_receipt()
+            if existing is not None:
+                if not existing.committed:
+                    return existing
                 return self._rejected_append(intent.command_id, "idempotency_key_reused")
             return self._rejected_append(intent.command_id, "municipal_certificate_advisory_missing")
         jurisdiction_ref = advisory.payload.get("jurisdiction_ref")
@@ -1128,7 +1153,10 @@ class OwnershipAuthorityService:
             or not isinstance(jurisdiction_ref, str)
             or not jurisdiction_ref
         ):
-            if idempotency_record is not None:
+            existing = validate_existing_receipt()
+            if existing is not None:
+                if not existing.committed:
+                    return existing
                 return self._rejected_append(intent.command_id, "idempotency_key_reused")
             return self._rejected_append(intent.command_id, "municipal_certificate_advisory_invalid")
         contract_id = f"contract:municipal-drought-assessment:{jurisdiction_ref}:{intent.advisory_event_id}"

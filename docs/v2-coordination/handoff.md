@@ -23,6 +23,14 @@
 
 ## 条目
 
+### H-A-341 | M3-3 municipal certificate replay boundary | 2026-12-02
+
+- 提交：待提交
+- 证据：`docs/verification/m3-3-municipal-certificate-replay-20261202.md`；原始输出：`F:/paralls-verification/thread-a/m3-3-municipal-certificate-replay-20261202-1/`。
+- `grant_municipal_drought_assessment_certificate` 在 advisory 缺失或无效且已有幂等记录时，原先可能先返回 `idempotency_key_reused`，绕过持久 receipt 校验。新增回归先复现该行为，再要求经过 `replay_duplicate` 验证。修复后损坏 receipt 返回 `ownership_replay_event_count_mismatch`，事务和事件数保持不变。
+- 定向测试 `12 passed, 2 warnings`，Python `3.12.2`、SQLite `3.43.1`，`app.__file__` 位于 A worktree。
+- 这只关闭一个 A-owned M3-3 replay 子项。M2-2/U7 仍等待 B 的正向 Morale/Presence reader 与 replay 验证。此前已交付的 Organization 和 Facility/Production 输入合同无需重复实现，B 可直接使用 `dc2add1c`、`900945b0`、`2d38f923`。
+
 ### H-A-337 | M3-3 Presence duplicate recovery audit | 2026-12-02
 
 - 证据：`docs/verification/m3-3-presence-owner-replay-audit-20261202.md`；原始输出：`F:/paralls-verification/thread-a/m3-3-presence-owner-replay-20261202-01/`。
