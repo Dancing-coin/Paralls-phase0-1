@@ -50,36 +50,38 @@ def main() -> int:
         godot_log,
         env=verification_env,
     )
-    passed = result.returncode == 0 and godot_result.returncode == 0
+    pytest_passed = result.returncode == 0
+    godot_passed = godot_result.returncode == 0
+    passed = pytest_passed and godot_passed
     results = [
         {
             "id": "real_session_authority",
             "title": "Coordinator drives the real embodied session through Gameplay authority",
-            "status": "proved" if passed else "missing",
-            "evidence": ["EmbodiedInteractionSessionService", "GameplayEventStore", "outbox"] if passed else [],
+            "status": "proved" if pytest_passed else "missing",
+            "evidence": ["EmbodiedInteractionSessionService", "GameplayEventStore", "outbox"] if pytest_passed else [],
         },
         {
             "id": "failure_and_recovery",
             "title": "Domain failures, terminal idempotency, and persistent recovery are covered",
-            "status": "proved" if passed else "missing",
-            "evidence": ["FailureKind", "recovery_required", "terminal_no_duplicate"] if passed else [],
+            "status": "proved" if pytest_passed else "missing",
+            "evidence": ["FailureKind", "recovery_required", "terminal_no_duplicate"] if pytest_passed else [],
         },
         {
             "id": "capability_and_redaction",
             "title": "Capability phase ordering and trace metadata privacy are enforced",
-            "status": "proved" if passed else "missing",
-            "evidence": ["inspect->preflight->propose->approve->commit->verify", "metadata allowlist"] if passed else [],
+            "status": "proved" if pytest_passed else "missing",
+            "evidence": ["inspect->preflight->propose->approve->commit->verify", "metadata allowlist"] if pytest_passed else [],
         },
         {
             "id": "godot_projection_evidence",
             "title": "Safe Godot projection refs join the task trace without private payloads",
-            "status": "proved" if passed else "missing",
-            "evidence": ["event_id", "transaction_id", "global_sequence", "session_id"] if passed else [],
+            "status": "proved" if godot_passed else "missing",
+            "evidence": ["event_id", "transaction_id", "global_sequence", "session_id"] if godot_passed else [],
         },
         {
             "id": "focused_pytest",
             "title": "Embodied Harness task focused tests pass",
-            "status": "proved" if passed else "missing",
+            "status": "proved" if pytest_passed else "missing",
             "evidence": [str(log_path)],
         },
     ]
