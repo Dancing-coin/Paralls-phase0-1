@@ -1892,3 +1892,10 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - RED reproduced four malformed receipt acceptance paths. Focused tests returned `38 passed, 2 warnings`; Contract selection returned `5/0/0`; frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections returned `24/12/87/56/990`, all with zero problems or improvements.
 - Evidence: `docs/verification/m3-3-contract-fulfillment-replay-followup-20261201.md`. Raw outputs: `F:/paralls-verification/thread-b/contract-r2-followup-20261201-01/`, `...-02/`, and `...-04/`.
 - Full backend and Harness all were not run. M3-3 remains in progress. M2-2/U7 Organization qualification history and Presence historical breach/impact contracts remain unresolved. No integration or main change is claimed.
+
+### H-B-013 | M3-3 Contract admission cross-key replay validation | 2026-12-03
+
+- Code/test commit `a75924c260df9e2f7624885d0f56d048be4a0e38` requires all four specialized Contract admission replay paths to match the durable transaction's idempotency key to the request key. RED reproduced an internally valid receipt from another key being returned as `duplicate_replayed`; the fixed path rejects without writes.
+- Focused Contract tests returned `39 passed, 2 warnings`; the new selection returned `1/0/0`; frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections returned `24/12/87/56/990`, all with zero differences. Evidence: `docs/verification/m3-3-contract-cross-key-replay-20261203.md`; raw output: `F:/paralls-verification/thread-b/contract-cross-key-replay-20261203-01/` and `...-02/`.
+- A's fetched tip is `2345bb0450b1faf27747b601bcb64828b9d49993`. H-A-360/H-A-363 describe the Organization qualification history API; B's current branch does not include it. B can continue the Morale `GameplayReadAs` reader after normal integration/coordination. Production command assembly through shared `main.py` is not established. Presence still needs an authoritative source/time contract.
+- Full backend and Harness all were not run. M3-3 and M2-2/U7 remain in progress. This entry does not change `integration` or `main`.

@@ -1,5 +1,12 @@
 # 迁移任务账本
 
+### M3-3 Contract admission cross-key replay validation | 2026-12-03
+
+- Code/test commit `a75924c260df9e2f7624885d0f56d048be4a0e38` binds each specialized Contract admission replay to the request's durable idempotency key. RED reproduced a valid receipt from another key returning `duplicate_replayed`; the corrected path rejects with `idempotency_key_reused` and performs zero writes.
+- Focused Contract tests returned `39 passed, 2 warnings`. The registered regression selection returned `1/0/0`; frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections returned `24/12/87/56/990`, all with zero problems or improvements.
+- Evidence: `docs/verification/m3-3-contract-cross-key-replay-20261203.md`; raw output under `F:/paralls-verification/thread-b/contract-cross-key-replay-20261203-01/` and `...-02/`.
+- A's fetched tip `2345bb04` provides an Organization qualification history API for future Morale reader work, but B's current branch does not contain that code. Production command assembly is not evidenced; Presence's source/time contract remains open. M3-3 and M2-2/U7 remain in progress.
+
 ### M3-3 Contract commissioning, workshop, and drought fulfillment replay follow-up | 2026-12-01
 
 - Code/test commit `5e1b4fda39395da5695dd30a489af039f5ef9743` validates complete durable replay receipts for three Contract fulfillment paths and the shared Contract admission replay helper.

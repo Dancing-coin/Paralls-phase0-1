@@ -1,0 +1,11 @@
+{
+  "head": "a75924c260df9e2f7624885d0f56d048be4a0e38",
+  "description": "Municipal Contract admission rejects a complete valid replay receipt whose durable idempotency key belongs to another request",
+  "tests": [
+    {
+      "test_name": "tests/test_inf3s_government_drought_assessment_contract.py::test_duplicate_rejects_a_valid_receipt_belonging_to_another_idempotency_key",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
