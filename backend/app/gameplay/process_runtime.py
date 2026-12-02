@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Iterable, Mapping
+import hashlib
+import json
+from typing import Iterable, Literal, Mapping
 
-from app.gameplay.models import GameplayEvent
+from pydantic import TypeAdapter
+
+from app.gameplay.models import GameplayEvent, ProjectionCheckpoint
 
 
 _OPERATIONS = (
@@ -31,7 +35,7 @@ class ProcessProjection:
     process_id: str
     process_def_ref: str
     input_revisions: tuple[tuple[str, int], ...]
-    status: str = "active"
+    status: Literal["active", "interrupted", "completed", "failed", "cancelled"] = "active"
     next_step: int = 0
     completed_steps: tuple[ProcessStep, ...] = ()
     open_obligations: tuple[str, ...] = ()
@@ -46,6 +50,8 @@ class ProcessProjector:
         self,
         events: Iterable[GameplayEvent],
         event_types: Mapping[str, str],
+        *,
+        checkpoint: ProjectionCheckpoint | None = None,
     ) -> dict[str, ProcessProjection]:
         if set(event_types) != set(_OPERATIONS):
             raise ValueError("process_event_mapping_incomplete")
@@ -55,7 +61,10 @@ class ProcessProjector:
             raise ValueError("process_event_mapping_ambiguous")
 
         operation_by_type = {event_type: operation for operation, event_type in event_types.items()}
-        processes: dict[str, ProcessProjection] = {}
+        processes = {} if checkpoint is None else self._restore_checkpoint(checkpoint, event_types)
+        if checkpoint is not None:
+            events = list(events)
+            self._position(events, checkpoint=checkpoint)
         for event in events:
             operation = operation_by_type.get(event.event_type)
             if operation is None:
@@ -139,6 +148,110 @@ class ProcessProjector:
                     terminal_payload=tuple(sorted(terminal.items())),
                 )
 
+        return processes
+
+    def create_checkpoint(
+        self,
+        events: Iterable[GameplayEvent],
+        event_types: Mapping[str, str],
+    ) -> ProjectionCheckpoint:
+        events = list(events)
+        processes = self.rebuild(events, event_types)
+        position, revisions, event_ids = self._position(events)
+        state = {
+            "event_types": dict(event_types),
+            "processes": TypeAdapter(dict[str, ProcessProjection]).dump_python(processes, mode="json"),
+        }
+        digest = self._checkpoint_digest(state, revisions, position, event_ids)
+        return ProjectionCheckpoint(
+            checkpoint_id=f"checkpoint:process.lifecycle:{position}:{digest[:16]}",
+            projector_id="gameplay.process.lifecycle",
+            projector_version="1",
+            projection_schema_version=1,
+            source_revision_vector=revisions,
+            last_global_sequence=position,
+            state=state,
+            applied_event_ids=event_ids,
+            projection_hash=digest,
+        )
+
+    @staticmethod
+    def _position(events: Iterable[GameplayEvent], *, checkpoint: ProjectionCheckpoint | None = None):
+        position = checkpoint.last_global_sequence if checkpoint else 0
+        revisions = dict(checkpoint.source_revision_vector) if checkpoint else {}
+        event_ids = list(checkpoint.applied_event_ids) if checkpoint else []
+        seen = set(event_ids)
+        for event in events:
+            if (event.global_sequence <= position or event.event_id in seen
+                    or event.stream_revision <= revisions.get(event.stream_id, 0)):
+                raise ValueError("process_checkpoint_tail_invalid")
+            position = event.global_sequence
+            revisions[event.stream_id] = event.stream_revision
+            event_ids.append(event.event_id)
+            seen.add(event.event_id)
+        return position, revisions, event_ids
+
+    @staticmethod
+    def _checkpoint_digest(state, revisions, position, event_ids) -> str:
+        payload = {
+            "state": state,
+            "source_revision_vector": revisions,
+            "last_global_sequence": position,
+            "applied_event_ids": event_ids,
+        }
+        encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+    def _restore_checkpoint(
+        self, checkpoint: ProjectionCheckpoint, event_types: Mapping[str, str],
+    ) -> dict[str, ProcessProjection]:
+        if (checkpoint.projector_id != "gameplay.process.lifecycle"
+                or checkpoint.projector_version != "1" or checkpoint.projection_schema_version != 1
+                or any(value is not None for value in (
+                    checkpoint.active_patch_set_revision, checkpoint.registry_revision, checkpoint.world_config_revision,
+                ))
+                or checkpoint.last_global_sequence < 0
+                or checkpoint.projection_hash != self._checkpoint_digest(
+                    checkpoint.state, checkpoint.source_revision_vector,
+                    checkpoint.last_global_sequence, checkpoint.applied_event_ids,
+                )):
+            raise ValueError("process_checkpoint_invalid")
+        if checkpoint.state.get("event_types") != dict(event_types):
+            raise ValueError("process_checkpoint_mapping_mismatch")
+        try:
+            if set(checkpoint.state) != {"event_types", "processes"}:
+                raise ValueError("process_checkpoint_invalid")
+            adapter = TypeAdapter(dict[str, ProcessProjection])
+            processes = adapter.validate_json(json.dumps(checkpoint.state["processes"]), strict=True)
+            if (adapter.dump_python(processes, mode="json") != checkpoint.state["processes"]
+                    or len(set(checkpoint.applied_event_ids)) != len(checkpoint.applied_event_ids)
+                    or any(not event_id for event_id in checkpoint.applied_event_ids)
+                    or checkpoint.last_global_sequence < len(checkpoint.applied_event_ids)
+                    or any(not stream or type(revision) is not int or revision < 1
+                           for stream, revision in checkpoint.source_revision_vector.items())):
+                raise ValueError("process_checkpoint_invalid")
+            for process_id, process in processes.items():
+                if (not process_id or process_id != process.process_id or not process.process_def_ref
+                        or not process.stream_id or process.stream_id not in checkpoint.source_revision_vector
+                        or process.next_step != len(process.completed_steps)
+                        or [step.step_index for step in process.completed_steps] != list(range(process.next_step))
+                        or any(not step.receipt_ref or step.result_ref == "" for step in process.completed_steps)
+                        or any(not ref for ref in process.open_obligations)
+                        or len(process.open_obligations) > 16
+                        or len(process.input_revisions) > 32
+                        or list(process.input_revisions) != sorted(dict(process.input_revisions).items())
+                        or any(not ref or revision < 0 for ref, revision in process.input_revisions)):
+                    raise ValueError("process_checkpoint_invalid")
+                if process.status in {"completed", "failed", "cancelled"}:
+                    terminal = self._terminal_payload(process.status, dict(process.terminal_payload), process)
+                    if (len(terminal) != len(process.terminal_payload)
+                            or set(terminal) != dict(process.terminal_payload).keys()):
+                        raise ValueError("process_checkpoint_invalid")
+                    processes[process_id] = replace(process, terminal_payload=tuple(sorted(terminal.items())))
+                elif process.terminal_payload:
+                    raise ValueError("process_checkpoint_invalid")
+        except (ValueError, TypeError, KeyError) as error:
+            raise ValueError("process_checkpoint_invalid") from error
         return processes
 
     @staticmethod

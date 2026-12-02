@@ -1,0 +1,191 @@
+{
+  "head": "8f1c82b784bcb9ea89d545e0de80db8cb5635d62",
+  "description": "Shared Process lifecycle and checkpoint-tail recovery regression, including invalid cache and rejected-tail cases. Expected outcomes verified on checkpoint slice atop head.",
+  "tests": [
+    {
+      "test_name": "tests/test_process_runtime.py::test_rebuild_keeps_completed_steps_across_interrupt_and_resume",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_rebuild_ignores_event_types_not_declared_by_the_owner",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_rebuild_rejects_a_skipped_step_index",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_rebuild_rejects_resume_from_a_different_step",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_rebuild_rejects_step_done_without_owner_receipt",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_cancellation_preserves_committed_steps_and_rejects_later_events",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_terminal_outcomes_rebuild_and_reject_later_steps[completed-terminal_payload0-expected0]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_terminal_outcomes_rebuild_and_reject_later_steps[failed-terminal_payload1-expected1]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_rebuild_rejects_unsupported_persisted_schema_version",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_cancellation_rejects_a_different_committed_step_history",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_terminal_payloads_require_formal_fields[completed-payload0-process_completed_payload_invalid]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_terminal_payloads_require_formal_fields[completed-payload1-process_completed_payload_invalid]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_terminal_payloads_require_formal_fields[failed-payload2-process_failed_payload_invalid]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_terminal_payloads_require_formal_fields[failed-payload3-process_failed_payload_invalid]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_checkpoint_json_tail_matches_full_rebuild_at_every_boundary[completed]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_checkpoint_json_tail_matches_full_rebuild_at_every_boundary[failed]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_checkpoint_json_tail_matches_full_rebuild_at_every_boundary[cancelled]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_checkpoint_survives_durable_store_close_and_reopen",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_checkpoint_rejects_wrong_identity_or_corruption[projector_id-other-projector]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_checkpoint_rejects_wrong_identity_or_corruption[projector_version-2]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_checkpoint_rejects_wrong_identity_or_corruption[projection_schema_version-2]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_checkpoint_rejects_wrong_identity_or_corruption[last_global_sequence-99]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_checkpoint_rejects_wrong_identity_or_corruption[state-value4]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_checkpoint_rejects_owner_mapping_change",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_checkpoint_rejects_overlap_and_keeps_original_cache[change0]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_checkpoint_rejects_overlap_and_keeps_original_cache[change1]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_checkpoint_rejects_overlap_and_keeps_original_cache[change2]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_checkpoint_tail_preserves_stream_and_terminal_guards",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_checkpoint_allows_sparse_positions_and_unrelated_events",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_checkpoint_rejects_invalid_decoded_state_even_with_matching_checksum[next_step-10]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_checkpoint_rejects_invalid_decoded_state_even_with_matching_checksum[status-unknown]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_checkpoint_rejects_invalid_decoded_state_even_with_matching_checksum[stream_id-other-stream]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_checkpoint_rejects_invalid_decoded_state_even_with_matching_checksum[process_id-different-process]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_checkpoint_rejects_invalid_decoded_state_even_with_matching_checksum[completed_steps-value4]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_checkpoint_rejects_duplicate_terminal_payload_keys",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_checkpoint_keeps_multiple_process_streams_independent",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_checkpoint_rejects_out_of_order_tail_before_reducing_lifecycle",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

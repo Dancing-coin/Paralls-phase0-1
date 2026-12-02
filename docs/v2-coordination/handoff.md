@@ -2578,3 +2578,10 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - Final review corrected payload fields to formal `reason`, `outputs`, and `compensations`; formal-schema RED had 5 failures, final focused GREEN has 48 passes. Checkpoint plus tail is explicitly deferred. Frozen selections/full backend/Harness all were not run for this slice.
 
 - H-A-368 code commit `c7b1d69fca2b6fb0405cdd09a9f6390330fd9ae9` contains the first Process projector slice. Focused tests are 48 passed. Domain adapters can use the seven-operation mapping and the formal `reason/outputs/compensations` payload fields. Migration gates remain pending.
+
+### H-A-369 | M1-5 Process checkpoint/tail slice | 2026-12-02
+
+- A added ProcessProjector.create_checkpoint and rebuild(checkpoint=...), reusing existing ProjectionCheckpoint and EventStore persistence. JSON cache recovery validates identity, digest, mapping and typed lifecycle state, then enforces forward tail positions, event ids and revisions.
+- Focused final tests returned `71 passed, 2 warnings`; registered Process selection returned `selected=37 problems=0 improvements=0`. Frozen ownership/modifier/equipment/inventory/shared-replay returned `selected=24/12/87/56/990`, each `problems=0 improvements=0`. Python 3.12.2, SQLite 3.43.1 and A-worktree import were checked. Raw evidence is `F:/paralls-verification/thread-a/m1-5-process-checkpoint-20261202-b6e4/`.
+- Independent review found duplicate terminal keys were silently collapsed in cache restoration. Regression was reproduced RED (`1 failed, 36 passed`) and repaired in the final suite. Evidence and U1-U11 status are in `docs/verification/m1-5-process-checkpoint-20261202.md`.
+- Code SHA follows in the delivery record. This shared recovery mechanism has fixture-based durable reopen coverage. Production domain writer/EventSchema adapters, authorization/receipt resolution, temporal tick/scheduler, Pool settlement and three migrations remain unimplemented. All registered selections, full backend and Harness all remain pending for this slice.

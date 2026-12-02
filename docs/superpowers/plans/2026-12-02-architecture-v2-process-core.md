@@ -66,8 +66,21 @@
 - [x] Store raw outputs under a unique new directory under `F:/paralls-verification/thread-a/`.
 - [x] Write evidence with exact commands, outputs, commit SHA, and uncovered work.
 - [x] Commit only explicit A-owned paths and evidence.
-- [ ] Push only the A branch after checking protocol requirements and secret scan output.
+- [x] Push only the A branch after checking protocol requirements and secret scan output.
 
 ## Known scope gap
 
 This unit does not complete M1-5. Temporal tick identity, scheduler dispatch, catch-up, exit evaluation, Pool settlement, and at least three concrete domain family migrations remain required.
+
+### Task 4: Recoverable lifecycle checkpoint
+
+**Files:** `backend/app/gameplay/process_runtime.py`, `backend/tests/test_process_runtime.py`, existing Process evidence and coordination records.
+
+- [x] Add checkpoint-tail equivalence tests across lifecycle boundaries and reproduce missing API failures.
+- [x] Reuse `ProjectionCheckpoint` and existing EventStore save/load, adding Process cache identity, mapping/digest validation and typed state decoding.
+- [x] Feed decoded state into the existing lifecycle reducer, preserving full-history entry point behavior.
+- [x] Test durable SQLite reopen, malformed cache, mapping mismatch, tail overlap/revision and rejected replay zero mutation.
+- [x] Run the focused six-file Process/temporal suite and frozen selections with logs on F.
+- [ ] Independent bounded review, explicit staging, secret scan, commit and push A branch.
+
+Review focus extends to terminal values after JSON conversion, checkpoint metadata compatibility, ordered tail validation, and preservation of completed steps/open obligations. Full backend and Harness all remain merge-gate work if unexecuted.

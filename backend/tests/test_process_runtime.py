@@ -1,6 +1,8 @@
 import pytest
 
+from app.gameplay.event_store import DurableGameplayEventStore
 from app.gameplay.models import GameplayEvent
+from app.gameplay.owner_runtime_base import OwnerCommitBuilder
 from app.gameplay.process_runtime import ProcessProjector
 
 
@@ -286,3 +288,199 @@ def test_terminal_payloads_require_formal_fields(operation, payload, error_code)
 
     with pytest.raises(ValueError, match=f"^{error_code}$"):
         ProcessProjector().rebuild(events, EVENT_TYPES)
+
+
+def lifecycle_events(terminal):
+    terminal_payload = {
+        "completed": {"outputs": ["fact:output"]},
+        "failed": {"step_index": 1, "reason": "rejected", "compensations": ["receipt:compensate"]},
+        "cancelled": {"committed_steps": [0], "reason": "cancelled"},
+    }[terminal]
+    return [
+        event(1, "started", {
+            "process_id": "process-1", "process_def_ref": "pack:example/process@1",
+            "input_revisions": {"fact:input": 7},
+        }),
+        event(2, "step_done", {
+            "process_id": "process-1", "step_index": 0,
+            "receipt_ref": "receipt:step-0", "result_ref": "fact:result",
+        }),
+        event(3, "interrupted", {
+            "process_id": "process-1", "step_index": 1,
+            "reason": "input_missing", "open_obligations": ["obligation:1"],
+        }),
+        event(4, "resumed", {"process_id": "process-1", "from_step": 1}),
+        event(5, terminal, {"process_id": "process-1", **terminal_payload}),
+    ]
+
+
+@pytest.mark.parametrize("terminal", ["completed", "failed", "cancelled"])
+def test_checkpoint_json_tail_matches_full_rebuild_at_every_boundary(terminal):
+    from app.gameplay.models import ProjectionCheckpoint
+
+    events = lifecycle_events(terminal)
+    projector = ProcessProjector()
+    expected = projector.rebuild(events, EVENT_TYPES)
+    for boundary in range(len(events) + 1):
+        checkpoint = projector.create_checkpoint(events[:boundary], EVENT_TYPES)
+        decoded = ProjectionCheckpoint.model_validate_json(checkpoint.model_dump_json())
+        assert projector.rebuild(events[boundary:], EVENT_TYPES, checkpoint=decoded) == expected
+
+
+def test_checkpoint_survives_durable_store_close_and_reopen(tmp_path):
+    events = lifecycle_events("cancelled")
+    projector = ProcessProjector()
+    path = tmp_path / "process-checkpoint.db"
+    store = DurableGameplayEventStore(path)
+    try:
+        for source in events:
+            batch = OwnerCommitBuilder.build(
+                principal_ref="authority:example", command_id=source.command_id,
+                transaction_id=source.transaction_id, idempotency_key=source.command_id,
+                payload_digest=source.event_id, result_digest=source.event_id,
+                expected_stream_revisions={source.stream_id: source.stream_revision - 1},
+                pinned_revisions={},
+                events=[source.model_dump() | {"stream_revision": 0, "global_sequence": 0}],
+            )
+            assert store.append_batch(batch).committed
+        checkpoint = projector.create_checkpoint(store.read_events()[:3], EVENT_TYPES)
+        store.save_projection_checkpoint(checkpoint)
+    finally:
+        store.close()
+    reopened = DurableGameplayEventStore(path)
+    try:
+        saved = reopened.get_projection_checkpoint(checkpoint.checkpoint_id)
+        assert saved is not None
+        assert saved == checkpoint
+        recovered = projector.rebuild(
+            reopened.read_events(global_sequence_after=saved.last_global_sequence),
+            EVENT_TYPES, checkpoint=saved,
+        )
+        assert recovered == projector.rebuild(reopened.read_events(), EVENT_TYPES)
+        assert recovered["process-1"].open_obligations == ("obligation:1",)
+    finally:
+        reopened.close()
+
+
+@pytest.mark.parametrize("field,value", [
+    ("projector_id", "other-projector"),
+    ("projector_version", "2"),
+    ("projection_schema_version", 2),
+    ("last_global_sequence", 99),
+    ("state", {}),
+])
+def test_checkpoint_rejects_wrong_identity_or_corruption(field, value):
+    projector = ProcessProjector()
+    checkpoint = projector.create_checkpoint(lifecycle_events("completed")[:3], EVENT_TYPES)
+    changed = checkpoint.model_copy(update={field: value}, deep=True)
+    with pytest.raises(ValueError, match="^process_checkpoint_invalid$"):
+        projector.rebuild([], EVENT_TYPES, checkpoint=changed)
+
+
+def test_checkpoint_rejects_owner_mapping_change():
+    projector = ProcessProjector()
+    checkpoint = projector.create_checkpoint(lifecycle_events("completed")[:1], EVENT_TYPES)
+    changed = dict(EVENT_TYPES, started="gameplay.other.process_started@1")
+    with pytest.raises(ValueError, match="^process_checkpoint_mapping_mismatch$"):
+        projector.rebuild([], changed, checkpoint=checkpoint)
+
+
+@pytest.mark.parametrize("change", [
+    {"global_sequence": 2},
+    {"stream_revision": 2},
+    {"event_id": "event-2"},
+])
+def test_checkpoint_rejects_overlap_and_keeps_original_cache(change):
+    projector = ProcessProjector()
+    events = lifecycle_events("completed")
+    checkpoint = projector.create_checkpoint(events[:2], EVENT_TYPES)
+    original = checkpoint.model_dump_json()
+    with pytest.raises(ValueError, match="^process_checkpoint_tail_invalid$"):
+        projector.rebuild([events[2].model_copy(update=change)], EVENT_TYPES, checkpoint=checkpoint)
+    assert checkpoint.model_dump_json() == original
+
+
+def test_checkpoint_tail_preserves_stream_and_terminal_guards():
+    projector = ProcessProjector()
+    events = lifecycle_events("completed")
+    checkpoint = projector.create_checkpoint(events[:2], EVENT_TYPES)
+    changed = events[2].model_copy(update={"stream_id": "gameplay:example:other-owner"})
+    with pytest.raises(ValueError, match="^process_stream_mismatch$"):
+        projector.rebuild([changed], EVENT_TYPES, checkpoint=checkpoint)
+    terminal = projector.create_checkpoint(events, EVENT_TYPES)
+    with pytest.raises(ValueError, match="^process_terminal$"):
+        projector.rebuild([
+            event(6, "resumed", {"process_id": "process-1", "from_step": 1}),
+        ], EVENT_TYPES, checkpoint=terminal)
+
+
+def test_checkpoint_allows_sparse_positions_and_unrelated_events():
+    projector = ProcessProjector()
+    started, step = lifecycle_events("completed")[:2]
+    started = started.model_copy(update={"global_sequence": 10})
+    unrelated = started.model_copy(update={
+        "event_id": "unrelated", "event_type": "gameplay.example.other",
+        "global_sequence": 12, "stream_revision": 2,
+    })
+    step = step.model_copy(update={"global_sequence": 20, "stream_revision": 3})
+    checkpoint = projector.create_checkpoint([started, unrelated], EVENT_TYPES)
+    assert projector.rebuild([step], EVENT_TYPES, checkpoint=checkpoint) == projector.rebuild(
+        [started, unrelated, step], EVENT_TYPES,
+    )
+
+
+@pytest.mark.parametrize("field,value", [
+    ("next_step", 10), ("status", "unknown"), ("stream_id", "other-stream"),
+    ("process_id", "different-process"), ("completed_steps", []),
+])
+def test_checkpoint_rejects_invalid_decoded_state_even_with_matching_checksum(field, value):
+    projector = ProcessProjector()
+    checkpoint = projector.create_checkpoint(lifecycle_events("completed")[:3], EVENT_TYPES)
+    changed = checkpoint.model_copy(deep=True)
+    changed.state["processes"]["process-1"][field] = value
+    changed.projection_hash = projector._checkpoint_digest(
+        changed.state, changed.source_revision_vector,
+        changed.last_global_sequence, changed.applied_event_ids,
+    )
+    with pytest.raises(ValueError, match="^process_checkpoint_invalid$"):
+        projector.rebuild([], EVENT_TYPES, checkpoint=changed)
+
+
+def test_checkpoint_rejects_duplicate_terminal_payload_keys():
+    projector = ProcessProjector()
+    checkpoint = projector.create_checkpoint(lifecycle_events("completed"), EVENT_TYPES)
+    checkpoint.state["processes"]["process-1"]["terminal_payload"].append(["outputs", ["fact:other"]])
+    checkpoint.projection_hash = projector._checkpoint_digest(
+        checkpoint.state, checkpoint.source_revision_vector,
+        checkpoint.last_global_sequence, checkpoint.applied_event_ids,
+    )
+    with pytest.raises(ValueError, match="^process_checkpoint_invalid$"):
+        projector.rebuild([], EVENT_TYPES, checkpoint=checkpoint)
+
+
+def test_checkpoint_keeps_multiple_process_streams_independent():
+    projector = ProcessProjector()
+    started, step = lifecycle_events("completed")[:2]
+    other_start = started.model_copy(update={
+        "event_id": "other-start", "global_sequence": 2,
+        "stream_id": "gameplay:example:owner-2",
+        "payload": {**started.payload, "process_id": "process-2"},
+    })
+    step = step.model_copy(update={"global_sequence": 3})
+    other_step = step.model_copy(update={
+        "event_id": "other-step", "global_sequence": 4,
+        "stream_id": "gameplay:example:owner-2",
+        "payload": {**step.payload, "process_id": "process-2"},
+    })
+    checkpoint = projector.create_checkpoint([started, other_start, step], EVENT_TYPES)
+    recovered = projector.rebuild([other_step], EVENT_TYPES, checkpoint=checkpoint)
+    assert recovered == projector.rebuild([started, other_start, step, other_step], EVENT_TYPES)
+    assert recovered["process-1"].stream_id != recovered["process-2"].stream_id
+
+
+def test_checkpoint_rejects_out_of_order_tail_before_reducing_lifecycle():
+    projector = ProcessProjector()
+    events = lifecycle_events("completed")
+    checkpoint = projector.create_checkpoint(events[:2], EVENT_TYPES)
+    with pytest.raises(ValueError, match="^process_checkpoint_tail_invalid$"):
+        projector.rebuild([events[3], events[2]], EVENT_TYPES, checkpoint=checkpoint)

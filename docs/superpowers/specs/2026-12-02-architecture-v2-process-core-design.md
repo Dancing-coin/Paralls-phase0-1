@@ -114,3 +114,62 @@ flowchart TD
 ## Remaining design work
 
 Temporal Process requires a separate contract for authoritative timeline identity, scheduler dispatch, catch-up, exit condition inputs, and Pool settlement receipts before any temporal consumer migrates.
+
+## Follow-up unit — recoverable lifecycle checkpoint
+
+Selected under the project owner's continuous implementation authorization. The existing `ProjectionCheckpoint` envelope and EventStore checkpoint persistence carry a versioned Process cache. The cache contains the seven-operation mapping and JSON-serializable process projections, plus the source revision vector, applied event ids and global position. Its digest covers the envelope's replay state and position. It is a derived cache, with committed Owner events as the authority. A checksum detects corruption and provides no issuer authentication.
+
+`ProcessProjector.create_checkpoint(events, event_types)` builds this cache from a valid history. `rebuild(tail, event_types, checkpoint=...)` validates projector identity, schema, digest, mapping and decoded lifecycle state before applying events strictly after the saved position. A tail event at or before that position, a repeated id, or a non-forward source revision rejects. Sparse global sequences and unrelated domain events are permitted. Callers supply an ordered committed tail and keep checkpoint plus source history in the same replay scope.
+
+Acceptance adds full-history versus checkpoint-tail equivalence at every lifecycle boundary, SQLite checkpoint save/close/reopen, JSON round trip, mapping mismatch and corruption rejection, terminal-state rejection, cross-stream rejection, and preservation of the caller's checkpoint on failed replay. Concrete domain writer/schema adapters and temporal scheduling remain subsequent units.
+
+### Checkpoint mechanism boundaries
+
+```mermaid
+flowchart LR
+  subgraph Implemented[Implemented shared mechanism]
+    Core[Process projector] --> Cache[ProjectionCheckpoint envelope]
+    Cache --> Store[Existing EventStore checkpoint API]
+    Store --> Decode[Cache validation and decode]
+    Decode --> Core
+  end
+  subgraph Planned[Planned production assembly]
+    Adapter[Initiating domain Owner adapter]
+    Scheduler[Temporal scheduler]
+  end
+  Adapter -. committed events and tail .-> Core
+  Scheduler -. Owner command .-> Adapter
+```
+
+### Checkpoint interaction exercised by tests
+
+```mermaid
+sequenceDiagram
+  participant Test as Owner-stream test fixture
+  participant Store as Durable EventStore
+  participant Core as Process projector
+  Test->>Store: append committed lifecycle events
+  Test->>Core: create checkpoint from prefix
+  Core-->>Test: versioned cache with digest and position
+  Test->>Store: save checkpoint, close, reopen
+  Store-->>Test: saved checkpoint and committed tail
+  Test->>Core: rebuild tail with checkpoint
+  Core->>Core: validate cache, ordering and lifecycle
+  Core-->>Test: recovered progress and obligations
+```
+
+### Cache data and authority
+
+```mermaid
+flowchart TD
+  Events[Authoritative committed Owner events] --> Prefix[Ordered prefix]
+  Events --> Tail[Ordered tail]
+  Prefix --> Core[Implemented Process reducer]
+  Core --> Cache[Derived cache and replay position]
+  Cache --> SQLite[Existing checkpoint persistence]
+  SQLite --> Validate[Digest, mapping and state validation]
+  Validate --> Continue[Implemented continuation reducer]
+  Tail --> Continue
+  Continue --> State[Progress, committed steps and open obligations]
+  State -. planned production caller .-> Adapter[Domain adapter]
+```
