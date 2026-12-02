@@ -7,11 +7,24 @@
 - 这是当前 A tip 的合并状态证据，不归因于任何单片。M2-2/U7、M1-5、Harness all、生产 Gate、部署、实时 Unreal transport 和完整 siege 仍未完成或未验证。
 # 迁移任务账本
 
+### A tip full backend regression | 待门禁 | 2026-12-02
+
+- Evidence: `docs/verification/full-backend-current-tip-20261202-4ff77723.md`; raw output: `F:/paralls-verification/thread-a/full-backend-current-tip-20261202-4ff77723/` and `F:/paralls-verification/thread-a/full-failure-triage-20261202-4ff77723/`.
+- Tested code HEAD `4ff7772339b3b3f08718114e25534a9326e6ebed`, Python `3.12.2`, SQLite `3.43.1`, A-worktree `app.__file__` verified. Full backend result: `5 failed, 10969 passed, 2 skipped, 2 xfailed, 227 warnings`, exit 1.
+- The failures are two Godot type-resolution probes, missing `tokenizers`, the Population cold-ready resource-bound assertion, and a recovery child-process failure from invalid inherited Git config. A clean-environment focused rerun passed the recovery test while cold-ready still failed its resource-bound assertion. This is merged-state evidence, not a slice result. No production Gate values were changed or verified.
+- `integration` and `main` were not modified. Frozen selections, Harness all, deployment, live Unreal transport, and complete siege remain unverified.
+
 ### M2-2 Organization qualification issuer decision | 已裁定，生产接线未完成 | 2026-12-02
 
 - 项目负责人确认资格命令只能由 Organization authority 显式签发。`OrganizationQualificationAuthority.record` 固定使用 `actor_gameplay.organization_domain`，命令不接受调用方自报 principal。
 - 当前 A HEAD `a4ed28b87b47095158093955bcfca2a5b2281504` 的定向测试为 `33 passed, 2 warnings`。静态 `rg` 扫描仍只发现测试调用，没有应用层生产命令组装或 `qualification_at` 消费者。
 - 资格事件与历史读取合同可供 B 使用。生产命令接线及其认证的 Organization authority 上下文仍未实现。M2-2/U7 仍未完成。当前证据：`docs/verification/m2-2-organization-qualification-a4ed28b8-current-tip-20261202.md`。
+
+### M2-2 Organization qualification issuer follow-up | 阻塞于认证身份来源与接线归属 | 2026-12-02
+
+- 项目负责人明确确认：资格命令只能由 Organization authority 显式签发。A 已核对 `OrganizationQualificationAuthority.record` 固定写入 principal `actor_gameplay.organization_domain`，但生产调用仍不存在。
+- `main.py` 和 Organization government application runtime 均不属于 A 独占路径。World Admin credential 身份不能推导为 Organization authority。当前缺少认证的 Organization-authority 身份来源及生产命令 assembly 的路径归属，故没有新增生产写入入口。
+- 资格历史读取合同、签发/撤销/unknown 事件和 checkpoint + tail runtime 测试可供 B 使用。M2-2/U7 仍不完整，B 仍负责正向 `GameplayReadAs` reader 与验证。
 
 ### M2-2 Organization qualification producer contract status | 待门禁 | 2026-12-02
 
