@@ -4,6 +4,8 @@ from types import MappingProxyType
 
 import pytest
 
+pytestmark = pytest.mark.unit
+
 from app.gameplay.ability_runtime import (
     AbilityAffordanceResolver,
     AbilityAuthorityService,

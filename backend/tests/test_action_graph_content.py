@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import pytest
 
+pytestmark = pytest.mark.unit
+
 from app.gameplay import action_graph_content as action_graph_content_module
 from app.gameplay.action_graph_content import ActionGraphAdmissionResult, ActionGraphDefinition
 from app.gameplay.shared_contracts import ActionPrimitiveDefinition
+
 
 
 def _primitive_catalog() -> tuple[ActionPrimitiveDefinition, ...]:

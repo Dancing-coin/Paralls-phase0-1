@@ -3,10 +3,15 @@ from __future__ import annotations
 import json
 from hashlib import sha256
 
+import pytest
+
+pytestmark = pytest.mark.unit
+
 from app.gameplay.action_graph_content import ActionGraphDefinition, ActionGraphNode
 from app.gameplay.action_window_runtime import ActionWindowIntent, SpatialSnapshotRef
 from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.p5.contracts import (
+
     P5SchemaPin,
     QuestObjectiveDefinition,
     QuestPackageDefinition,
