@@ -29,7 +29,7 @@ Ruling — repair existing receipt validation before selecting the first Process
 - [x] Add three-writer corruption regressions and real durable-reopen exact retry tests. Run RED and retain raw output on F.
 - [x] Reuse `owner_runtime_base.replay_duplicate` at each duplicate branch before reading prior event payload. Map validation errors through existing rejected-append results.
 - [x] Run receipt, construction, recipe, bakery and Process tests. Run frozen five and register a meaningful receipt selection.
-- [ ] Record exact working-tree/commit provenance, U1–U11, limitations and review. Commit explicit paths and push A.
+- [x] Record exact working-tree/commit provenance, U1–U11, limitations and review. Commit explicit paths as `b327ab57`; A-branch push is recorded in the following delivery operation.
 
 Expected RED is accepted corrupted receipts. Expected GREEN is a rejected result and unchanged events, outbox, stream revisions and persisted transaction. Valid retries retain the original receipt vector after later stream activity and SQLite reopen.
 

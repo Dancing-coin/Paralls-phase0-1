@@ -1139,7 +1139,7 @@
 
 - A is repairing Construction/Production start/finish/failure duplicate receipt integrity before the first Process lifecycle adapter. The file is unassigned and the bounded scope is recorded in `comms/2026-12-02-thread-a.md` under the user's full authorization.
 - Fresh RED reproduced 15 corrupted receipts being accepted, with six valid retry/reopen cases passing. Final 19-file suite returned 219 passed, 2 warnings and was repeated before commit. Frozen five selections and all 96 registered selections returned zero problems/improvements, totaling 1,169 and 707 selected occurrences. Evidence is `docs/verification/m1-5-production-run-receipts-20261202.md`; delivery SHA follows in H-A-371.
-- Full backend and Harness all were not run for this repair. Independent bounded review found no findings. Full new-request equality remains limited to existing field checks and requires follow-up.
+- Code SHA `b327ab57e24337e82d58715ef7285b43d068b4bf`; committed-code 19-file rerun returned `219 passed, 2 warnings`, exit 0. Full backend and Harness all were not run for this repair. Independent bounded review found no findings. Full new-request equality remains limited to existing field checks and requires follow-up.
 - Process adapter, lifecycle EventSchemas, scheduler, settlement and three migrations remain unimplemented.
 
 ### H-A-370 | M1-5 registered-selection sweep and A contract path repair | 2026-12-02
