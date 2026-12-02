@@ -2463,3 +2463,11 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - A revalidated the delivered Organization qualification and Facility/Production input contracts plus Information reader boundary. The focused run returned `95 passed, 6 warnings` under Python `3.12.2`, SQLite `3.43.1`, with the A-worktree import path verified. Evidence: `docs/verification/m2-2-b-reader-status-20261202-22220607.md`; raw output: `F:/paralls-verification/thread-a/m2-2-b-reader-status-20261202-22220607/`.
 - No new A runtime change is justified. Adding another producer would duplicate the existing authority or require an unregistered Owner/source stream. B owns the remaining positive reader, selector/session/authoritative-clock, cross-role/cross-faction, historical, expiry/revocation/unknown, durable reopen and checkpoint + tail replay work.
 - M2-2/U7 remains blocked. Production Gate values, full backend, Harness all, deployment, live Unreal transport and complete siege remain unverified.
+
+## H-A-354 | M2-2 Organization input and B reader current-tip reconciliation | 2026-12-02
+
+- A 已在 `gameplay.organization.membership_qualification_recorded@1` 提供 tick-indexed 授予、撤销、到期及 `as_of_tick` 历史资格合同。该流与 Morale 使用的 `gameplay.organization.membership_delegation_recorded@1` 守军 roster 流职责不同，不得互相推断。
+- 在 A HEAD `21c7d74ca83ce21e4ad6d95bb6c8340f3ec7f105` 重新验证 6 个聚焦测试文件，结果为 `123 passed, 6 warnings`。Python `3.12.2`、SQLite `3.43.1`、当前 A worktree 的 `app.__file__` 与 F 盘原始输出均已核验，原始输出目录为 `F:/paralls-verification/thread-a/m2-2-organization-reconcile-20261202-21c7d74c/`。证据：`docs/verification/m2-2-organization-input-current-tip-20261202-21c7d74c.md`。
+- 静态调用扫描只在测试中发现 `OrganizationQualificationAuthority.record` 与 `qualification_at` 的调用，未发现应用层生产组装点。资格写入 API 和历史读取合同已实现并有测试，应用生产调用仍未验证。
+- 新鲜 fetch 的 B 分支 `8e83b7c63a135cf274e00d0220a9f05a802b39ed` 仍未提供 Morale/Presence 正向 `GameplayReadAs`、资格流接线或 checkpoint + tail reader。B 已收到可用的 A-owned Organization 输入合同。
+- M2-2/U7 继续由 B 完成正向读取、session/selector/authoritative-clock 接线、跨角色/跨阵营隔离、历史与过期/撤销/unknown、durable reopen 及 checkpoint + tail replay。生产 Gate、完整 U7 与完整 siege 未验证。

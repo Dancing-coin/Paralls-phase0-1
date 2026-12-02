@@ -1052,3 +1052,10 @@
 - At A HEAD `00bd5ba23591f25ab2234a11adeda17f065f2c45`, the Organization qualification contract and Morale/Presence unavailable boundaries returned `34 passed, 6 warnings` with Python `3.12.2`, SQLite `3.43.1`, and the A-worktree import path verified. Raw output: `F:/paralls-verification/thread-a/m2-2-organization-current-tip-00bd5ba2/`.
 - This confirms the A-owned input contract is consumable by B. It does not provide the B-owned positive Morale/Presence `GameplayReadAs` reader or its selector, session, authoritative-clock, historical, expiry, durable reopen, and checkpoint + tail behavior.
 - M2-2/U7 remains incomplete. Production Gate values, full backend, Harness all, deployment, live Unreal transport, and complete siege remain unverified.
+
+### H-A-354 | M2-2 Organization input and B reader current-tip reconciliation | 2026-12-02
+
+- Evidence: `docs/verification/m2-2-organization-input-current-tip-20261202-21c7d74c.md`; raw output: `F:/paralls-verification/thread-a/m2-2-organization-reconcile-20261202-21c7d74c/`.
+- At A HEAD `21c7d74ca83ce21e4ad6d95bb6c8340f3ec7f105`, the Organization qualification, Morale/Presence boundary, Information, Presence, Place and checkpoint-focused run returned `123 passed, 6 warnings`. Python `3.12.2`, SQLite `3.43.1`, A-worktree import and F-drive temporary output were verified.
+- The Organization qualification event and `qualification_at` history contract already exist and are available to B. They are separate from the garrison membership-delegation stream used by Morale roster reconstruction. Static scan found no application-level caller of `record` or `qualification_at`, so production composition remains unverified.
+- Freshly fetched B tip `8e83b7c63a135cf274e00d0220a9f05a802b39ed` still has only unavailable-boundary coverage for Morale/Presence in `GameplayReadAs`, without positive reader or qualification-stream wiring. A-owned input is delivered. M2-2/U7 remains incomplete on B's reader and replay tests.

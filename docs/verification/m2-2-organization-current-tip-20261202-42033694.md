@@ -6,7 +6,7 @@
 
 | 优先级 | 输入 FactType / event | Owner | 状态 |
 |---|---|---|---|
-| P0 | `gameplay.organization.membership_qualification_recorded@1` | Organization / `actor_gameplay.organization_government_social_domain` | A 已实现并验证，可供 B 作为 role/faction 资格源 |
+| P0 | `gameplay.organization.membership_qualification_recorded@1` | Organization / `actor_gameplay.organization_domain` | A 已实现并验证，可供 B 作为 role/faction 资格源 |
 | P1 | `place:{gate_ref}:passability` 及 `gameplay.presence.place_passability_changed` | Population Presence | A 已有来源合同，主体 `read_as` 仍由 B 接线 |
 | 参考 | Information report / recipient-private knowledge FactType | Information | B 已交付并验证，A 不重复接线 |
 
