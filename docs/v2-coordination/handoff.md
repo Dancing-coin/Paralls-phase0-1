@@ -2522,3 +2522,10 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - 静态 `rg` 显示 `record` 和 `qualification_at` 当前只有测试调用，没有应用生产命令组装点。该决定明确了签发 authority，但尚未建立生产调用入口或验证其信任边界。相关文件 `backend/app/main.py` 属共同边界，其他 Organization runtime 文件也未列为 A 独占。按 `BOUNDARIES.md` 完成线程沟通和归属登记前，不把测试 API 报成生产 writer。
 - B 可使用现有资格事件与历史读取 API 继续 reader 实现。B 仍需完成 Morale/Presence 正向 `GameplayReadAs`、selector/session/authoritative-clock、跨角色和跨阵营隔离、历史与过期/撤销/unknown、持久重开及 checkpoint + tail reader 验证。M2-2/U7 未完成。
 - 证据：`docs/verification/m2-2-organization-qualification-contract-status-20261202.md`。
+
+### H-A-361 | M2-2 Organization qualification current A-tip verification | 2026-12-02
+
+- 在当前 A HEAD `a4ed28b87b47095158093955bcfca2a5b2281504` 重新运行 `backend/tests/test_organization_qualification_runtime.py`，结果 `33 passed, 2 warnings`。Python `3.12.2`、SQLite `3.43.1` 和 A-worktree `app.__file__` 已核验。原始输出：`F:/paralls-verification/thread-a/org-qualification-a4ed28b8-current-tip-20261202-02/`。
+- `rg` 静态扫描 `backend/app` 与 `backend/tests`，仍只发现资格 writer/reader 定义和测试调用，未发现应用层生产命令组装或 `qualification_at` 消费者。此结果不代表 Gateway/L5 或外部 transport 的运行时接线。
+- 负责人已裁定仅 Organization authority 显式签发资格。生产命令 assembly 及其认证调用上下文仍无实现证据。`main.py` 属共同边界，任何接线需要按 BOUNDARIES 先完成线程沟通和归属登记。M2-2/U7 仍未完成。
+- 证据：`docs/verification/m2-2-organization-qualification-a4ed28b8-current-tip-20261202.md`。B 仍负责正向 Morale/Presence `GameplayReadAs`、selector/session/clock、跨角色/跨阵营和 reader checkpoint + tail 验证。
