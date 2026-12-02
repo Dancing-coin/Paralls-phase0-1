@@ -1078,3 +1078,10 @@
 - At A worktree base HEAD `2e76141dc60402b40e011a8206e2d79e77bcf2cd`, `backend/tests/test_organization_qualification_runtime.py` returned `33 passed, 2 warnings` under Python `3.12.2`, SQLite `3.43.1`, and A-worktree import. The working tree included this test change, so this is worktree-state evidence, not committed-slice evidence.
 - Coverage includes grant in checkpoint, revocation in tail, durable reopen, full-replay/checkpoint-tail equivalence, and allowed-at-19/denied-at-20 historical reads. Evidence: `docs/verification/m2-2-organization-qualification-checkpoint-tail-20261202.md`; raw output: `F:/paralls-verification/thread-a/org-qualification-checkpoint-tail-20261202-rerun-01/`.
 - Static `rg` found runtime definitions and test calls, but no application-layer production command assembly calling `record` or reader calling `qualification_at`. This does not establish production producer wiring. M2-2/U7 remains incomplete and B still owns positive `GameplayReadAs` reader integration and validation.
+
+### M2-2 Organization input current A-tip recheck | 待门禁 | 2026-12-02
+
+- Evidence: `docs/verification/m2-2-organization-input-a-tip-55d94b15-20261202.md`; raw output: `F:/paralls-verification/thread-a/m2-2-org-a-tip-55d94b15-rerun-20261202-01/`.
+- At A HEAD `55d94b150a9ddb979ed5103b083dc6b324b923f1`, six focused Organization/Presence input and replay test files freshly returned `111 passed, 6 warnings`, Python `3.12.2`, SQLite `3.43.1`, and A-worktree import verified. Temporary files and bytecode cache were directed to F.
+- The explicit qualification event/API and checkpoint + tail behavior are available on the pushed A branch. Static `rg` finds no application-layer qualification command assembly. Fetched B tip remains `8e83b7c6` and does not contain the A delivery in its ancestry.
+- A input contract is ready for B after normal baseline coordination. B still owns the positive Morale/Presence reader and complete M2-2/U7 validation. Production qualification assembly, full backend, Harness all, production Gate, deployment, live Unreal transport, and complete siege remain unverified.
