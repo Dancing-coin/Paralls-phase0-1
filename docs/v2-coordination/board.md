@@ -1072,3 +1072,9 @@
 - Evidence: `docs/verification/m3-3-population-cadence-revocation-replay-audit-20261202.md`; raw output: `F:/paralls-verification/thread-a/m3-3-cadence-revocation-audit-20261202-1be39679/`.
 - At A HEAD `1be39679a48c9391637bad4341ecf169f9f86738`, focused cadence recovery and inventory revocation tests returned `35 passed, 2 warnings`. Python `3.12.2`, SQLite `3.43.1`, and the A-worktree `app.__file__` were verified.
 - Static review found the unassigned `runtime_publication.py` retry path compares one prior event payload before returning `duplicate_replayed`, while `replay_duplicate` validates the full receipt and event vector. No runtime change was made pending ownership disposition. M3-3 remains in progress.
+
+### M2-2 Organization qualification checkpoint + tail validation | 待门禁 | 2026-12-02
+
+- At A worktree base HEAD `2e76141dc60402b40e011a8206e2d79e77bcf2cd`, `backend/tests/test_organization_qualification_runtime.py` returned `33 passed, 2 warnings` under Python `3.12.2`, SQLite `3.43.1`, and A-worktree import. The working tree included this test change, so this is worktree-state evidence, not committed-slice evidence.
+- Coverage includes grant in checkpoint, revocation in tail, durable reopen, full-replay/checkpoint-tail equivalence, and allowed-at-19/denied-at-20 historical reads. Evidence: `docs/verification/m2-2-organization-qualification-checkpoint-tail-20261202.md`; raw output: `F:/paralls-verification/thread-a/org-qualification-checkpoint-tail-20261202-rerun-01/`.
+- Static `rg` found runtime definitions and test calls, but no application-layer production command assembly calling `record` or reader calling `qualification_at`. This does not establish production producer wiring. M2-2/U7 remains incomplete and B still owns positive `GameplayReadAs` reader integration and validation.

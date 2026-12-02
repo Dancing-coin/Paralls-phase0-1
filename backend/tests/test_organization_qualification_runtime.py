@@ -14,6 +14,7 @@ from app.gameplay.organization_qualification_runtime import (
     qualification_at,
     qualification_stream,
 )
+from app.gameplay.replay import GameplayProjectionReplay
 
 
 ORG = "organization:county@1"
@@ -187,6 +188,62 @@ def test_durable_reopen_replays_grant_then_revoke(tmp_path):
     assert read(store, 20).status == "denied"
     assert read(store, 20).source_stream_revision == 2
     store.close()
+
+
+def test_qualification_checkpoint_tail_replay_preserves_historical_reads_after_reopen(tmp_path):
+    path = tmp_path / "qualification-checkpoint-tail.db"
+    registry = create_stormnight_event_schema_registry()
+    store = DurableGameplayEventStore(path, event_schema_registry=registry)
+    authority = OrganizationQualificationAuthority(store, current_tick=lambda: 5)
+    grant = authority.record(command(effective_to_tick=None))
+    assert grant.committed
+
+    replay = GameplayProjectionReplay(projector_id="test.organization-qualification", projector_version="1")
+    checkpoint = replay.create_checkpoint(store.read_events())
+    store.save_projection_checkpoint(checkpoint)
+
+    revoke = authority.record(command(
+        command_id="revoke",
+        idempotency_key="revoke",
+        expected_revision=1,
+        qualification_state="revoked",
+        effective_from_tick=20,
+        effective_to_tick=None,
+        supersedes_event_id=grant.committed_event_ids[0],
+    ))
+    assert revoke.committed
+    store.close()
+
+    reopened = DurableGameplayEventStore(path, event_schema_registry=registry)
+    try:
+        reopened_checkpoint = reopened.get_projection_checkpoint(checkpoint.checkpoint_id)
+        tail = [event for event in reopened.read_events()
+                if event.global_sequence > reopened_checkpoint.last_global_sequence]
+        full = replay.full_replay(reopened.read_events())
+        checkpoint_tail = replay.checkpoint_plus_tail_replay(reopened_checkpoint, tail)
+
+        assert full.succeeded and checkpoint_tail.succeeded
+        assert checkpoint_tail.state == full.state
+        assert checkpoint_tail.source_revision_vector == full.source_revision_vector
+        assert checkpoint_tail.applied_event_ids == full.applied_event_ids
+        assert qualification_at(
+            reopened,
+            organization_ref=ORG,
+            subject_ref=SUBJECT,
+            selector=SELECTOR,
+            as_of_tick=19,
+            authoritative_tick=20,
+        ).status == "allowed"
+        assert qualification_at(
+            reopened,
+            organization_ref=ORG,
+            subject_ref=SUBJECT,
+            selector=SELECTOR,
+            as_of_tick=20,
+            authoritative_tick=20,
+        ).status == "denied"
+    finally:
+        reopened.close()
 
 
 def test_event_visible_to_schema_discovery_and_graph_registry():

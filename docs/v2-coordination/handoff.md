@@ -2487,3 +2487,11 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - 定向测试 `test_population_durable_cadence_recovery.py` 与 `test_inventory_cadence_revocation_commit.py` 在 HEAD `1be39679a48c9391637bad4341ecf169f9f86738` 返回 `35 passed, 2 warnings`。Python `3.12.2`、SQLite `3.43.1`、A worktree import 已核验。原始输出：`F:/paralls-verification/thread-a/m3-3-cadence-revocation-audit-20261202-1be39679/`。
 - `runtime_publication.py` 不在 BOUNDARIES 的 A-owned 列表。A 未修改代码或测试，等待线程间确认该文件归属后再决定是否补 receipt 验证。证据：`docs/verification/m3-3-population-cadence-revocation-replay-audit-20261202.md`。
 - 仅完成此路径静态审计及既有正向测试。M3-3、M2-2/U7、M1-5、全量 backend、Harness all、生产 Gate、部署、实时 Unreal transport 与完整 siege 仍未全部完成或验证。
+
+## H-A-357 | M2-2 Organization qualification checkpoint + tail validation | 2026-12-02
+
+- A 在未提交工作区 base HEAD `2e76141dc60402b40e011a8206e2d79e77bcf2cd` 重跑 `test_organization_qualification_runtime.py`，结果 `33 passed, 2 warnings`，Python `3.12.2`、SQLite `3.43.1`、A-worktree `app.__file__` 均已核验。该结果对应含测试改动的工作区状态，不是独立提交验证。证据：`docs/verification/m2-2-organization-qualification-checkpoint-tail-20261202.md`；原始输出：`F:/paralls-verification/thread-a/org-qualification-checkpoint-tail-20261202-rerun-01/`。
+- 测试验证授予进入 durable checkpoint、撤销进入 tail、重开后全量与 checkpoint + tail 重建等价，以及 tick 19 allowed、tick 20 denied。
+- 静态 `rg` 只发现 runtime 定义与测试调用，没有应用层 `OrganizationQualificationAuthority.record` 命令组装或 `qualification_at` 消费调用。静态结果不代表生产运行时验证。
+- 本次只补回放验证，没有补生产组装。A 的下一步若要新增生产组装，需要先明确其可归属的生产命令入口；当前候选入口不在 BOUNDARIES 的 A-owned 路径中。不得从 role assignment、delegation 或 roster 推断资格事实。
+- M2-2/U7 仍未完成。B 仍需正向 `GameplayReadAs`、selector/session/authoritative-clock、跨角色/跨阵营、历史/过期/unknown、durable reopen 与 checkpoint + tail reader 验证。全量 backend、冻结选择集、Harness all、生产 Gate、部署、实时 Unreal transport 与完整 siege 未验证。
