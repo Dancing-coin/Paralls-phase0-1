@@ -212,14 +212,23 @@ def test_execute_choice_branch_skips_branch_artifacts_when_interaction_is_reject
 def test_execute_choice_branch_returns_no_impact_when_authority_accepts_without_branch_diff() -> None:
     module = load_module()
     baseline = module.fixture_baseline_model()
-    baseline["objects"][0]["state"]["possession"] = "char_a"
-    candidate = module.fixture_candidate_choices()[2]
+    baseline["allowed_deviations"] = [
+        {
+            "deviation_id": "player_inspects_letter_without_mainline_change",
+            "trigger_family": "player_interaction",
+            "target_object_id": "obj_letter",
+            "interaction_type": "inspect",
+            "may_change": [],
+            "must_preserve_locked_facts": [],
+        }
+    ]
+    candidate = module.fixture_candidate_choices()[0]
 
     result = module.execute_choice_branch(baseline, candidate)
 
     assert result.classification == "EVOLVABLE_NO_IMPACT"
     assert result.branch_diff == []
-    assert result.matched_deviation_id == ""
+    assert result.matched_deviation_id == "player_inspects_letter_without_mainline_change"
     assert "no allowed branch diff" in result.notes
     assert any(event["event_type"] == "player.interaction.requested" for event in result.authority_events)
     assert not any(event["event_type"] == "esm_result_event" for event in result.authority_events)
