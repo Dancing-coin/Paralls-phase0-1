@@ -1,0 +1,169 @@
+"""Pure reconstruction of Process lifecycle facts persisted by domain Owners."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from typing import Iterable, Mapping
+
+from app.gameplay.models import GameplayEvent
+
+
+_OPERATIONS = (
+    "started",
+    "step_done",
+    "interrupted",
+    "resumed",
+    "completed",
+    "failed",
+    "cancelled",
+)
+
+
+@dataclass(frozen=True)
+class ProcessStep:
+    step_index: int
+    result_ref: str | None
+    receipt_ref: str
+
+
+@dataclass(frozen=True)
+class ProcessProjection:
+    process_id: str
+    process_def_ref: str
+    input_revisions: tuple[tuple[str, int], ...]
+    status: str = "active"
+    next_step: int = 0
+    completed_steps: tuple[ProcessStep, ...] = ()
+    open_obligations: tuple[str, ...] = ()
+    terminal_payload: tuple[tuple[str, object], ...] = ()
+    stream_id: str = ""
+
+
+class ProcessProjector:
+    """Rebuild Process state without storage or domain-fact side effects."""
+
+    def rebuild(
+        self,
+        events: Iterable[GameplayEvent],
+        event_types: Mapping[str, str],
+    ) -> dict[str, ProcessProjection]:
+        if set(event_types) != set(_OPERATIONS):
+            raise ValueError("process_event_mapping_incomplete")
+        if any(not isinstance(value, str) or not value for value in event_types.values()):
+            raise ValueError("process_event_mapping_invalid")
+        if len(set(event_types.values())) != len(event_types):
+            raise ValueError("process_event_mapping_ambiguous")
+
+        operation_by_type = {event_type: operation for operation, event_type in event_types.items()}
+        processes: dict[str, ProcessProjection] = {}
+        for event in events:
+            operation = operation_by_type.get(event.event_type)
+            if operation is None:
+                continue
+            if event.schema_version != 1:
+                raise ValueError("process_schema_version_unsupported")
+            payload = event.payload
+            process_id = payload.get("process_id")
+            if not isinstance(process_id, str) or not process_id:
+                raise ValueError("process_id_invalid")
+            process = processes.get(process_id)
+
+            if operation == "started":
+                if process is not None:
+                    raise ValueError("process_already_started")
+                process_def_ref = payload.get("process_def_ref")
+                input_revisions = payload.get("input_revisions")
+                if (not isinstance(process_def_ref, str) or not process_def_ref
+                        or not isinstance(input_revisions, dict) or len(input_revisions) > 32
+                        or any(not isinstance(ref, str) or not ref for ref in input_revisions)
+                        or any(type(revision) is not int or revision < 0 for revision in input_revisions.values())):
+                    raise ValueError("process_started_payload_invalid")
+                processes[process_id] = ProcessProjection(
+                    process_id=process_id,
+                    process_def_ref=process_def_ref,
+                    input_revisions=tuple(sorted(input_revisions.items())),
+                    stream_id=event.stream_id,
+                )
+                continue
+
+            if process is None:
+                raise ValueError("process_not_started")
+            if event.stream_id != process.stream_id:
+                raise ValueError("process_stream_mismatch")
+            if process.status in {"completed", "failed", "cancelled"}:
+                raise ValueError("process_terminal")
+
+            if operation == "step_done":
+                if process.status != "active":
+                    raise ValueError("process_state_invalid")
+                step_index = payload.get("step_index")
+                receipt_ref = payload.get("receipt_ref")
+                result_ref = payload.get("result_ref")
+                if type(step_index) is not int or step_index != process.next_step:
+                    raise ValueError("process_step_index_invalid")
+                if not isinstance(receipt_ref, str) or not receipt_ref:
+                    raise ValueError("process_receipt_missing")
+                if result_ref is not None and (not isinstance(result_ref, str) or not result_ref):
+                    raise ValueError("process_result_ref_invalid")
+                processes[process_id] = replace(
+                    process,
+                    next_step=process.next_step + 1,
+                    completed_steps=(*process.completed_steps, ProcessStep(step_index, result_ref, receipt_ref)),
+                )
+            elif operation == "interrupted":
+                if process.status != "active":
+                    raise ValueError("process_state_invalid")
+                step_index = payload.get("step_index")
+                reason = payload.get("reason")
+                obligations = payload.get("open_obligations")
+                if (type(step_index) is not int or step_index != process.next_step
+                        or not isinstance(reason, str) or not reason
+                        or not isinstance(obligations, list) or len(obligations) > 16
+                        or any(not isinstance(ref, str) or not ref for ref in obligations)):
+                    raise ValueError("process_interrupted_payload_invalid")
+                processes[process_id] = replace(
+                    process, status="interrupted", open_obligations=tuple(obligations)
+                )
+            elif operation == "resumed":
+                from_step = payload.get("from_step")
+                if process.status != "interrupted" or type(from_step) is not int or from_step != process.next_step:
+                    raise ValueError("process_resume_position_invalid")
+                processes[process_id] = replace(process, status="active")
+            elif operation in {"completed", "failed", "cancelled"}:
+                if operation == "completed" and process.status != "active":
+                    raise ValueError("process_state_invalid")
+                terminal = self._terminal_payload(operation, payload, process)
+                processes[process_id] = replace(
+                    process,
+                    status=operation,
+                    terminal_payload=tuple(sorted(terminal.items())),
+                )
+
+        return processes
+
+    @staticmethod
+    def _terminal_payload(operation: str, payload: dict, process: ProcessProjection) -> dict:
+        if operation == "completed":
+            outputs = payload.get("outputs")
+            if not isinstance(outputs, list) or len(outputs) > 32 or any(not isinstance(ref, str) or not ref for ref in outputs):
+                raise ValueError("process_completed_payload_invalid")
+            return {"outputs": tuple(outputs)}
+        if operation == "failed":
+            step_index = payload.get("step_index")
+            reason = payload.get("reason")
+            compensations = payload.get("compensations")
+            if (type(step_index) is not int or step_index != process.next_step
+                    or not isinstance(reason, str) or not reason
+                    or not isinstance(compensations, list) or len(compensations) > 16
+                    or any(not isinstance(ref, str) or not ref for ref in compensations)):
+                raise ValueError("process_failed_payload_invalid")
+            return {"step_index": step_index, "reason": reason, "compensations": tuple(compensations)}
+        committed_steps = payload.get("committed_steps")
+        reason = payload.get("reason")
+        expected_steps = list(range(process.next_step))
+        if (not isinstance(committed_steps, list)
+                or any(type(step) is not int for step in committed_steps)
+                or committed_steps != expected_steps
+                or not isinstance(reason, str) or not reason):
+            raise ValueError("process_cancelled_payload_invalid")
+        return {"committed_steps": tuple(committed_steps), "reason": reason}
