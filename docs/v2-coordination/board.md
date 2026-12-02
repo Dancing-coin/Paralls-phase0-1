@@ -1048,6 +1048,12 @@
 - Frozen selections returned ownership/modifier/equipment/inventory/shared-replay `24/12/87/56/990`, each `problems=0 improvements=0`. Evidence: `docs/verification/m3-1-owner-commit-builder-current-tip-20261202-c3c6ebb6.md`; raw output: `F:/paralls-verification/thread-a/m3-1-current-tip-20261202-c3c6ebb6/`.
 - This is current-tip slice evidence only. Full backend, Harness all, production Gate values, deployment, live Unreal transport and complete siege were not run. M3-1 remains `待门禁`, and `integration`/`main` were not modified.
 
+### M3-1 OwnerCommitBuilder revalidation at A tip 53df9fb2 | 待门禁 | 2026-12-02
+
+- Evidence: `docs/verification/m3-1-owner-commit-builder-a-tip-53df9fb2-20261202.md`; raw output: `F:/paralls-verification/thread-a/m3-1-current-a-tip-20261202-53df9fb2/`.
+- At A HEAD `53df9fb21f75c8ec65239ed4b501c9243ada43df`, the five focused consumer files returned `64 passed, 2 warnings`. Frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections returned `24/12/87/56/990`, all with `problems=0 improvements=0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import were verified.
+- This revalidates only the M3-1 slice. Full backend, Harness all, production Gate values, deployment, live Unreal transport, and complete siege remain unverified. M3-1 remains `待门禁`.
+
 ### M2-2 A-owned Organization qualification contract current-tip | 2026-12-02
 
 - Evidence: `docs/verification/m2-2-organization-current-tip-20261202-42033694.md`; raw output: `F:/paralls-verification/thread-a/m2-2-organization-current-tip-20261202-42033694/`.
