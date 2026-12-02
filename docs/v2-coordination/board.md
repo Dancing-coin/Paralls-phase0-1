@@ -1033,3 +1033,9 @@
 - Evidence: `docs/verification/m2-2-organization-current-tip-20261202-42033694.md`; raw output: `F:/paralls-verification/thread-a/m2-2-organization-current-tip-20261202-42033694/`.
 - Current A HEAD `42033694a3c5f62832b26e253ec1360a94dd95aa`. Corrected focused run across Organization qualification, M6-5 siege, Place passability, Presence admission/replay and checkpoint closure returned `110 passed, 6 warnings` under Python `3.12.2`, SQLite `3.43.1`; A-worktree import verified.
 - A-owned P0 contract is ready for B. Static scan found no registered production守军名单 writer. B still owns subject-facing `GameplayReadAs`, session/authoritative-clock wiring, positive Morale/Presence reads, cross-role/cross-faction isolation, expiry/revocation/unknown, durable reopen and checkpoint + tail replay. Production Gate values remain unconfigured. This does not complete M2-2/U7.
+
+### H-A-351 | M2-2 Organization qualification contract recheck | 2026-12-02
+
+- At A HEAD `00bd5ba23591f25ab2234a11adeda17f065f2c45`, the Organization qualification contract and Morale/Presence unavailable boundaries returned `34 passed, 6 warnings` with Python `3.12.2`, SQLite `3.43.1`, and the A-worktree import path verified. Raw output: `F:/paralls-verification/thread-a/m2-2-organization-current-tip-00bd5ba2/`.
+- This confirms the A-owned input contract is consumable by B. It does not provide the B-owned positive Morale/Presence `GameplayReadAs` reader or its selector, session, authoritative-clock, historical, expiry, durable reopen, and checkpoint + tail behavior.
+- M2-2/U7 remains incomplete. Production Gate values, full backend, Harness all, deployment, live Unreal transport, and complete siege remain unverified.
