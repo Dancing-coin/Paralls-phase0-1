@@ -2529,3 +2529,16 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - `rg` 静态扫描 `backend/app` 与 `backend/tests`，仍只发现资格 writer/reader 定义和测试调用，未发现应用层生产命令组装或 `qualification_at` 消费者。此结果不代表 Gateway/L5 或外部 transport 的运行时接线。
 - 负责人已裁定仅 Organization authority 显式签发资格。生产命令 assembly 及其认证调用上下文仍无实现证据。`main.py` 属共同边界，任何接线需要按 BOUNDARIES 先完成线程沟通和归属登记。M2-2/U7 仍未完成。
 - 证据：`docs/verification/m2-2-organization-qualification-a4ed28b8-current-tip-20261202.md`。B 仍负责正向 Morale/Presence `GameplayReadAs`、selector/session/clock、跨角色/跨阵营和 reader checkpoint + tail 验证。
+
+### H-A-362 | M5-5 temporal effects validator current-tip correction | 2026-12-02
+
+- A revalidated the current M5-5 declaration loader and registry behavior at HEAD `51a3831eccc40f8417367fd945a0993507872dff`. The focused validator/FactType registry suite returned `172 passed, 2 warnings`; the frozen temporal-effects and process-kind selections each returned `selected=3 problems=0 improvements=0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import were verified. Evidence: `docs/verification/m5-5-temporal-effects-current-20261202-51a3831e.md`; raw output: `F:/paralls-verification/thread-a/m5-5-temporal-effects-current-20261202-51a3831e/`.
+- Current code loads `temporal_effects` and validates references. Earlier wording that the loader was absent is stale. The provisional declaration does not provide an executable Process contract for tick/exit semantics, scheduler and authoritative clock, durable instances and checkpoint/tail replay, package migration, or Pool settlement. M5-5 remains in progress pending those inputs and runtime ownership.
+- No runtime code or external documentation was changed. Full backend, production Gate values, deployment, live Unreal transport, and complete siege remain unverified.
+
+### H-A-363 | M2-2 Organization qualification issuer entry audit | 2026-12-02
+
+- Revalidated the qualification contract at A HEAD `51a3831eccc40f8417367fd945a0993507872dff`: `33 passed, 2 warnings`; Python `3.12.2`, SQLite `3.43.1`, and A-worktree import verified. Evidence: `docs/verification/m2-2-organization-issuer-entry-audit-20261202-51a3831e.md`; raw output: `F:/paralls-verification/thread-a/organization-qualification-issuer-audit-20261202-51a3831e/`.
+- The project owner decided that only Organization authority may explicitly issue qualification. Static `rg` found no application-layer writer assembly or authenticated Organization-authority context. The existing `WorldAdminCredentialVerifier` does not establish Organization authority and must not be reused for this command.
+- Production wiring touches `main.py` (shared boundary) or Organization government application runtime (not A-exclusive). No route or runtime wiring was added. The missing input is an authenticated Organization-authority identity source and agreed ownership for its production assembly. Existing qualification event/history contracts remain available to B.
+- B still owns positive Morale/Presence `GameplayReadAs`, selector/session/clock integration, and reader-side replay validation. M2-2/U7 remains incomplete. Production Gate values, full backend, Harness all, deployment, live Unreal transport, and complete siege remain unverified.
