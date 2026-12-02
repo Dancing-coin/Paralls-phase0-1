@@ -1087,7 +1087,7 @@
 
 ### H-A-355 | M3-3 Population cadence revocation receipt validation | 待门禁，文件归属待确认 | 2026-12-02
 
-- Code/test/evidence commit: pending. `RuntimeCadencePublisher.revoke_cadence` now validates an exact retry through `replay_duplicate`, including transaction identity, event type/vector, and resulting stream revisions. Changed payloads retain `idempotency_key_reused`; corrupted matching receipts are rejected without another append.
+- Code/test/evidence commit: `45c9bf46`. `RuntimeCadencePublisher.revoke_cadence` now validates an exact retry through `replay_duplicate`, including transaction identity, event type/vector, and resulting stream revisions. Changed payloads retain `idempotency_key_reused`; corrupted matching receipts are rejected without another append.
 - Evidence: `docs/verification/m3-3-population-cadence-revocation-receipt-20261202.md`; fresh post-change raw output: `F:/paralls-verification/thread-a/cadence-revoke-tdd-20261202-03/`.
 - RED reproduced the corrupted revision vector being returned as committed `duplicate_replayed`. Fresh focused cadence recovery tests returned `29 passed, 2 warnings`. Frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections returned `24/12/87/56/990`, all `problems=0 improvements=0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import were verified. Earlier `20261202-02` logs remain historical and are not the final post-change evidence.
 - The code path is not assigned in `BOUNDARIES.md`. A's prior notice is in `comms/2026-12-02-thread-a.md`; the fetched B branch `8e83b7c6` contains no response establishing bilateral ownership. This bounded change proceeded under the user's explicit authorization to continue Thread A. Ownership remains unconfirmed and M3-3 remains in progress.

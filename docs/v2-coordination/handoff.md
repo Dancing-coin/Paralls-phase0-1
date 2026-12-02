@@ -2486,6 +2486,12 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - A 对 `RuntimeCadencePublisher.revoke_cadence` 做只读审计。精确重复路径只比较首个持久事件 payload 后返回 `duplicate_replayed`，没有在调用方使用 `replay_duplicate` 核对完整 receipt、transaction 与 event vector。现有 durable snapshot 加载会校验多项持久一致性，但未覆盖被篡改的内存返回值。
 - 定向测试 `test_population_durable_cadence_recovery.py` 与 `test_inventory_cadence_revocation_commit.py` 在 HEAD `1be39679a48c9391637bad4341ecf169f9f86738` 返回 `35 passed, 2 warnings`。Python `3.12.2`、SQLite `3.43.1`、A worktree import 已核验。原始输出：`F:/paralls-verification/thread-a/m3-3-cadence-revocation-audit-20261202-1be39679/`。
 - `runtime_publication.py` 不在 BOUNDARIES 的 A-owned 列表。A 未修改代码或测试，等待线程间确认该文件归属后再决定是否补 receipt 验证。证据：`docs/verification/m3-3-population-cadence-revocation-replay-audit-20261202.md`。
+
+## H-A-357 | M3-3 Population cadence revocation receipt follow-up | 2026-12-02
+
+- A 在用户对线程 A 的持续授权下完成该窄路径修复，代码、测试和证据提交为 `45c9bf46`。精确重试通过 `replay_duplicate` 验证 transaction、事件类型和向量、命令 ID 与 stream revision；损坏 receipt 零写入拒绝，payload 改变仍返回 `idempotency_key_reused`。
+- 最新定向测试为 `29 passed, 2 warnings`。冻结 Ownership/Modifier/Equipment/Inventory/shared-replay 结果为 `24/12/87/56/990`，各组 `problems=0 improvements=0`。原始日志位于 `F:/paralls-verification/thread-a/cadence-revoke-tdd-20261202-03/`。
+- `runtime_publication.py` 仍未在 `BOUNDARIES.md` 明确归属，A/B 双边归属未核实。提交没有改变 `integration` 或 `main`，也不表示 M3-3 完成。
 - 仅完成此路径静态审计及既有正向测试。M3-3、M2-2/U7、M1-5、全量 backend、Harness all、生产 Gate、部署、实时 Unreal transport 与完整 siege 仍未全部完成或验证。
 
 ## H-A-357 | M2-2 Organization qualification checkpoint + tail validation | 2026-12-02
