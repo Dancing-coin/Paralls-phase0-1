@@ -12,6 +12,7 @@ from app.gameplay.dispatcher import GameplayOutboxDispatcher
 from app.gameplay.event_store import GameplayEventStoreSnapshotError
 from app.gameplay.event_store import GameplayEventStore, DurableGameplayEventStore
 from app.gameplay.models import AppendBatchResult, GameplayFailure, GameplayOutboxEntry, ProjectionCheckpoint
+from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.organization_government_runtime import OrganizationAuthority, OperatingWindowDueRequest
 from app.gameplay.settlement_plan import build_atomic_event_batch
 from app.models.authority_event import AuthorityEvent
@@ -90,8 +91,47 @@ class RuntimeCadencePublisher:
         # head, while still rejecting a changed command payload without a write.
         existing = self.store.get_by_idempotency(self.CADENCE_REVOCATION_PRINCIPAL, command)
         if existing is not None:
-            prior = self.store.get_event(existing.committed_event_ids[0]) if existing.committed_event_ids else None
-            if prior is None or prior.payload != payload:
+            transaction = self.store.get_transaction(existing.transaction_id)
+            if transaction is None:
+                return AppendBatchResult(
+                    committed=False,
+                    transaction_id=f"transaction:{command}",
+                    command_id=command,
+                    idempotency_status="rejected",
+                    failure=GameplayFailure(
+                        error_code="owner_replay_transaction_mismatch",
+                        message="population cadence revocation transaction is missing",
+                        failed_stage="population_cadence_revocation_replay",
+                    ),
+                )
+            try:
+                replayed = replay_duplicate(
+                    self.store,
+                    principal=self.CADENCE_REVOCATION_PRINCIPAL,
+                    idempotency_key=command,
+                    payload_digest=transaction.idempotency_record.payload_digest,
+                    error_factory=ValueError,
+                    missing_result_code="owner_replay_transaction_mismatch",
+                    expected_event_types=("population.cadence.revoked",),
+                    expected_command_id=command,
+                    expected_transaction_id=f"transaction:{command}",
+                )
+            except ValueError as error:
+                return AppendBatchResult(
+                    committed=False,
+                    transaction_id=f"transaction:{command}",
+                    command_id=command,
+                    idempotency_status="rejected",
+                    failure=GameplayFailure(
+                        error_code=str(error),
+                        message=str(error),
+                        failed_stage="population_cadence_revocation_replay",
+                    ),
+                )
+            if replayed is None:
+                raise RuntimeError("population_cadence_revocation_receipt_missing")
+            prior = self.store.get_event(replayed.committed_event_ids[0])
+            if prior.payload != payload:
                 return AppendBatchResult(
                     committed=False,
                     transaction_id=f"tx:{command}",
@@ -103,7 +143,7 @@ class RuntimeCadencePublisher:
                         failed_stage="population_cadence_revocation_idempotency",
                     ),
                 )
-            return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+            return replayed
         stream_id = f"population-cadence-revocation:{self.world.mode.world_ref}"
         batch = build_atomic_event_batch(
             command_id=command,

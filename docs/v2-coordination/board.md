@@ -1085,6 +1085,14 @@
 - At A HEAD `1be39679a48c9391637bad4341ecf169f9f86738`, focused cadence recovery and inventory revocation tests returned `35 passed, 2 warnings`. Python `3.12.2`, SQLite `3.43.1`, and the A-worktree `app.__file__` were verified.
 - Static review found the unassigned `runtime_publication.py` retry path compares one prior event payload before returning `duplicate_replayed`, while `replay_duplicate` validates the full receipt and event vector. No runtime change was made pending ownership disposition. M3-3 remains in progress.
 
+### H-A-355 | M3-3 Population cadence revocation receipt validation | 待门禁，文件归属待确认 | 2026-12-02
+
+- Code/test/evidence commit: pending. `RuntimeCadencePublisher.revoke_cadence` now validates an exact retry through `replay_duplicate`, including transaction identity, event type/vector, and resulting stream revisions. Changed payloads retain `idempotency_key_reused`; corrupted matching receipts are rejected without another append.
+- Evidence: `docs/verification/m3-3-population-cadence-revocation-receipt-20261202.md`; fresh post-change raw output: `F:/paralls-verification/thread-a/cadence-revoke-tdd-20261202-03/`.
+- RED reproduced the corrupted revision vector being returned as committed `duplicate_replayed`. Fresh focused cadence recovery tests returned `29 passed, 2 warnings`. Frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections returned `24/12/87/56/990`, all `problems=0 improvements=0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import were verified. Earlier `20261202-02` logs remain historical and are not the final post-change evidence.
+- The code path is not assigned in `BOUNDARIES.md`. A's prior notice is in `comms/2026-12-02-thread-a.md`; the fetched B branch `8e83b7c6` contains no response establishing bilateral ownership. This bounded change proceeded under the user's explicit authorization to continue Thread A. Ownership remains unconfirmed and M3-3 remains in progress.
+- Full backend, Harness all, M3-3 completion, production Gate values, deployment, live Unreal transport, and complete siege remain unverified. `integration` and `main` were not modified.
+
 ### M2-2 Organization qualification checkpoint + tail validation | 待门禁 | 2026-12-02
 
 - At A worktree base HEAD `2e76141dc60402b40e011a8206e2d79e77bcf2cd`, `backend/tests/test_organization_qualification_runtime.py` returned `33 passed, 2 warnings` under Python `3.12.2`, SQLite `3.43.1`, and A-worktree import. The working tree included this test change, so this is worktree-state evidence, not committed-slice evidence.

@@ -166,6 +166,43 @@ def test_world_admin_revocation_uses_durable_entry_and_exact_replay(tmp_path):
     assert len(world.store.read_stream("population-cadence-revocation:world")) == 1
 
 
+def test_world_admin_revocation_rejects_corrupt_duplicate_receipt(tmp_path, monkeypatch):
+    world = _runtime(tmp_path / "revoke-corrupt-receipt.json", ("one",))
+    publisher = _publisher(world, InMemoryAuthorityEventBus())
+    driver = PopulationCadenceDriver(world_runtime=world, publish_window=publisher,
+                                      window_size=60, catch_up_limit=1, initial_tick=0)
+    assert driver.tick(60).published_cadence_ids == ("cadence:world:0",)
+    first = publisher.revoke_cadence(
+        cadence_id="cadence:world:0",
+        reason_code="administrator_cancelled",
+        caller_principal_ref="world_admin",
+    )
+    assert first.committed
+
+    original_get = world.store.get_by_idempotency
+
+    def corrupt_result(principal, idempotency_key):
+        result = original_get(principal, idempotency_key)
+        if principal == "world_admin" and idempotency_key == "world-admin:revoke:cadence:world:0":
+            return result.model_copy(
+                update={"resulting_stream_revisions": {"population-cadence-revocation:world": 99}},
+                deep=True,
+            )
+        return result
+
+    monkeypatch.setattr(world.store, "get_by_idempotency", corrupt_result)
+    replay = publisher.revoke_cadence(
+        cadence_id="cadence:world:0",
+        reason_code="administrator_cancelled",
+        caller_principal_ref="world_admin",
+    )
+
+    assert not replay.committed
+    assert replay.failure is not None
+    assert replay.failure.error_code == "owner_replay_transaction_mismatch"
+    assert len(world.store.read_stream("population-cadence-revocation:world")) == 1
+
+
 def test_cadence_revocation_requires_world_admin_caller_principal(tmp_path):
     world = _runtime(tmp_path / "revoke-principal.json", ("one",))
     publisher = _publisher(world, InMemoryAuthorityEventBus())
