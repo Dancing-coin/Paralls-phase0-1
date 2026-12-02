@@ -2471,3 +2471,11 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - 静态调用扫描只在测试中发现 `OrganizationQualificationAuthority.record` 与 `qualification_at` 的调用，未发现应用层生产组装点。资格写入 API 和历史读取合同已实现并有测试，应用生产调用仍未验证。
 - 新鲜 fetch 的 B 分支 `8e83b7c63a135cf274e00d0220a9f05a802b39ed` 仍未提供 Morale/Presence 正向 `GameplayReadAs`、资格流接线或 checkpoint + tail reader。B 已收到可用的 A-owned Organization 输入合同。
 - M2-2/U7 继续由 B 完成正向读取、session/selector/authoritative-clock 接线、跨角色/跨阵营隔离、历史与过期/撤销/unknown、durable reopen 及 checkpoint + tail replay。生产 Gate、完整 U7 与完整 siege 未验证。
+
+## H-A-355 | M2-2 Organization qualification contract status correction | 2026-12-02
+
+- 对 B 关于“需补齐 Organization 权威历史资格合同”的反馈做当前 A-tip 核对。该输入合同已由 `gameplay.organization.membership_qualification_recorded@1`、`OrganizationQualificationAuthority.record` 和 `qualification_at` 提供，覆盖显式授予/撤销/unknown、半开有效 tick 区间、source stream/revision、CAS、receipt 和 `as_of_tick` 加 authoritative tick 上界。此前说合同缺失的 2026-11-30 文档保留为当时状态，已添加状态更正链接。
+- 六个聚焦测试在 `21c7d74ca83ce21e4ad6d95bb6c8340f3ec7f105` 为 `123 passed, 6 warnings`。核对确认至 `893dbcf0` 的 `backend/` 无变化，因此运行证据仍适用；本次文档更新未重跑 pytest。当前 `rg` 静态扫描显示 `record`/`qualification_at` 仅由测试调用，没有应用层生产命令组装点。
+- `role_assigned` 不含有效 world tick 和撤销生命周期，`role_term_recorded` 是 ISO 时间排班事实。两者均不得自动映射为历史 faction/role 资格。生产命令组装调用仍未验证，Organization 资格事实必须通过显式资格命令产生。
+- B 可据此接入正向 reader，仍需提交 selector 映射、`GameplayReadAs`、session/authoritative-clock、跨角色/跨阵营、持久重开和 checkpoint + tail replay。Presence 还依赖已交付的 Facility/Production 输入合同。M2-2/U7 未完成，Production Gate、完整 U7 和完整 siege 未验证。
+- 证据：`docs/verification/m2-2-organization-qualification-contract-status-20261202.md`；静态原始扫描：`F:/paralls-verification/thread-a/org-qualification-contract-20261202-893dbcf0/`。

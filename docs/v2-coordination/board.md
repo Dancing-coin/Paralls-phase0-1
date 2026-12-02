@@ -7,6 +7,13 @@
 - 这是当前 A tip 的合并状态证据，不归因于任何单片。M2-2/U7、M1-5、Harness all、生产 Gate、部署、实时 Unreal transport 和完整 siege 仍未完成或未验证。
 # 迁移任务账本
 
+### M2-2 Organization qualification producer contract status | 待门禁 | 2026-12-02
+
+- Evidence: `docs/verification/m2-2-organization-qualification-contract-status-20261202.md`. The previously reported missing Organization historical qualification contract is now present as `gameplay.organization.membership_qualification_recorded@1`, with explicit grant/revoke/unknown records, half-open tick intervals, source revisions, receipt validation, and `qualification_at(as_of_tick, authoritative_tick)`.
+- The six-file runtime verification at `21c7d74c` returned `123 passed, 6 warnings`; the backend tree is unchanged through current documentation tip `893dbcf0`. This documentation-only update did not rerun pytest. Fresh static scans are under `F:/paralls-verification/thread-a/org-qualification-contract-20261202-893dbcf0/`.
+- `role_assigned` lacks effective world time and revoke semantics. `role_term_recorded` describes schedule time. Neither is an approved source for deriving historical qualification. The qualification API has no application-level command assembly caller found by static scan. B can consume the contract, while any positive production fixture requires explicit Organization qualification records.
+- B still owns positive Morale/Presence `GameplayReadAs`, selector/session/clock wiring, cross-role/cross-faction tests, durable reopen, and checkpoint + tail reader validation. M2-2/U7 remains incomplete. Production Gate values, complete U7 and full siege remain unverified.
+
 ### M2-2 B reader status reconciliation | 待门禁 | 2026-12-02
 
 - Evidence: `docs/verification/m2-2-b-reader-status-20261202-22220607.md`; raw output: `F:/paralls-verification/thread-a/m2-2-b-reader-status-20261202-22220607/`.

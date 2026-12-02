@@ -1,5 +1,7 @@
 # M2-2 `read_as` 下一批验证合同（2026-11-30）
 
+> 状态更正（2026-12-02）：下文把 Organization 历史资格流列为待 Owner 输入，这是当时代码基线的状态。A 后续已交付资格合同。当前状态和未覆盖的生产组装点见 [Organization qualification contract status](m2-2-organization-qualification-contract-status-20261202.md)。
+
 ## 范围与结论
 
 本合同供线程 B 实现和验证 `GameplayReadAs` 的下一批读取路径。可立即执行的支持名单是 Information Owner 的 report 与 report_knowledge 两个 recipient-private FactType，它们已接入生产 `GameplayReadAs`，本合同将其作为当前基线固定为可复跑验收向量。除此之外，目前没有新的 Owner FactType 同时具备已确认的权威事实源、主体历史资格源和已接入 reader。Morale 的 Pool 写入流、Owner、EventSchema 和底层回放输入已确认，但缺少可按 `as_of_tick` 重建查询主体 faction/role 资格的 Organization 事实流。Presence 的 Facility breach/impact 与 Presence passability 生产路径已有代码和底层 receipt 验证，但相关事件时间允许缺失，且没有主体 reader 或 faction 历史资格流。因此 Morale 和 Presence 均不得作为正向 `read_as` 读取开放。B 可先用 Information 选择集验证当前合约，再在权威资格输入到位后实现 Morale；Presence 需补齐时间与资格合同后再评估。
