@@ -2576,3 +2576,5 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - This does not complete M1-5. Still open are authoritative tick namespace, scheduler ownership and dispatch, catch-up/pause/handoff rules, versioned exit-condition inputs, durable temporal instances, package migration, Pool settlement, three concrete domain migrations, production Gate values, full backend, Harness all, deployment, live Unreal transport, and complete siege. No integration or main change was made.
 
 - Final review corrected payload fields to formal `reason`, `outputs`, and `compensations`; formal-schema RED had 5 failures, final focused GREEN has 48 passes. Checkpoint plus tail is explicitly deferred. Frozen selections/full backend/Harness all were not run for this slice.
+
+- H-A-368 code commit `c7b1d69fca2b6fb0405cdd09a9f6390330fd9ae9` contains the first Process projector slice. Focused tests are 48 passed. Domain adapters can use the seven-operation mapping and the formal `reason/outputs/compensations` payload fields. Migration gates remain pending.

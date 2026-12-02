@@ -65,7 +65,7 @@
 - [x] Run focused Process tests and relevant existing temporal contract tests.
 - [x] Store raw outputs under a unique new directory under `F:/paralls-verification/thread-a/`.
 - [x] Write evidence with exact commands, outputs, commit SHA, and uncovered work.
-- [ ] Commit only explicit A-owned paths and evidence.
+- [x] Commit only explicit A-owned paths and evidence.
 - [ ] Push only the A branch after checking protocol requirements and secret scan output.
 
 ## Known scope gap

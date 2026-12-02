@@ -132,3 +132,8 @@ This document records discovery and a bounded implementation slice. M1-5 and Arc
 ### Review
 
 An independent read-only review identified the formal payload-name mismatch and missing completion/failure tests. The correction was demonstrated RED then GREEN, and the missing cases now run in the 48-test suite. Checkpoint/tail and command authority remain deferred and explicitly disclosed.
+
+### Code commit and push preparation
+
+- Code commit `c7b1d69fca2b6fb0405cdd09a9f6390330fd9ae9`. It can be independently reverted with `git revert c7b1d69fca2b6fb0405cdd09a9f6390330fd9ae9` while no later adapters depend on this module.
+- P-1 staged additions scan found `staged_pattern_hits=0` for private-key headers, GitHub tokens, AWS access keys, JWTs and assignment-shaped secrets. Raw report `F:/paralls-verification/thread-a/m1-5-process-delivery-20261202-87c2/p1-scan.log` contains the required public-base-status column. Zero matches require no public-value comparison.
