@@ -328,6 +328,7 @@ class ContractAuthorityService:
         if existing is not None:
             prior = self._validated_duplicate_event(
                 existing,
+                expected_idempotency_key=intent.idempotency_key,
                 expected_event_types=("gameplay.contract.record_created",),
             )
             if prior is not None:
@@ -420,6 +421,7 @@ class ContractAuthorityService:
         if existing is not None:
             prior = self._validated_duplicate_event(
                 existing,
+                expected_idempotency_key=intent.idempotency_key,
                 expected_event_types=("gameplay.contract.record_created",),
             )
             if prior is not None:
@@ -530,6 +532,7 @@ class ContractAuthorityService:
         if existing is not None:
             prior = self._validated_duplicate_event(
                 existing,
+                expected_idempotency_key=intent.idempotency_key,
                 expected_event_types=("gameplay.contract.record_created",),
             )
             if prior is not None:
@@ -673,6 +676,7 @@ class ContractAuthorityService:
         if existing is not None:
             prior = self._validated_duplicate_event(
                 existing,
+                expected_idempotency_key=intent.idempotency_key,
                 expected_event_types=("gameplay.contract.record_created",),
             )
             if prior is not None:
@@ -1480,16 +1484,20 @@ class ContractAuthorityService:
         self,
         result: AppendBatchResult,
         *,
+        expected_idempotency_key: str,
         expected_event_types: tuple[str, ...],
     ):
         if not result.committed or not result.transaction_id or not result.command_id:
             return None
         transaction = self._store.get_transaction(result.transaction_id)
-        if transaction is None:
+        if (
+            transaction is None
+            or transaction.idempotency_record.idempotency_key != expected_idempotency_key
+        ):
             return None
         record = self._store.get_idempotency_record(
             self._PRINCIPAL,
-            transaction.idempotency_record.idempotency_key,
+            expected_idempotency_key,
         )
         if record is None or record != transaction.idempotency_record:
             return None

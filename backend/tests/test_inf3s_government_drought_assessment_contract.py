@@ -67,3 +67,42 @@ def test_foreign_or_stale_advisory_and_changed_duplicate_are_zero_write() -> Non
     assert not stale.committed and stale.failure is not None
     assert not changed.committed and changed.failure is not None and changed.failure.error_code == "idempotency_key_reused"
     assert store.export_snapshot() == before
+
+
+def test_duplicate_rejects_a_valid_receipt_belonging_to_another_idempotency_key() -> None:
+    store, _ecology, government, weather_event_id = _setup()
+    advisory = government.issue_drought_advisory(_intent(store, weather_event_id))
+    assert advisory.committed
+    contracts = _contracts(store)
+    request = _request(store, advisory.committed_event_ids[0])
+    first = contracts.create_municipal_drought_assessment_from_advisory(request)
+    assert first.committed
+    created = store.get_event(first.committed_event_ids[0])
+
+    alternate_command_id = "command:municipal-drought-contract:alternate"
+    alternate = contracts._append(
+        alternate_command_id,
+        "contract:municipal-drought-assessment:alternate:v1",
+        "sha256:alternate-contract-receipt",
+        [
+            contracts._event(
+                alternate_command_id,
+                1,
+                created.event_type,
+                created.payload,
+                created.causation_id,
+                created.correlation_id,
+            )
+        ],
+        store.get_stream_head("gameplay:contracts"),
+    )
+    assert alternate.committed
+    store._idempotency_results[(contracts._PRINCIPAL, request.idempotency_key)] = alternate
+    before = store.export_snapshot()
+
+    replay = contracts.create_municipal_drought_assessment_from_advisory(request)
+
+    assert not replay.committed
+    assert replay.failure is not None
+    assert replay.failure.error_code == "idempotency_key_reused"
+    assert store.export_snapshot() == before
