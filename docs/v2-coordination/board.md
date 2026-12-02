@@ -1013,3 +1013,11 @@
 - Fresh `git fetch origin` and history review found `origin/thread-b/m2-2-morale-read-20261129` at `8e83b7c6` with documentation and unavailable-boundary tests only. No positive `GameplayReadAs` Morale/Presence reader, selector, session binding, or checkpoint/tail replay implementation is present in that branch.
 - A's Organization qualification and Facility/Production → Presence authoritative input contracts are available at the current A tip and were revalidated in H-A-345. B can consume them directly.
 - No A code change is warranted from this audit. M2-2/U7 remains B-owned for positive reader implementation and validation. M1-5 remains blocked on the formal Process/tick/scheduler/settlement contract and non-zero Pool declarations.
+
+### H-A-348 | A tip full backend regression at bc5de554 | 2026-12-02
+
+- Evidence: `docs/verification/full-backend-current-tip-20261202-bc5de554.md`; raw output: `F:/paralls-verification/thread-a/full-backend-current-tip-20261202-bc5de554/`.
+- At HEAD `bc5de554255d2e37324119b83bb503b5381dd92e`, Python `3.12.2`, SQLite `3.43.1`, and the A-worktree `app.__file__` were verified. `backend/tests` returned `5 failed, 10967 passed, 2 skipped, 2 xfailed, 228 warnings`, exit code 1.
+- Failures are the known optional `tokenizers` gap, two local Godot type-resolution failures, missing `resource_bounds` in the population recovery report, and inherited invalid `GIT_CONFIG_VALUE_0`. They do not identify A-owned Bond, Owner, Organization qualification, Facility/Production input, or replay-audit regressions.
+- This is merged-state evidence and is not evidence for any individual slice. M2-2/U7 remains blocked on B's positive Morale/Presence `GameplayReadAs`, selector/session/authoritative-clock wiring, historical and expired reads, durable reopen, and checkpoint + tail reader validation. M1-5, Harness all, production Gate values, deployment, live Unreal transport, and complete siege remain incomplete or unverified.
+- The shared D-drive pytest temporary directory was not cleaned because ownership could not be established safely. Existing untracked `Godot/` and `backend/0` paths were preserved.

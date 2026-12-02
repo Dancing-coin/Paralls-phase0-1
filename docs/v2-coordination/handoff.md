@@ -2425,3 +2425,11 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - At A HEAD `e6ad22d6f54250a47f7228ea3ee81fb42fbcdf0f`, the seven-file Organization qualification, Facility/Production to Presence, Presence admission, replay-participant and checkpoint focused run returned `118 passed, 6 warnings` under Python `3.12.2` and SQLite `3.43.1`. The A-worktree `app.__file__` resolved to `F:\codex-temp\paralls-v2-thread-a-bond-20261121\backend\app\__init__.py`.
 - Evidence: `docs/verification/m2-2-a-owned-input-contracts-current-tip-20261202-e6ad22d6.md`; raw output: `F:\paralls-verification\thread-a\m2-2-input-contracts-e6ad22d6-20261202-rerun\`.
 - This recheck verifies A-owned inputs only. B still owns positive Morale/Presence `GameplayReadAs`, selector/session/authoritative-clock wiring, cross-role/cross-faction historical reads, expiry/revocation/unknown, durable reopen, and checkpoint + tail reader validation. M2-2/U7 remains incomplete. Full backend, Harness all, production Gate values, deployment, live Unreal transport and complete siege remain unverified.
+
+### H-A-348 | A tip full backend regression at bc5de554 | 2026-12-02
+
+- Evidence: `docs/verification/full-backend-current-tip-20261202-bc5de554.md`; raw output: `F:/paralls-verification/thread-a/full-backend-current-tip-20261202-bc5de554/`.
+- At HEAD `bc5de554255d2e37324119b83bb503b5381dd92e`, the full backend run under Python `3.12.2` and SQLite `3.43.1` returned `5 failed, 10967 passed, 2 skipped, 2 xfailed, 228 warnings`, exit code 1. The A-worktree import path was verified.
+- The failures are the known optional `tokenizers` dependency, two local Godot parser/type-resolution failures, missing `resource_bounds` in a population recovery report, and inherited invalid `GIT_CONFIG_VALUE_0`. This is merged-state evidence and is not attributed to a single slice.
+- M2-2/U7 still waits for B's positive Morale/Presence `GameplayReadAs` reader, selector/session/authoritative-clock wiring, historical and expired reads, durable reopen, and checkpoint + tail replay validation. M1-5, Harness all, production Gate values, deployment, live Unreal transport, and complete siege remain incomplete or unverified.
+- The shared D-drive pytest temporary directory was left in place because ownership of its contents could not be established. Existing untracked `Godot/` and `backend/0` paths were preserved.
