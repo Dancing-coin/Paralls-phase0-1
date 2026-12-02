@@ -1,0 +1,111 @@
+{
+  "head": "82526d9911ddaa86e7f331448c7cb484a51f4f2f",
+  "description": "Construction run receipt integrity prerequisite, validated in working tree atop head. Includes rejected corrupt receipts, later stream activity and durable reopen for start, finish and failure.",
+  "tests": [
+    {
+      "test_name": "tests/test_construction_production_run_receipts.py::test_run_retry_rejects_corrupted_receipt_without_writes[revisions-start]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_construction_production_run_receipts.py::test_run_retry_rejects_corrupted_receipt_without_writes[revisions-finish]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_construction_production_run_receipts.py::test_run_retry_rejects_corrupted_receipt_without_writes[revisions-failure]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_construction_production_run_receipts.py::test_run_retry_rejects_corrupted_receipt_without_writes[sequence-start]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_construction_production_run_receipts.py::test_run_retry_rejects_corrupted_receipt_without_writes[sequence-finish]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_construction_production_run_receipts.py::test_run_retry_rejects_corrupted_receipt_without_writes[sequence-failure]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_construction_production_run_receipts.py::test_run_retry_rejects_corrupted_receipt_without_writes[transaction-start]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_construction_production_run_receipts.py::test_run_retry_rejects_corrupted_receipt_without_writes[transaction-finish]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_construction_production_run_receipts.py::test_run_retry_rejects_corrupted_receipt_without_writes[transaction-failure]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_construction_production_run_receipts.py::test_run_retry_rejects_corrupted_receipt_without_writes[command-start]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_construction_production_run_receipts.py::test_run_retry_rejects_corrupted_receipt_without_writes[command-finish]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_construction_production_run_receipts.py::test_run_retry_rejects_corrupted_receipt_without_writes[command-failure]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_construction_production_run_receipts.py::test_run_retry_rejects_corrupted_receipt_without_writes[uncommitted-start]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_construction_production_run_receipts.py::test_run_retry_rejects_corrupted_receipt_without_writes[uncommitted-finish]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_construction_production_run_receipts.py::test_run_retry_rejects_corrupted_receipt_without_writes[uncommitted-failure]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_construction_production_run_receipts.py::test_run_exact_retry_survives_later_stream_activity[start]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_construction_production_run_receipts.py::test_run_exact_retry_survives_later_stream_activity[finish]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_construction_production_run_receipts.py::test_run_exact_retry_survives_later_stream_activity[failure]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_construction_production_run_receipts.py::test_run_exact_retry_survives_durable_reopen[start]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_construction_production_run_receipts.py::test_run_exact_retry_survives_durable_reopen[finish]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_construction_production_run_receipts.py::test_run_exact_retry_survives_durable_reopen[failure]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

@@ -20,6 +20,21 @@
 
 ## Review Focus
 
+### Task 6 brief — production run receipt prerequisite
+
+Base `82526d9911ddaa86e7f331448c7cb484a51f4f2f`. Scope is Construction/Production start, finish and failure duplicate-receipt integrity. Design companion is `docs/verification/m1-5-production-run-receipts-20261202.md`.
+
+Ruling — repair existing receipt validation before selecting the first Process domain adapter. The current one-event receipt contract requires explicit compatibility design before adding Process events. This slice validates committed receipts and preserves current event shapes. It leaves full request-payload retry comparison and the Process adapter for subsequent work.
+
+- [x] Add three-writer corruption regressions and real durable-reopen exact retry tests. Run RED and retain raw output on F.
+- [x] Reuse `owner_runtime_base.replay_duplicate` at each duplicate branch before reading prior event payload. Map validation errors through existing rejected-append results.
+- [x] Run receipt, construction, recipe, bakery and Process tests. Run frozen five and register a meaningful receipt selection.
+- [ ] Record exact working-tree/commit provenance, U1–U11, limitations and review. Commit explicit paths and push A.
+
+Expected RED is accepted corrupted receipts. Expected GREEN is a rejected result and unchanged events, outbox, stream revisions and persisted transaction. Valid retries retain the original receipt vector after later stream activity and SQLite reopen.
+
+Task 6 final execution returned `219 passed, 2 warnings` across 19 files, freshly repeated before commit. Frozen five selections total 1,169 occurrences and all 96 registered selections total 707 occurrences, each with zero problems/improvements. The independent final review found no findings. Full backend and Harness all were not run for this repair. Delivery commit follows in handoff H-A-371. Complete M1-5 migration remains open.
+
 - A lifecycle event from an undeclared event type must not enter the projection. Pin with an explicit unmapped event test.
 - Step indices must advance contiguously and completed steps must survive interruption and cancellation. Pin with step-order and preservation tests.
 - A `step_done` without its durable Owner receipt reference must be rejected. Pin with a missing-receipt test.

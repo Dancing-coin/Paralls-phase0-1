@@ -14,6 +14,7 @@ from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.ecology_consumer_admission import EcologyConsumerAdmissionCheck
 from app.gameplay.governed_contract_catalog import GovernedAuthorityContractCatalog, GovernedAuthorityContractError
 from app.gameplay.models import AtomicEventBatch, AppendBatchResult, GameplayEvent, GameplayFailure, GameplayOutboxEntry, OwnerAuthorizedFragment, StrictGameplayModel
+from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.replay import GameplayProjectionReplay
 from app.gameplay.semantic_effects import EffectApplication, EffectLifecycleEvaluator, ResistanceProfile, StateDefinition
 from app.gameplay.semantic_registry import SemanticRegistry, SemanticRegistryError
@@ -5595,6 +5596,28 @@ class ConstructionProductionAuthority:
         )
         return self._store.append_batch(batch)
 
+    def _validated_run_replay(
+        self, *, command_id: str, idempotency_key: str, event_type: str,
+    ) -> AppendBatchResult:
+        record = self._store.get_idempotency_record(self._PRINCIPAL, idempotency_key)
+        if record is None:
+            return self._rejected_append(command_id, "construction_run_replay_record_missing")
+        try:
+            replayed = replay_duplicate(
+                self._store,
+                principal=self._PRINCIPAL,
+                idempotency_key=idempotency_key,
+                payload_digest=record.payload_digest,
+                error_factory=ValueError,
+                missing_result_code="construction_run_replay_result_missing",
+                expected_event_types=(event_type,),
+            )
+        except ValueError as exc:
+            return self._rejected_append(command_id, str(exc))
+        if replayed is None:
+            return self._rejected_append(command_id, "construction_run_replay_result_missing")
+        return replayed
+
     def settle_start_run(
         self,
         *,
@@ -5615,6 +5638,12 @@ class ConstructionProductionAuthority:
     ) -> AppendBatchResult:
         existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
         if existing is not None:
+            validated = self._validated_run_replay(
+                command_id=command_id, idempotency_key=idempotency_key,
+                event_type="gameplay.construction_production.run_started",
+            )
+            if not validated.committed:
+                return validated
             prior_events = tuple(self._store.get_event(event_id) for event_id in existing.committed_event_ids)
             exact = (
                 len(prior_events) == 1
@@ -5629,7 +5658,7 @@ class ConstructionProductionAuthority:
             )
             if not exact:
                 return self._rejected_append(command_id, "idempotency_key_reused")
-            return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+            return validated
         if facility.condition <= 0:
             raise ValueError("facility_unavailable")
         if facility.lifecycle_status == "decommissioned":
@@ -6096,12 +6125,18 @@ class ConstructionProductionAuthority:
         )
         existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
         if existing is not None:
+            validated = self._validated_run_replay(
+                command_id=typed.command_id, idempotency_key=idempotency_key,
+                event_type="gameplay.construction_production.run_failed@1",
+            )
+            if not validated.committed:
+                return validated
             if len(existing.committed_event_ids) != 1:
                 return self._rejected_append(typed.command_id, "recipe_production_failure_idempotency_reused")
             prior = self._store.get_event(existing.committed_event_ids[0])
             if prior.payload.get("failure_reason") != typed.failure_reason:
                 return self._rejected_append(typed.command_id, "recipe_production_failure_idempotency_reused")
-            return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+            return validated
         if run.status != "started":
             return self._rejected_append(typed.command_id, "recipe_production_failure_terminal")
         if self._store.get_stream_head(stream_id) != typed.expected_stream_revision:
@@ -6343,6 +6378,12 @@ class ConstructionProductionAuthority:
     ) -> AppendBatchResult:
         existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
         if existing is not None:
+            validated = self._validated_run_replay(
+                command_id=command_id, idempotency_key=idempotency_key,
+                event_type="gameplay.construction_production.run_finished",
+            )
+            if not validated.committed:
+                return validated
             prior_events = tuple(self._store.get_event(event_id) for event_id in existing.committed_event_ids)
             exact = (
                 len(prior_events) == 1
@@ -6357,7 +6398,7 @@ class ConstructionProductionAuthority:
             )
             if not exact:
                 return self._rejected_append(command_id, "idempotency_key_reused")
-            return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+            return validated
         current_run = self.projector().runs.get(run.run_ref)
         if current_run is not None and current_run.model_dump(mode="json") != run.model_dump(mode="json"):
             return self._rejected_append(command_id, "production_run_source_conflict")
