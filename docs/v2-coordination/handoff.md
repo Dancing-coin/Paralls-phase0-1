@@ -2508,3 +2508,11 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 
 - A revalidated M3-1 at `53df9fb21f75c8ec65239ed4b501c9243ada43df`. Five focused OwnerCommitBuilder consumer files returned `64 passed, 2 warnings`; frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections returned `24/12/87/56/990`, each `problems=0 improvements=0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import were verified. Temporary files and bytecode cache were directed to F. Evidence: `docs/verification/m3-1-owner-commit-builder-a-tip-53df9fb2-20261202.md`; raw output: `F:/paralls-verification/thread-a/m3-1-current-a-tip-20261202-53df9fb2/`.
 - M3-1 remains `待门禁`. Full backend, Harness all, production Gate values, deployment, live Unreal transport, and complete siege were not run. No integration or main change was made.
+
+### H-A-360 | M2-2 Organization qualification issuer decision | 2026-12-02
+
+- 项目负责人确认资格命令只由 Organization authority 显式签发。`OrganizationQualificationAuthority.record` 不接收调用方 principal，并以固定的 `actor_gameplay.organization_domain` 写入资格事实。不得从 `role_assigned`、`role_term_recorded`、membership delegation 或 garrison roster 派生资格。
+- 在 A HEAD `e6706ad57bd350d6feeb6c0ca8b50e816cce954e`，`test_organization_qualification_runtime.py` 返回 `33 passed, 2 warnings`。Python `3.12.2`、SQLite `3.43.1`、A worktree `app.__file__` 均已核验。原始输出：`F:/paralls-verification/thread-a/organization-qualification-authority-current-e6706ad5-20261202/focused.log`。
+- 静态 `rg` 显示 `record` 和 `qualification_at` 当前只有测试调用，没有应用生产命令组装点。该决定明确了签发 authority，但尚未建立生产调用入口或验证其信任边界。相关文件 `backend/app/main.py` 属共同边界，其他 Organization runtime 文件也未列为 A 独占。按 `BOUNDARIES.md` 完成线程沟通和归属登记前，不把测试 API 报成生产 writer。
+- B 可使用现有资格事件与历史读取 API 继续 reader 实现。B 仍需完成 Morale/Presence 正向 `GameplayReadAs`、selector/session/authoritative-clock、跨角色和跨阵营隔离、历史与过期/撤销/unknown、持久重开及 checkpoint + tail reader 验证。M2-2/U7 未完成。
+- 证据：`docs/verification/m2-2-organization-qualification-contract-status-20261202.md`。

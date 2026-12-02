@@ -7,6 +7,12 @@
 - 这是当前 A tip 的合并状态证据，不归因于任何单片。M2-2/U7、M1-5、Harness all、生产 Gate、部署、实时 Unreal transport 和完整 siege 仍未完成或未验证。
 # 迁移任务账本
 
+### M2-2 Organization qualification issuer decision | 已裁定，生产接线未完成 | 2026-12-02
+
+- 项目负责人确认资格命令只能由 Organization authority 显式签发。`OrganizationQualificationAuthority.record` 固定使用 `actor_gameplay.organization_domain`，命令不接受调用方自报 principal。
+- 当前 A HEAD `e6706ad57bd350d6feeb6c0ca8b50e816cce954e` 的定向测试为 `33 passed, 2 warnings`。`rg` 仍只发现测试调用，没有应用层生产命令组装或 `qualification_at` 消费者。
+- 资格事件与历史读取合同可供 B 使用。生产命令接线及其权威调用上下文仍未实现，M2-2/U7 仍未完成。证据：`docs/verification/m2-2-organization-qualification-contract-status-20261202.md`。
+
 ### M2-2 Organization qualification producer contract status | 待门禁 | 2026-12-02
 
 - Evidence: `docs/verification/m2-2-organization-qualification-contract-status-20261202.md`. The previously reported missing Organization historical qualification contract is now present as `gameplay.organization.membership_qualification_recorded@1`, with explicit grant/revoke/unknown records, half-open tick intervals, source revisions, receipt validation, and `qualification_at(as_of_tick, authoritative_tick)`.
