@@ -1021,3 +1021,9 @@
 - Failures are the known optional `tokenizers` gap, two local Godot type-resolution failures, missing `resource_bounds` in the population recovery report, and inherited invalid `GIT_CONFIG_VALUE_0`. They do not identify A-owned Bond, Owner, Organization qualification, Facility/Production input, or replay-audit regressions.
 - This is merged-state evidence and is not evidence for any individual slice. M2-2/U7 remains blocked on B's positive Morale/Presence `GameplayReadAs`, selector/session/authoritative-clock wiring, historical and expired reads, durable reopen, and checkpoint + tail reader validation. M1-5, Harness all, production Gate values, deployment, live Unreal transport, and complete siege remain incomplete or unverified.
 - The shared D-drive pytest temporary directory was not cleaned because ownership could not be established safely. Existing untracked `Godot/` and `backend/0` paths were preserved.
+
+### M3-1 OwnerCommitBuilder current-tip revalidation | 待门禁 | 2026-12-02
+
+- At A HEAD `c3c6ebb6de22298d093aa098d2277f79b5baa091`, the five focused OwnerCommitBuilder consumer files returned `64 passed, 2 warnings` under Python 3.12.2 and SQLite 3.43.1. The A-worktree `app.__file__` was verified.
+- Frozen selections returned ownership/modifier/equipment/inventory/shared-replay `24/12/87/56/990`, each `problems=0 improvements=0`. Evidence: `docs/verification/m3-1-owner-commit-builder-current-tip-20261202-c3c6ebb6.md`; raw output: `F:/paralls-verification/thread-a/m3-1-current-tip-20261202-c3c6ebb6/`.
+- This is current-tip slice evidence only. Full backend, Harness all, production Gate values, deployment, live Unreal transport and complete siege were not run. M3-1 remains `待门禁`, and `integration`/`main` were not modified.
