@@ -754,6 +754,9 @@ def register_construction_lifecycle_event_schemas(registry: EventSchemaRegistry)
 def register_construction_production_event_schemas(registry: EventSchemaRegistry) -> None:
     """Register the complete opt-in Construction/Production event schema bundle."""
 
+    from app.gameplay.production_process_event_schema import register_production_process_event_schemas
+
+    register_production_process_event_schemas(registry)
     register_construction_job_event_schemas(registry)
     register_construction_production_failure_event_schemas(registry)
     register_construction_maintenance_obligation_event_schemas(registry)

@@ -15,6 +15,11 @@ from app.gameplay.ecology_consumer_admission import EcologyConsumerAdmissionChec
 from app.gameplay.governed_contract_catalog import GovernedAuthorityContractCatalog, GovernedAuthorityContractError
 from app.gameplay.models import AtomicEventBatch, AppendBatchResult, GameplayEvent, GameplayFailure, GameplayOutboxEntry, OwnerAuthorizedFragment, StrictGameplayModel
 from app.gameplay.owner_runtime_base import replay_duplicate
+from app.gameplay.production_process_event_schema import PRODUCTION_PROCESS_EVENT_TYPES
+from app.gameplay.production_process_runtime import (
+    has_production_process, production_process_event_vector, production_process_id,
+    rebuild_production_processes, validate_production_process_transaction, with_production_process,
+)
 from app.gameplay.replay import GameplayProjectionReplay
 from app.gameplay.semantic_effects import EffectApplication, EffectLifecycleEvaluator, ResistanceProfile, StateDefinition
 from app.gameplay.semantic_registry import SemanticRegistry, SemanticRegistryError
@@ -804,6 +809,16 @@ class ConstructionProductionProjector:
         ordered_events = sorted(events, key=lambda value: (value.global_sequence, value.event_id))
         events_by_id = {event.event_id: event for event in ordered_events}
         for event in ordered_events:
+            if event.event_type in PRODUCTION_PROCESS_EVENT_TYPES.values():
+                if (event.schema_version != 1 or event.visibility_policy != "project"
+                        or not any(
+                            event.stream_id == f"gameplay:construction_production:{run.facility_ref}"
+                            and event.payload.get("process_id") == production_process_id(run.facility_ref, run.run_ref)
+                            for run in runs.values()
+                        )):
+                    raise ValueError("production_process_source_conflict")
+                revisions[event.stream_id] = max(revisions.get(event.stream_id, 0), event.stream_revision)
+                continue
             if event.event_type not in {
                 self._STARTED,
                 self._FINISHED,
@@ -5603,6 +5618,15 @@ class ConstructionProductionAuthority:
         if record is None:
             return self._rejected_append(command_id, "construction_run_replay_record_missing")
         try:
+            existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
+            batch = self._store.get_transaction(existing.transaction_id) if existing is not None else None
+            has_lifecycle = batch is not None and len(batch.events) > 1
+            if batch is not None and batch.events:
+                payload = batch.events[0].payload
+                has_lifecycle = has_lifecycle or has_production_process(
+                    self._store, payload["facility_ref"], payload["run_ref"],
+                )
+            expected = production_process_event_vector(event_type) if has_lifecycle else (event_type,)
             replayed = replay_duplicate(
                 self._store,
                 principal=self._PRINCIPAL,
@@ -5610,13 +5634,39 @@ class ConstructionProductionAuthority:
                 payload_digest=record.payload_digest,
                 error_factory=ValueError,
                 missing_result_code="construction_run_replay_result_missing",
-                expected_event_types=(event_type,),
+                expected_event_types=expected,
             )
+            if has_lifecycle:
+                validate_production_process_transaction(self._store, batch)
         except ValueError as exc:
             return self._rejected_append(command_id, str(exc))
         if replayed is None:
             return self._rejected_append(command_id, "construction_run_replay_result_missing")
         return replayed
+
+    def _append_run_batch(self, batch: AtomicEventBatch, *, track_process: bool) -> AppendBatchResult:
+        result = batch.events[0]
+        if result.event_type == "gameplay.construction_production.run_started":
+            facility_ref, run_ref = result.payload["facility_ref"], result.payload["run_ref"]
+            if (track_process or has_production_process(self._store, facility_ref, run_ref)) and any(
+                event.event_type == result.event_type and event.payload["run_ref"] == run_ref
+                for event in self._store.read_stream(result.stream_id)
+            ):
+                return self._rejected_append(batch.command_id, "process_already_started")
+        if track_process:
+            try:
+                rebuild_production_processes(self._store)
+                batch = with_production_process(batch)
+                GovernedAuthorityContractCatalog.require_operation(
+                    contract_ref="inf:construction-recipe-production@2",
+                    contract_kind="settlement", owner_ref=self._PRINCIPAL,
+                    stream_ids=tuple(batch.expected_stream_revisions),
+                    event_types=tuple(event.event_type for event in batch.events),
+                    projection_scope="project",
+                )
+            except (ValueError, GovernedAuthorityContractError) as error:
+                return self._rejected_append(batch.command_id, str(error))
+        return self._store.append_batch(batch)
 
     def settle_start_run(
         self,
@@ -5635,6 +5685,7 @@ class ConstructionProductionAuthority:
         worker_contribution_refs: tuple[WorkerContributionRef, ...] = (),
         due_completion_policy_revision: str = "1",
         recipe_provenance: Mapping[str, str] | None = None,
+        track_process: bool = False,
     ) -> AppendBatchResult:
         existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
         if existing is not None:
@@ -5646,8 +5697,7 @@ class ConstructionProductionAuthority:
                 return validated
             prior_events = tuple(self._store.get_event(event_id) for event_id in existing.committed_event_ids)
             exact = (
-                len(prior_events) == 1
-                and prior_events[0].event_type == "gameplay.construction_production.run_started"
+                prior_events[0].event_type == "gameplay.construction_production.run_started"
                 and prior_events[0].command_id == command_id
                 and prior_events[0].causation_id == causation_id
                 and prior_events[0].correlation_id == correlation_id
@@ -5806,7 +5856,7 @@ class ConstructionProductionAuthority:
                 ),
             },
         )
-        return self._store.append_batch(batch)
+        return self._append_run_batch(batch, track_process=track_process)
 
     def settle_recipe_production_start(self, *, intent: object) -> AppendBatchResult:
         """Resolve one admitted recipe binding, then use the existing start path."""
@@ -5863,7 +5913,7 @@ class ConstructionProductionAuthority:
                 continue
             declarations = {item.declaration_ref: item for item in extension.outcome_declarations}
             for request in extension.capability_binding_requests:
-                if request.capability_ref != "capability:recipe-production@1":
+                if request.capability_ref not in {"capability:recipe-production@1", "capability:recipe-production@2"}:
                     continue
                 declaration = declarations.get(request.declaration_ref)
                 binding_matches = tuple(
@@ -5900,7 +5950,7 @@ class ConstructionProductionAuthority:
             return self._rejected_append(command_id, "recipe_production_binding_ambiguous")
         manifest, binding, declaration, request, definition, content = candidates[0]
         if not _closed_family_binding_is_valid(
-            family_ref="recipe_production@1",
+            family_ref=binding.family_ref,
             manifest=manifest,
             declaration=declaration,
             request=request,
@@ -5912,7 +5962,9 @@ class ConstructionProductionAuthority:
             return self._rejected_append(command_id, "recipe_production_binding_invalid")
         try:
             GovernedAuthorityContractCatalog.require_operation(
-                contract_ref="inf:construction-recipe-production@1",
+                contract_ref=("inf:construction-recipe-production@2"
+                              if binding.family_ref == "recipe_production@2"
+                              else "inf:construction-recipe-production@1"),
                 contract_kind="settlement",
                 owner_ref=self._PRINCIPAL,
                 stream_ids=(stream_id,),
@@ -5935,8 +5987,12 @@ class ConstructionProductionAuthority:
                 self._store.get_event(event_id)
                 for event_id in existing.committed_event_ids
             ]
-            if len(prior_events) != 1:
-                return self._rejected_append(command_id, "idempotency_key_reused")
+            validated = self._validated_run_replay(
+                command_id=command_id, idempotency_key=idempotency_key,
+                event_type="gameplay.construction_production.run_started",
+            )
+            if not validated.committed:
+                return validated
             prior = prior_events[0]
             if (
                 prior.event_type != "gameplay.construction_production.run_started"
@@ -5959,6 +6015,7 @@ class ConstructionProductionAuthority:
             causation_id=typed_intent.causation_id,
             correlation_id=typed_intent.correlation_id,
             due_completion_policy_revision=content.policy_revision_ref,
+            track_process=binding.family_ref == "recipe_production@2",
             recipe_provenance={
                 "package_revision": manifest.patch_revision_id,
                 "content_digest": manifest.content_digest,
@@ -6004,7 +6061,7 @@ class ConstructionProductionAuthority:
                 continue
             declarations = {item.declaration_ref: item for item in extension.outcome_declarations}
             for request in extension.capability_binding_requests:
-                if request.capability_ref != "capability:recipe-production@1":
+                if request.capability_ref not in {"capability:recipe-production@1", "capability:recipe-production@2"}:
                     continue
                 declaration = declarations.get(request.declaration_ref)
                 definitions = tuple(
@@ -6051,7 +6108,7 @@ class ConstructionProductionAuthority:
             return self._rejected_append(typed.command_id, "recipe_production_finish_binding_ambiguous")
         manifest, binding, declaration, request, definition, content = candidates[0]
         if not _closed_family_binding_is_valid(
-            family_ref="recipe_production@1",
+            family_ref=binding.family_ref,
             manifest=manifest,
             declaration=declaration,
             request=request,
@@ -6074,8 +6131,6 @@ class ConstructionProductionAuthority:
             )
             if not validated.committed:
                 return validated
-            if len(existing.committed_event_ids) != 1:
-                return self._rejected_append(typed.command_id, "recipe_production_finish_idempotency_reused")
             prior = self._store.get_event(existing.committed_event_ids[0])
             if prior.payload.get("run_ref") != run.run_ref or prior.payload.get("completed_tick") != typed.tick:
                 return self._rejected_append(typed.command_id, "recipe_production_finish_idempotency_reused")
@@ -6137,8 +6192,6 @@ class ConstructionProductionAuthority:
             )
             if not validated.committed:
                 return validated
-            if len(existing.committed_event_ids) != 1:
-                return self._rejected_append(typed.command_id, "recipe_production_failure_idempotency_reused")
             prior = self._store.get_event(existing.committed_event_ids[0])
             if prior.payload.get("failure_reason") != typed.failure_reason:
                 return self._rejected_append(typed.command_id, "recipe_production_failure_idempotency_reused")
@@ -6186,7 +6239,9 @@ class ConstructionProductionAuthority:
             correlation_id=typed.correlation_id,
             pinned_revisions={"facility": facility.revision, "stream_head": typed.expected_stream_revision},
         )
-        return self._store.append_batch(batch)
+        return self._append_run_batch(
+            batch, track_process=has_production_process(self._store, facility.facility_ref, run.run_ref),
+        )
 
     def record_completed_work_evidence(
         self,
@@ -6392,8 +6447,7 @@ class ConstructionProductionAuthority:
                 return validated
             prior_events = tuple(self._store.get_event(event_id) for event_id in existing.committed_event_ids)
             exact = (
-                len(prior_events) == 1
-                and prior_events[0].event_type == "gameplay.construction_production.run_finished"
+                prior_events[0].event_type == "gameplay.construction_production.run_finished"
                 and prior_events[0].command_id == command_id
                 and prior_events[0].causation_id == causation_id
                 and prior_events[0].correlation_id == correlation_id
@@ -6452,7 +6506,9 @@ class ConstructionProductionAuthority:
             correlation_id=correlation_id,
             pinned_revisions={"recipe": recipe.duration_ticks},
         )
-        return self._store.append_batch(batch)
+        return self._append_run_batch(
+            batch, track_process=has_production_process(self._store, run.facility_ref, run.run_ref),
+        )
 
     def settle_maintenance_obligation(
         self,

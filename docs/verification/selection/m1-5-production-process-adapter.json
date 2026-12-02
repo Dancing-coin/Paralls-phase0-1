@@ -1,0 +1,131 @@
+{
+  "head": "2345bb04",
+  "description": "Working tree atop claim commit 2345bb04. Explicit recipe_production@2 admission and lifecycle, immutable @1 compatibility, durable receipt and checkpoint replay.",
+  "tests": [
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_package_start_commits_process_and_step_with_real_source_revision",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_package_finish_completes_process_with_original_result_and_receipt",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_rejected_package_source_revision_appends_no_lifecycle",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_legacy_start_and_finish_preserve_singleton_receipts_and_no_process",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_process_rebuild_rejects_missing_committed_reference[get_idempotency_record]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_process_rebuild_rejects_missing_committed_reference[get_by_idempotency]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_process_rebuild_rejects_missing_committed_reference[get_transaction]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_process_rebuild_rejects_missing_committed_reference[get_event]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_process_corruption_rejects_terminal_without_writes",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_process_rebuild_rejects_forged_step_reference[receipt_ref-transaction:forged]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_process_rebuild_rejects_forged_step_reference[result_ref-event:forged]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_process_rebuild_rejects_forged_step_reference[input_revisions-value2]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_durable_production_process_checkpoint_tail_at_every_event_boundary[finish]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_durable_production_process_checkpoint_tail_at_every_event_boundary[failure]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_complete_schema_bundle_registers_discoverable_production_lifecycle",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_migrated_run_rejects_singleton_terminal_receipt",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_legacy_package_singleton_start_retry_and_finish_remain_compatible",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_completed_process_identity_cannot_be_started_again",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_process_v2_admission_pins_independent_contract_and_descriptor",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_process_v2_cannot_admit_v1_outcome_declaration",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_process_v2_singleton_start_is_rejected_by_retry_and_rebuild",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_direct_process_start_rejects_legacy_descriptor_with_zero_writes",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_closed_generic_family_contracts.py::test_closed_family_matrix_has_one_immutable_owner_contract_per_family",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_v2_activation_rejects_reusing_legacy_run_identity_without_poisoning_history",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_legacy_activation_cannot_reuse_a_process_run_identity",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

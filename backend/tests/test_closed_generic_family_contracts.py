@@ -24,6 +24,7 @@ EXPECTED_FAMILIES = (
     "production_output_certification@1", "production_output_custody@1", "declared_exchange@1",
     "fixed_service_exchange@1", "bounded_project_budget@1", "harvest_to_custody@1",
     "owner_bound_environment_consumer@1", "domain_acceptance_marker@1", "private_follow_on@1",
+    "recipe_production@2",
 )
 
 
