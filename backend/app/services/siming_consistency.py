@@ -1,9 +1,15 @@
 """Validate Siming projection lineage, without granting domain authority."""
+import logging
 from dataclasses import dataclass
 
+from app.models.authority_event import AuthorityEvent
 from app.models.siming_narrative import NarrativeRoomState, NarrativeStateSnapshot
 from app.models.siming_runtime_state import StateTreeSnapshot
+from app.services.event_lineage_validator import EventLineageValidator
 from app.services.siming_global_situation import SimingGlobalSituationSnapshot
+
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -20,10 +26,13 @@ class SimingConsistencyError(ValueError):
 
 
 class SimingConsistencyValidator:
+    def __init__(self) -> None:
+        self._lineage_validator = EventLineageValidator()
+
     def validate(
         self, tree: StateTreeSnapshot, global_situation: SimingGlobalSituationSnapshot,
         narrative: NarrativeStateSnapshot, *, current_tick: int,
-        narrative_state: NarrativeRoomState,
+        narrative_state: NarrativeRoomState, events: list[AuthorityEvent] | None = None,
     ) -> list[StateInconsistency]:
         findings = []
         def report(category, entity, detail):
@@ -52,7 +61,12 @@ class SimingConsistencyValidator:
             report("event_missing", "narrative_core", "source event differs from state tree")
         if (narrative.causation_id, narrative.correlation_id) != (tree.causation_id, tree.correlation_id):
             report("event_missing", "narrative_core", "causation or correlation differs from state tree")
-        # TODO: Phase 2: verify historical event lineage and complete Owner revision vectors.
+        if events:
+            for issue in self._lineage_validator.validate(events):
+                logger.warning(
+                    "lineage.%s event_id=%s details=%s",
+                    issue.issue_type, issue.event_id, issue.details,
+                )
         return findings
 
     def is_consistent(self, *args, **kwargs) -> bool:
