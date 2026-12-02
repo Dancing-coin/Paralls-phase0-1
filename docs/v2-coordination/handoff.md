@@ -2552,3 +2552,9 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 
 - At A HEAD `5d1b90954036591d738ecc6e21e53dd09217ef59`, all 50 node IDs in `docs/verification/selection/m1-3-pool.json` passed when run directly from `backend`: `50 passed, 6 warnings`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import were verified. Evidence: `docs/verification/m1-3-pool-current-tip-20261202-5d1b9095.md`; raw output: `F:/paralls-verification/thread-a/m1-3-pool-current-tip-20261202-5d1b9095-rerun/`.
 - The initial invocation used the repository root, so pytest could not resolve the `tests/...` node IDs and executed no tests. The corrected backend-root run passed. This is direct selection execution, not frozen-baseline comparison. M1-3 remains in progress pending M1-5 Process contracts, subject-facing Pool/Morale `read_as`, external reader completeness, and the frozen post-migration probe. Full backend and Harness all were not run.
+
+### H-A-366 | M3-1 OwnerCommitBuilder current A-tip verification | 2026-12-02
+
+- At A HEAD `5c4b628358da9a094b5f6d61510a9ed386f898de`, five focused OwnerCommitBuilder consumer files returned `64 passed, 2 warnings`. Frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections returned `24/12/87/56/990`, each `problems=0 improvements=0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import were verified.
+- Evidence: `docs/verification/m3-1-owner-commit-builder-a-tip-20261202-5c4b6283.md`; raw output: `F:/paralls-verification/thread-a/m3-1-current-a-tip-20261202-5c4b6283/`.
+- This is current merged-state slice evidence. M3-1 remains `待门禁`; full backend, Harness all, production Gate values, deployment, live Unreal transport, complete siege and remaining gate criteria were not run. `integration` and `main` were not modified.
