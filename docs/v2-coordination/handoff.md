@@ -2479,3 +2479,11 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - `role_assigned` 不含有效 world tick 和撤销生命周期，`role_term_recorded` 是 ISO 时间排班事实。两者均不得自动映射为历史 faction/role 资格。生产命令组装调用仍未验证，Organization 资格事实必须通过显式资格命令产生。
 - B 可据此接入正向 reader，仍需提交 selector 映射、`GameplayReadAs`、session/authoritative-clock、跨角色/跨阵营、持久重开和 checkpoint + tail replay。Presence 还依赖已交付的 Facility/Production 输入合同。M2-2/U7 未完成，Production Gate、完整 U7 和完整 siege 未验证。
 - 证据：`docs/verification/m2-2-organization-qualification-contract-status-20261202.md`；静态原始扫描：`F:/paralls-verification/thread-a/org-qualification-contract-20261202-893dbcf0/`。
+
+## H-A-356 | M3-3 Population cadence revocation retry audit | 2026-12-02
+
+- B 最新反馈建议补 Organization 历史资格合同。该合同已在 A 提供并有现行状态说明，见 `docs/verification/m2-2-organization-qualification-contract-status-20261202.md`。本轮不重复实现资格输入。
+- A 对 `RuntimeCadencePublisher.revoke_cadence` 做只读审计。精确重复路径只比较首个持久事件 payload 后返回 `duplicate_replayed`，没有在调用方使用 `replay_duplicate` 核对完整 receipt、transaction 与 event vector。现有 durable snapshot 加载会校验多项持久一致性，但未覆盖被篡改的内存返回值。
+- 定向测试 `test_population_durable_cadence_recovery.py` 与 `test_inventory_cadence_revocation_commit.py` 在 HEAD `1be39679a48c9391637bad4341ecf169f9f86738` 返回 `35 passed, 2 warnings`。Python `3.12.2`、SQLite `3.43.1`、A worktree import 已核验。原始输出：`F:/paralls-verification/thread-a/m3-3-cadence-revocation-audit-20261202-1be39679/`。
+- `runtime_publication.py` 不在 BOUNDARIES 的 A-owned 列表。A 未修改代码或测试，等待线程间确认该文件归属后再决定是否补 receipt 验证。证据：`docs/verification/m3-3-population-cadence-revocation-replay-audit-20261202.md`。
+- 仅完成此路径静态审计及既有正向测试。M3-3、M2-2/U7、M1-5、全量 backend、Harness all、生产 Gate、部署、实时 Unreal transport 与完整 siege 仍未全部完成或验证。
