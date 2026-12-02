@@ -6,6 +6,13 @@
 - 全量 backend 结果为 `7 failed, 10964 passed, 2 skipped, 2 xfailed, 227 warnings`，退出码 1。失败原因已逐项登记。
 - 这是当前 A tip 的合并状态证据，不归因于任何单片。M2-2/U7、M1-5、Harness all、生产 Gate、部署、实时 Unreal transport 和完整 siege 仍未完成或未验证。
 # 迁移任务账本
+
+### M2-2 B reader status reconciliation | 待门禁 | 2026-12-02
+
+- Evidence: `docs/verification/m2-2-b-reader-status-20261202-22220607.md`; raw output: `F:/paralls-verification/thread-a/m2-2-b-reader-status-20261202-22220607/`.
+- Re-fetched `origin/thread-b/m2-2-morale-read-20261129` at `8e83b7c6`. It still has no positive Morale/Presence `GameplayReadAs` reader, selector/session/authoritative-clock binding, or checkpoint + tail replay reader.
+- A-owned Organization qualification and Facility/Production → Presence input contracts remain available and were revalidated with `95 passed, 6 warnings` under Python 3.12.2 and SQLite 3.43.1. No additional A producer is justified without a new registered Owner or source stream.
+- M2-2/U7 remains blocked on B-owned reader implementation and validation. Production Gate values, full backend, Harness all, deployment, live Unreal transport and complete siege remain unverified.
 ### M2-2 B reader delivery audit at current A tip | 待门禁 | 2026-12-02
 
 - Evidence: `docs/verification/m2-2-b-reader-delivery-audit-20261202-bc248b57.md`; raw output: `F:/paralls-verification/thread-a/m2-2-b-reader-delivery-audit-20261202-bc248b57/`.
