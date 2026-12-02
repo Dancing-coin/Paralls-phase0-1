@@ -86,3 +86,11 @@ This unit does not complete M1-5. Temporal tick identity, scheduler dispatch, ca
 Committed-tip full backend completed with `4 failed, 11007 passed, 2 skipped, 2 xfailed, 227 warnings`, exit 1. Exact failures, prior comparison and child-shell Git environment cleanup are recorded in `docs/verification/m1-5-process-checkpoint-20261202.md`. All registered unit selections and Harness all remain unrun.
 
 Review focus extends to terminal values after JSON conversion, checkpoint metadata compatibility, ordered tail validation, and preservation of completed steps/open obligations. Full backend and Harness all remain merge-gate work if unexecuted.
+
+### Task 5 completed selection follow-up
+
+- [x] Run all 95 registered unit selections on fixed HEAD `433952b5` and preserve manifest hashes/raw logs.
+- [x] Diagnose two A input-contract selections with invalid runner-relative paths, correct metadata, and freshly execute all 143 nodes.
+- [x] Record initial and corrected results separately in `docs/verification/m1-5-all-unit-selections-20261202.md`.
+
+The original sweep has 93 zero-difference results and two collection failures. Fresh corrected selections have `112/0/0` and `31/0/0`. Full backend retains four failures and Harness all remains unrun. First production domain adapter design/implementation remains the next Process task.

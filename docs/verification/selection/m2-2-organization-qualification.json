@@ -3,157 +3,157 @@
   "description": "Organization historical role/faction qualification writer, temporal reader, rejection zero-write behavior, durable reopen and event registration",
   "tests": [
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_half_open_grant_and_expiry[0-unknown]",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_half_open_grant_and_expiry[0-unknown]",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_half_open_grant_and_expiry[9-unknown]",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_half_open_grant_and_expiry[9-unknown]",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_half_open_grant_and_expiry[10-allowed]",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_half_open_grant_and_expiry[10-allowed]",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_half_open_grant_and_expiry[29-allowed]",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_half_open_grant_and_expiry[29-allowed]",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_half_open_grant_and_expiry[30-denied]",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_half_open_grant_and_expiry[30-denied]",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_half_open_grant_and_expiry[100-denied]",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_half_open_grant_and_expiry[100-denied]",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_revoke_preserves_historical_grant_and_exact_retry_after_clock_advance",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_revoke_preserves_historical_grant_and_exact_retry_after_clock_advance",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_scope_and_selector_isolation[organization_ref-organization:other@1]",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_scope_and_selector_isolation[organization_ref-organization:other@1]",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_scope_and_selector_isolation[subject_ref-character:other]",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_scope_and_selector_isolation[subject_ref-character:other]",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_scope_and_selector_isolation[selector-role:other@1]",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_scope_and_selector_isolation[selector-role:other@1]",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_scope_and_selector_isolation[selector-faction:county@1]",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_scope_and_selector_isolation[selector-faction:county@1]",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_unsupported_selector_is_unknown[world]",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_unsupported_selector_is_unknown[world]",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_unsupported_selector_is_unknown[role:]",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_unsupported_selector_is_unknown[role:]",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_unsupported_selector_is_unknown[role:bad name]",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_unsupported_selector_is_unknown[role:bad name]",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_unsupported_selector_is_unknown[faction:]",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_unsupported_selector_is_unknown[faction:]",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_rejections_do_not_write[changes0-organization_qualification_backdated]",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_rejections_do_not_write[changes0-organization_qualification_backdated]",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_rejections_do_not_write[changes1-organization_qualification_revision_conflict]",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_rejections_do_not_write[changes1-organization_qualification_revision_conflict]",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_ambiguous_successor_rejected[10-correct]",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_ambiguous_successor_rejected[10-correct]",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_ambiguous_successor_rejected[20-None]",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_ambiguous_successor_rejected[20-None]",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_ambiguous_successor_rejected[20-event:wrong]",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_ambiguous_successor_rejected[20-event:wrong]",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_explicit_unknown_state_and_faction_grant",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_explicit_unknown_state_and_faction_grant",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_corrupt_history_is_unknown_and_blocks_new_writes[receipt]",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_corrupt_history_is_unknown_and_blocks_new_writes[receipt]",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_corrupt_history_is_unknown_and_blocks_new_writes[gap]",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_corrupt_history_is_unknown_and_blocks_new_writes[gap]",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_corrupt_history_is_unknown_and_blocks_new_writes[payload]",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_corrupt_history_is_unknown_and_blocks_new_writes[payload]",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_corrupt_history_is_unknown_and_blocks_new_writes[overlap]",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_corrupt_history_is_unknown_and_blocks_new_writes[overlap]",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_durable_reopen_replays_grant_then_revoke",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_durable_reopen_replays_grant_then_revoke",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_event_visible_to_schema_discovery_and_graph_registry",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_event_visible_to_schema_discovery_and_graph_registry",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_stream_keys_cannot_collide_across_subject_and_selector",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_stream_keys_cannot_collide_across_subject_and_selector",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_idempotency_key_reuse_does_not_change_truth",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_idempotency_key_reuse_does_not_change_truth",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_historical_result_pins_historical_revision_and_validated_head",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_historical_result_pins_historical_revision_and_validated_head",
       "outcome": "passed",
       "failures": []
     },
     {
-      "test_name": "backend/tests/test_organization_qualification_runtime.py::test_reopened_durable_reader_rejects_missing_idempotency_receipt",
+      "test_name": "tests/test_organization_qualification_runtime.py::test_reopened_durable_reader_rejects_missing_idempotency_receipt",
       "outcome": "passed",
       "failures": []
     }

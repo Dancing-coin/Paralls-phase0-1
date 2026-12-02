@@ -108,3 +108,7 @@ The recovery measurement node passed in this cleaned environment. All four curre
 **仅静态** `next-adapter-ast.json`, `next-production-authority.log`, `next-production-callers.log` and `next-capability-authority.log` under the focused evidence root record the next adapter audit. `ConstructionProductionAuthority.settle_start_run` checks exactly one persisted event for duplicate retry. A lifecycle sidecar would change that assumption and needs an explicit compatibility design and file-ownership notice before implementation. Existing construction event payloads also differ from formal Process payloads. No production adapter was added in this slice.
 
 **仅静态** `CivilizationCapabilityAuthority.canonical_contract` explicitly reports progression as `not_admitted`. Action-window admission uses temporal coordinates without providing Process progression. Neither establishes a ready-made progression migration. An authoritative temporal identity and scheduler contract remains required before production scheduling can be implemented.
+
+## Registered-selection follow-up
+
+The later 95-file registered-selection sweep at `433952b5` and the two corrected node-path reruns are recorded separately in `m1-5-all-unit-selections-20261202.md`. All original logs and selection hashes are retained. The sweep found two A-owned selection path defects, repaired without changing test assertions or expected outcomes. Full backend retains the four failures above. Harness all remains unrun.
