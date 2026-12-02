@@ -81,6 +81,8 @@ This unit does not complete M1-5. Temporal tick identity, scheduler dispatch, ca
 - [x] Feed decoded state into the existing lifecycle reducer, preserving full-history entry point behavior.
 - [x] Test durable SQLite reopen, malformed cache, mapping mismatch, tail overlap/revision and rejected replay zero mutation.
 - [x] Run the focused six-file Process/temporal suite and frozen selections with logs on F.
-- [ ] Independent bounded review, explicit staging, secret scan, commit and push A branch.
+- [x] Independent bounded review, explicit staging, secret scan, commit and push A branch (`7191eb44`).
+
+Committed-tip full backend completed with `4 failed, 11007 passed, 2 skipped, 2 xfailed, 227 warnings`, exit 1. Exact failures, prior comparison and child-shell Git environment cleanup are recorded in `docs/verification/m1-5-process-checkpoint-20261202.md`. All registered unit selections and Harness all remain unrun.
 
 Review focus extends to terminal values after JSON conversion, checkpoint metadata compatibility, ordered tail validation, and preservation of completed steps/open obligations. Full backend and Harness all remain merge-gate work if unexecuted.

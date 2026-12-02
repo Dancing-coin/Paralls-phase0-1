@@ -9,8 +9,8 @@
 
 ### M1-5 Process checkpoint unit | 待门禁 | 2026-12-02
 
-- Following `c7b1d69f`, A implemented lifecycle checkpoint encoding/decoding and tail replay through the existing EventStore checkpoint API. Evidence is `docs/verification/m1-5-process-checkpoint-20261202.md`; the delivery follow-up records its commit SHA.
-- Final focused run: `71 passed, 2 warnings`; registered Process selection `selected=37 problems=0 improvements=0`. Independent review's duplicate-terminal-key defect was reproduced RED and corrected GREEN. Complete M1-5 still requires domain adapters, command/receipt authority, temporal scheduling, Pool settlement and concrete family migrations. All-unit selections, full backend and Harness all remain pending for this slice.
+- Following `c7b1d69f`, A implemented lifecycle checkpoint encoding/decoding and tail replay through the existing EventStore checkpoint API in `7191eb4415fcd3b16e109d93d48d3d317ebb6cb1`, pushed to A. Evidence is `docs/verification/m1-5-process-checkpoint-20261202.md`.
+- Final focused run: `71 passed, 2 warnings`; registered Process selection `selected=37 problems=0 improvements=0`. Independent review's duplicate-terminal-key defect was reproduced RED and corrected GREEN. Committed-tip full backend returned `4 failed, 11007 passed, 2 skipped, 2 xfailed, 227 warnings`, exit 1, in 1481.77 seconds. The four failing nodes and causes match earlier evidence. Invalid inherited Git configuration was removed in the test shell; the recovery measurement node passed. Complete M1-5 still requires domain adapters, command/receipt authority, temporal scheduling, Pool settlement and concrete family migrations. All-unit selections and Harness all remain pending.
 - Final frozen five selections returned `selected=24/12/87/56/990`, each `problems=0 improvements=0`. This is scoped regression evidence; complete G5 remains pending.
 
 ### A tip full backend regression | 待门禁 | 2026-12-02
