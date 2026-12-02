@@ -1,0 +1,44 @@
+bringing up nodes...
+bringing up nodes...
+
+.......................                                                  [100%]
+============================== warnings summary ===============================
+tests\conftest.py:7
+tests\conftest.py:7
+tests\conftest.py:7
+tests\conftest.py:7
+tests\conftest.py:7
+tests\conftest.py:7
+tests\conftest.py:7
+tests\conftest.py:7
+tests\conftest.py:7
+  D:\Paralls-phase0-1\backend\tests\conftest.py:7: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import WebSocketTestSession
+
+C:\Users\38101\AppData\Local\Programs\Python\Python313\Lib\site-packages\pydantic\_internal\_fields.py:132
+C:\Users\38101\AppData\Local\Programs\Python\Python313\Lib\site-packages\pydantic\_internal\_fields.py:132
+C:\Users\38101\AppData\Local\Programs\Python\Python313\Lib\site-packages\pydantic\_internal\_fields.py:132
+C:\Users\38101\AppData\Local\Programs\Python\Python313\Lib\site-packages\pydantic\_internal\_fields.py:132
+C:\Users\38101\AppData\Local\Programs\Python\Python313\Lib\site-packages\pydantic\_internal\_fields.py:132
+C:\Users\38101\AppData\Local\Programs\Python\Python313\Lib\site-packages\pydantic\_internal\_fields.py:132
+C:\Users\38101\AppData\Local\Programs\Python\Python313\Lib\site-packages\pydantic\_internal\_fields.py:132
+C:\Users\38101\AppData\Local\Programs\Python\Python313\Lib\site-packages\pydantic\_internal\_fields.py:132
+C:\Users\38101\AppData\Local\Programs\Python\Python313\Lib\site-packages\pydantic\_internal\_fields.py:132
+  C:\Users\38101\AppData\Local\Programs\Python\Python313\Lib\site-packages\pydantic\_internal\_fields.py:132: UserWarning: Field "model_id" in Scene3DSpaceModel has conflict with protected namespace "model_".
+  
+  You may be able to resolve this warning by setting `model_config['protected_namespaces'] = ()`.
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+============================== slowest durations ==============================
+0.07s setup    tests/test_action_graph_content.py::test_action_graph_admission_rejects_unknown_registered_reference[observation_requirements-observation]
+0.07s setup    tests/test_action_graph_content.py::test_action_graph_admission_accepts_canonical_graph_without_store_access
+0.07s setup    tests/test_action_graph_content.py::test_action_graph_admission_rejects_order_only_digest_mutation[role_refs]
+0.07s setup    tests/test_action_conflict_window.py::test_action_window_duplicate_replays_without_new_write
+0.07s setup    tests/test_action_conflict_window.py::test_action_window_role_scope_and_source_revision_reject_without_partial_append
+0.06s setup    tests/test_action_graph_content.py::test_action_graph_admission_rejects_unknown_registered_reference[role_refs-role]
+0.06s setup    tests/test_ability_runtime.py::test_stable_learned_skill_is_event_derived_and_affordance_is_read_only
+0.06s setup    tests/test_ability_runtime.py::test_unknown_definition_and_cross_actor_projection_fail_closed
+
+(61 durations < 0.005s hidden.  Use -vv to show these durations.)
+23 passed, 18 warnings in 15.54s

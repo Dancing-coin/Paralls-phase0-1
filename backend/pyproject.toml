@@ -23,8 +23,8 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_default_fixture_loop_scope = "function"
-# 并行测试 + 结果摘要 + 简短追踪 + 强制标记声明
-addopts = "-n auto -ra --tb=short --strict-markers"
+# 并行测试 + 结果摘要 + 简短追踪 + 强制标记声明 + 抑制已知警告
+addopts = "-n auto -ra --tb=short --strict-markers --disable-warnings -p no:warnings"
 markers = [
   "unit: 单元测试，无外部依赖（< 5s）",
   "integration: 集成测试，依赖模块交互（< 30s）",
