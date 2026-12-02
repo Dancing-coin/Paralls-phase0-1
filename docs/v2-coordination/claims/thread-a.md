@@ -17,4 +17,10 @@
 
 ## 条目
 
-（暂无）
+## C-A-001 | 日期 2026-12-02
+
+- 节点 `test_closed_generic_family_contracts.py` 的闭合名单和分类断言，以及本单元先前改动的 recipe 测试。
+- 当前原因为工作区扩展既有 `recipe_production@1` 事件合同，全量新增失败，父提交该节点 1 passed。这些节点不属于冻结 22 个失败节点，仍预先登记合同范围。
+- 负责人已明确授权独立版本合同及必要的 family/descriptor 接线。恢复既有 @1 事件名单与测试，只向闭合名单增加 `recipe_production@2`，保留逐项合同一致性断言。
+- 涉及 `closed_generic_gameplay_families.py`、`governed_contract_catalog.py`、`patch_runtime.py`、Construction 入口、本域测试。共享存储与经济/库存模块仍按边界执行。
+- 对方是否登记同一节点，未核实。本项由 A 实施，新增版本不改变已有持久事件类型。
