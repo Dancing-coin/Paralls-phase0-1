@@ -87,6 +87,17 @@ Task 6 final execution returned `219 passed, 2 warnings` across 19 files, freshl
 
 This unit does not complete M1-5. Temporal tick identity, scheduler dispatch, catch-up, exit evaluation, Pool settlement, and at least three concrete domain family migrations remain required.
 
+### Task 7: Package completion retry entry
+
+Design extends the receipt prerequisite in `docs/verification/m1-5-production-run-receipts-20261202.md`, including its architecture, interaction and data-flow diagrams. Authorized by the user's continuing Thread A mandate. Static inspection found `settle_recipe_production_finish` returns before reaching the repaired `settle_finish_run` duplicate branch. The package entry must validate the original receipt against the original transaction and its single `run_finished` event before inspecting the existing run/tick predicates. It reuses `_validated_run_replay` and the existing rejection path. Persisted formats and request equality retain the existing contract.
+
+Ruling — repair this normal package entry before extending Process event batches, because otherwise production retry bypasses the prerequisite. Input revision authority remains a separate migration requirement. A recipe's duration is a parameter and must never supply a new Process source revision.
+
+- [x] Reproduce corrupted receipts and a coherently substituted transaction/event type at the package entry, retaining the valid retry and changed-tick behavior test.
+- [x] Call the shared validator from the package finish duplicate branch.
+- [x] Run focused package, receipt and Process tests and register the regression selection.
+- [ ] Record fresh results, scope and pending migration work, review, commit and push A.
+
 ### Task 4: Recoverable lifecycle checkpoint
 
 **Files:** `backend/app/gameplay/process_runtime.py`, `backend/tests/test_process_runtime.py`, existing Process evidence and coordination records.

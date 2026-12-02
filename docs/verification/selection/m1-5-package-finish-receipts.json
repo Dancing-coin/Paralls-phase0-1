@@ -1,0 +1,41 @@
+{
+  "head": "521f452642a67a61988178b0f62288d38cf93d67",
+  "description": "Package recipe production completion retry receipt integrity. Working tree atop head, six rejection regressions plus valid retry and changed tick contract.",
+  "tests": [
+    {
+      "test_name": "tests/test_recipe_production_finish_receipts.py::test_package_finish_retry_rejects_corrupted_receipt_without_writes[revisions]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_recipe_production_finish_receipts.py::test_package_finish_retry_rejects_corrupted_receipt_without_writes[sequence]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_recipe_production_finish_receipts.py::test_package_finish_retry_rejects_corrupted_receipt_without_writes[transaction]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_recipe_production_finish_receipts.py::test_package_finish_retry_rejects_corrupted_receipt_without_writes[command]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_recipe_production_finish_receipts.py::test_package_finish_retry_rejects_corrupted_receipt_without_writes[uncommitted]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_recipe_production_finish_receipts.py::test_package_finish_retry_rejects_wrong_transaction_event_type_without_writes",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_recipe_production_finish_receipts.py::test_package_finish_retry_preserves_valid_receipt_and_changed_tick_rejection",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

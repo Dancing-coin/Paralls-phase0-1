@@ -6068,12 +6068,18 @@ class ConstructionProductionAuthority:
         )
         existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
         if existing is not None:
+            validated = self._validated_run_replay(
+                command_id=typed.command_id, idempotency_key=idempotency_key,
+                event_type="gameplay.construction_production.run_finished",
+            )
+            if not validated.committed:
+                return validated
             if len(existing.committed_event_ids) != 1:
                 return self._rejected_append(typed.command_id, "recipe_production_finish_idempotency_reused")
             prior = self._store.get_event(existing.committed_event_ids[0])
             if prior.payload.get("run_ref") != run.run_ref or prior.payload.get("completed_tick") != typed.tick:
                 return self._rejected_append(typed.command_id, "recipe_production_finish_idempotency_reused")
-            return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+            return validated
         if run.status != "started":
             return self._rejected_append(typed.command_id, "recipe_production_finish_terminal")
         if self._store.get_stream_head(stream_id) != typed.expected_stream_revision:
