@@ -77,6 +77,8 @@ from app.services.siming_read_model import (
 from app.services.siming_state_tree import InMemorySimingStateTree
 from app.services.siming_global_situation import SimingGlobalSituationLayer
 from app.services.siming_consistency import SimingConsistencyValidator, SimingConsistencyError
+from app.services.siming_data_layer import SimingDataLayer
+from app.models.state_tree_checkpoint import StateTreeCheckpoint
 from app.services.siming_storyline import (
     InMemoryNarrativeObligationLedger,
     InMemoryStorylineState,
@@ -170,6 +172,7 @@ class SimingRuntime:
         conflict_generator: SimingConflictGenerator | None = None,
         narrative_conflict_generator: ConflictGenerator | None = None,
         event_store=None,
+        data_layer: SimingDataLayer | None = None,
         health_monitor: SimingHealthMonitor | None = None,
         snapshot_count: Callable[[], int] | None = None,
         grant_count: Callable[[], int] | None = None,
@@ -197,6 +200,7 @@ class SimingRuntime:
         self._balance_checker = NarrativeBalanceChecker()
         self._narrative_conflict_generator = narrative_conflict_generator or ConflictGenerator()
         self._event_store = event_store
+        self._data_layer = data_layer
         self.health_monitor = health_monitor if health_monitor is not None else SimingHealthMonitor()
         self._snapshot_count = snapshot_count
         self._grant_count = grant_count
@@ -749,6 +753,9 @@ class SimingRuntime:
             self._state_tree.install_snapshot(state_tree)
             self._narrative_core.install_room_state(narrative_plan.after)
             self._global_situation.install_snapshot(situation)
+            self._last_situation_snapshot = situation
+            self._last_narrative_snapshot = narrative.state
+            self._save_projection_checkpoint(state_tree, situation, narrative.state, narrative_plan.after)
         else:
             effects.narrative_state = narrative_plan.after
             effects.narrative_snapshot = narrative.state
@@ -2694,16 +2701,76 @@ class SimingRuntime:
             self._fact_core.install_snapshot(state)
         if effects.narrative_state is not None:
             self._narrative_core.install_room_state(effects.narrative_state)
+        if effects.narrative_snapshot is not None:
+            self._last_narrative_snapshot = effects.narrative_snapshot
         if effects.state_tree is not None:
             self._state_tree.install_snapshot(effects.state_tree)
         if effects.global_situation is not None:
             self._global_situation.install_snapshot(effects.global_situation)
+            self._last_situation_snapshot = effects.global_situation
         if effects.storyline is not None:
             self._storyline_state.install_snapshot(effects.storyline)
             self._record_storyline_history(effects.storyline)
             self._cache_storyline_opportunities(effects.storyline)
         if effects.obligation_ledger is not None:
             self._obligation_ledger.install_snapshot(effects.obligation_ledger)
+        if effects.global_situation is not None:
+            self._save_projection_checkpoint(
+                effects.state_tree, effects.global_situation,
+                effects.narrative_snapshot, effects.narrative_state,
+            )
+
+    def _save_projection_checkpoint(self, tree, situation, narrative, room_state) -> None:
+        if self._data_layer is not None and all((tree, situation, narrative, room_state)):
+            self._data_layer.record_projection(tree, situation, narrative, room_state)
+
+    def _install_checkpoint_projections(self, checkpoint: StateTreeCheckpoint) -> None:
+        tree = StateTreeSnapshot.model_validate(checkpoint.scoped_state)
+        from app.services.siming_global_situation import SimingGlobalSituationSnapshot
+        from app.models.siming_narrative import NarrativeRoomState, NarrativeStateSnapshot
+
+        situation = SimingGlobalSituationSnapshot.model_validate(checkpoint.public_situation)
+        narrative = NarrativeStateSnapshot.model_validate(checkpoint.narrative_state["snapshot"])
+        room_state = NarrativeRoomState.model_validate(checkpoint.narrative_state["room_state"])
+        self._state_tree.install_snapshot(tree)
+        self._global_situation.install_snapshot(situation)
+        self._narrative_core.install_room_state(room_state)
+        self._last_situation_snapshot = situation
+        self._last_narrative_snapshot = narrative
+
+    def restore_checkpoint(
+        self, actor_ref: str, scene_id: str, checkpoint_id: str | None = None,
+        incremental_events: list[AuthorityEvent] | None = None,
+    ) -> StateTreeCheckpoint:
+        if self._data_layer is None:
+            raise ValueError("checkpoint_store not configured")
+        checkpoint = self._data_layer.catch_up_from_checkpoint(
+            actor_ref, scene_id, checkpoint_id, incremental_events,
+        )
+        self._install_checkpoint_projections(checkpoint)
+        return checkpoint
+
+    def _replay_checkpoint_event(self, event: AuthorityEvent):
+        from app.services.siming_event_consumer import SimingEventConsumer
+
+        inputs = SimingEventConsumer().handle_event(event)
+        if not inputs:
+            return None
+        self.tick(inputs)
+        tree = self._state_tree.latest_snapshot
+        situation = getattr(self, "_last_situation_snapshot", None)
+        if tree is None or situation is None:
+            return None
+        from app.models.siming_narrative import NarrativeRoomState
+
+        narrative_state = self._narrative_core._revision_by_room.get(event.room_id, 0)
+        narrative_open_count = self._narrative_core._open_counts_by_room.get(event.room_id, 0)
+        snapshot = getattr(self, "_last_narrative_snapshot", None)
+        if snapshot is None:
+            return None
+        return tree, situation, snapshot, NarrativeRoomState(
+            room_id=event.room_id, revision=narrative_state, open_count=narrative_open_count,
+        )
 
     def _record_storyline_history(self, storyline: StorylineStateSnapshot) -> None:
         if storyline.snapshot_id in self._recorded_storyline_snapshots:

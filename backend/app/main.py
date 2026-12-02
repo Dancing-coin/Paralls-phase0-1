@@ -131,6 +131,7 @@ from app.services.owner_fact_query_impl import OwnerFactQueryImpl
 from app.services.json_snapshot_store import JsonSnapshotStore
 from app.services.json_grant_store import DEFAULT_GRANT_PATH
 from app.services.siming_data_layer import SimingDataLayer
+from app.services.state_tree_checkpoint_store import StateTreeCheckpointStore
 from app.character_agent.storage.graph_continuity_store import CharacterGraphContinuityStore
 from app.services.character_runtime_state_service import CharacterRuntimeStateService
 from app.services.authority_event_bus import InMemoryAuthorityEventBus, _prepared_delivery_scope, _prepared_delivery_snapshot
@@ -1559,6 +1560,7 @@ def _assemble_runtime_state(runtime_settings: Settings, cleanup: ExitStack) -> R
         siming_data_path,
         snapshot_store=siming_snapshot_store,
         owner_fact_query=OwnerFactQueryImpl(owner_fact_query_store, FACT_TYPE_REGISTRY),
+        checkpoint_store=StateTreeCheckpointStore(),
     )
     cleanup.callback(_close_constructed_runtime_resource, siming_data_layer)
     if isinstance(owner_store, GameplayEventStore):
@@ -1715,6 +1717,7 @@ def _assemble_runtime_state(runtime_settings: Settings, cleanup: ExitStack) -> R
             llm_provider=llm_provider,
             owner_fact_query=OwnerFactQueryImpl(owner_fact_query_store, FACT_TYPE_REGISTRY),
             event_store=owner_fact_query_store,
+            data_layer=siming_data_layer,
             snapshot_count=siming_snapshot_store.count,
             grant_count=lambda: sum(path.is_file() for path in DEFAULT_GRANT_PATH.glob("*.json")),
             actor_roster_resolver=lambda event: character_agent_runtime._profile_registry.actor_ids(),

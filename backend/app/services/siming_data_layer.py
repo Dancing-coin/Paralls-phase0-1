@@ -17,11 +17,16 @@ from __future__ import annotations
 import json
 import sqlite3
 import time
+from hashlib import sha256
 from pathlib import Path
 from typing import Any, Iterable
 
 from app.contracts.owner_fact_query import FactTypeValue, OwnerFactQuery
+from app.models.authority_event import AuthorityEvent
 from app.models.fact_type import FactType
+from app.models.siming_narrative import NarrativeRoomState, NarrativeStateSnapshot
+from app.models.siming_runtime_state import StateTreeSnapshot
+from app.models.state_tree_checkpoint import StateTreeCheckpoint
 from app.services.json_snapshot_store import JsonSnapshotStore
 from app.models.siming_event import (
     FairnessStateSnapshot,
@@ -29,6 +34,8 @@ from app.models.siming_event import (
     InterventionDecision,
 )
 from app.services.siming_snapshot_store import SimingSnapshotStore
+from app.services.siming_global_situation import SimingGlobalSituationSnapshot
+from app.services.state_tree_checkpoint_store import StateTreeCheckpointStore
 
 CACHE_KEY_PREFIX = "paralls:siming:"
 
@@ -99,7 +106,6 @@ def orchestrator_working_set_key(room_id: str) -> str:
 class SimingDataLayer:
     """司命产出的持久事实层；不持有 Owner 世界真相，不等同于热缓存。
 
-    可选恢复端口只重建 OwnerFactQuery 暴露的核心事实投影，不持有 Owner 世界真相。
     See docs/reference/phase1-siming/siming-data-layer-role.md.
     """
 
@@ -109,7 +115,15 @@ class SimingDataLayer:
         *,
         snapshot_store: SimingSnapshotStore | JsonSnapshotStore | None = None,
         owner_fact_query: OwnerFactQuery | None = None,
+        checkpoint_store: StateTreeCheckpointStore | None = None,
+        checkpoint_interval: int = 100,
     ) -> None:
+        if type(checkpoint_interval) is not int or checkpoint_interval < 1:
+            raise ValueError("checkpoint_interval_invalid")
+        self._checkpoint_store = checkpoint_store
+        self._checkpoint_interval = checkpoint_interval
+        self._checkpoint_counts: dict[tuple[str, str, str], int] = {}
+        self._checkpoint_revisions: dict[str, int] = {}
         self._snapshot_store = (
             snapshot_store if snapshot_store is not None else SimingSnapshotStore()
         )
@@ -192,16 +206,95 @@ class SimingDataLayer:
         return FairnessStateSnapshot.model_validate_json(row[0]) if row else None
 
     def load_state_tree_snapshot(self, room_id: str, up_to_tick: int) -> dict:
-        # TODO: Phase 2: persist and restore scoped state-tree checkpoints.
-        raise NotImplementedError("Phase 2: state-tree recovery is not implemented")
+        return self._checkpoint_at_tick(room_id, up_to_tick).scoped_state
 
     def load_global_situation_snapshot(self, room_id: str, up_to_tick: int) -> dict:
-        # TODO: Phase 2: persist and restore public situation checkpoints.
-        raise NotImplementedError("Phase 2: global-situation recovery is not implemented")
+        return self._checkpoint_at_tick(room_id, up_to_tick).public_situation
 
     def load_narrative_snapshot(self, room_id: str, up_to_tick: int) -> dict:
-        # TODO: Phase 2: persist and restore narrative checkpoints without replaying counters.
-        raise NotImplementedError("Phase 2: narrative recovery is not implemented")
+        return self._checkpoint_at_tick(room_id, up_to_tick).narrative_state
+
+    def _checkpoint_at_tick(self, room_id: str, up_to_tick: int) -> StateTreeCheckpoint:
+        if type(up_to_tick) is not int or up_to_tick < 0:
+            raise ValueError("checkpoint_tick_invalid")
+        if self._checkpoint_store is None:
+            raise NotImplementedError("Phase 2: checkpoint_store not configured")
+        for checkpoint in reversed(self._checkpoint_store.list_all()):
+            tree = checkpoint.scoped_state
+            tick = tree.get("sim_tick_ts")
+            if tree.get("room_id") == room_id and type(tick) is int and tick <= up_to_tick:
+                return checkpoint
+        raise ValueError(f"checkpoint_not_found: room={room_id} tick={up_to_tick}")
+
+    @staticmethod
+    def _dump_projections(tree, situation, narrative, room_state) -> dict:
+        return {
+            "world_ts": tree.world_ts,
+            "scoped_state": tree.model_dump(mode="json"),
+            "public_situation": situation.model_dump(mode="json"),
+            "narrative_state": {"snapshot": narrative.model_dump(mode="json"),
+                                "room_state": room_state.model_dump(mode="json")},
+        }
+
+    def record_projection(
+        self, tree: StateTreeSnapshot, situation: SimingGlobalSituationSnapshot,
+        narrative: NarrativeStateSnapshot, room_state: NarrativeRoomState,
+    ) -> None:
+        if self._checkpoint_store is None:
+            return
+        if room_state.revision <= self._checkpoint_revisions.get(tree.room_id, 0):
+            return
+        actor_ref = tree.character.summary.get("target_actor_id")
+        if actor_ref:
+            scope = (tree.room_id, tree.scene_id, str(actor_ref))
+            count = self._checkpoint_counts.get(scope, 0) + 1
+            if count >= self._checkpoint_interval:
+                identity = sha256(json.dumps((*scope, tree.source_event_id, room_state.revision)).encode()).hexdigest()
+                self._checkpoint_store.save(StateTreeCheckpoint(
+                    checkpoint_id=f"checkpoint:{identity}",
+                    actor_ref=str(actor_ref), scene_id=tree.scene_id,
+                    event_count_since_last=count, created_at=time.time_ns(),
+                    **self._dump_projections(tree, situation, narrative, room_state),
+                ))
+                self._checkpoint_counts.pop(scope, None)
+            else:
+                self._checkpoint_counts[scope] = count
+        self._checkpoint_revisions[tree.room_id] = room_state.revision
+
+    def catch_up_from_checkpoint(
+        self, actor_ref: str, scene_id: str, checkpoint_id: str | None = None,
+        incremental_events: list[AuthorityEvent] | None = None,
+    ) -> StateTreeCheckpoint:
+        """重建检查点投影，增量事件依调用方提供的日志顺序处理。"""
+        if self._checkpoint_store is None:
+            raise ValueError("checkpoint_store not configured")
+        checkpoint = (self._checkpoint_store.get(checkpoint_id) if checkpoint_id is not None
+                      else self._checkpoint_store.get_latest(actor_ref, scene_id))
+        if checkpoint is None:
+            raise ValueError(f"checkpoint_not_found: actor={actor_ref} scene={scene_id}")
+        if (checkpoint.actor_ref, checkpoint.scene_id) != (actor_ref, scene_id):
+            raise ValueError("checkpoint_scope_mismatch")
+        if not incremental_events:
+            return checkpoint
+
+        from app.services.siming_runtime import SimingRuntime
+
+        replay = SimingRuntime()
+        replay._install_checkpoint_projections(checkpoint)
+        room_id = checkpoint.scoped_state["room_id"]
+        world_ts = checkpoint.world_ts
+        seen = {checkpoint.scoped_state["source_event_id"]}
+        for event in incremental_events:
+            if (event.room_id != room_id or event.scene_id != scene_id
+                    or event.producer_ts < world_ts or event.event_id in seen):
+                continue
+            if event.payload.get("target_actor_id") != actor_ref:
+                continue
+            seen.add(event.event_id)
+            projections = replay._replay_checkpoint_event(event)
+            if projections is not None:
+                checkpoint = checkpoint.model_copy(update=self._dump_projections(*projections))
+        return checkpoint
 
     def decisions_for_room(self, room_id: str) -> list[InterventionDecision]:
         rows = self._connection.execute(
