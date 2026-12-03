@@ -1,0 +1,11 @@
+{
+  "head": "1724c7736f303828bcdb228c9a36ff3d2f05e465",
+  "description": "Facility operational verification retries reject corrupted result receipts without writes and retain the reused-key error contract.",
+  "tests": [
+    {
+      "test_name": "tests/test_inf1ai_facility_operational_verification.py::test_operational_verification_retry_rejects_corrupt_result_receipt_without_write",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

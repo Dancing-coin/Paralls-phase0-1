@@ -1255,3 +1255,9 @@
 - Code SHA `bb9e817b74d907c518372d62808f74df7d5fe42c` adds complete shared receipt validation to `fail_construction_job` retries while preserving failure-reason comparison and `idempotency_key_reused`. TDD RED reproduced accepting a corrupted `resulting_stream_revisions` map; the repaired path rejects it without changing the store snapshot.
 - Five focused construction/job/recipe files returned `76 passed, 2 warnings`. Registered selection returned `1/0/0`; frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections returned `24/12/87/56/990`, all zero differences. Evidence: `docs/verification/m3-3-construction-job-failure-replay-receipts-20261203.md`; raw outputs under `F:/paralls-verification/thread-a/m3-3-construction-job-failure-*`.
 - Full backend, Harness all, other malformed receipt fields and durable reopen were not run. Construction/Production remains unassigned in BOUNDARIES with bounded scope notice in comms. This closes only the job-failure retry branch; M3-3 remains in progress.
+
+### M3-3 Facility operational verification replay receipt validation | 待门禁 | 2026-12-03
+
+- Code `1724c7736f303828bcdb228c9a36ff3d2f05e465` validates the complete duplicate receipt for `verify_facility_operationally`, preserving the reused-key error and persisted event shape. The corrupted result-revision regression was RED before the fix and passes without writes after it.
+- Focused test file: `22 passed, 2 warnings`; registered selection `1/0/0`; frozen five selections `24/12/87/56/990`, all zero differences. Evidence: `docs/verification/m3-3-facility-operational-verification-replay-receipts-20261203.md`.
+- Other malformed receipt fields, durable reopen, full backend and Harness all were not run. M3-3 remains in progress.
