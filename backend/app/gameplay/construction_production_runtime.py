@@ -6301,7 +6301,35 @@ class ConstructionProductionAuthority:
     ) -> AppendBatchResult:
         existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
         if existing is not None:
-            prior = self._store.get_event(existing.committed_event_ids[0])
+            record = self._store.get_idempotency_record(self._PRINCIPAL, idempotency_key)
+            if record is None:
+                return self._rejected_work_evidence(
+                    command_id=command_id,
+                    error_code="idempotency_key_reused",
+                )
+            try:
+                replayed = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=idempotency_key,
+                    payload_digest=record.payload_digest,
+                    error_factory=ValueError,
+                    missing_result_code="owner_replay_result_missing",
+                    expected_event_types=(
+                        "gameplay.construction_production.work_completion_evidence_recorded",
+                    ),
+                )
+            except ValueError as error:
+                return self._rejected_work_evidence(
+                    command_id=command_id,
+                    error_code=str(error),
+                )
+            if replayed is None:
+                return self._rejected_work_evidence(
+                    command_id=command_id,
+                    error_code="idempotency_key_reused",
+                )
+            prior = self._store.get_event(replayed.committed_event_ids[0])
             if (
                 prior.event_type != "gameplay.construction_production.work_completion_evidence_recorded"
                 or prior.payload.get("run_ref") != run_ref
@@ -6313,7 +6341,7 @@ class ConstructionProductionAuthority:
                     command_id=command_id,
                     error_code="idempotency_key_reused",
                 )
-            return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+            return replayed
         projection = self.projector()
         run = projection.runs.get(run_ref)
         if run is None or run.status != "completed":
