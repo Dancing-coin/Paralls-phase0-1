@@ -1,0 +1,11 @@
+{
+  "head": "3abda0b3e0e8ffad28d16f1bcaefa699ddda2b6a",
+  "description": "Production output certification duplicate retries reject corrupted result receipts without writes.",
+  "tests": [
+    {
+      "test_name": "tests/test_production_output_certification_family.py::test_output_certification_retry_rejects_corrupt_result_receipt_without_write",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

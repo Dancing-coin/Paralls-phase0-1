@@ -1261,3 +1261,9 @@
 - Code `1724c7736f303828bcdb228c9a36ff3d2f05e465` validates the complete duplicate receipt for `verify_facility_operationally`, preserving the reused-key error and persisted event shape. The corrupted result-revision regression was RED before the fix and passes without writes after it.
 - Focused test file: `22 passed, 2 warnings`; registered selection `1/0/0`; frozen five selections `24/12/87/56/990`, all zero differences. Evidence: `docs/verification/m3-3-facility-operational-verification-replay-receipts-20261203.md`.
 - Other malformed receipt fields, durable reopen, full backend and Harness all were not run. M3-3 remains in progress.
+
+### M3-3 Production output certification replay receipt validation | 待门禁 | 2026-12-03
+
+- Code `3abda0b3e0e8ffad28d16f1bcaefa699ddda2b6a` validates duplicate output-certification receipts through the shared replay verifier while retaining family/cause/correlation checks and the existing reused-key error.
+- Six related files returned `75 passed, 6 warnings`; registered selection `1/0/0`; frozen five selections `24/12/87/56/990`, all zero differences. Evidence: `docs/verification/m3-3-production-output-certification-replay-receipts-20261203.md`.
+- Other malformed receipt fields, durable reopen, full backend and Harness all were not run. M3-3 remains in progress.
