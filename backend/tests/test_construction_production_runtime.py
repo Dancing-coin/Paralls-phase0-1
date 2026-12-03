@@ -47,3 +47,39 @@ def test_facility_acquisition_is_an_event_sourced_construction_fact() -> None:
     assert changed.failure is not None
     assert changed.failure.error_code == "idempotency_key_reused"
     assert len(store.read_events()) == before_changed
+
+
+def test_facility_acquisition_retry_rejects_corrupt_result_receipt_without_writes(monkeypatch) -> None:
+    from app.gameplay.construction_production_runtime import ConstructionProductionAuthority, Facility, Plot
+    from app.gameplay.event_store import GameplayEventStore
+
+    store = GameplayEventStore()
+    authority = ConstructionProductionAuthority(store=store)
+    plot = Plot(plot_ref="plot:bakery:receipt", jurisdiction_ref="jurisdiction:demo", owner_ref="org:bakery")
+    facility = Facility(facility_ref="facility:bakery:receipt", plot_ref=plot.plot_ref, facility_kind="bakery", condition=1.0)
+    command = {
+        "plot": plot,
+        "facility": facility,
+        "command_id": "construction:acquire:receipt",
+        "idempotency_key": "construction:acquire:receipt",
+        "causation_id": "cause:acquire:receipt",
+        "correlation_id": "corr:acquire:receipt",
+    }
+    first = authority.settle_facility_acquisition(**command)
+    assert first.committed
+    before = store.export_snapshot()
+    original_lookup = store.get_by_idempotency
+
+    def corrupted_lookup(principal_ref: str, idempotency_key: str):
+        result = original_lookup(principal_ref, idempotency_key)
+        if idempotency_key == command["idempotency_key"] and result is not None:
+            return result.model_copy(update={"resulting_stream_revisions": {"corrupt": 99}})
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_lookup)
+    duplicate = authority.settle_facility_acquisition(**command)
+
+    assert duplicate.committed is False
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "owner_replay_transaction_mismatch"
+    assert store.export_snapshot() == before

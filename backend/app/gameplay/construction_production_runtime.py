@@ -5611,7 +5611,24 @@ class ConstructionProductionAuthority:
             raise ValueError("facility_acquisition_lifecycle_invalid")
         existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
         if existing is not None:
-            prior_events = tuple(self._store.get_event(event_id) for event_id in existing.committed_event_ids)
+            record = self._store.get_idempotency_record(self._PRINCIPAL, idempotency_key)
+            if record is None:
+                return self._rejected_append(command_id, "idempotency_key_reused")
+            try:
+                replayed = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=idempotency_key,
+                    payload_digest=record.payload_digest,
+                    error_factory=ValueError,
+                    missing_result_code="owner_replay_result_missing",
+                    expected_event_types=("gameplay.construction_production.facility_acquired",),
+                )
+            except ValueError as error:
+                return self._rejected_append(command_id, str(error))
+            if replayed is None:
+                return self._rejected_append(command_id, "idempotency_key_reused")
+            prior_events = tuple(self._store.get_event(event_id) for event_id in replayed.committed_event_ids)
             exact = (
                 len(prior_events) == 1
                 and prior_events[0].event_type == "gameplay.construction_production.facility_acquired"
@@ -5627,7 +5644,7 @@ class ConstructionProductionAuthority:
             )
             if not exact:
                 return self._rejected_append(command_id, "idempotency_key_reused")
-            return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+            return replayed
         if facility.facility_ref in self.projector().facilities:
             raise ValueError("facility_duplicate")
         stream_id = f"gameplay:construction_production:{facility.facility_ref}"
