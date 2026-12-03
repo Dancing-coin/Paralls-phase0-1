@@ -1,0 +1,31 @@
+{
+  "head": "90db1e91",
+  "description": "Temporal Process work derived from ordered Owner policy ticks, bounded catch-up, stable tick identity, interruption and timeline validation.",
+  "tests": [
+    {
+      "test_name": "tests/test_process_runtime.py::test_temporal_process_work_returns_only_due_ticks_in_world_tick_order",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_temporal_process_work_respects_catch_up_budget_without_merging_ticks",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_temporal_process_work_suppresses_interrupted_and_terminal_processes",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_temporal_process_work_rejects_duplicate_tick_identity",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_temporal_process_work_rejects_cross_timeline_ticks",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 **Goal** — Run Status effects through the shared Process lifecycle and settle each scheduled tick through the owning Pool.
 
-**Architecture** — Reuse the confirmed world timeline, `ScheduledWork` and `select_temporal_work`. The initiating Owner resolves its versioned tick and exit rules, derives the next due tick from committed events and projects progress through `ProcessProjector`. The Pool Owner owns each numeric settlement and its durable receipt. The existing Production adapter is family one. Status is the next candidate because Status is registered and already admits confirmed temporal work.
+**Architecture** — Reuse the confirmed world timeline, `ScheduledWork` and `select_temporal_work`. The initiating Owner resolves its versioned tick and exit rules, derives uncompleted tick candidates from committed state and policy data, and supplies those candidates. The shared Process core validates identity and timeline, filters by the authorized cutoff, and bounds catch-up. The Pool Owner owns each numeric settlement and its durable receipt. The existing Production adapter is family one. Status is the next candidate because Status is registered and already admits confirmed temporal work.
 
 ## Authority and boundaries
 
@@ -59,7 +59,7 @@ flowchart TD
 
 ## Implementation and acceptance
 
-- [ ] A implements the shared temporal work contract alongside `backend/app/gameplay/process_runtime.py`. Adapt to `backend/app/world_runtime/temporal_contracts.py` and `scheduling.py`. Pin integer scheduled world ticks to confirmed timeline data. Write failing checks for early cutoff, mismatched timeline, deterministic backlog ordering, terminal exit and distinct scheduled ticks in catch-up.
+- [ ] A implements the shared temporal work contract alongside `backend/app/gameplay/process_runtime.py`. Adapt to `backend/app/world_runtime/temporal_contracts.py` and `scheduling.py`. The initiating Owner remains responsible for deriving uncompleted world ticks and evaluating its exit condition. The shared function validates stable process/tick identity, same timeline, due cutoff and bounded deterministic catch-up. Initial tests cover these selection invariants, interruption and terminal suppression. Pool settlement and durable tick receipts remain open.
 - [ ] A verifies the settlement handoff against the existing Pool authority. Cover a rejected revision with zero Process advancement, committed Pool receipt validation, duplicate tick, and recovery after Pool commit and before Process step commit. Reopen the durable store and verify the same authoritative receipts and revisions.
 - [ ] The Status domain lane uses the shared mechanism through its normal temporal consumer and registered Owner writer. Gate activation by the versioned contract. Record P-3 visibility for added events and test legacy reopen, paused driver, stale authorization and checkpoint plus tail replay. Use the existing expiry path as a regression control.
 - [ ] Register the temporal Process selection and run the focused tests, frozen five, all registered selections and normal full gate for shared or persisted changes. Use Python 3.12.2, worktree PYTHONPATH and a short, separate F drive temporary root. Retain raw evidence and record U1–U11.

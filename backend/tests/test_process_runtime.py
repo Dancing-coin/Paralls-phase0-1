@@ -1,9 +1,12 @@
+from fractions import Fraction
+
 import pytest
 
 from app.gameplay.event_store import DurableGameplayEventStore
 from app.gameplay.models import GameplayEvent
 from app.gameplay.owner_runtime_base import OwnerCommitBuilder
-from app.gameplay.process_runtime import ProcessProjector
+from app.gameplay.process_runtime import ProcessProjection, ProcessProjector, temporal_process_work
+from app.world_runtime.temporal_contracts import ScheduledWork, SimulationTime
 
 
 EVENT_TYPES = {
@@ -484,3 +487,143 @@ def test_checkpoint_rejects_out_of_order_tail_before_reducing_lifecycle():
     checkpoint = projector.create_checkpoint(events[:2], EVENT_TYPES)
     with pytest.raises(ValueError, match="^process_checkpoint_tail_invalid$"):
         projector.rebuild([events[3], events[2]], EVENT_TYPES, checkpoint=checkpoint)
+def tick(world_tick, due_value):
+    return ScheduledWork(
+        work_ref=f"process-tick:process-1:{world_tick}",
+        domain_ref="owner:status",
+        due_time=SimulationTime("timeline:1", world_tick, Fraction(due_value)),
+        trigger_ref="tick:status_effect@1",
+        ordering_key=("process-1", f"{world_tick:020d}"),
+        expected_revision_vector=(("status:actor-1", 4),),
+        owner_contract_ref="owner:status",
+    )
+
+
+def test_temporal_process_work_returns_only_due_ticks_in_world_tick_order():
+    process = ProcessProjection(
+        process_id="process-1",
+        process_def_ref="pack:status/burn@1",
+        input_revisions=(("status:actor-1", 3),),
+        next_step=1,
+        stream_id="gameplay:status_tags:actor-1",
+    )
+    now = SimulationTime("timeline:1", 5, Fraction(5))
+
+    work = temporal_process_work(
+        process,
+        ticks=(tick(2, 2), tick(3, 3), tick(4, 4), tick(5, 5), tick(6, 6), tick(7, 7)),
+        now=now,
+        expected_revision_vector=(("status:actor-1", 4),),
+        owner_contract_ref="owner:status",
+        budget=4,
+    )
+
+    assert [item.work_ref for item in work] == [
+        "process-tick:process-1:2",
+        "process-tick:process-1:3",
+        "process-tick:process-1:4",
+        "process-tick:process-1:5",
+    ]
+    assert len({item.work_ref for item in work}) == len(work)
+    assert all(item.expected_revision_vector == (("status:actor-1", 4),) for item in work)
+
+
+def test_temporal_process_work_respects_catch_up_budget_without_merging_ticks():
+    process = ProcessProjection(
+        process_id="process-1",
+        process_def_ref="pack:status/burn@1",
+        input_revisions=(),
+        stream_id="gameplay:status_tags:actor-1",
+    )
+    now = SimulationTime("timeline:1", 5, Fraction(5))
+
+    work = temporal_process_work(
+        process,
+        ticks=(tick(1, 1), tick(2, 2), tick(3, 3), tick(4, 4)),
+        now=now,
+        expected_revision_vector=(),
+        owner_contract_ref="owner:status",
+        budget=2,
+    )
+
+    assert [item.work_ref for item in work] == [
+        "process-tick:process-1:1",
+        "process-tick:process-1:2",
+    ]
+
+
+def test_temporal_process_work_suppresses_interrupted_and_terminal_processes():
+    base = ProcessProjection(
+        process_id="process-1",
+        process_def_ref="pack:status/burn@1",
+        input_revisions=(),
+        stream_id="gameplay:status_tags:actor-1",
+    )
+    now = SimulationTime("timeline:1", 3, Fraction(3))
+    due = (tick(1, 1), tick(2, 2), tick(3, 3))
+
+    assert temporal_process_work(
+        ProcessProjection(**{**base.__dict__, "status": "interrupted"}),
+        ticks=due,
+        now=now,
+        expected_revision_vector=(),
+        owner_contract_ref="owner:status",
+        budget=3,
+    ) == ()
+    assert temporal_process_work(
+        ProcessProjection(**{**base.__dict__, "status": "completed"}),
+        ticks=due,
+        now=now,
+        expected_revision_vector=(),
+        owner_contract_ref="owner:status",
+        budget=3,
+    ) == ()
+
+
+def test_temporal_process_work_rejects_duplicate_tick_identity():
+    process = ProcessProjection(
+        process_id="process-1",
+        process_def_ref="pack:status/burn@1",
+        input_revisions=(),
+        stream_id="gameplay:status_tags:actor-1",
+    )
+    now = SimulationTime("timeline:1", 3, Fraction(3))
+
+    with pytest.raises(ValueError, match="^process_tick_identity_duplicate$"):
+        temporal_process_work(
+            process,
+            ticks=(tick(1, 1), tick(1, 2)),
+            now=now,
+            expected_revision_vector=(),
+            owner_contract_ref="owner:status",
+            budget=3,
+        )
+
+
+def test_temporal_process_work_rejects_cross_timeline_ticks():
+    process = ProcessProjection(
+        process_id="process-1",
+        process_def_ref="pack:status/burn@1",
+        input_revisions=(),
+        stream_id="gameplay:status_tags:actor-1",
+    )
+    now = SimulationTime("timeline:1", 3, Fraction(3))
+    other_timeline = ScheduledWork(
+        work_ref="process-tick:process-1:1",
+        domain_ref="owner:status",
+        due_time=SimulationTime("timeline:other", 1, Fraction(1)),
+        trigger_ref="tick:status_effect@1",
+        ordering_key=("process-1", "00000000000000000001"),
+        expected_revision_vector=(),
+        owner_contract_ref="owner:status",
+    )
+
+    with pytest.raises(ValueError, match="^process_tick_timeline_mismatch$"):
+        temporal_process_work(
+            process,
+            ticks=(other_timeline,),
+            now=now,
+            expected_revision_vector=(),
+            owner_contract_ref="owner:status",
+            budget=3,
+        )

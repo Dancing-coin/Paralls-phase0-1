@@ -10,6 +10,8 @@ from typing import Iterable, Literal, Mapping
 from pydantic import TypeAdapter
 
 from app.gameplay.models import GameplayEvent, ProjectionCheckpoint
+from app.world_runtime.temporal_contracts import ScheduledWork, SimulationTime
+from app.world_runtime.scheduling import select_temporal_work
 
 
 _OPERATIONS = (
@@ -41,6 +43,59 @@ class ProcessProjection:
     open_obligations: tuple[str, ...] = ()
     terminal_payload: tuple[tuple[str, object], ...] = ()
     stream_id: str = ""
+
+
+def temporal_process_work(
+    process: ProcessProjection,
+    *,
+    ticks: Iterable[ScheduledWork],
+    now: SimulationTime,
+    expected_revision_vector: tuple[tuple[str, int], ...],
+    owner_contract_ref: str,
+    budget: int,
+) -> tuple[ScheduledWork, ...]:
+    """Select due, uncompleted ticks resolved by the initiating Owner's policy."""
+    if not process.process_id or not owner_contract_ref:
+        raise ValueError("process_temporal_identity_invalid")
+    if process.status != "active":
+        return ()
+    if not isinstance(now, SimulationTime):
+        raise ValueError("process_temporal_time_invalid")
+    if type(budget) is not int or budget < 0:
+        raise ValueError("process_temporal_budget_invalid")
+    if (not isinstance(expected_revision_vector, tuple)
+            or expected_revision_vector != tuple(sorted(dict(expected_revision_vector).items()))
+            or any(not ref or type(revision) is not int or revision < 0
+                   for ref, revision in expected_revision_vector)):
+        raise ValueError("process_temporal_revision_vector_invalid")
+
+    tick_list = tuple(ticks)
+    identities: list[int] = []
+    for work in tick_list:
+        prefix = f"process-tick:{process.process_id}:"
+        suffix = work.work_ref.removeprefix(prefix)
+        if (not work.work_ref.startswith(prefix) or not suffix.isascii() or not suffix.isdecimal()
+                or not work.trigger_ref or not work.domain_ref or not work.ordering_key):
+            raise ValueError("process_temporal_work_invalid")
+        if work.due_time.timeline_id != now.timeline_id:
+            raise ValueError("process_tick_timeline_mismatch")
+        identities.append(int(suffix))
+    if len(set(identities)) != len(identities):
+        raise ValueError("process_tick_identity_duplicate")
+    if identities != sorted(identities) or any(tick < 0 for tick in identities):
+        raise ValueError("process_tick_order_invalid")
+    pending = []
+    for index, work in enumerate(tick_list):
+        if work.due_time.canonical_time_value > now.canonical_time_value:
+            continue
+        pending.append(replace(
+            work,
+            ordering_key=(process.process_id, f"{identities[index]:020d}"),
+            expected_revision_vector=expected_revision_vector,
+            owner_contract_ref=owner_contract_ref,
+        ))
+    selected, _deferred = select_temporal_work(tuple(pending), now=now, budget=budget)
+    return selected
 
 
 class ProcessProjector:
