@@ -75,6 +75,35 @@ def test_frost_finish_duplicate_is_idempotent_without_second_production_write() 
     assert len(store.read_events()) == 4
 
 
+def test_frost_finish_rejects_corrupt_duplicate_result_receipt_without_writes(monkeypatch) -> None:
+    store, ecology, construction = _setup()
+    proposal = ecology.propose_frost_due_finish(hazard_ref="hazard:frost:regional:1").proposal
+    construction.settle_frost_due_finish(proposal)
+    before_events = store.read_events()
+    before_snapshot = store.export_snapshot()
+    get_result = store.get_by_idempotency
+
+    def corrupt_result(principal: str, idempotency_key: str):
+        result = get_result(principal, idempotency_key)
+        if result is not None and any(
+            event.event_type == "gameplay.construction_production.run_finished"
+            for event_id in result.committed_event_ids
+            for event in (store.get_event(event_id),)
+        ):
+            return result.model_copy(update={"resulting_stream_revisions": {"corrupt": 99}})
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupt_result)
+
+    duplicate = construction.settle_frost_due_finish(proposal)
+
+    assert duplicate.committed is False
+    assert duplicate.idempotency_status == "rejected"
+    assert duplicate.error_code == "owner_replay_transaction_mismatch"
+    assert store.read_events() == before_events
+    assert store.export_snapshot() == before_snapshot
+
+
 def test_frost_finish_changed_proposal_after_commit_is_zero_write_rejected() -> None:
     store, ecology, construction = _setup()
     proposal = ecology.propose_frost_due_finish(hazard_ref="hazard:frost:regional:1").proposal

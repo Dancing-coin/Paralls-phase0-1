@@ -287,6 +287,40 @@ def test_canonical_hazard_edge_is_idempotent_and_source_revision_conflicts_after
     assert len(stale_store.read_events()) == before
 
 
+def test_canonical_hazard_rejects_corrupt_duplicate_result_receipt_without_writes(monkeypatch) -> None:
+    store = GameplayEventStore()
+    construction = _start_due_run(store)
+    intent = _intent(store)
+    construction.settle_canonical_frost_due_finish(
+        intent.command, admission=intent.admission,
+    )
+    before_events = store.read_events()
+    before_snapshot = store.export_snapshot()
+    get_result = store.get_by_idempotency
+
+    def corrupt_result(principal: str, idempotency_key: str):
+        result = get_result(principal, idempotency_key)
+        if result is not None and any(
+            event.event_type == "gameplay.construction_production.run_finished"
+            for event_id in result.committed_event_ids
+            for event in (store.get_event(event_id),)
+        ):
+            return result.model_copy(update={"resulting_stream_revisions": {"corrupt": 99}})
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupt_result)
+
+    duplicate = construction.settle_canonical_frost_due_finish(
+        intent.command, admission=intent.admission,
+    )
+
+    assert duplicate.committed is False
+    assert duplicate.idempotency_status == "rejected"
+    assert duplicate.error_code == "owner_replay_transaction_mismatch"
+    assert store.read_events() == before_events
+    assert store.export_snapshot() == before_snapshot
+
+
 def test_canonical_hazard_edge_scopes_provenance_and_replays_checkpoint_tail() -> None:
     store = GameplayEventStore()
     construction = _start_due_run(store)

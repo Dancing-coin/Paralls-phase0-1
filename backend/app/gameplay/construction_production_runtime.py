@@ -4976,8 +4976,37 @@ class ConstructionProductionAuthority:
         if not self._matches_committed_frost_source(source_event, command):
             return FrostFinishSettlementResult(committed=False, error_code="frost_production_source_revision_conflict")
         idempotency_key = f"frost-production:{command.source_event_id}"
-        existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
-        if existing is not None:
+        existing_record = self._store.get_idempotency_record(self._PRINCIPAL, idempotency_key)
+        if existing_record is not None:
+            try:
+                existing = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=idempotency_key,
+                    payload_digest=existing_record.payload_digest,
+                    error_factory=ValueError,
+                    missing_result_code="owner_replay_result_missing",
+                    expected_event_types=("gameplay.construction_production.run_finished",),
+                )
+            except ValueError as exc:
+                return FrostFinishSettlementResult(
+                    committed=False, idempotency_status="rejected", error_code=str(exc),
+                )
+            prior_events = tuple(
+                self._store.get_event(event_id) for event_id in existing.committed_event_ids
+            ) if existing is not None else ()
+            run_ref = prior_events[0].payload.get("run_ref") if len(prior_events) == 1 else None
+            exact = (
+                len(prior_events) == 1
+                and prior_events[0].causation_id == command.source_event_id
+                and prior_events[0].payload.get("frost_propagation") == command.model_dump(mode="json")
+                and prior_events[0].command_id
+                == f"command:frost-production:{command.source_event_id}:{run_ref}"
+            )
+            if not exact or existing is None:
+                return FrostFinishSettlementResult(
+                    committed=False, idempotency_status="rejected", error_code="idempotency_key_reused",
+                )
             return FrostFinishSettlementResult(
                 committed=existing.committed,
                 idempotency_status="duplicate_replayed",
@@ -5083,20 +5112,34 @@ class ConstructionProductionAuthority:
             return FrostFinishSettlementResult(committed=False, error_code="canonical_hazard_source_missing")
         if not self._matches_canonical_frost_source(hazard_event, crop_event, command):
             return FrostFinishSettlementResult(committed=False, error_code="canonical_hazard_source_revision_conflict")
-        existing = self._store.get_by_idempotency(self._PRINCIPAL, command.idempotency_key)
-        if existing is not None:
-            prior_events = tuple(self._store.get_event(event_id) for event_id in existing.committed_event_ids)
+        existing_record = self._store.get_idempotency_record(self._PRINCIPAL, command.idempotency_key)
+        if existing_record is not None:
+            try:
+                existing = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=command.idempotency_key,
+                    payload_digest=existing_record.payload_digest,
+                    error_factory=ValueError,
+                    missing_result_code="owner_replay_result_missing",
+                    expected_event_types=("gameplay.construction_production.run_finished",),
+                )
+            except ValueError as exc:
+                return FrostFinishSettlementResult(
+                    committed=False, idempotency_status="rejected", error_code=str(exc),
+                )
+            prior_events = tuple(
+                self._store.get_event(event_id) for event_id in existing.committed_event_ids
+            ) if existing is not None else ()
             exact = bool(prior_events) and all(
                 event.event_type == "gameplay.construction_production.run_finished"
                 and event.causation_id == command.hazard_event_id
                 and isinstance(event.payload.get("canonical_hazard_propagation"), dict)
-                and event.payload["canonical_hazard_propagation"].get("hazard_ref") == command.hazard_ref
-                and event.payload["canonical_hazard_propagation"].get("hazard_event_id") == command.hazard_event_id
-                and event.payload["canonical_hazard_propagation"].get("crop_event_id") == command.crop_event_id
+                and event.payload["canonical_hazard_propagation"] == command.model_dump(mode="json")
                 and event.command_id == f"command:{command.idempotency_key}:{event.payload.get('run_ref')}"
                 for event in prior_events
             )
-            if not exact:
+            if not exact or existing is None:
                 return FrostFinishSettlementResult(committed=False, idempotency_status="rejected", error_code="idempotency_key_reused")
             return FrostFinishSettlementResult(committed=existing.committed, idempotency_status="duplicate_replayed", error_code=existing.failure.error_code if existing.failure else None, committed_event_ids=tuple(existing.committed_event_ids))
         selection = self.select_due_run_for_plot(plot_ref=command.plot_ref, due_tick=command.due_tick)
