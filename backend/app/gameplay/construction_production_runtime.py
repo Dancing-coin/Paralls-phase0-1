@@ -2657,9 +2657,28 @@ class ConstructionProductionAuthority:
             return self._rejected_append(command_id, "construction_job_idempotency_key_invalid")
         existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
         if existing is not None:
-            prior = next((event for event in self._store.read_events() if event.event_id in set(existing.committed_event_ids)), None)
+            record = self._store.get_idempotency_record(self._PRINCIPAL, idempotency_key)
+            if record is None:
+                return self._rejected_append(command_id, "idempotency_key_reused")
+            try:
+                replayed = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=idempotency_key,
+                    payload_digest=record.payload_digest,
+                    error_factory=ValueError,
+                    missing_result_code="owner_replay_result_missing",
+                    expected_event_types=("gameplay.construction_production.construction_job_failed@1",),
+                    expected_command_id=command_id,
+                    expected_transaction_id=f"transaction:{command_id}",
+                )
+            except ValueError:
+                return self._rejected_append(command_id, "idempotency_key_reused")
+            if replayed is None:
+                return self._rejected_append(command_id, "idempotency_key_reused")
+            prior = self._store.get_event(replayed.committed_event_ids[0])
             if prior is not None and prior.payload.get("failure_reason") == failure_reason:
-                return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+                return replayed
             return self._rejected_append(command_id, "idempotency_key_reused")
         if job.status != "started":
             return self._rejected_append(command_id, "construction_job_terminal")
