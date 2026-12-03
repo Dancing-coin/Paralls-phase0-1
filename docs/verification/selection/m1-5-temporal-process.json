@@ -1,6 +1,6 @@
 {
-  "head": "5009719d72999a44eb08d50d7a2c5ac7de78582c",
-  "description": "Temporal Process work derived from ordered Owner policy ticks, bounded catch-up, stable tick identity, interruption and timeline validation.",
+  "head": "e304803f44a8dbda5e5b47b2e4457776814c30a8",
+  "description": "Temporal Process work selection and Pool tick receipt handoff recovery across durable reopen and checkpoint-tail reconstruction.",
   "tests": [
     {
       "test_name": "tests/test_process_runtime.py::test_temporal_process_work_returns_only_due_ticks_in_world_tick_order",
@@ -24,6 +24,11 @@
     },
     {
       "test_name": "tests/test_process_runtime.py::test_temporal_process_work_rejects_cross_timeline_ticks",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_pool_tick_receipt_recovers_before_process_step_after_durable_reopen",
       "outcome": "passed",
       "failures": []
     }

@@ -1162,9 +1162,9 @@
 
 ### M1-5 Temporal Process | 进行中 | 2026-12-03
 
-- A advances shared confirmed-time scheduling and Pool receipt validation. Status is the next family candidate. Status domain integration awaits the shared contract. Ecology candidate awaits an Owner decision. See H-A-376 and the linked plan.
+- A advances shared confirmed-time scheduling and Pool receipt handoff. The shared API handoff has a durable-reopen contract test, but no production Status adapter is wired. Status remains the next family candidate and its domain lane is outside the shared Process files. Ecology awaits an Owner decision. See H-A-376, H-A-379 and the linked plan.
 
 ### M1-5 Temporal Process selection | 待门禁 | 2026-12-03
 
-- Shared due-work selection implemented in 5009719d; five-node temporal regression selection is pinned at 8658c0ac. Focused 76 passed; frozen five and all 99 registered selections had zero differences. Full backend exited 1 with the four same baseline/environment failures as the prior short-path run. See H-A-377 and docs/verification/m1-5-temporal-process-20261203.md.
-- Still open: durable next_tick, tick/exit policy resolution, authorized production caller, Pool receipts/recovery, Status domain adoption, third family and remaining lifecycle commands.
+- Shared due-work selection is implemented in `5009719d`; Pool tick receipt recovery test is in `e304803f`. The six-node temporal selection, 63 Process/Pool focused tests, frozen five (1,169 nodes), and all 99 registered selections (748 occurrences) returned zero differences. The prior full backend run at the selector commit exited 1 with four previously reproduced failures; this test-only increment did not rerun the full backend. See H-A-377, H-A-379 and `docs/verification/m1-5-pool-process-handoff-20261203.md`.
+- Still open: durable next-tick reconstruction by a production domain, tick/exit policy resolution, authorized temporal consumer, a production Pool-to-Process adapter, Status domain adoption, third family and remaining lifecycle commands.
