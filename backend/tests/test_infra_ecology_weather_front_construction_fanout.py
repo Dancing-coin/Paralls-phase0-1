@@ -85,3 +85,42 @@ def test_weather_front_construction_fanout_rejects_changed_duplicate_and_private
     assert changed.failure is not None and changed.failure.error_code == "idempotency_key_reused"
     assert private.failure is not None and private.failure.error_code == "weather_front_maintenance_fanout_source_denied"
     assert len(store.read_events()) == before
+
+
+def test_weather_front_construction_fanout_rejects_corrupt_duplicate_receipt_without_write(monkeypatch) -> None:
+    store, ecology, construction, runs = _setup()
+    intent, error = ecology.admit_weather_front_to_construction_maintenance_fanout(
+        facility_refs=tuple(run.facility_ref for run in runs), region_ref="region:edge:target",
+    )
+    assert error is None and intent is not None
+    expected = {
+        f"gameplay:construction_production:{run.facility_ref}": store.get_stream_head(
+            f"gameplay:construction_production:{run.facility_ref}"
+        )
+        for run in runs
+    }
+    arguments = dict(
+        command=intent.command, admission=intent.admission, runs=runs,
+        obligation_refs=("obligation:corrupt:a", "obligation:corrupt:b"),
+        command_id="command:corrupt", idempotency_key="fanout:corrupt",
+        causation_id="cause:corrupt", correlation_id="corr:corrupt",
+        expected_revisions=expected,
+    )
+    first = construction.settle_canonical_weather_front_maintenance_fanout(**arguments)
+    assert first.committed, first.failure
+    before = store.export_snapshot()
+    original_lookup = store.get_by_idempotency
+
+    def corrupted_lookup(principal_ref: str, idempotency_key: str):
+        result = original_lookup(principal_ref, idempotency_key)
+        if result is not None:
+            return result.model_copy(update={"resulting_stream_revisions": {"corrupt": 99}}, deep=True)
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_lookup)
+    duplicate = construction.settle_canonical_weather_front_maintenance_fanout(**arguments)
+
+    assert not duplicate.committed
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "idempotency_key_reused"
+    assert store.export_snapshot() == before

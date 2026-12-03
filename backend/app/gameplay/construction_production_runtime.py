@@ -7754,13 +7754,39 @@ class ConstructionProductionAuthority:
             return self._rejected_append(command_id, "weather_front_maintenance_fanout_source_revision_conflict")
         existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
         if existing is not None:
-            prior_events = [event for event in self._store.read_events() if event.event_id in set(existing.committed_event_ids)]
-            if len(prior_events) == 2 and tuple(event.payload.get("obligation_ref") for event in sorted(prior_events, key=lambda item: item.stream_id)) == obligation_refs and all(
-                event.event_type == "gameplay.construction_production.maintenance_obligation_created"
+            record = self._store.get_idempotency_record(self._PRINCIPAL, idempotency_key)
+            if record is None:
+                return self._rejected_append(command_id, "idempotency_key_reused")
+            event_type = "gameplay.construction_production.maintenance_obligation_created"
+            try:
+                replayed = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=idempotency_key,
+                    payload_digest=record.payload_digest,
+                    error_factory=ValueError,
+                    missing_result_code="owner_replay_result_missing",
+                    expected_event_types=(event_type, event_type),
+                    expected_command_id=command_id,
+                    expected_transaction_id=f"transaction:{command_id}",
+                )
+            except ValueError:
+                return self._rejected_append(command_id, "idempotency_key_reused")
+            if replayed is None:
+                return self._rejected_append(command_id, "idempotency_key_reused")
+            prior_events = tuple(self._store.get_event(event_id) for event_id in replayed.committed_event_ids)
+            stream_ids = tuple(f"gameplay:construction_production:{run.facility_ref}" for run in runs)
+            if len(prior_events) == 2 and all(
+                event.stream_id == stream_id
+                and event.visibility_policy == "project"
+                and event.causation_id == causation_id
+                and event.correlation_id == correlation_id
+                and event.payload.get("run_ref") == run.run_ref
+                and event.payload.get("obligation_ref") == obligation_ref
                 and event.payload.get("weather_front_ecology_propagation") == command.model_dump(mode="json")
-                for event in prior_events
+                for event, stream_id, run, obligation_ref in zip(prior_events, stream_ids, runs, obligation_refs)
             ):
-                return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+                return replayed
             return self._rejected_append(command_id, "idempotency_key_reused")
         stream_ids = tuple(f"gameplay:construction_production:{run.facility_ref}" for run in runs)
         if set(expected_revisions) != set(stream_ids) or any(
