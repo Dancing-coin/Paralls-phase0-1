@@ -1,5 +1,5 @@
 {
-  "head": "90db1e91",
+  "head": "5009719d72999a44eb08d50d7a2c5ac7de78582c",
   "description": "Temporal Process work derived from ordered Owner policy ticks, bounded catch-up, stable tick identity, interruption and timeline validation.",
   "tests": [
     {
