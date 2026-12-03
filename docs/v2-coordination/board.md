@@ -1225,3 +1225,9 @@
 
 - Code SHA `12a10dc1435fc628710a2e2e2f91f29996e4b311` validates the complete replay receipt before returning duplicate facility repair and preserves `idempotency_key_reused`. RED reproduced acceptance of a corrupted result revision map. Focused repair/compensation/lifecycle tests returned `103 passed, 2 warnings`; registered regression and frozen five `24/12/87/56/990` had zero differences. Evidence: `docs/verification/m3-3-facility-repair-replay-receipts-20261203.md`; raw outputs under `F:/paralls-verification/thread-a/m3-3-facility-repair-*`.
 - Full backend, Harness all, other malformed receipt fields and durable reopen were not run. Construction/Production is unassigned in BOUNDARIES, with bounded scope notice in comms. M3-3 remains in progress.
+
+### M3-3 Facility repair compensation replay receipt validation | 待门禁 | 2026-12-03
+
+- Code SHA `32f1e98c1a849af1de0acc0a1ee2c0bc8192a162` adds complete shared receipt validation to `compensate_facility_repair` duplicate retries while retaining event-level checks and `idempotency_key_reused`. TDD RED reproduced a corrupted `resulting_stream_revisions` map returning success; the repaired path rejects it without changing the store snapshot.
+- Nine focused repair/maintenance-state/construction files returned `160 passed, 2 warnings`. The registered M3-3 repair selection returned `2/0/0`; frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections returned `24/12/87/56/990`, all zero differences. Evidence: `docs/verification/m3-3-facility-repair-compensation-replay-receipts-20261203.md`; raw outputs under `F:/paralls-verification/thread-a/m3-3-facility-repair-compensation-*`.
+- Full backend, Harness all, malformed receipt variants beyond the resulting revision map, and durable reopen were not run. Construction/Production remains unassigned in BOUNDARIES with bounded scope notice in comms. This closes only the compensation retry branch; M3-3 remains in progress.
