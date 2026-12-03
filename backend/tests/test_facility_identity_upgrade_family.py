@@ -222,6 +222,50 @@ def test_identity_upgrade_rejects_corrupt_result_receipt_without_writes(monkeypa
     assert store.export_snapshot() == before
 
 
+def test_identity_upgrade_rejects_corrupt_persisted_payload_without_writes() -> None:
+    store, authority, facility = _setup()
+    source_id = store.read_stream(f"gameplay:construction_production:{facility.facility_ref}")[0].event_id
+    intent = _intent(facility).model_copy(update={"acquisition_event_id": source_id})
+    first = authority.settle_facility_identity_upgrade(intent=intent)
+    assert first.committed, first.failure
+
+    event_id = first.committed_event_ids[0]
+    event = store.get_event(event_id)
+    corrupted = event.model_copy(
+        update={
+            "payload": event.payload | {
+                "active_patch_set_revision": "sha256:corrupt",
+            }
+        },
+        deep=True,
+    )
+    store._events_by_id[event_id] = corrupted
+    store._events = [corrupted if item.event_id == event_id else item for item in store._events]
+    store._events_by_stream[event.stream_id] = [
+        corrupted if item.event_id == event_id else item
+        for item in store._events_by_stream[event.stream_id]
+    ]
+    transaction_index = next(
+        index for index, batch in enumerate(store._transactions)
+        if batch.transaction_id == first.transaction_id
+    )
+    batch = store._transactions[transaction_index]
+    store._transactions[transaction_index] = batch.model_copy(
+        update={
+            "events": [corrupted if item.event_id == event_id else item for item in batch.events]
+        },
+        deep=True,
+    )
+    before = store.export_snapshot()
+
+    replay = authority.settle_facility_identity_upgrade(intent=intent)
+
+    assert not replay.committed
+    assert replay.failure is not None
+    assert replay.failure.error_code == "idempotency_key_reused"
+    assert store.export_snapshot() == before
+
+
 def test_identity_upgrade_full_and_checkpoint_tail_replay_match() -> None:
     store, authority, facility = _setup()
     source_id = store.read_stream(f"gameplay:construction_production:{facility.facility_ref}")[0].event_id

@@ -4416,11 +4416,33 @@ class ConstructionProductionAuthority:
             if replayed is None:
                 return self._rejected_append(typed_intent.command_id, "idempotency_key_reused")
             prior_events = tuple(self._store.get_event(event_id) for event_id in replayed.committed_event_ids)
+            expected_payload = {
+                "facility_ref": typed_intent.facility_ref,
+                "project_ref": facility.plot_ref,
+                "acquisition_event_id": acquisition.event_id,
+                "acquisition_event_revision": acquisition.stream_revision,
+                "expected_stream_revision": typed_intent.expected_stream_revision,
+                "prior_kind": content.source_kind,
+                "next_kind": content.target_kind,
+                "prior_facility_revision": typed_intent.expected_facility_revision,
+                "facility_revision": typed_intent.expected_facility_revision + 1,
+                "package_revision": manifest.patch_revision_id,
+                "content_digest": manifest.content_digest,
+                "declaration_ref": declaration.declaration_ref,
+                "declaration_digest": declaration.declaration_digest,
+                "descriptor_ref": binding.descriptor_ref,
+                "descriptor_revision": binding.descriptor_revision,
+                "active_patch_set_revision": active.active_patch_set_revision,
+                "policy_revision": content.policy_revision_ref,
+                "family_ref": "facility_identity_upgrade@1",
+                "terminal": "v1_terminal_no_compensation",
+            }
             if (
                 len(prior_events) == 1
-                and prior_events[0].payload.get("family_ref") == "facility_identity_upgrade@1"
-                and prior_events[0].payload.get("facility_ref") == typed_intent.facility_ref
-                and prior_events[0].payload.get("next_kind") == content.target_kind
+                and prior_events[0].stream_id == stream_id
+                and prior_events[0].stream_revision == typed_intent.expected_stream_revision + 1
+                and prior_events[0].visibility_policy == "project"
+                and prior_events[0].payload == expected_payload
                 and prior_events[0].causation_id == typed_intent.causation_id
                 and prior_events[0].correlation_id == typed_intent.correlation_id
             ):
