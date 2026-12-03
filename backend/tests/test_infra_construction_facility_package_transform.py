@@ -159,6 +159,29 @@ def test_package_transform_exact_duplicate_replays_and_changed_duplicate_is_zero
     assert _zero_write(store) == before
 
 
+def test_package_transform_rejects_corrupt_duplicate_receipt_without_write(monkeypatch) -> None:
+    store, authority, _registry, source_id = _setup()
+    intent = _intent(source_id)
+    first = authority.transform_facility_from_package(intent)
+    assert first.committed, first.failure
+    before = _zero_write(store)
+    original_lookup = store.get_by_idempotency
+
+    def corrupted_lookup(principal_ref: str, idempotency_key: str):
+        result = original_lookup(principal_ref, idempotency_key)
+        if result is not None:
+            return result.model_copy(update={"resulting_stream_revisions": {"corrupt": 99}}, deep=True)
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_lookup)
+    duplicate = authority.transform_facility_from_package(intent)
+
+    assert not duplicate.committed
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "idempotency_key_reused"
+    assert _zero_write(store) == before
+
+
 def test_package_transform_full_and_checkpoint_tail_replay_match_and_is_terminal() -> None:
     _store, authority, _registry, source_id = _setup()
     assert authority.transform_facility_from_package(_intent(source_id)).committed
