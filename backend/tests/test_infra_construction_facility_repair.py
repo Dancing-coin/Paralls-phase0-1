@@ -96,6 +96,28 @@ def test_facility_repair_changed_duplicate_is_zero_write() -> None:
     assert _zero_write(store) == before
 
 
+def test_facility_repair_retry_rejects_corrupt_result_receipt_without_write(monkeypatch) -> None:
+    store, authority = _seed()
+    first = _repair(authority)
+    assert first.committed
+    before = store.export_snapshot()
+    original_lookup = store.get_by_idempotency
+
+    def corrupted_lookup(principal_ref: str, idempotency_key: str):
+        result = original_lookup(principal_ref, idempotency_key)
+        if idempotency_key == "repair:1" and result is not None:
+            return result.model_copy(update={"resulting_stream_revisions": {"corrupt": 99}})
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_lookup)
+    duplicate = _repair(authority)
+
+    assert duplicate.committed is False
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "idempotency_key_reused"
+    assert store.export_snapshot() == before
+
+
 def test_facility_repair_replay_rejects_stream_or_privacy_tamper() -> None:
     store, authority = _seed()
     result = _repair(authority)
