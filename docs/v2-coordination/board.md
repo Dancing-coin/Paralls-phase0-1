@@ -1351,3 +1351,9 @@
 - Code/test commit `f2ed3118e0de555200a50e48186eb5b728bd9fee` validates `decommission_reinforced_mill` duplicate receipts through shared `replay_duplicate`. RED reproduced corrupted `resulting_stream_revisions` returning committed success; exact-commit focused tests returned `15 passed, 2 warnings`.
 - Registered selection returned `2/0/0`; frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections returned `24/12/87/56/990`, all zero differences. Evidence `docs/verification/m3-3-mill-decommission-replay-receipts-20261204.md`; raw output `F:/paralls-verification/thread-a/m3-3-mill-decommission-replay-20261204-02/`.
 - Full backend, all registered selections, Harness all, other malformed receipt variants and durable reopen were not run. Construction/Production remains unassigned in BOUNDARIES with bounded scope notice in comms. This closes one retry branch only; M3-3 remains in progress.
+
+### M3-3 seasonal Ecology maintenance replay receipt | 待门禁 | 2026-12-04
+
+- Code/test commit `b06d44adfe9adbda01a313156a150a3a19a0c658` validates seasonal maintenance duplicate receipts with shared `replay_duplicate`, preserving Ecology source and command checks. RED reproduced corrupted `resulting_stream_revisions` returning committed success; exact-commit focused tests returned `11 passed, 2 warnings`.
+- Registered selection returned `3/0/0`; frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections returned `24/12/87/56/990`, all zero differences. Evidence `docs/verification/m3-3-seasonal-maintenance-replay-receipts-20261204.md`; raw output `F:/paralls-verification/thread-a/m3-3-seasonal-maintenance-replay-20261204-02/`.
+- Full backend, all registered selections, Harness all, other malformed receipt variants and durable reopen were not run. Construction/Production remains unassigned in BOUNDARIES with bounded scope notice in comms. This closes one retry branch only; M3-3 remains in progress.

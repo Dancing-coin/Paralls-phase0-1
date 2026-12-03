@@ -1,0 +1,21 @@
+{
+  "head": "b06d44adfe9adbda01a313156a150a3a19a0c658",
+  "description": "Seasonal Ecology maintenance retries reject corrupted receipts without writes and preserve exact replay behavior.",
+  "tests": [
+    {
+      "test_name": "tests/test_infra_ecology_process_lifecycle.py::test_seasonal_maintenance_rejects_corrupt_duplicate_receipt_without_write",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_ecology_process_lifecycle.py::test_seasonal_maintenance_is_idempotent",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_ecology_process_lifecycle.py::test_seasonal_maintenance_checkpoint_tail_replay_matches_full_replay",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
