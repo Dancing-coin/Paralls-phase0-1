@@ -93,7 +93,7 @@ def test_inf1al_completed_mill_reinforced_run_enables_public_use() -> None:
     assert contract.event_types == ("gameplay.construction_production.facility_public_use_enabled",)
 
 
-def test_inf1al_duplicate_changed_duplicate_and_replay_are_bounded() -> None:
+def test_inf1al_duplicate_changed_duplicate_and_replay_are_bounded(monkeypatch) -> None:
     store, authority, _registry, acquisition_id = _setup()
     assert authority.reinforce_mill_from_package(_intent(acquisition_id)).committed
     facility = authority.projector().facilities["facility:mill-reinforcement:1"]
@@ -116,6 +116,23 @@ def test_inf1al_duplicate_changed_duplicate_and_replay_are_bounded() -> None:
     assert not changed.committed
     assert authority.projector().facilities[facility.facility_ref].public_use_status == "enabled"
     assert authority.projector().facilities == authority.projector(checkpoint_at=5).facilities
+
+    before = store.export_snapshot()
+    original_lookup = store.get_by_idempotency
+
+    def corrupted_lookup(principal_ref: str, idempotency_key: str):
+        result = original_lookup(principal_ref, idempotency_key)
+        if result is not None:
+            return result.model_copy(update={"resulting_stream_revisions": {"corrupt": 99}})
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_lookup)
+    corrupt_duplicate = _enable_request(authority, verification_event)
+
+    assert not corrupt_duplicate.committed
+    assert corrupt_duplicate.failure is not None
+    assert corrupt_duplicate.failure.error_code == "facility_mill_reinforced_public_use_idempotency_key_reused"
+    assert store.export_snapshot() == before
 
 
 def test_inf1al_wrong_kind_is_zero_write() -> None:
