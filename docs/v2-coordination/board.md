@@ -1,10 +1,9 @@
-### A tip full backend regression | 2026-12-02
+### A combined worktree full backend regression | 阻塞 | 2026-12-02
 
-- 状态：待门禁。
-- Evidence: `docs/verification/full-backend-current-tip-20261202-249fa0e4.md`；原始输出：`F:/paralls-verification/thread-a/full-backend-current-tip-20261202-249fa0e4/`。
-- 当前 HEAD `249fa0e46591ef17e82e72bc76e9abab3d97bd9e`，Python `3.12.2`，SQLite `3.43.1`，A-worktree `app.__file__` 已核验。
-- 全量 backend 结果为 `7 failed, 10964 passed, 2 skipped, 2 xfailed, 227 warnings`，退出码 1。失败原因已逐项登记。
-- 这是当前 A tip 的合并状态证据，不归因于任何单片。M2-2/U7、M1-5、Harness all、生产 Gate、部署、实时 Unreal transport 和完整 siege 仍未完成或未验证。
+- Latest evidence `docs/verification/m1-5-production-process-adapter-20261202.md`; raw `F:/paralls-verification/thread-a/m1-5-production-process-adapter-20261202-01/`.
+- Working-tree base `a89e015bb2958198aed4577b9829bf3005a90b95` plus uncommitted adapter. Full backend returned `5 failed, 11052 passed, 2 skipped, 2 xfailed, 227 warnings`, exit 1. Source hashes unchanged during execution. Python 3.12.2 / SQLite 3.43.1 / A import verified.
+- New failure is immutable recipe @1 family contract mismatch caused by this adapter's catalog expansion. Isolated exact-parent test returned `1 passed, 2 warnings`. The other four match previously recorded tokenizers/Godot/resource-bound failures. Full backend is 未通过. Prior tip results retain their historical evidence files.
+- Pending decision is versioned Process-enabled contract/descriptor plus admission/migration scope. AUTONOMY §二 escalation registered because the immutable family matrix/test are outside the notified scope. Adapter source/tests/selection remain uncommitted; only documentation evidence is being delivered. M1-5 and M2-2/U7 remain incomplete.
 # 迁移任务账本
 
 ### M1-5 Process checkpoint unit | 待门禁 | 2026-12-02
@@ -1154,3 +1153,9 @@
 - Working-tree base `521f452642a67a61988178b0f62288d38cf93d67`. The package completion retry now validates its original transaction before the existing run/tick checks. Scope was notified under continuing user authorization. Code SHA follows in the delivery record.
 - Evidence `docs/verification/m1-5-package-finish-receipts-20261202.md`. Raw output `F:/paralls-verification/thread-a/m1-5-package-finish-receipts-20261202-01/`. Focused final result `107 passed, 2 warnings`, frozen five 1,169 occurrences and all 97 selections 714 occurrences, each `problems=0 improvements=0`. These are working-tree results. Python 3.12.2, SQLite 3.43.1 and A import checked.
 - Independent scoped review found no findings. Runtime shape/cardinality remains compatible. Full backend and Harness all were not run. M1-5 remains in progress on actual Production lifecycle adaptation, scheduler, Pool settlement and three families. A recorded the next adapter design and plan under continuing implementation authorization.
+
+### M1-5 Production Process adapter | 进行中：@2 验证器修复后复跑 | 2026-12-03
+
+- Start after receipt repair `a89e015b`. Plan `docs/superpowers/plans/2026-12-02-production-process-adapter.md`. Domain-owned lifecycle batches, exact legacy/new receipts and durable replay are the current unit.
+
+- The project owner approved @2. Production code 17720946 passed the original immutable @1 assertion, with three downstream verifier regressions exposed by full backend. The reader repair 491c113e returned 76 passed on five targeted test files. Final committed selections/full are in progress. H-A-374 records evidence and residual scope. M1-5 remains incomplete.

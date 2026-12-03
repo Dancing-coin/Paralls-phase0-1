@@ -50,3 +50,7 @@ One independent scoped review found no Critical, Important or Minor findings. Th
 | U11 | 已验证，seven-node regression selection executed |
 
 Revert the bounded repair commit to restore prior behavior, while later Process adaptations remain independent. The code introduces no data conversion. Production lifecycle schemas/adapters, scheduler, Pool settlement and at least three family migrations remain 未做. Live transport, production Gate values, deployment and complete siege remain 未覆盖. M1-5 remains in progress.
+
+## Committed delivery follow-up
+
+Code commit `a89e015bb2958198aed4577b9829bf3005a90b95` was pushed to A. A distinct committed-code focused rerun returned `107 passed, 2 warnings`, exit 0, in `committed-focused.log` under the raw directory above. Earlier frozen/all-unit results retain their working-tree provenance. Later Production lifecycle adaptation has its own evidence and changes the receipt vector contract.

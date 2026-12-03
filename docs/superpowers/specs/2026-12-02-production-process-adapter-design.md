@@ -2,13 +2,13 @@
 
 ## Authority and status
 
-Design recorded under the user's continuing full Thread A implementation authorization. The project owner selected persistence in the initiating domain Owner's stream. These adapter choices are A's engineering decisions. Implementation is planned. The shared Process core and receipt integrity prerequisites already exist.
+The project owner selected persistence in the initiating domain Owner stream and approved an independent versioned contract plus family/descriptor wiring. Claim C-A-001 was committed as `2345bb04` before the authorized repair. The initial @1 allowance expansion caused an immutable-contract regression and has been removed. This design implements explicitly admitted `recipe_production@2`, with separate contract, capability, outcome and descriptor identities. Verification status is recorded in `../../verification/m1-5-production-process-adapter-20261202.md`.
 
-Formal sources are the external Architecture v2 six-primitives specification, Process R1–R6, and the primitive migration mapping. This design covers the admitted `recipe_production@1` family as the first concrete family. M1-5 requires at least three families.
+Formal sources are the external Architecture v2 six-primitives specification, Process R1–R6, and primitive migration mapping. This is the first concrete Process family. M1-5 requires at least three families.
 
 ## Normal entry and persistent contract
 
-Use `ConstructionProductionAuthority.settle_recipe_production_start`, `settle_recipe_production_finish` and `settle_recipe_production_failure`. Package admission and the existing Production authority continue to decide production outcomes. New package starts atomically persist the existing `run_started` fact followed by Production-owned `process_started@1` and `process_step_done@1`. The first completed step records that the start/reservations were committed. Finish atomically persists `run_finished`, step 1, and `process_completed@1`. Failure persists the existing failure outcome and `process_failed@1`, preserving step 0 and existing explicit failure policy behavior.
+Use `ConstructionProductionAuthority.settle_recipe_production_start`, `settle_recipe_production_finish` and `settle_recipe_production_failure`. Package admission and the existing Production authority continue to decide production outcomes. Explicit @2 package starts atomically persist the existing `run_started` fact followed by Production-owned `process_started@1` and `process_step_done@1`. The first completed step records that the start/reservations were committed. Finish atomically persists `run_finished`, step 1, and `process_completed@1`. Failure persists the existing failure outcome and `process_failed@1`, preserving step 0 and existing explicit failure policy behavior.
 
 The event prefix is `gameplay.construction_production.process_`. Each lifecycle operation maps to the corresponding formal Process payload. New events use schema version 1, the existing facility stream, existing Production principal and `project` visibility. EventSchema registration and graph FactType discovery must precede production tests. Lifecycle facts describe execution progress, while the existing run events continue to carry output and failure facts.
 
@@ -18,25 +18,25 @@ Every `step_done.receipt_ref` identifies its atomic Owner transaction. Its `resu
 
 ## Compatibility and consumers
 
-Old run events retain their types, versions and payload meanings. Existing starts with no persisted Process lifecycle remain legacy runs. Finishing a legacy run must preserve its legacy path, without inventing historical lifecycle events. Direct low-level and semantic fragment producers remain separate migration candidates. A full replay of old saves has no inferred Process state.
+Old run events retain their types, versions and payload meanings. Existing @1 starts remain legacy runs. A persisted @2 descriptor requires the complete lifecycle vector, including during retry and reconstruction. Finishing a legacy run must preserve its legacy path, without inventing historical lifecycle events. Direct low-level and semantic fragment producers remain separate migration candidates. A full replay of old saves has no inferred Process state.
 
 New lifecycle batches change receipt cardinality and facility stream heads. Duplicate handling must distinguish complete legacy singleton vectors from complete new lifecycle vectors, validate the original transaction, and reject partial or mixed vectors. Existing original request comparisons remain enforceable after receipt validation. Checkpoint positions and source revisions must include the additional committed events. Current `ConstructionProductionProjector` skips unknown event types before updating its revision vector, so it must explicitly account for Production Process events without changing run result semantics.
 
 Known exact-match consumers include `ConstructionProductionProjector`, `bakery_mirror_source.py`, `semantic_registry.py`, semantic fragment producers, output certification/evidence readers and Bakery. Source events remain resolvable by exact event id and actual revision. Tests and callers that assume `events[-1]` is the output or use hardcoded heads must move to the event-type/receipt contract for new batches. Before those changes, enumerate assertions and check the P-2 frozen failure list. Changes to a frozen failed-node contract require a claim before implementation. Do not alter unrelated Owner readers.
 
-The governed recipe contract and `OwnerOperationDescriptor.target_event_types` currently allow only the original start/finish pair. New lifecycle events require a bounded update of that declaration plus its content-admission tests. Record the unassigned-file notice before editing. Existing package definitions remain usable through the same capability and family.
+The immutable @1 contract/descriptor retain their original start/finish allowance. The separate @2 family allows start, finish, failure and the four lifecycle events authored here. Recipe content, predicate/effect semantics, source facts and project visibility reuse existing contracts. Package authors must publish a new revision with capability/outcome @2 and recomputed provenance digests, then explicitly install and activate it through the existing registry. Activation performs no historical data conversion. Ambiguous binding candidates retain the existing exactly-one rejection rule. A new Process start rejects any previously used facility/run identity. Reverting package activation also rejects reuse of a Process run identity, preserving replay across version changes. Pure @1 behavior is covered by its original unchanged tests.
+
+The foundation verifier retains its 12 previously evidenced families and lists additional admitted contracts separately. The new version has its own admission, lifecycle and replay evidence in the Production unit selection.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
   subgraph Current
-    Package[Admitted recipe package] --> Owner[Production authority]
+    Package[Explicitly admitted recipe production v2 package] --> Owner[Production authority]
     Owner --> Store[(Owner EventStore)]
     Store --> Runs[Run projection and evidence readers]
     Core[Shared Process reducer]
-  end
-  subgraph Planned
     Adapter[Production lifecycle batch and receipt adapter]
     Schemas[Production lifecycle EventSchemas]
     Progress[Process projection]
@@ -56,7 +56,7 @@ sequenceDiagram
   participant C as Package family caller
   participant O as Production Owner
   participant S as Owner EventStore
-  participant A as Planned Process adapter
+  participant A as Production Process adapter
   participant P as Existing shared Process reducer
   C->>O: Start or finish with source revisions
   O->>O: Validate package, facts, revisions and original receipt
@@ -75,13 +75,13 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-  Command[Package command] --> Admission[Existing capability admission]
+  Command[Explicit v2 package command] --> Admission[Existing capability admission]
   Source[Committed facility, reservations and recipe provenance] --> Fence[Owner source revision checks]
-  Admission --> Fence --> Batch[Planned atomic run and lifecycle vector]
+  Admission --> Fence --> Batch[Implemented atomic run and lifecycle vector]
   Batch --> Store[(Existing durable EventStore)]
   Store --> Run[Existing production outcome]
   Store --> Receipt[Durable Owner receipt and transaction]
-  Receipt --> Resolve[Planned reference resolution]
+  Receipt --> Resolve[Implemented reference resolution]
   Store --> Resolve --> Process[Shared Process reducer]
   Process --> Projection[Recoverable progress and terminal result]
   Deferred[Deferred scheduler and Pool command] -.-> Command
