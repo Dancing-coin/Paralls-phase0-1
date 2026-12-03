@@ -1403,3 +1403,9 @@
 - Exact detached commit tests: identity upgrade + Pool + Organization qualification, `73 passed, 2 warnings`; dedicated selection `5/0/0`; frozen five `24/12/87/56/990`, all zero differences. Python 3.12.2, SQLite 3.43.1 and detached A import verified.
 - Evidence: `docs/verification/m3-3-facility-identity-upgrade-activation-replay-20261204.md`; selection `docs/verification/selection/m3-3-facility-identity-upgrade-replay.json`; raw output `F:/paralls-verification/thread-a/m3-3-identity-upgrade-replay-compat-20261204-01/`.
 - This closes one replay compatibility case only. Full backend, all registered selections, Harness all and Architecture v2 acceptance remain unverified. M3-3 remains incomplete.
+
+### M2-2 B blocker integration baseline audit | 待门禁 | 2026-12-04
+
+- Refreshed `origin/integration` is `cd79102589670d64ac8d8b342dd91673c4d710e3`. The Organization qualification contract, registration, tests and replay dependency closure are already integrated through `f3c59c8a`, `a1e835d9`, `ee5eef2b`, and `95b649f7`. The B report that the qualification delivery is still A-only is stale against this fetched integration ref.
+- R-B-003 still needs A commit `7fa0ea22`. It applied cleanly on the integration tip in an isolated worktree; qualification tests returned `40 passed, 2 warnings`. Evidence `docs/verification/m2-2-b-morale-blockers-integration-current-20261204.md`.
+- R-B-002 is fixed on A by `d2db862f` plus Morale forwarding `4b2caed1`/`7a191ebd`, but current integration has neither Pool nor Morale runtime. A coherent dependency closure is required. B's positive reader and checkpoint-tail validation remain outstanding. M2-2/U7 is incomplete.
