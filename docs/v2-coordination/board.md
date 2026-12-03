@@ -1200,3 +1200,8 @@
 - A repaired the duplicate retry in `open_maintenance_state_obligation` in the unassigned Construction/Production runtime under continuing user authorization. Code SHA `534024b2a048bfc02bb8e86831d7711cd0112086`; notice is recorded in `comms/2026-12-03-thread-a.md`.
 - RED reproduced acceptance of a corrupted resulting-revision receipt. Four focused maintenance-state/lifecycle files returned `63 passed, 2 warnings`; the new selection returned `1/0/0`; frozen five returned `24/12/87/56/990`, all zero differences. Evidence: `docs/verification/m3-3-maintenance-open-replay-receipts-20261203.md`; raw outputs under `F:/paralls-verification/thread-a/m3-3-maintenance-open-replay-*`.
 - Full backend and Harness all were not run. M3-3 remains in progress; this closes only this obligation-open retry branch.
+
+### M3-3 Maintenance obligation settlement replay receipt validation | 待门禁 | 2026-12-03
+
+- Code SHA `0a4cf7893c95472b398fc74b28de4004fdcaee2c` validates the complete shared replay receipt before returning a duplicate maintenance obligation settlement. TDD RED reproduced accepting a corrupted resulting revision map. Five focused files returned `81 passed, 2 warnings`; the registered regression selection and frozen five `24/12/87/56/990` had zero differences. Evidence: `docs/verification/m3-3-maintenance-settle-replay-receipts-20261203.md`; raw outputs under `F:/paralls-verification/thread-a/m3-3-maintenance-settle-*`.
+- Full backend and Harness all were not run. Other malformed receipt fields and durable reopen remain untested for this branch. The runtime is unassigned in BOUNDARIES, with bounded scope notice in `comms/2026-12-03-thread-a.md`; M3-3 remains in progress.
