@@ -1,0 +1,21 @@
+{
+  "head": "4d24908ded9cd36bf0321e022361efa02a663547",
+  "description": "Weather-front construction maintenance retries reject corrupted receipts without writes and preserve exact replay behavior.",
+  "tests": [
+    {
+      "test_name": "tests/test_infra_ecology_weather_front_construction_edge.py::test_weather_front_construction_edge_rejects_corrupt_receipt_without_write",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_ecology_weather_front_construction_edge.py::test_weather_front_construction_edge_exact_duplicate_replays_without_second_write",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_ecology_weather_front_construction_edge.py::test_weather_front_construction_edge_full_and_checkpoint_tail_replay_match",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
