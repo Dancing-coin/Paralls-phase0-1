@@ -142,6 +142,40 @@ def test_construction_job_start_commits_authoritative_grid_placement_and_replays
     )
 
 
+def test_construction_job_start_retry_rejects_corrupt_result_receipt_without_write(monkeypatch) -> None:
+    store, authority, plot, blueprint = _authority()
+    values = {
+        "plot": plot,
+        "blueprint": blueprint,
+        "job_ref": "job:mill:1",
+        "anchor": (2, 3),
+        "footprint": (2, 1),
+        "orientation": 0,
+        "command_id": "command:job-start:1",
+        "idempotency_key": "construction:job-start:plot:job:1:blueprint:job:mill@1:job:mill:1:v1",
+        "causation_id": "causation:job-start:1",
+        "correlation_id": "correlation:job-start:1",
+    }
+    first = authority.start_construction_job(**values)
+    assert first.committed
+    before = store.export_snapshot()
+    original_lookup = store.get_by_idempotency
+
+    def corrupted_lookup(principal_ref: str, idempotency_key: str):
+        result = original_lookup(principal_ref, idempotency_key)
+        if idempotency_key == values["idempotency_key"] and result is not None:
+            return result.model_copy(update={"resulting_stream_revisions": {"corrupt": 99}})
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_lookup)
+    duplicate = authority.start_construction_job(**values)
+
+    assert duplicate.committed is False
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "idempotency_key_reused"
+    assert store.export_snapshot() == before
+
+
 def test_construction_job_rejects_overlapping_grid_placement_without_writing() -> None:
     store, authority, plot, blueprint = _authority()
     authority.start_construction_job(
