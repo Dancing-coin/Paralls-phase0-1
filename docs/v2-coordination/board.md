@@ -1288,3 +1288,8 @@
 - Code SHA `d2db862ff11fe26b3cada65048e2e96d7dfc30d6`; exact-commit Pool suite `22 passed, 2 warnings`; registered selection `2/0/0`; frozen five `24/12/87/56/990`, all zero differences.
 - Evidence: `docs/verification/m2-2-pool-initialize-event-time-20261203.md`; raw output: `F:/paralls-verification/thread-a/m2-2-pool-init-time-d2db862f-20261203-01/` and `...-02/`.
 - This closes the A-owned Pool initialization timestamp input only. Morale writer forwarding, `GameplayReadAs` assembly, session/clock binding and `main.py` route remain outstanding. M2-2/U7 remains incomplete.
+### M2-2 Organization hierarchical reference support | 待门禁 | 2026-12-03
+
+- Code SHA `7fa0ea2269a33225d8f6c65d6e67eb9f1f5f894b`; exact-commit qualification suite `40 passed, 2 warnings`; registered selection `1/0/0`; frozen five `24/12/87/56/990`, all zero differences.
+- Evidence: `docs/verification/m2-2-organization-hierarchical-ref-20261203.md`; raw output: `F:/paralls-verification/thread-a/m2-2-organization-ref-7fa0ea22-20261203-01/` and `...-02/`.
+- This resolves the A-owned `organization:garrison:east@1` input rejection in R-B-003. Morale writer and positive reader route are not included. M2-2/U7 remains incomplete.

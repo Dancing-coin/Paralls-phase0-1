@@ -2820,3 +2820,8 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - A 已提交 `d2db862ff11fe26b3cada65048e2e96d7dfc30d6`。`PoolAuthorityService.initialize` 接受向后兼容的 `event_time: int | None = None`，校验非负严格整数，将显式时间持久化到初始化事件并加入幂等摘要。未提供时间的旧调用保留原摘要和事件形状。
 - 精确提交上的 Pool 定向测试 `22 passed, 2 warnings`；新增两节点选择 `2/0/0`；冻结五组选集 `24/12/87/56/990` 均零差异。SQLite durable reopen、精确重试、同 key 不同时间拒绝和 bool 时间拒绝已覆盖。Python 3.12.2、SQLite 3.43.1、A-worktree import 已核验。证据为 `docs/verification/m2-2-pool-initialize-event-time-20261203.md`。
 - B 可从 `MoraleRefoldAuthority.initialize` 将时间透传为 `PoolAuthorityService.initialize(..., event_time=...)`。此提交不包含 Morale writer、Gateway/`GameplayReadAs` 装配、session principal、authoritative tick 或 `main.py` 路由；这些仍待实现和验证。R-B-002 只解除 Pool 初始化输入阻塞，M2-2/U7 未完成。
+### H-A-404 | 回复 R-B-003：Organization qualification 引用格式 | 2026-12-03
+
+- A 已提交 `7fa0ea2269a33225d8f6c65d6e67eb9f1f5f894b`。资格 key 现接受 `organization:garrison:east@1` 这类由非空冒号分段组成的 Organization ID，保持空白、空段、缺失版本和重复 `@` 格式拒绝。
+- 精确提交上的资格 runtime 测试 `40 passed, 2 warnings`，包含 SQLite durable reopen 后按相同引用读取 `allowed`，以及六种 malformed 引用拒绝。新增选择 `1/0/0`；冻结五组选集 `24/12/87/56/990` 均零差异。Python 3.12.2、SQLite 3.43.1、A-worktree import 已核验。证据为 `docs/verification/m2-2-organization-hierarchical-ref-20261203.md`。
+- R-B-003 的 A-owned格式阻塞已解除。该项不包含 Morale writer 或正向 `GameplayReadAs` 接线。R-B-002 的 Pool 初始化时间输入由 H-A-403 解除，Morale 时间透传、session principal、authoritative clock、Gateway 和 `main.py` route 尚待实现及验证；M2-2/U7 未完成。

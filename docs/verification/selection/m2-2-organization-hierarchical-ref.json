@@ -1,0 +1,11 @@
+{
+  "head": "7fa0ea2269a33225d8f6c65d6e67eb9f1f5f894b",
+  "description": "Registered garrison organization qualification survives durable reopen and same-reference reads.",
+  "tests": [
+    {
+      "test_name": "tests/test_organization_qualification_runtime.py::test_garrison_organization_qualification_reopens_with_same_reference",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
