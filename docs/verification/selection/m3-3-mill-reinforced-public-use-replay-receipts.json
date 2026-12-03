@@ -1,0 +1,11 @@
+{
+  "head": "a0a5e5a2eb12fe0457d7c33972b04ccad9aefaba",
+  "description": "Reinforced-mill public-use retries reject corrupted duplicate receipts without writes.",
+  "tests": [
+    {
+      "test_name": "tests/test_inf1al_mill_reinforced_public_use.py::test_inf1al_duplicate_changed_duplicate_and_replay_are_bounded",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
