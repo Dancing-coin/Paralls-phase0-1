@@ -69,4 +69,4 @@ flowchart TD
 
 - [x] Add a pure shared selector for already-resolved, uncompleted Owner ticks. It rejects duplicate identity and cross-timeline work, respects the confirmed cutoff and catch-up budget, and suppresses interrupted/terminal Process projections.
 - [x] Verify five meaningful selection cases, existing Process and Status/Ecology temporal compatibility, all frozen and registered selections, and full backend.
-- [ ] Resolve a durable next-tick source, clock authorization binding, versioned tick/exit policy, Pool receipt/recovery contract and an authorized domain caller before claiming the temporal Process path complete. Current evidence is a shared mechanism slice only.
+- [ ] Resolve an authoritative Owner source for durable next-tick values, clock authorization binding, versioned tick/exit policy, Pool receipt/recovery contract and an authorized domain caller before claiming the temporal Process path complete. The shared Process projection now retains `next_tick` and `scheduled_world_tick` and reads legacy checkpoints without these fields. Current evidence remains a shared mechanism slice only.

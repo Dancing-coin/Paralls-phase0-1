@@ -1168,3 +1168,9 @@
 
 - Shared due-work selection is implemented in `5009719d`; Pool tick receipt recovery test is in `e304803f`. The six-node temporal selection, 63 Process/Pool focused tests, frozen five (1,169 nodes), and all 99 registered selections (748 occurrences) returned zero differences. The prior full backend run at the selector commit exited 1 with four previously reproduced failures; this test-only increment did not rerun the full backend. See H-A-377, H-A-379 and `docs/verification/m1-5-pool-process-handoff-20261203.md`.
 - Still open: durable next-tick reconstruction by a production domain, tick/exit policy resolution, authorized temporal consumer, a production Pool-to-Process adapter, Status domain adoption, third family and remaining lifecycle commands.
+
+### M1-5 Temporal next_tick projection | 待门禁 | 2026-12-03
+
+- Code commit `8a3c958f8e64772684591d30cb20fa3a3a069981` adds optional committed `next_tick` and `scheduled_world_tick` projection fields, validates that a Process step matches its scheduled tick, and retains legacy checkpoint compatibility. This is shared projection state only. No Owner writer, EventSchema, scheduler or production adapter was added.
+- Evidence: `docs/verification/m1-5-temporal-next-tick-20261203.md`. Focused Process/Pool/Status/Ecology tests returned 100 passed. Temporal selection 9, frozen five 1,169 occurrences, and 99 registered selection files covering 751 occurrences all returned zero problems/improvements. Full backend exited 1 with 4 failures, 11069 passed, 2 skipped, 2 xfailed, 227 warnings. All four failed nodes match the immediately prior full backend run.
+- The code slice can be reverted independently while later code does not consume its temporal projection fields. A worktree import and Python 3.12.2 were verified. Harness all remains unrun.

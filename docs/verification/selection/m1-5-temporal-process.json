@@ -1,6 +1,6 @@
 {
-  "head": "e304803f44a8dbda5e5b47b2e4457776814c30a8",
-  "description": "Temporal Process work selection and Pool tick receipt handoff recovery across durable reopen and checkpoint-tail reconstruction.",
+  "head": "8a3c958f8e64772684591d30cb20fa3a3a069981",
+  "description": "Temporal Process selector, Pool receipt recovery, and durable next_tick projection with checkpoint-tail and legacy checkpoint compatibility.",
   "tests": [
     {
       "test_name": "tests/test_process_runtime.py::test_temporal_process_work_returns_only_due_ticks_in_world_tick_order",
@@ -29,6 +29,21 @@
     },
     {
       "test_name": "tests/test_process_runtime.py::test_pool_tick_receipt_recovers_before_process_step_after_durable_reopen",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_temporal_process_projection_advances_next_tick_from_committed_step",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_process_checkpoint_restores_history_without_temporal_fields",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_temporal_process_rejects_step_for_a_different_scheduled_tick",
       "outcome": "passed",
       "failures": []
     }
