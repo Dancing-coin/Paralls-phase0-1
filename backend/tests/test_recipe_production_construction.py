@@ -1003,6 +1003,30 @@ def test_recipe_production_adapter_replays_same_intent_without_a_second_event() 
     assert tuple(store.read_events()) == before
 
 
+def test_recipe_production_start_rejects_missing_duplicate_event_before_reading_it(monkeypatch) -> None:
+    store, authority, facility = _authority()
+    intent = _intent(facility=facility)
+    first = authority.settle_recipe_production_start(intent=intent)
+    assert first.committed
+    before = tuple(store.read_events())
+    original_lookup = store.get_by_idempotency
+
+    def corrupted_lookup(principal_ref: str, idempotency_key: str):
+        result = original_lookup(principal_ref, idempotency_key)
+        if result is not None:
+            return result.model_copy(update={"committed_event_ids": ["event:missing"]}, deep=True)
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_lookup)
+
+    replay = authority.settle_recipe_production_start(intent=intent)
+
+    assert not replay.committed
+    assert replay.failure is not None
+    assert replay.failure.error_code == "owner_replay_event_missing"
+    assert tuple(store.read_events()) == before
+
+
 def test_recipe_production_adapter_rejects_changed_duplicate_without_writing() -> None:
     store, authority, facility = _authority()
     intent = _intent(facility=facility)

@@ -6357,17 +6357,13 @@ class ConstructionProductionAuthority:
         recipe = content.to_existing_recipe()
         existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
         if existing is not None:
-            prior_events = [
-                self._store.get_event(event_id)
-                for event_id in existing.committed_event_ids
-            ]
             validated = self._validated_run_replay(
                 command_id=command_id, idempotency_key=idempotency_key,
                 event_type="gameplay.construction_production.run_started",
             )
             if not validated.committed:
                 return validated
-            prior = prior_events[0]
+            prior = self._store.get_event(validated.committed_event_ids[0])
             if (
                 prior.event_type != "gameplay.construction_production.run_started"
                 or prior.payload.get("facility_ref") != facility.facility_ref
