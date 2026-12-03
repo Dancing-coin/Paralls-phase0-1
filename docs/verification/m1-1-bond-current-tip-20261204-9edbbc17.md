@@ -48,7 +48,7 @@ The six runs completed with exit code 0. The 1,181 selected nodes include overla
 
 ## Remaining verification
 
-- Full backend was not run at this tip. The latest available full-backend result is historical evidence for a different source tip and is not attributed to this run.
+- The equivalent-code full backend run at documentation commit `ee29275dbe21f7da98b81dd7b74cc253245831b6` returned `4 failed, 11,113 passed, 2 skipped, 2 xfailed`, exit code `1`. The code diff from this evidence's tested tip `9edbbc17` was empty. Failure attribution is in `docs/verification/full-backend-current-tip-20261204-ee29275d.md`.
 - Harness all, deployment, production Gate values, live Unreal transport, and complete siege were not run.
 - This evidence does not close all M1-1 criteria or U1–U10, and does not establish Architecture v2 completion or merge readiness.
 - B's positive Morale `GameplayReadAs` reader and checkpoint + tail reader verification remain outstanding. The fixes for R-B-002/R-B-003 are on A's branch and are not yet in `integration`.
