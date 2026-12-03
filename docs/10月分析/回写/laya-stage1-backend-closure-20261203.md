@@ -51,7 +51,7 @@ L2 owner commit 现在把 Noul typed proposal 作为现有 `knowledge_belief_eve
 
 ### Task 5 当前 HEAD 样本与回归
 
-- 当前 HEAD 上按现行计划复跑 13 个 Deep/admission/coordinator/slow-goal/attention/budget/recovery 测试文件，结果为 `363 passed, 11 warnings`，pytest 退出码 0。363 个完整 node-id、JUnit 与日志位于 `F:\LayaCompletionEvidence\task5-audit-c3d4b450-20261203\`。两次早期尝试分别是测试文件名错误和 PowerShell 参数传递错误，均未进入产品测试；原始命令日志保留在同目录。
+- 当前 HEAD 上按现行计划复跑 13 个 Deep/admission/coordinator/slow-goal/attention/budget/recovery 测试文件，结果为 `363 passed, 11 warnings`，pytest 退出码 0。363 个完整 node-id、JUnit 与成功日志位于 `F:\LayaCompletionEvidence\task5-audit-c3d4b450-20261203\`。两次早期尝试分别是测试文件名错误和 PowerShell 参数传递错误，均未进入产品测试。首次收集日志保留；第二次启动错误的原始日志被成功运行覆盖，依据当时可见终端输出重建的记录明确标为 `task5-invocation-error-reconstructed.log`。
 - 对 `F:\cl-laya-evidence\task5-current-head-4649cb3-20261203\attempt-03` 至 `attempt-05` 做 SQLite 只读复核。attempt-03 的 stale terminal receipt 与 SQLite 行一致，没有 Deep proposal receipt 或新领域事件；attempt-04 和 attempt-05 的 completed terminal receipt、Deep proposal receipt、所记录事件行均与 SQLite 完全一致，原样本中的 SQLite reopen exact 断言也为真。详细字段与数据库/原始文件哈希见 `task5-receipt-sqlite-audit.json`。
 - attempt-02 因缺少 `roster.json` 在 provider 调用前失败，属于探针夹具问题。此证据树没有 `attempt-01` 目录；旧报告中该尝试的导入错误分类本轮未能从原文件独立复核，没有覆盖或重跑任何旧样本。
 - 本轮没有调用 provider。成功请求显示的 actual reasoning effort 仍未提供。隔离样本中的 TTL、attention capacity、token 上限是试验值，不是获批生产政策。独立/盲评质量、代表性多角色公平性、预算/TTL 稳定性和正式资源门槛继续为 `unknown`，Task 5 仍为 `in progress`。
