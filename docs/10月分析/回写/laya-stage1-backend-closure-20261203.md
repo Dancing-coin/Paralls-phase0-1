@@ -40,3 +40,20 @@ L2 owner commit 现在把 Noul typed proposal 作为现有 `knowledge_belief_eve
 - `.harness` 中与旧 Godot 项目或 live combat 对应的 profile 不属于本轮 Laya 后端适用验证，不据此判定本项目失败或通过，也未运行 Godot runtime。
 - S4/N1 定向集合：186 passed。
 - S4 承诺中止判断、Task 5 质量与稳定性正式门槛仍未验收。计划未给出可执行的 abort condition 语义或获批阈值，Task 5 未批准阈值继续记为 `unknown`。
+
+## c3d4b450 后续复核（2026-12-03）
+
+本轮基线为产品提交 `c3d4b450ea1ca14dbf4bec8f668d6481404a6b06`。既有工作区改动 `backend/uv.lock`、资源 `.png.import` 和 `.gd.uid` 仍未归属、未修改。既有全量与 backend-contract 结果按原证据复核，未重跑或作为本轮新结果登记。`F:\LayaCompletionEvidence\task5-audit-c3d4b450-20261203\baseline-evidence-recheck.json` 保存旧全量 XML/node-id/log 与 Harness manifest 的只读核对摘要及 SHA-256。
+
+### 承诺中止条件
+
+现行快慢思考规格 §8、§9.5、§10.1 和 typed cognition 子计划 Task 1 只要求承诺 owner 读取已登记 `abort_conditions`、检查有效取消窗口，并提出 cancel/revise 提案。现有合同未规定条件语法、可读取状态来源、条件到动作的映射或取消窗口与终态回执的 owner 接口。生产代码目前没有相应 evaluator。因此没有新增测试或实现，保留为开放合同决策；不从 S4 分数推导阈值。
+
+### Task 5 当前 HEAD 样本与回归
+
+- 当前 HEAD 上按现行计划复跑 13 个 Deep/admission/coordinator/slow-goal/attention/budget/recovery 测试文件，结果为 `363 passed, 11 warnings`，pytest 退出码 0。363 个完整 node-id、JUnit 与日志位于 `F:\LayaCompletionEvidence\task5-audit-c3d4b450-20261203\`。两次早期尝试分别是测试文件名错误和 PowerShell 参数传递错误，均未进入产品测试；原始命令日志保留在同目录。
+- 对 `F:\cl-laya-evidence\task5-current-head-4649cb3-20261203\attempt-03` 至 `attempt-05` 做 SQLite 只读复核。attempt-03 的 stale terminal receipt 与 SQLite 行一致，没有 Deep proposal receipt 或新领域事件；attempt-04 和 attempt-05 的 completed terminal receipt、Deep proposal receipt、所记录事件行均与 SQLite 完全一致，原样本中的 SQLite reopen exact 断言也为真。详细字段与数据库/原始文件哈希见 `task5-receipt-sqlite-audit.json`。
+- attempt-02 因缺少 `roster.json` 在 provider 调用前失败，属于探针夹具问题。此证据树没有 `attempt-01` 目录；旧报告中该尝试的导入错误分类本轮未能从原文件独立复核，没有覆盖或重跑任何旧样本。
+- 本轮没有调用 provider。成功请求显示的 actual reasoning effort 仍未提供。隔离样本中的 TTL、attention capacity、token 上限是试验值，不是获批生产政策。独立/盲评质量、代表性多角色公平性、预算/TTL 稳定性和正式资源门槛继续为 `unknown`，Task 5 仍为 `in progress`。
+
+计划记录见 Paralls-docs 中独立的 `docs/character-agent/plans/task5-and-s4-consumer-audit-20261203.md`。本轮未打开或修改 UE 项目，也未运行旧 Godot/live combat 检查。
