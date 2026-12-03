@@ -190,6 +190,46 @@ def test_durable_reopen_replays_grant_then_revoke(tmp_path):
     store.close()
 
 
+def test_garrison_organization_qualification_reopens_with_same_reference(tmp_path):
+    organization_ref = "organization:garrison:east@1"
+    path = tmp_path / "garrison-qualification.db"
+    registry = create_stormnight_event_schema_registry()
+    store = DurableGameplayEventStore(path, event_schema_registry=registry)
+    result = OrganizationQualificationAuthority(store, current_tick=lambda: 5).record(
+        command(organization_ref=organization_ref)
+    )
+    assert result.committed
+    expected_stream = qualification_stream(organization_ref, SUBJECT, SELECTOR)
+    assert store.read_stream(expected_stream)[0].stream_revision == 1
+    store.close()
+
+    reopened = DurableGameplayEventStore(path, event_schema_registry=registry)
+    view = qualification_at(
+        reopened,
+        organization_ref=organization_ref,
+        subject_ref=SUBJECT,
+        selector=SELECTOR,
+        as_of_tick=10,
+        authoritative_tick=10,
+    )
+    assert view.status == "allowed"
+    assert view.source_stream_id == expected_stream
+    reopened.close()
+
+
+@pytest.mark.parametrize("organization_ref", [
+    "organization:@1",
+    "organization::east@1",
+    "organization:garrison::east@1",
+    "organization:garrison east@1",
+    "organization:garrison:east",
+    "organization:garrison:east@1@2",
+])
+def test_malformed_organization_ref_is_rejected(organization_ref):
+    with pytest.raises(ValueError):
+        command(organization_ref=organization_ref)
+
+
 def test_qualification_checkpoint_tail_replay_preserves_historical_reads_after_reopen(tmp_path):
     path = tmp_path / "qualification-checkpoint-tail.db"
     registry = create_stormnight_event_schema_registry()
