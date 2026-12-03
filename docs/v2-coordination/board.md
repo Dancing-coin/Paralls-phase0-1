@@ -6,6 +6,13 @@
 - Pending decision is versioned Process-enabled contract/descriptor plus admission/migration scope. AUTONOMY §二 escalation registered because the immutable family matrix/test are outside the notified scope. Adapter source/tests/selection remain uncommitted; only documentation evidence is being delivered. M1-5 and M2-2/U7 remain incomplete.
 # 迁移任务账本
 
+### M2-2 B Morale reader first slice | 进行中，正向读取阻塞 | 2026-12-03
+
+- B 当前分支 `thread-b/morale-read-as-20261203` 基于 A tip `90db1e91`，证据见 `docs/verification/m2-2-b-morale-read-as-20261203.md`。
+- B 自有 reader 已增加 Morale FactType dispatch、历史资格判定、Pool 历史重建和回执校验。七个聚焦测试文件为 `118 passed, 6 warnings`。这个结果不包括正向资格读取，初始化事件的时间戳使用了测试 fixture。
+- R-B-002 阻塞 Pool 初始化时间输入及 M6-5/runtime 与 main 生产接线归属。R-B-003 阻塞已登记 Morale organization `organization:garrison:east@1` 被 Organization qualification schema 接受。
+- durable Morale reopen、checkpoint + tail reader、U9 probe、冻结选择集、全量和 Harness all 未验证。Presence 来源/时间合同仍待提供。M2-2/U7 未完成。
+
 ### M1-5 Process checkpoint unit | 待门禁 | 2026-12-02
 
 - Following `c7b1d69f`, A implemented lifecycle checkpoint encoding/decoding and tail replay through the existing EventStore checkpoint API in `7191eb4415fcd3b16e109d93d48d3d317ebb6cb1`, pushed to A. Evidence is `docs/verification/m1-5-process-checkpoint-20261202.md`.
