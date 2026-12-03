@@ -1,3 +1,4 @@
+from decimal import Decimal
 from fractions import Fraction
 
 import pytest
@@ -5,7 +6,9 @@ import pytest
 from app.gameplay.event_store import DurableGameplayEventStore
 from app.gameplay.models import GameplayEvent
 from app.gameplay.owner_runtime_base import OwnerCommitBuilder
+from app.gameplay.pool_runtime import PoolAuthorityService, PoolDefinition, PoolError, PoolProjector
 from app.gameplay.process_runtime import ProcessProjection, ProcessProjector, temporal_process_work
+from app.gameplay.settlement_plan import build_atomic_event_batch
 from app.world_runtime.temporal_contracts import ScheduledWork, SimulationTime
 
 
@@ -627,3 +630,116 @@ def test_temporal_process_work_rejects_cross_timeline_ticks():
             owner_contract_ref="owner:status",
             budget=3,
         )
+
+
+def test_pool_tick_receipt_recovers_before_process_step_after_durable_reopen(tmp_path):
+    fact_type = "fact:character:char-process:stamina"
+    process_id = "process-1"
+    process_stream = "gameplay:status_tags:actor-1"
+    pool_definition = PoolDefinition(
+        fact_type=fact_type,
+        lower=Decimal("0"),
+        upper=Decimal("100"),
+        initial=Decimal("50"),
+    )
+    database_path = tmp_path / "process-pool-recovery.db"
+    store = DurableGameplayEventStore(database_path)
+    pool = PoolAuthorityService(
+        store=store, owner_ref="owner:pool", definitions=(pool_definition,),
+    )
+    pool.initialize(
+        definition=pool_definition,
+        command_id="pool:init",
+        idempotency_key="pool:init",
+        causation_id="seed",
+        correlation_id=process_id,
+    )
+    started = store.append_batch(build_atomic_event_batch(
+        command_id="process:start",
+        principal_ref="owner:status",
+        stream_id=process_stream,
+        expected_revision=0,
+        event_specs=[(EVENT_TYPES["started"], {
+            "process_id": process_id,
+            "process_def_ref": "pack:status:stamina@1",
+            "input_revisions": {},
+        })],
+        idempotency_key="process:start",
+        causation_id="seed",
+        correlation_id=process_id,
+    ))
+    assert started.committed
+    checkpoint_prefix = store.read_events()
+
+    def settle_tick(service, expected_revision):
+        return service.adjust(
+            fact_type=fact_type,
+            delta=Decimal("-5"),
+            reason_code="damage",
+            command_id="pool:process-1:tick-7",
+            idempotency_key="process-tick:process-1:7",
+            expected_revision=expected_revision,
+            causation_id=started.committed_event_ids[0],
+            correlation_id=process_id,
+            window_ref="process-tick:process-1:7",
+        )
+
+    with pytest.raises(PoolError, match="^revision_conflict$"):
+        settle_tick(pool, expected_revision=0)
+    assert ProcessProjector().rebuild(store.read_events(), EVENT_TYPES)[process_id].next_step == 0
+    assert PoolProjector().rebuild(
+        store.read_stream(fact_type), definitions={fact_type: pool_definition},
+    ).value == Decimal("50")
+
+    committed_pool_result = settle_tick(pool, expected_revision=1)
+    assert committed_pool_result.committed
+    assert len(store.read_stream(fact_type)) == 2
+    store.close()
+
+    reopened = DurableGameplayEventStore(database_path)
+    try:
+        reopened_pool = PoolAuthorityService(
+            store=reopened, owner_ref="owner:pool", definitions=(pool_definition,),
+        )
+        recovered_pool_result = settle_tick(reopened_pool, expected_revision=1)
+        assert recovered_pool_result.idempotency_status == "duplicate_replayed"
+        assert recovered_pool_result.transaction_id == committed_pool_result.transaction_id
+        assert recovered_pool_result.resulting_stream_revisions == {fact_type: 2}
+        assert len(reopened.read_stream(fact_type)) == 2
+        assert ProcessProjector().rebuild(
+            reopened.read_events(), EVENT_TYPES,
+        )[process_id].next_step == 0
+
+        process_step = reopened.append_batch(build_atomic_event_batch(
+            command_id="process:step:7",
+            principal_ref="owner:status",
+            stream_id=process_stream,
+            expected_revision=1,
+            event_specs=[(EVENT_TYPES["step_done"], {
+                "process_id": process_id,
+                "step_index": 0,
+                "result_ref": recovered_pool_result.committed_event_ids[0],
+                "receipt_ref": recovered_pool_result.transaction_id,
+            })],
+            idempotency_key="process:step:7",
+            causation_id=recovered_pool_result.committed_event_ids[0],
+            correlation_id=process_id,
+            read_stream_revisions={fact_type: 2},
+        ))
+        assert process_step.committed
+
+        events = reopened.read_events()
+        projector = ProcessProjector()
+        full_rebuild = projector.rebuild(events, EVENT_TYPES)
+        checkpoint = projector.create_checkpoint(checkpoint_prefix, EVENT_TYPES)
+        checkpoint_and_tail = projector.rebuild(
+            events[len(checkpoint_prefix):], EVENT_TYPES, checkpoint=checkpoint,
+        )
+        assert checkpoint_and_tail == full_rebuild
+        assert full_rebuild[process_id].next_step == 1
+        assert full_rebuild[process_id].completed_steps[0].receipt_ref == recovered_pool_result.transaction_id
+        assert PoolProjector().rebuild(
+            reopened.read_stream(fact_type), definitions={fact_type: pool_definition},
+        ).value == Decimal("45")
+    finally:
+        reopened.close()
