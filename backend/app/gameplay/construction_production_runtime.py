@@ -4432,11 +4432,43 @@ class ConstructionProductionAuthority:
                 "declaration_digest": declaration.declaration_digest,
                 "descriptor_ref": binding.descriptor_ref,
                 "descriptor_revision": binding.descriptor_revision,
-                "active_patch_set_revision": active.active_patch_set_revision,
+                "active_patch_set_revision": (
+                    prior_events[0].payload.get("active_patch_set_revision")
+                    if len(prior_events) == 1
+                    else None
+                ),
                 "policy_revision": content.policy_revision_ref,
                 "family_ref": "facility_identity_upgrade@1",
                 "terminal": "v1_terminal_no_compensation",
             }
+            replay_envelope = GameplayCommandEnvelope(
+                command_id=typed_intent.command_id,
+                command_type="gameplay.construction_production.facility_identity_upgrade",
+                command_version=1,
+                principal_ref=self._PRINCIPAL,
+                actor_ref=typed_intent.facility_ref,
+                project_ref=facility.plot_ref,
+                transaction_id=f"transaction:{typed_intent.command_id}",
+                idempotency_key=idempotency_key,
+                expected_revisions={stream_id: typed_intent.expected_stream_revision},
+                causation_id=typed_intent.causation_id,
+                correlation_id=typed_intent.correlation_id,
+                source_ref=acquisition.event_id,
+                submitted_at=typed_intent.submitted_at,
+                pinned_revisions={
+                    "acquisition": acquisition.stream_revision,
+                    "facility": typed_intent.expected_facility_revision,
+                },
+                payload={
+                    "stream_ref": stream_id,
+                    "event_type": "gameplay.construction_production.facility_transformed",
+                    "visibility_policy": "project",
+                    **expected_payload,
+                },
+            )
+            expected_digest = SettlementPlan.from_command_envelope(
+                replay_envelope
+            ).to_atomic_event_batch().idempotency_record.payload_digest
             if (
                 len(prior_events) == 1
                 and prior_events[0].stream_id == stream_id
@@ -4445,6 +4477,7 @@ class ConstructionProductionAuthority:
                 and prior_events[0].payload == expected_payload
                 and prior_events[0].causation_id == typed_intent.causation_id
                 and prior_events[0].correlation_id == typed_intent.correlation_id
+                and expected_digest == record.payload_digest
             ):
                 return replayed
             return self._rejected_append(typed_intent.command_id, "idempotency_key_reused")

@@ -187,7 +187,7 @@ def test_identity_upgrade_replays_identical_intent_and_rejects_changed_duplicate
         intent=intent.model_copy(update={"correlation_id": "correlation:changed"})
     )
 
-    assert replay.committed
+    assert replay.committed, replay.failure
     assert replay.idempotency_status == "duplicate_replayed"
     assert replay.committed_event_ids == first.committed_event_ids
     assert not changed.committed
@@ -264,6 +264,25 @@ def test_identity_upgrade_rejects_corrupt_persisted_payload_without_writes() -> 
     assert replay.failure is not None
     assert replay.failure.error_code == "idempotency_key_reused"
     assert store.export_snapshot() == before
+
+
+def test_identity_upgrade_replays_after_unrelated_package_activation() -> None:
+    store, authority, facility = _setup()
+    source_id = store.read_stream(f"gameplay:construction_production:{facility.facility_ref}")[0].event_id
+    intent = _intent(facility).model_copy(update={"acquisition_event_id": source_id})
+    first = authority.settle_facility_identity_upgrade(intent=intent)
+    assert first.committed, first.failure
+
+    registry = authority._package_registry
+    unrelated_manifest = _mill_manifest()
+    registry.install(unrelated_manifest)
+    registry.activate((_manifest().patch_revision_id, unrelated_manifest.patch_revision_id))
+
+    replay = authority.settle_facility_identity_upgrade(intent=intent)
+
+    assert replay.committed, replay.failure
+    assert replay.idempotency_status == "duplicate_replayed"
+    assert replay.committed_event_ids == first.committed_event_ids
 
 
 def test_identity_upgrade_full_and_checkpoint_tail_replay_match() -> None:
