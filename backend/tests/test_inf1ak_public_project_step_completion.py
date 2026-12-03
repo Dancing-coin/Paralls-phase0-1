@@ -187,6 +187,46 @@ def test_inf1ak_exact_duplicate_replays_receipt_and_changed_duplicate_is_zero_wr
     assert not changed.committed
     assert changed.failure and changed.failure.error_code == "public_project_step_idempotency_key_reused"
     assert store.export_snapshot() == before
+
+
+def test_inf1ak_public_project_step_retry_rejects_corrupt_result_receipt_without_writes(monkeypatch) -> None:
+    store, construction, _, source, _ = _prepared_case()
+    target_stream = "gameplay:construction_production:facility:inf1ak"
+    target_head = store.get_stream_head(target_stream)
+    key = f"construction:public-project-step:{source.event_id}:{source.stream_revision}:0:{target_head}:v1"
+    request = {
+        "source_event_id": source.event_id,
+        "expected_source_revision": source.stream_revision,
+        "expected_target_stream_revision": target_head,
+        "idempotency_key": key,
+        "causation_id": "cause:inf1ak",
+        "correlation_id": "corr:inf1ak",
+        "submitted_at": "2026-08-27T12:02:00Z",
+    }
+    first = construction.record_public_project_step_completion(
+        **request,
+        command_id="inf1ak:project-step:first",
+    )
+    assert first.committed
+    before = store.export_snapshot()
+    original_lookup = store.get_by_idempotency
+
+    def corrupted_lookup(principal_ref: str, idempotency_key: str):
+        result = original_lookup(principal_ref, idempotency_key)
+        if idempotency_key == key and result is not None:
+            return result.model_copy(update={"resulting_stream_revisions": {"corrupt": 99}})
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_lookup)
+    duplicate = construction.record_public_project_step_completion(
+        **request,
+        command_id="inf1ak:project-step:retry",
+    )
+
+    assert duplicate.committed is False
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "public_project_step_idempotency_key_reused"
+    assert store.export_snapshot() == before
     receipt = construction.public_project_step_receipt_for(result=first, scope="project")
     assert receipt.transaction_id == first.transaction_id
 
