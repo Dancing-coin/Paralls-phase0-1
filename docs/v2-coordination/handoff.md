@@ -2943,3 +2943,10 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - RED consistently altered the stored event and transaction `active_patch_set_revision` while preserving a valid idempotency receipt. Before repair the retry returned `duplicate_replayed`. The repaired path returns `idempotency_key_reused` and performs zero writes.
 - Exact-commit focused suite returned `52 passed, 2 warnings`; dedicated selection `4/0/0`; frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections `24/12/87/56/990`, all zero differences. Evidence `docs/verification/m3-3-facility-identity-upgrade-replay-receipts-20261204.md`; raw output `F:/paralls-verification/thread-a/m3-3-identity-upgrade-payload-exact-1786e7b9-20261204-01/`. P-1 five-family code/test scan returned zero hits.
 - Full backend, Harness all, durable reopen and all registered selections were not run. Construction/Production remains unassigned in BOUNDARIES; this is a bounded replay correction under continuing A authorization, not a boundary reassignment. M3-3 remains incomplete. `integration` and `main` were not modified.
+
+### H-A-424 | M3-3 identity-upgrade replay after unrelated activation | 2026-12-04
+
+- Code/test commit `e6f414d4eeaf23c7b73bc574aef8075bcfd822c9` reconstructs retry digest using the original active patch-set revision persisted with the committed event. Exact same-intent retry remains accepted after activating an unrelated package; corrupt persisted payload continues to reject without writes.
+- Exact detached A commit: identity-upgrade, Pool and Organization qualification files `73 passed, 2 warnings`; dedicated selection `5/0/0`; frozen selections `24/12/87/56/990`, all zero differences. Python `3.12.2`, SQLite `3.43.1`, and `app.__file__` under the detached A worktree verified.
+- Evidence: `docs/verification/m3-3-facility-identity-upgrade-activation-replay-20261204.md`; raw output: `F:/paralls-verification/thread-a/m3-3-identity-upgrade-replay-compat-20261204-01/`.
+- This is one bounded M3-3 replay correction. Full backend and Harness all were not run. M3-3 and Architecture v2 remain incomplete. `integration` and `main` were not modified.

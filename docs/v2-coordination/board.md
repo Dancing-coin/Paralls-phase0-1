@@ -1396,3 +1396,10 @@
 
 - B's R-B-002 and R-B-003 interface fixes are already present on the verified A branch: Pool initialization `event_time` (`d2db862f`, with Morale forwarding in `4b2caed1`/`7a191ebd`) and hierarchical Organization references (`7fa0ea22`). Current A-tip Pool + qualification tests returned `62 passed, 2 warnings`; evidence `docs/verification/m2-2-b-morale-input-blockers-current-tip-20261204.md`, raw output `F:/paralls-verification/thread-a/m2-2-b-blocker-current-tip-20261204-01/`.
 - They are not yet available from `integration`. Organization qualification authority/schema/read code is already present there by static tree comparison, while Pool and Morale runtimes are absent. The merge executor must selectively transfer the Organization reference fix and a coherent Pool/Morale dependency closure. A did not modify `integration` or `main`. B's reader and replay verification remain outstanding.
+
+### M3-3 facility identity upgrade replay compatibility | 待门禁 | 2026-12-04
+
+- Code/test commit `e6f414d4eeaf23c7b73bc574aef8075bcfd822c9` uses the committed event's original active patch-set revision when reconstructing the retry digest. This preserves exact replay after unrelated package activation while retaining complete payload and digest validation.
+- Exact detached commit tests: identity upgrade + Pool + Organization qualification, `73 passed, 2 warnings`; dedicated selection `5/0/0`; frozen five `24/12/87/56/990`, all zero differences. Python 3.12.2, SQLite 3.43.1 and detached A import verified.
+- Evidence: `docs/verification/m3-3-facility-identity-upgrade-activation-replay-20261204.md`; selection `docs/verification/selection/m3-3-facility-identity-upgrade-replay.json`; raw output `F:/paralls-verification/thread-a/m3-3-identity-upgrade-replay-compat-20261204-01/`.
+- This closes one replay compatibility case only. Full backend, all registered selections, Harness all and Architecture v2 acceptance remain unverified. M3-3 remains incomplete.

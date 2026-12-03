@@ -1,5 +1,5 @@
 {
-  "head": "1786e7b90bf96b61732b2e95d37eb71b4a0aaa71",
+  "head": "e6f414d4eeaf23c7b73bc574aef8075bcfd822c9",
   "description": "Facility identity upgrade retries reject corrupted receipts and event payloads without writes, and preserve exact replay behavior.",
   "tests": [
     {
@@ -14,6 +14,11 @@
     },
     {
       "test_name": "tests/test_facility_identity_upgrade_family.py::test_identity_upgrade_replays_identical_intent_and_rejects_changed_duplicate",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_facility_identity_upgrade_family.py::test_identity_upgrade_replays_after_unrelated_package_activation",
       "outcome": "passed",
       "failures": []
     },
