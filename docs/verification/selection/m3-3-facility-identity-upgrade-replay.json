@@ -1,0 +1,21 @@
+{
+  "head": "18296cdcd5632d088e5d8abcfd50efb7ce05e2bc",
+  "description": "Facility identity upgrade retries reject corrupted receipts without writes and preserve exact replay behavior.",
+  "tests": [
+    {
+      "test_name": "tests/test_facility_identity_upgrade_family.py::test_identity_upgrade_rejects_corrupt_result_receipt_without_writes",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_facility_identity_upgrade_family.py::test_identity_upgrade_replays_identical_intent_and_rejects_changed_duplicate",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_facility_identity_upgrade_family.py::test_identity_upgrade_full_and_checkpoint_tail_replay_match",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
