@@ -1,6 +1,9 @@
+import json
+
 import pytest
 
 from app.character_agent.gateway.laya_provider import LayaSystemOneProvider
+from app.models.character_agent_runtime import CharacterInterpretation
 from test_cognition_proposal_ordering import _ready_l2
 from test_character_cognition_coordinator import setup
 
@@ -27,6 +30,7 @@ def _noul_proposal(child, progress):
 
 def test_noul_proposal_receipt_replays_after_sqlite_reopen(tmp_path, monkeypatch):
     rt, admissions, coordinator, child, handle, _ = _ready_l2(tmp_path)
+    key = child.child_key
     proposal = _noul_proposal(child, admissions.read_progress(child.child_key))
     monkeypatch.setenv('CHARACTER_LAYA_ENDPOINT', 'http://localhost:9999')
     monkeypatch.setattr(LayaSystemOneProvider, '_post', lambda *_: {
@@ -45,19 +49,98 @@ def test_noul_proposal_receipt_replays_after_sqlite_reopen(tmp_path, monkeypatch
         assert admissions.store.event_count(child.actor_id) == before
     finally:
         rt.close()
-
     rt, admissions, coordinator, _, handle = setup(tmp_path)
     try:
         writes = admissions.store._connection.total_changes
-        assert coordinator.record_typed_proposal(child.child_key, activation=handle, now=116.0,
+        assert coordinator.record_typed_proposal(key, activation=handle, now=116.0,
             proposal=proposal) == receipt
         with pytest.raises(ValueError, match='cognition_stage_conflict'):
-            coordinator.record_typed_proposal(child.child_key, activation=handle, now=116.0,
+            coordinator.record_typed_proposal(key, activation=handle, now=116.0,
                 proposal={**proposal, 'probability_true': 0.9})
         assert admissions.store._connection.total_changes == writes
     finally:
         rt.close()
 
+
+def test_noul_owner_writeback_is_recalled_without_claiming_calibrated_confidence(tmp_path, monkeypatch):
+    rt, admissions, coordinator, child, handle, _ = _ready_l2(tmp_path)
+    key = child.child_key
+    actor = child.actor_id
+    progress = admissions.read_progress(key)
+    request = {
+        'actor_id': actor,
+        'source_refs': [child.source_event['event_id']],
+        'read_set': dict(progress.frame['actor_pin']),
+        'created_at': 113.0,
+        'expires_at': 125.0,
+        'state': 'A person is holding a knife.',
+        'proposition': 'The person is unarmed.',
+        'polarity': 'negative',
+    }
+    proposal = {
+        'task_kind': 'noul',
+        'request': request,
+        'provider_revision': LayaSystemOneProvider.PROVIDER_REVISION,
+        'usage': {'input_tokens': 48, 'output_tokens': 0},
+        'latency_ms': 20.0,
+        'probability_true': 0.12,
+    }
+    monkeypatch.setenv('CHARACTER_LAYA_ENDPOINT', 'http://laya.invalid')
+    try:
+        coordinator.prepare_typed_proposal(
+            key, activation=handle, now=113.0, task_kind='noul', request=request,
+        )
+        coordinator.record_typed_proposal(
+            key, activation=handle, now=114.0, proposal=proposal,
+        )
+        coordinator.freeze_l2(key, activation=handle, now=114.0)
+        committed = coordinator.resume_l2(key, activation=handle, now=114.5)
+        noun_events = [event for event in committed.plan['events']
+            if event['event_type'] == 'knowledge_belief_event'
+            and event['payload'].get('typed_proposal_receipt_ref') == f'{key}/typed/noul/noul/effects']
+        assert len(noun_events) == 1
+        records = rt.get_memory_record_bundle(actor).knowledge_memories
+        estimate = next(record for record in records if record.proposition == request['proposition'])
+
+        assert estimate.state == 'suspected'
+        assert estimate.confidence is None
+        assert estimate.probability_true == 0.12
+        assert estimate.polarity == 'negative'
+        assert estimate.calibration_status == 'uncalibrated'
+        assert estimate.source_refs == tuple(request['source_refs'])
+
+        prepared = rt._l3.prepare_intent_plan(
+            interpretation=CharacterInterpretation.model_validate(committed.frame['interpretation']),
+            control_mode='agent_full_auto',
+            memory_bundle=rt.get_memory_record_bundle(actor),
+        )
+        context = json.loads(prepared.request_json)['context']
+        serialized_records = context['memory']['knowledge_memories']
+        assert any(
+            item.get('probability_true') == 0.12
+            and item.get('calibration_status') == 'uncalibrated'
+            and item.get('confidence') is None
+            for item in serialized_records
+        )
+        database_path = rt._session_store._database_path
+    finally:
+        rt.close()
+
+    rt, _, _, _, _ = setup(tmp_path)
+    try:
+        reopened = next(
+            record for record in rt.get_memory_record_bundle(actor).knowledge_memories
+            if record.proposition == request['proposition']
+        )
+        assert reopened.probability_true == 0.12
+        assert reopened.polarity == 'negative'
+        assert reopened.calibration_status == 'uncalibrated'
+        assert reopened.confidence is None
+        assert rt._session_store._database_path == database_path
+        assert len([record for record in rt.get_memory_record_bundle(actor).knowledge_memories
+            if record.source_refs == tuple(request['source_refs']) and record.calibration_status == 'uncalibrated']) == 1
+    finally:
+        rt.close()
 
 def test_score_without_committed_prior_is_rejected_before_admission(tmp_path):
     rt, admissions, coordinator, child, handle, _ = _ready_l2(tmp_path)

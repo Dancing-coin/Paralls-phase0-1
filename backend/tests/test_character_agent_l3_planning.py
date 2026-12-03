@@ -661,6 +661,49 @@ def test_l3_planner_raises_self_protect_over_observe_when_need_pressure_and_dyna
     assert pressured_scores["observe"] < baseline_scores["observe"]
 
 
+def test_l3_planner_uses_committed_s4_affect_in_next_risk_evaluation(monkeypatch) -> None:
+    monkeypatch.setenv("CHARACTER_LAYA_ENDPOINT", "http://laya.invalid")
+    gateway = _recording_gateway_for_candidates(
+        ["observe", "self_protect"], selected_intent="observe"
+    )
+    planner = CharacterAgentL3Service(
+        gateway=gateway,
+        committed_affect_reader=lambda actor_id: {"fear": 0.8, "stress_load": 0.9},
+    )
+    need_tension = {
+        "dominant_need": "safety",
+        "safety_pressure": 0.92,
+        "esteem_pressure": 0.35,
+    }
+
+    committed_plan = planner.build_intent_plan(
+        interpretation=_interpretation().model_copy(update={"risk_level": "medium"}),
+        control_mode="agent_full_auto",
+        need_tension_state=need_tension,
+        dynamic_state={"fear": 0.0, "stress_load": 0.0},
+    )
+    baseline_plan = CharacterAgentL3Service(
+        gateway=_recording_gateway_for_candidates(
+            ["observe", "self_protect"], selected_intent="observe"
+        )
+    ).build_intent_plan(
+        interpretation=_interpretation().model_copy(update={"risk_level": "medium"}),
+        control_mode="agent_full_auto",
+        need_tension_state=need_tension,
+    )
+
+    committed_scores = {
+        item["candidate"]: item["gain_loss_score"]
+        for item in committed_plan["filter_results"]
+    }
+    baseline_scores = {
+        item["candidate"]: item["gain_loss_score"]
+        for item in baseline_plan["filter_results"]
+    }
+    assert committed_scores["self_protect"] > baseline_scores["self_protect"]
+    assert committed_scores["observe"] < baseline_scores["observe"]
+
+
 def test_l3_planner_uses_projection_not_raw_overlap_for_deescalation_scoring() -> None:
     planner = CharacterAgentL3Service(
         gateway=_recording_gateway_for_candidates(["defer", "observe"], selected_intent="observe")

@@ -1192,6 +1192,32 @@ class CharacterCognitionCoordinator:
                 }
         events, interpretation = self.runtime._plan_l2_effects(progress.frame, output,
             fallback=progress.completion.get('fallback'))
+        noul_ref = f'{key}/typed/noul/noul/effects'
+        noul_receipt = self.admissions.store.read_receipt(
+            entry.actor_id, kind='cognition_stage', key=noul_ref)
+        if noul_receipt is not None:
+            from app.character_agent.models.typed_cognition import NoulProposal
+
+            noul = NoulProposal.model_validate(noul_receipt['plan']['after']['typed_proposal'])
+            proposition_key = 'noul:' + self.runtime._cognition_digest([
+                entry.actor_id, noul.request.proposition, noul.request.polarity,
+                list(noul.request.source_refs),
+            ])
+            events.append({
+                'event_type': 'knowledge_belief_event',
+                'producer_ts': int(now),
+                'payload': {
+                    'proposition_key': proposition_key,
+                    'proposition': noul.request.proposition,
+                    'state': 'suspected',
+                    'confidence': None,
+                    'probability_true': noul.probability_true,
+                    'polarity': noul.request.polarity,
+                    'calibration_status': 'uncalibrated',
+                    'source_refs': list(noul.request.source_refs),
+                    'typed_proposal_receipt_ref': noul_ref,
+                },
+            })
         read_set = dict(progress.frame['actor_pin'])
         source_refs = [entry.source_event['event_id']]
         for ref in entry.payload.get('evidence_refs', []):

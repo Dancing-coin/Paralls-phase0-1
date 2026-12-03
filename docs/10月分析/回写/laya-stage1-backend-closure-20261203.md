@@ -1,0 +1,42 @@
+# Laya 阶段一后端闭环进展（2026-12-03）
+
+基线分支为 `character-line/laya-completion`，HEAD 为 `4649cb3e1cf8ff3a6ad4c2b6d337c0b612b99859`。旧失败证据未覆盖，当前结果按基线、代码和 provider attempt 分开记录。
+
+## 后端基线
+
+`F:\LayaCompletionEvidence\baseline-4649cb3-20261203\` 保存完整 10,959 个 node-id、JUnit、全量日志、失败记录和逐项重跑。基线全量为 10,953 passed、2 failed、2 skipped、2 xfailed。失败项是 `test_cold_ready` 与 recovery owner probe，两项均在清除继承的 `GIT_CONFIG_*` 后逐项通过，归为 Windows/Harness 进程环境问题。`backend` 子目录 cwd 的无效收集尝试也保留在同目录。此基线的两个失败都不是 Task 5 代码失败；旧 Godot/live combat Harness profile 未纳入适用集合。
+
+## S4 写回消费
+
+- Character owner 提交的 `fear` 与 `stress_load` 已接入下一次 L3 risk scoring。`test_l3_planner_uses_committed_s4_affect_in_next_risk_evaluation` 比较提交前后的候选风险分数。
+- 原 L2 score 写回测试验证校准后的 dynamic state、持久化及重开；L3 下一阶段测试验证后续请求携带 committed affect。对话上下文测试验证角色自身的 committed affect 会进入 `speaker_affect` 表达提示。
+- 承诺中止判断仍未验收。当前 `abort_conditions` 是不透明字符串，没有已批准的表达式、状态来源或判定语义，不能从 S4 分数自行推导中止阈值。
+
+## N1 后续消费
+
+L2 owner commit 现在把 Noul typed proposal 作为现有 `knowledge_belief_event` 写入角色知识记忆。记录保存原始 `probability_true`、`polarity`、`source_refs` 和 `calibration_status=uncalibrated`，同时将 `confidence` 保持为 `None`、state 保持为 `suspected`。同一 owner event 进入 SQLite 持久事件流，记忆投影在后续 Laya context 中读取。回归验证精确 receipt 重放、冲突 zero-write、SQLite reopen，以及一次 source evidence 只生成一个 Noul estimate。
+
+定向认知、L3、memory、dialogue 和恢复测试共 186 passed。此次 N1 变更使用现有 Character cognition owner 与 receipt，没有建立第二 writer。
+
+## Task 5 DeepSeek owner probe
+
+新样本位于 `F:\cl-laya-evidence\task5-current-head-4649cb3-20261203\`。原文件与失败 attempt 全部保留。
+
+| Attempt | 结果 | 分类 |
+| --- | --- | --- |
+| `attempt-01` | Python 导入测试 fixture 失败，未发模型请求 | Harness 的 `PYTHONPATH` 未包含 backend |
+| `attempt-02` | 缺少 `roster.json`，未发模型请求 | 探针运行夹具不完整 |
+| `attempt-03` | terminal=`stale`，只运行 ordinary provider | `deep_commits_first` 并发路径的运行终态样本，SQLite reopen exact；保留为失败样本 |
+| `attempt-04` | terminal=`completed`，ordinary + 2 次 DeepSeek v4 Pro，proposal、owner receipt 与 SQLite reopen exact 均存在 | 当前成功 owner 样本 |
+| `attempt-05` | terminal=`completed`，同一路径再次成功，proposal、owner receipt 与 SQLite reopen exact 均存在 | 第二个当前成功 owner 样本 |
+
+两个成功 attempt 均为 HTTP 200，均记录 `deepseek-flash` ordinary 与 `deepseek-v4-pro` 两次响应。response usage 中有 reasoning token 计数，但 provider 响应没有可独立核实的实际 reasoning-effort 设置。现有样本只证明这条 owner 路径可完成及其终态可恢复，不能替代计划中的质量与稳定性验收。正式质量、稳定性门槛及未批准阈值保持 `unknown`，Task 5 不标记正式验收。
+
+## 本轮完整验证状态
+
+- 基线全量与逐失败复跑已记录在 `F:\LayaCompletionEvidence\baseline-4649cb3-20261203\`。基线后全量日志、JUnit、完整 10,961 node-id 清单、计数和退出码保存在 `F:\LayaCompletionEvidence\postchanges-4649cb3-20261203\`。全量结果为 10,956 passed、3 skipped、2 xfailed、0 failed，pytest 退出码为 0。没有失败项，因此本轮无失败节点需要逐项复跑。旧基线失败样本与错误 cwd 尝试均保留。
+- `backend-contract` Harness profile 已通过，证据保存在 `F:\LayaCompletionEvidence\backend-contract-4649cb3-20261203\`。完整 Harness manifest 标记 `overall_harness_passed=true`，backend contract 四项均为 `proved`。
+- `D:\python\python.exe -m compileall -q backend\app backend\tests` 与 `git diff --check` 均以退出码 0 完成。
+- `.harness` 中与旧 Godot 项目或 live combat 对应的 profile 不属于本轮 Laya 后端适用验证，不据此判定本项目失败或通过，也未运行 Godot runtime。
+- S4/N1 定向集合：186 passed。
+- S4 承诺中止判断、Task 5 质量与稳定性正式门槛仍未验收。计划未给出可执行的 abort condition 语义或获批阈值，Task 5 未批准阈值继续记为 `unknown`。

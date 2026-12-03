@@ -34,3 +34,7 @@ Godot editor/runtime、按钮交互、截图/录屏、第二事件回合及完�
 本轮实际结果见[RW-34批次报告](../回写/backend-choice-foundations-stage3-20261015.md)：固定官方离线multilingual CPU服务经真实backend事实入口与原coordinator/driver完成choice接纳、冻结续行及L4结果。首回合L4为cognition_unavailable下的physiology_hint，第二不同事件新turn已完成但L4命令为空；不登记领域执行成功。取消后迟到结果zero_write，服务不可用有真实URLError。完整预算门在该backend进程显式启用，普通runtime仍opt-in。
 
 角色新增调节投影、表达/观察episode、协同/短契约、SpeechLease的局部合同，任务证据及剩余项见计划02/03；阶段三严格为规格09–12／计划04，Task1–2已开始实施、局部合同与生产迁移/最终验收分列。原角色03/04/15、规格08、计划02/03及原角色16/规格09–12/计划04分别回写。模型质量仍0/8、0/6、1/8未验收，Godot未验证，领域最终执行未验收；本轮不恢复Godot、其他输出类型、final/holdout或训练。验证与清理以批次报告最终区块为准。
+
+## 2026-12-03 后端闭环续行
+
+当前用户授权恢复 Laya 阶段一 backend-only 闭环工作。S4 committed affect 已接入后续 L3 风险评分，并验证角色对话表达读取该写回；承诺中止条件仍缺已批准的判定合同。N1 proposal 已由原 Character cognition owner 写入现有知识记忆、经 SQLite 重开并进入后续 Laya context，原始概率与极性保留，未校准 confidence 保持 unknown。Task 5 DeepSeek owner probe 的两次 completed 与一次 stale 终态均保留；正式质量和稳定性门槛继续为 unknown。基线、测试和证据见[阶段一后端闭环进展](../回写/laya-stage1-backend-closure-20261203.md)。这次续行不启动 Godot 或旧 live combat Harness。

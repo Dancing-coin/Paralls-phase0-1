@@ -15,10 +15,14 @@ class CharacterKnowledgeMemory:
         proposition_key: str,
         proposition: str,
         state: KnowledgeState | str,
-        confidence: float,
+        confidence: float | None,
         source_event_id: str,
         producer_ts: int,
         claim: MemoryFactClaim | None = None,
+        probability_true: float | None = None,
+        polarity: str | None = None,
+        calibration_status: str | None = None,
+        source_refs: tuple[str, ...] = (),
     ) -> dict[str, object]:
         entries = self._entries_by_actor.setdefault(actor_id, [])
         state_value = self._normalize_state(state)
@@ -31,6 +35,10 @@ class CharacterKnowledgeMemory:
             "confidence": confidence,
             "source_event_id": source_event_id,
             "producer_ts": producer_ts,
+            "probability_true": probability_true,
+            "polarity": polarity,
+            "calibration_status": calibration_status,
+            "source_refs": source_refs,
         }
         if claim is not None:
             entry["claim"] = claim.model_dump()

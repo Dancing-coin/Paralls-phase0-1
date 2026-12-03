@@ -286,14 +286,19 @@ class CharacterAgentMemoryStore:
             proposition = str(payload.get("proposition", "") or proposition_key)
             if proposition_key == "":
                 return
+            confidence = payload.get("confidence", 0.0)
             self._knowledge.upsert_proposition(
                 actor_id=actor_id,
                 proposition_key=proposition_key,
                 proposition=proposition,
                 state=payload.get("state", KnowledgeState.SUSPECTED),
-                confidence=float(payload.get("confidence", 0.0) or 0.0),
+                confidence=float(confidence) if confidence is not None else None,
                 source_event_id=source_event_id,
                 producer_ts=producer_ts,
+                probability_true=payload.get("probability_true"),
+                polarity=payload.get("polarity"),
+                calibration_status=payload.get("calibration_status"),
+                source_refs=tuple(payload.get("source_refs", ())),
             )
         elif event_type == "social_cognition_event":
             source_event_id = str(event.get("event_id", "") or "")

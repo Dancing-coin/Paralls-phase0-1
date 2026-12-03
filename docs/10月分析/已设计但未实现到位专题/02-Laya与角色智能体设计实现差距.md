@@ -1,5 +1,7 @@
 # Laya与角色智能体设计实现差距
 
+> **2026-12-03 当前进展。** score/noul typed 输出已进入现有 Character cognition owner 路径。S4 committed affect 已影响后续 L3 风险评分，并进入对话表达上下文。N1 proposal 已进入持久知识记忆和后续 Laya context，原始概率保留且 `confidence` 为 unknown。承诺中止判定合同、正式质量及稳定性验收仍未完成。当前证据与差异见[阶段一后端闭环进展](../回写/laya-stage1-backend-closure-20261203.md)。下文 2026-11-18 与 2026-10-23 的内容保留为历史状态。
+
 > **2026-11-18 专项状态更新。** 本轮静态核查仍未发现 score/noul 生产 consumer；原三类型未接线判断保留。任务已承接至 [专项规格](<D:/Users/User/Documents/Unreal Projects/Paralls-docs/docs/superpowers/specs/2026-11-18-laya-typed-cognition-design.md>)及[两阶段实施计划](<D:/Users/User/Documents/Unreal Projects/Paralls-docs/docs/superpowers/plans/2026-11-18-laya-typed-cognition-implementation-plan.md>)，不再采用旧 S1 前置复杂度路由。动态/需求/有限记忆/写回底层已有实现；新增 typed 状态与信念接线、异步准入和分类型质量仍 planned。本次未重跑历史运行证据，后文其他领域差距保留原日期含义。
 
 更新日期：2026-10-23。状态：`analysis/non-authorizing`；实现为局部到位，整体未验收。

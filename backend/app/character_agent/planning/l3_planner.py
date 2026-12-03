@@ -762,10 +762,16 @@ class CharacterAgentL3Service:
         normalized_memory_bundle = CharacterContextBuilder.normalize_memory_bundle(memory_bundle)
         normalized_working_memory_state = self._working_memory_state_mapping(working_memory_state)
         normalized_need_tension_state = self._normalize_mapping(need_tension_state)
+        committed_affect = (
+            self._committed_affect_reader(interpretation.actor_id)
+            if self._committed_affect_reader is not None
+            else {}
+        )
         normalized_dynamic_state = self._dynamic_state_mapping(
             dynamic_state,
             working_memory_state=normalized_working_memory_state,
         )
+        normalized_dynamic_state.update(committed_affect)
         normalized_current_goal_state = self._goal_state_mapping(
             current_goal_state,
             actor_id=interpretation.actor_id,
@@ -954,10 +960,8 @@ class CharacterAgentL3Service:
         decision_context_payload: dict[str, object] = {}
         if laya_route:
             provider_context = request["context"]
-            if self._committed_affect_reader is not None:
-                committed_affect = self._committed_affect_reader(interpretation.actor_id)
-                if committed_affect:
-                    provider_context["committed_affect"] = committed_affect
+            if committed_affect:
+                provider_context["committed_affect"] = committed_affect
             projected_state = LayaSystemOneProvider._state(provider_context)
             try:
                 semantic_state = json.loads(projected_state)
@@ -1999,11 +2003,12 @@ class CharacterAgentL3Service:
         if dominant_need_pressure <= 0.0:
             return self._clamp(score), notes
         dominant_need_weight = self._need_weight(effective_profile or profile, dominant_need)
+        fear = self._bounded_float(dynamic_signal.get("fear"))
         stress_load = self._bounded_float(dynamic_signal.get("stress_load"))
         vigilance_level = self._bounded_float(dynamic_signal.get("vigilance_level"))
         social_pressure = self._bounded_float(dynamic_signal.get("social_pressure"))
         masking_pressure = self._bounded_float(dynamic_signal.get("masking_pressure"))
-        protective_pressure = max(stress_load, vigilance_level, social_pressure, masking_pressure)
+        protective_pressure = max(fear, stress_load, vigilance_level, social_pressure, masking_pressure)
 
         if candidate == "self_protect":
             pressure_bias = (0.25 * dominant_need_pressure * dominant_need_weight) + (0.15 * protective_pressure)
