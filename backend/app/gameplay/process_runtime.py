@@ -30,6 +30,7 @@ class ProcessStep:
     step_index: int
     result_ref: str | None
     receipt_ref: str
+    scheduled_world_tick: int | None = None
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,7 @@ class ProcessProjection:
     input_revisions: tuple[tuple[str, int], ...]
     status: Literal["active", "interrupted", "completed", "failed", "cancelled"] = "active"
     next_step: int = 0
+    next_tick: int | None = None
     completed_steps: tuple[ProcessStep, ...] = ()
     open_obligations: tuple[str, ...] = ()
     terminal_payload: tuple[tuple[str, object], ...] = ()
@@ -137,15 +139,19 @@ class ProcessProjector:
                     raise ValueError("process_already_started")
                 process_def_ref = payload.get("process_def_ref")
                 input_revisions = payload.get("input_revisions")
+                next_tick = payload.get("next_tick")
                 if (not isinstance(process_def_ref, str) or not process_def_ref
                         or not isinstance(input_revisions, dict) or len(input_revisions) > 32
                         or any(not isinstance(ref, str) or not ref for ref in input_revisions)
-                        or any(type(revision) is not int or revision < 0 for revision in input_revisions.values())):
+                        or any(type(revision) is not int or revision < 0 for revision in input_revisions.values())
+                        or ("next_tick" in payload and next_tick is not None
+                            and (type(next_tick) is not int or next_tick < 0))):
                     raise ValueError("process_started_payload_invalid")
                 processes[process_id] = ProcessProjection(
                     process_id=process_id,
                     process_def_ref=process_def_ref,
                     input_revisions=tuple(sorted(input_revisions.items())),
+                    next_tick=next_tick,
                     stream_id=event.stream_id,
                 )
                 continue
@@ -169,10 +175,27 @@ class ProcessProjector:
                     raise ValueError("process_receipt_missing")
                 if result_ref is not None and (not isinstance(result_ref, str) or not result_ref):
                     raise ValueError("process_result_ref_invalid")
+                has_tick_state = "scheduled_world_tick" in payload or "next_tick" in payload
+                scheduled_world_tick = payload.get("scheduled_world_tick")
+                next_tick = payload.get("next_tick")
+                if process.next_tick is not None or has_tick_state:
+                    if (process.next_tick is None
+                            or type(scheduled_world_tick) is not int
+                            or scheduled_world_tick != process.next_tick
+                            or "next_tick" not in payload
+                            or (next_tick is not None
+                                and (type(next_tick) is not int or next_tick <= scheduled_world_tick))):
+                        raise ValueError("process_tick_schedule_mismatch")
+                else:
+                    next_tick = None
+                    scheduled_world_tick = None
                 processes[process_id] = replace(
                     process,
+                    next_tick=next_tick,
                     next_step=process.next_step + 1,
-                    completed_steps=(*process.completed_steps, ProcessStep(step_index, result_ref, receipt_ref)),
+                    completed_steps=(*process.completed_steps, ProcessStep(
+                        step_index, result_ref, receipt_ref, scheduled_world_tick,
+                    )),
                 )
             elif operation == "interrupted":
                 if process.status != "active":
@@ -278,7 +301,16 @@ class ProcessProjector:
                 raise ValueError("process_checkpoint_invalid")
             adapter = TypeAdapter(dict[str, ProcessProjection])
             processes = adapter.validate_json(json.dumps(checkpoint.state["processes"]), strict=True)
-            if (adapter.dump_python(processes, mode="json") != checkpoint.state["processes"]
+            canonical_processes = adapter.dump_python(processes, mode="json")
+            for process_id, source_process in checkpoint.state["processes"].items():
+                if "next_tick" not in source_process:
+                    canonical_processes[process_id].pop("next_tick", None)
+                for step_index, source_step in enumerate(source_process["completed_steps"]):
+                    if "scheduled_world_tick" not in source_step:
+                        canonical_processes[process_id]["completed_steps"][step_index].pop(
+                            "scheduled_world_tick", None,
+                        )
+            if (canonical_processes != checkpoint.state["processes"]
                     or len(set(checkpoint.applied_event_ids)) != len(checkpoint.applied_event_ids)
                     or any(not event_id for event_id in checkpoint.applied_event_ids)
                     or checkpoint.last_global_sequence < len(checkpoint.applied_event_ids)
@@ -290,7 +322,20 @@ class ProcessProjector:
                         or not process.stream_id or process.stream_id not in checkpoint.source_revision_vector
                         or process.next_step != len(process.completed_steps)
                         or [step.step_index for step in process.completed_steps] != list(range(process.next_step))
+                        or (process.next_tick is not None
+                            and (type(process.next_tick) is not int or process.next_tick < 0))
                         or any(not step.receipt_ref or step.result_ref == "" for step in process.completed_steps)
+                        or any(step.scheduled_world_tick is not None
+                               and (type(step.scheduled_world_tick) is not int
+                                    or step.scheduled_world_tick < 0)
+                               for step in process.completed_steps)
+                        or any(left.scheduled_world_tick is not None
+                               and right.scheduled_world_tick is not None
+                               and right.scheduled_world_tick <= left.scheduled_world_tick
+                               for left, right in zip(process.completed_steps, process.completed_steps[1:]))
+                        or (process.next_tick is not None and process.completed_steps
+                            and process.completed_steps[-1].scheduled_world_tick is not None
+                            and process.next_tick <= process.completed_steps[-1].scheduled_world_tick)
                         or any(not ref for ref in process.open_obligations)
                         or len(process.open_obligations) > 16
                         or len(process.input_revisions) > 32

@@ -490,6 +490,75 @@ def test_checkpoint_rejects_out_of_order_tail_before_reducing_lifecycle():
     checkpoint = projector.create_checkpoint(events[:2], EVENT_TYPES)
     with pytest.raises(ValueError, match="^process_checkpoint_tail_invalid$"):
         projector.rebuild([events[3], events[2]], EVENT_TYPES, checkpoint=checkpoint)
+
+
+def test_temporal_process_projection_advances_next_tick_from_committed_step():
+    projector = ProcessProjector()
+    started = event(1, "started", {
+        "process_id": "process-1",
+        "process_def_ref": "pack:status:burn@1",
+        "input_revisions": {"status:actor-1": 4},
+        "next_tick": 5,
+    })
+    step = event(2, "step_done", {
+        "process_id": "process-1",
+        "step_index": 0,
+        "result_ref": "pool:event:tick-5",
+        "receipt_ref": "pool:transaction:tick-5",
+        "scheduled_world_tick": 5,
+        "next_tick": 8,
+    })
+
+    full_rebuild = projector.rebuild([started, step], EVENT_TYPES)
+    checkpoint = projector.create_checkpoint([started], EVENT_TYPES)
+    checkpoint_tail = projector.rebuild([step], EVENT_TYPES, checkpoint=checkpoint)
+
+    assert checkpoint_tail == full_rebuild
+    assert full_rebuild["process-1"].next_tick == 8
+    assert full_rebuild["process-1"].completed_steps[0].scheduled_world_tick == 5
+
+
+def test_process_checkpoint_restores_history_without_temporal_fields():
+    projector = ProcessProjector()
+    checkpoint = projector.create_checkpoint(lifecycle_events("completed")[:3], EVENT_TYPES)
+    checkpoint.state["processes"]["process-1"].pop("next_tick", None)
+    for step in checkpoint.state["processes"]["process-1"]["completed_steps"]:
+        step.pop("scheduled_world_tick", None)
+    checkpoint.projection_hash = projector._checkpoint_digest(
+        checkpoint.state,
+        checkpoint.source_revision_vector,
+        checkpoint.last_global_sequence,
+        checkpoint.applied_event_ids,
+    )
+
+    recovered = projector.rebuild([], EVENT_TYPES, checkpoint=checkpoint)
+
+    assert recovered["process-1"].next_tick is None
+    assert recovered["process-1"].completed_steps[0].scheduled_world_tick is None
+
+
+def test_temporal_process_rejects_step_for_a_different_scheduled_tick():
+    events = [
+        event(1, "started", {
+            "process_id": "process-1",
+            "process_def_ref": "pack:status:burn@1",
+            "input_revisions": {},
+            "next_tick": 5,
+        }),
+        event(2, "step_done", {
+            "process_id": "process-1",
+            "step_index": 0,
+            "result_ref": "pool:event:tick-6",
+            "receipt_ref": "pool:transaction:tick-6",
+            "scheduled_world_tick": 6,
+            "next_tick": 8,
+        }),
+    ]
+
+    with pytest.raises(ValueError, match="^process_tick_schedule_mismatch$"):
+        ProcessProjector().rebuild(events, EVENT_TYPES)
+
+
 def tick(world_tick, due_value):
     return ScheduledWork(
         work_ref=f"process-tick:process-1:{world_tick}",
