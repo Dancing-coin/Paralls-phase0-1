@@ -1375,3 +1375,8 @@
 - Code/test SHA `9df65ab1434e66dc044c9c3756a94a07883e6fd6` ensures persisted receipt validation happens before recipe-start duplicate event dereference. A missing referenced event now returns `owner_replay_event_missing` without writes instead of raising `KeyError`.
 - Exact-commit focused tests returned `63 passed, 2 warnings`; dedicated selection `2/0/0`; frozen five selections `24/12/87/56/990`, zero problems and improvements. Evidence `docs/verification/m3-3-recipe-production-start-replay-order-20261204.md`; raw output is under `F:/paralls-verification/thread-a/m3-3-recipe-start-replay-20261204-02/` and `...-red-01/`.
 - This closes one retry-order defect. Full backend, Harness all, other malformed receipt fields and full package Process lifecycle remain unrun. M3-3 and M1-5 remain incomplete.
+
+### M3-3 recipe production finish malformed legacy payload replay | 待门禁 | 2026-12-04
+
+- Code commit `c5da751823e3941a75d05c3f015de87308ad5ca6` rejects persisted singleton run receipts with missing or invalid `facility_ref` / `run_ref` before lifecycle detection can raise `KeyError`. Exact-commit focused tests returned `61 passed, 2 warnings`; registered Production Process selection `28/0/0`; frozen five selections `24/12/87/56/990`, all zero differences.
+- Evidence `docs/verification/m3-3-recipe-finish-malformed-legacy-payload-20261204.md`; raw output under `F:/paralls-verification/thread-a/m3-3-recipe-finish-malformed-payload-exact-c5da7518-20261204-01/`. Full backend and Harness all were not run. M3-3 remains incomplete.
