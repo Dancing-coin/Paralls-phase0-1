@@ -1,0 +1,11 @@
+{
+  "head": "33e42a2ea4f7ef6b194ce9b3e9abb1cfa036931f",
+  "description": "Facility acquisition retries reject corrupted result receipts without changing persisted state.",
+  "tests": [
+    {
+      "test_name": "tests/test_construction_production_runtime.py::test_facility_acquisition_retry_rejects_corrupt_result_receipt_without_writes",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

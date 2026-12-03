@@ -1210,3 +1210,8 @@
 
 - Code SHA `3dd6f39b85b0fa94394b38f1295f3c83c680a5ee` validates the shared durable replay receipt before returning duplicate completed-work evidence. RED reproduced acceptance of a corrupted result revision map. Four focused consumer test files returned `40 passed, 2 warnings`; the one-node selection and frozen five `24/12/87/56/990` had zero differences. Evidence: `docs/verification/m3-3-production-evidence-replay-receipts-20261203.md`; raw outputs under `F:/paralls-verification/thread-a/m3-3-production-evidence-*`.
 - Full backend, Harness all, other malformed receipt fields and durable reopen were not run. The Construction/Production runtime is unassigned by BOUNDARIES, with bounded scope notice in comms. M3-3 remains in progress.
+
+### M3-3 Facility acquisition replay receipt validation | 待门禁 | 2026-12-03
+
+- Code SHA `33e42a2ea4f7ef6b194ce9b3e9abb1cfa036931f` validates the shared durable receipt before returning duplicate facility acquisition. RED reproduced acceptance of a corrupted result revision map. Five focused files returned `67 passed, 2 warnings`; the registered regression selection and frozen five `24/12/87/56/990` all had zero differences. Evidence: `docs/verification/m3-3-facility-acquisition-replay-receipts-20261203.md`; raw outputs under `F:/paralls-verification/thread-a/m3-3-facility-acquisition-*`.
+- Full backend, Harness all, other malformed receipt fields and durable reopen were not run. Construction/Production remains unassigned in BOUNDARIES with bounded scope notice in comms. M3-3 remains in progress.
