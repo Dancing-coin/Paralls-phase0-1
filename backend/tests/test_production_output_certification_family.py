@@ -389,6 +389,29 @@ def test_output_certification_replays_duplicate_and_matches_checkpoint_tail() ->
     assert full.production_output_certifications == tail.production_output_certifications
 
 
+def test_output_certification_retry_rejects_corrupt_result_receipt_without_write(monkeypatch) -> None:
+    store, authority, finished_id = _setup()
+    intent = _intent(finished_id)
+    first = authority.settle_production_output_certification(intent=intent)
+    assert first.committed
+    before = store.export_snapshot()
+    original_lookup = store.get_by_idempotency
+
+    def corrupted_lookup(principal_ref: str, idempotency_key: str):
+        result = original_lookup(principal_ref, idempotency_key)
+        if result is not None:
+            return result.model_copy(update={"resulting_stream_revisions": {"corrupt": 99}})
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_lookup)
+    duplicate = authority.settle_production_output_certification(intent=intent)
+
+    assert duplicate.committed is False
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "idempotency_key_reused"
+    assert store.export_snapshot() == before
+
+
 def test_output_certification_rejects_tampered_activation_content_pin_without_writing() -> None:
     store, authority, finished_id = _setup()
     registry = authority._package_registry
