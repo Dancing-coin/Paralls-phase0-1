@@ -6,7 +6,7 @@
 
 ## 已验证
 
-使用 Python `3.12.2`、SQLite `3.43.1`。测试前 `PYTHONPATH=F:\codex-temp\\paralls-v2-thread-a-bond-20261121\\backend`，`app.__file__` 为 `F:\codex-temp\\paralls-v2-thread-a-bond-20261121\\backend\\app\\__init__.py`。
+使用 Python `3.12.2`、SQLite `3.43.1`。测试前 `PYTHONPATH=F:\codex-temp\paralls-v2-thread-a-bond-20261121\backend`，`app.__file__` 为 `F:\codex-temp\paralls-v2-thread-a-bond-20261121\backend\app\__init__.py`。
 
 定向命令：
 
