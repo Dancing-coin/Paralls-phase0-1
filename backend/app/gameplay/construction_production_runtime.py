@@ -2777,16 +2777,34 @@ class ConstructionProductionAuthority:
         ).hexdigest()
         existing = self._store.get_by_idempotency(self._PRINCIPAL, intent.idempotency_key)
         if existing is not None:
-            if len(existing.committed_event_ids) == 1:
-                prior = self._store.get_event(existing.committed_event_ids[0])
-                if (
-                    prior.event_type == "gameplay.construction_production.facility_operationally_verified"
-                    and prior.command_id == intent.command_id
-                    and prior.causation_id == intent.causation_id
-                    and prior.correlation_id == intent.correlation_id
-                    and prior.payload.get("verification_request_digest") == request_digest
-                ):
-                    return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+            record = self._store.get_idempotency_record(self._PRINCIPAL, intent.idempotency_key)
+            if record is None:
+                return self._rejected_append(intent.command_id, "idempotency_key_reused")
+            try:
+                replayed = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=intent.idempotency_key,
+                    payload_digest=record.payload_digest,
+                    error_factory=ValueError,
+                    missing_result_code="owner_replay_result_missing",
+                    expected_event_types=("gameplay.construction_production.facility_operationally_verified",),
+                    expected_command_id=intent.command_id,
+                    expected_transaction_id=f"transaction:{intent.command_id}",
+                )
+            except ValueError:
+                return self._rejected_append(intent.command_id, "idempotency_key_reused")
+            if replayed is None:
+                return self._rejected_append(intent.command_id, "idempotency_key_reused")
+            prior = self._store.get_event(replayed.committed_event_ids[0])
+            if (
+                prior.event_type == "gameplay.construction_production.facility_operationally_verified"
+                and prior.command_id == intent.command_id
+                and prior.causation_id == intent.causation_id
+                and prior.correlation_id == intent.correlation_id
+                and prior.payload.get("verification_request_digest") == request_digest
+            ):
+                return replayed
             return self._rejected_append(intent.command_id, "idempotency_key_reused")
         try:
             finished = self._store.get_event(intent.run_finished_event_id)

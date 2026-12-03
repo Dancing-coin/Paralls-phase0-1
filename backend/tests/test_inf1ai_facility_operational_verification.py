@@ -115,6 +115,29 @@ def test_operational_verification_duplicate_changed_and_stale_source_are_zero_wr
     assert store.export_snapshot() == before
 
 
+def test_operational_verification_retry_rejects_corrupt_result_receipt_without_write(monkeypatch) -> None:
+    store, authority = _setup()
+    request = _intent(store)
+    first = authority.verify_facility_operationally(request)
+    assert first.committed
+    before = store.export_snapshot()
+    original_lookup = store.get_by_idempotency
+
+    def corrupted_lookup(principal_ref: str, idempotency_key: str):
+        result = original_lookup(principal_ref, idempotency_key)
+        if idempotency_key == request.idempotency_key and result is not None:
+            return result.model_copy(update={"resulting_stream_revisions": {"corrupt": 99}})
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_lookup)
+    duplicate = authority.verify_facility_operationally(request)
+
+    assert duplicate.committed is False
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "idempotency_key_reused"
+    assert store.export_snapshot() == before
+
+
 def test_operational_verification_rejects_private_source_and_catalog_mismatch() -> None:
     store, authority = _setup()
     finished = next(event for event in reversed(store.read_stream(STREAM)) if event.event_type.endswith("run_finished"))
