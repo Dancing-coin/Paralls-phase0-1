@@ -1363,3 +1363,9 @@
 - Code/test commit `4d24908ded9cd36bf0321e022361efa02a663547` validates single-target weather-front maintenance receipts with shared `replay_duplicate` before checking the exact propagation. RED reproduced a forged result revision map returning committed success; exact-commit focused tests returned `12 passed, 2 warnings`.
 - Registered selection returned `3/0/0`; frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections returned `24/12/87/56/990`, all zero differences. Evidence `docs/verification/m3-3-weather-front-maintenance-replay-receipts-20261204.md`; raw output `F:/paralls-verification/thread-a/m3-3-weather-front-maintenance-replay-20261204-02/`.
 - Full backend, all registered selections, Harness all, other malformed receipt variants and durable reopen were not run. Construction/Production remains unassigned in BOUNDARIES with bounded scope notice in comms. This closes one retry branch only; M3-3 remains in progress.
+
+### M3-3 weather-front construction fanout replay receipt | 待门禁 | 2026-12-04
+
+- Code/test SHA `fa8089abb80b8b694522453ebba06eeffefc1e1b` validates the complete persisted duplicate receipt for two-stream weather-front maintenance fanout. The corrupt `resulting_stream_revisions` regression now rejects without writes.
+- Exact-commit focused suite returned `73 passed, 2 warnings`; the dedicated existing-node selection returned `2/0/0`; frozen Ownership/Modifier/Equipment/Inventory/shared-replay returned `24/12/87/56/990` with zero problems and improvements. Evidence `docs/verification/m3-3-weather-front-construction-fanout-replay-receipts-20261204.md`; raw output is under `F:/paralls-verification/thread-a/m3-3-weather-fanout-receipt-20261204-03/` and `...-05/`.
+- This closes only the fanout retry branch. Full backend, Harness all, all registered selections, other corrupt receipt fields and durable reopen remain unrun. M3-3 remains in progress.

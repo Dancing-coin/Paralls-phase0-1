@@ -1,0 +1,16 @@
+{
+  "head": "fa8089abb80b8b694522453ebba06eeffefc1e1b",
+  "description": "Weather-front construction fanout exact duplicate, changed duplicate, and checkpoint-tail replay behavior.",
+  "tests": [
+    {
+      "test_name": "tests/test_infra_ecology_weather_front_construction_fanout.py::test_weather_front_construction_fanout_is_revisioned_idempotent_private_and_replayable",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_ecology_weather_front_construction_fanout.py::test_weather_front_construction_fanout_rejects_changed_duplicate_and_private_command_without_write",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
