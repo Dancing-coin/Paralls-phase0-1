@@ -1,0 +1,11 @@
+{
+  "head": "534024b2a048bfc02bb8e86831d7711cd0112086",
+  "description": "Maintenance obligation retries reject corrupted result receipts without changing the persisted snapshot.",
+  "tests": [
+    {
+      "test_name": "tests/test_infra_construction_maintenance_state_obligation.py::test_open_maintenance_state_obligation_retry_rejects_corrupt_receipt_without_writes",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
