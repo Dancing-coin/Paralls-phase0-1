@@ -1309,3 +1309,9 @@
 
 - At A tip `891c55c532d3fb2bca254670153aadd81ca6c93b`, the registered Production Process @2 selection returned `28/0/0`, and the shared temporal Process selection returned `9/0/0`. Python 3.12.2, SQLite 3.43.1 and A-worktree import were verified.
 - Evidence `docs/verification/m1-5-current-tip-process-selections-20261204-891c55c5.md`; raw output `F:/paralls-verification/thread-a/m1-5-current-tip-891c55c5-20261204-01/`. The current-tip full backend result is recorded separately and remains failed. The selections do not close M1-5.
+
+### M3-3 A-owned replay current-tip recheck | 待门禁 | 2026-12-04
+
+- HEAD `69a6f4f49e381f3a3428e4dc7d7f5fdceca8e468`，代码与 `6a18f5ef` 相同。11 个 A-owned Owner/receipt 定向测试文件返回 `144 passed, 2 warnings`；Python 3.12.2、SQLite 3.43.1、A-worktree import 已核验。
+- AST 清点 8 个 A-owned runtime，仅发现 Ownership 市政凭证与 Morale casualty refold 两个直接幂等记录 lookup，均在重复返回前调用 `replay_duplicate`。静态清单和原始测试日志见 `docs/verification/m3-3-a-owned-replay-current-tip-20261204-69a6f4f4.md` 及 `F:/paralls-verification/thread-a/m3-3-a-owned-replay-current-20261204-69a6f4f4-02/`。
+- 这是 A-owned 候选路径复核，不关闭 M3-3。冻结五组选集、全部登记选集、Harness all 和全量 backend 未在本单元重跑。

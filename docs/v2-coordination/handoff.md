@@ -2844,3 +2844,9 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - At HEAD `891c55c532d3fb2bca254670153aadd81ca6c93b`, the Production Process @2 selection returned `selected=28 problems=0 improvements=0`; the shared temporal Process selection returned `selected=9 problems=0 improvements=0`. Python `3.12.2`, SQLite `3.43.1` and A-worktree import were verified.
 - Evidence `docs/verification/m1-5-current-tip-process-selections-20261204-891c55c5.md`; raw output `F:/paralls-verification/thread-a/m1-5-current-tip-891c55c5-20261204-01/`. This revalidates the two Process slices only. It does not run every registered selection and does not close M1-5.
 - M1-5 still needs an authoritative Status tick-effect input, three-family migration, production scheduler dispatch and Pool settlement integration. The current-tip full backend is separately recorded as failed in H-A-406. No integration/main changes.
+
+### H-A-408 | M3-3 A-owned replay current-tip recheck | 2026-12-04
+
+- 在代码 tip `6a18f5ef982a92299cbdab52966d766c48611df5`（当前文档 HEAD `69a6f4f4`）复核 Credential、Ownership/Bond、LandRight、Holdings、Pool、package migration、Organization qualification 与 Morale replay 路径。定向 11 文件返回 `144 passed, 2 warnings`，Python `3.12.2`、SQLite `3.43.1`、A-worktree import 已核验。
+- AST inventory 在该范围仅发现 Ownership 市政凭证与 Morale casualty refold 两个直接 lookup，均调用 `replay_duplicate` 校验后再返回。证据 `docs/verification/m3-3-a-owned-replay-current-tip-20261204-69a6f4f4.md`，日志目录 `F:/paralls-verification/thread-a/m3-3-a-owned-replay-current-20261204-69a6f4f4-02/`。
+- 本条是 A-owned 路径复核，不关闭 M3-3。未重跑全量登记选择集、冻结五组选集、Harness all。最近全量 backend 仍记录为失败。共同边界与未归属 runtime 未纳入修改范围。
