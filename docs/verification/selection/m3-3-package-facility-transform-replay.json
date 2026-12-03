@@ -1,0 +1,21 @@
+{
+  "head": "2b1524d006888287e7aa5967825f0053c5794c5a",
+  "description": "Package-declared facility transform retries reject corrupted receipts without writes and preserve exact replay behavior.",
+  "tests": [
+    {
+      "test_name": "tests/test_infra_construction_facility_package_transform.py::test_package_transform_rejects_corrupt_duplicate_receipt_without_write",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_construction_facility_package_transform.py::test_package_transform_exact_duplicate_replays_and_changed_duplicate_is_zero_write",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_construction_facility_package_transform.py::test_package_transform_full_and_checkpoint_tail_replay_match_and_is_terminal",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
