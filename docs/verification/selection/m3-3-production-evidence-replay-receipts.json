@@ -1,0 +1,11 @@
+{
+  "head": "3dd6f39b85b0fa94394b38f1295f3c83c680a5ee",
+  "description": "Production completed-work evidence retries reject corrupted result receipts without mutating persisted state.",
+  "tests": [
+    {
+      "test_name": "tests/test_infra_production_completed_evidence_source.py::test_inf4z_production_evidence_retry_rejects_corrupt_result_receipt_without_writes",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
