@@ -1,0 +1,11 @@
+{
+  "head": "12a10dc1435fc628710a2e2e2f91f29996e4b311",
+  "description": "Facility repair retries reject corrupted result receipts without writes and retain the existing reused-key error code.",
+  "tests": [
+    {
+      "test_name": "tests/test_infra_construction_facility_repair.py::test_facility_repair_retry_rejects_corrupt_result_receipt_without_write",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

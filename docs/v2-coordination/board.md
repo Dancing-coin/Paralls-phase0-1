@@ -1220,3 +1220,8 @@
 
 - Code SHA `6044f6266e4cf9263305f53762514e6e09eb8b3d` validates the shared replay receipt before returning duplicate project-step completion. It preserves the accepted new-command-ID retry behavior and existing domain error contract. RED reproduced accepting a corrupted result revision map. Two focused files returned `9 passed, 2 warnings`; the registered selection and frozen five `24/12/87/56/990` had zero differences. Evidence: `docs/verification/m3-3-public-project-step-replay-receipts-20261203.md`; raw output under `F:/paralls-verification/thread-a/m3-3-public-project-step-*`.
 - Full backend, Harness all, malformed receipt variants and durable reopen were not run. Construction/Production remains unassigned in BOUNDARIES, with the bounded scope recorded in comms. M3-3 remains in progress.
+
+### M3-3 Facility repair replay receipt validation | 待门禁 | 2026-12-03
+
+- Code SHA `12a10dc1435fc628710a2e2e2f91f29996e4b311` validates the complete replay receipt before returning duplicate facility repair and preserves `idempotency_key_reused`. RED reproduced acceptance of a corrupted result revision map. Focused repair/compensation/lifecycle tests returned `103 passed, 2 warnings`; registered regression and frozen five `24/12/87/56/990` had zero differences. Evidence: `docs/verification/m3-3-facility-repair-replay-receipts-20261203.md`; raw outputs under `F:/paralls-verification/thread-a/m3-3-facility-repair-*`.
+- Full backend, Harness all, other malformed receipt fields and durable reopen were not run. Construction/Production is unassigned in BOUNDARIES, with bounded scope notice in comms. M3-3 remains in progress.
