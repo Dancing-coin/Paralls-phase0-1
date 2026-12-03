@@ -15,3 +15,9 @@ The formal specification says world-clock expiry emits `bond.expired` at the exp
 - Static source review only. No tests ran.
 - No code or external documentation changed.
 - M1-1 remains pending gate review. Closing it requires reconciling the authorized open-key behavior with the formal closed-key schema, and wiring a world-clock expiry caller through an owned scheduler/Process path.
+
+## Current-tip recheck — 2026-12-04
+
+The statements above describe the earlier audited source state and have since been superseded on A. At code tip `9edbbc17dad6c5a61d6d567f29f475c8fce72216`, new Bond writes enforce the formal per-type attribute-key contract, while projection preserves historical extension attributes. The cadence-registered `OwnershipBondExpiryConsumer` now commits due expiry at the confirmed Population world tick after validating durable pins. Evidence: `docs/verification/m1-1-bond-current-tip-20261204-9edbbc17.md`.
+
+Fresh current-tip verification returned `165 passed, 6 warnings`; the Bond expiry selection and frozen ownership/modifier/equipment/inventory/shared-replay selections returned `12/24/12/87/56/990`, each with zero problems and improvements. This current-tip recheck does not complete M1-1. Full backend and Harness all were not run.
