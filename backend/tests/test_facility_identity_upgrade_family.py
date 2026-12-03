@@ -196,6 +196,32 @@ def test_identity_upgrade_replays_identical_intent_and_rejects_changed_duplicate
     assert tuple(store.read_events()) == before
 
 
+def test_identity_upgrade_rejects_corrupt_result_receipt_without_writes(monkeypatch) -> None:
+    store, authority, facility = _setup()
+    source_id = store.read_stream(f"gameplay:construction_production:{facility.facility_ref}")[0].event_id
+    intent = _intent(facility).model_copy(update={"acquisition_event_id": source_id})
+    first = authority.settle_facility_identity_upgrade(intent=intent)
+    assert first.committed, first.failure
+    before = store.export_snapshot()
+    original_lookup = store.get_by_idempotency
+
+    def corrupted_lookup(principal_ref: str, idempotency_key: str):
+        result = original_lookup(principal_ref, idempotency_key)
+        if result is not None:
+            return result.model_copy(
+                update={"resulting_stream_revisions": {"corrupt": 99}}
+            )
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_lookup)
+    replay = authority.settle_facility_identity_upgrade(intent=intent)
+
+    assert not replay.committed
+    assert replay.failure is not None
+    assert replay.failure.error_code == "idempotency_key_reused"
+    assert store.export_snapshot() == before
+
+
 def test_identity_upgrade_full_and_checkpoint_tail_replay_match() -> None:
     store, authority, facility = _setup()
     source_id = store.read_stream(f"gameplay:construction_production:{facility.facility_ref}")[0].event_id
