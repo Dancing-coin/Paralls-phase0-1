@@ -5,6 +5,8 @@ from app.models.gameplay_grant import (
     GrantKind,
     GrantStatus,
 )
+from app.models.grant_audit_log import GrantAuditLog
+from app.services.grant_audit_logger import GrantAuditLogger
 from app.services.json_grant_store import JsonGrantStore
 
 
@@ -12,9 +14,13 @@ logger = logging.getLogger(__name__)
 
 
 class GameplayGrantPipeline:
-    def __init__(self, *, grant_store: JsonGrantStore | None = None) -> None:
+    def __init__(
+        self, *, grant_store: JsonGrantStore | None = None,
+        audit_logger: GrantAuditLogger | None = None,
+    ) -> None:
         self._grants: dict[str, GameplayGrantInstance] = {}
         self._grant_store = grant_store
+        self._audit_logger = audit_logger
         if grant_store is not None:
             self._grants.update(
                 (grant.grant_id, grant) for grant in grant_store.list_all()
@@ -30,6 +36,7 @@ class GameplayGrantPipeline:
         granted_at: int,
         expires_at: int | None = None,
         prerequisites: list[str] | None = None,
+        reason: str | None = None,
     ) -> GameplayGrantInstance:
         if not granted_by:
             raise ValueError("granted_by_required")
@@ -50,8 +57,16 @@ class GameplayGrantPipeline:
             if comparison == 0:
                 return existing
             if comparison < 0:
+                self._record_audit(
+                    existing, "downgrade", granted_by, granted_at,
+                    reason or "version_downgrade", version=version,
+                    previous_version=existing.version,
+                )
                 raise ValueError("version_downgrade")
-            self.revoke(existing.grant_id, granted_at)
+            existing.status = GrantStatus.revoked
+            existing.revoked_at = granted_at
+            if self._grant_store is not None:
+                self._grant_store.save(existing)
 
         instance = GameplayGrantInstance(
             holder_ref=holder_ref,
@@ -66,17 +81,47 @@ class GameplayGrantPipeline:
         self._grants[instance.grant_id] = instance
         if self._grant_store is not None:
             self._grant_store.save(instance)
+        if self._audit_logger is not None:
+            self._record_audit(
+                instance, "upgrade" if existing is not None else "grant",
+                granted_by, granted_at,
+                reason or ("version_upgrade" if existing is not None else "grant"),
+                related_grant_id=existing.grant_id if existing is not None else None,
+                previous_version=existing.version if existing is not None else None,
+            )
         return instance
 
-    def revoke(self, grant_id: str, revoked_at: int) -> None:
+    def revoke(
+        self, grant_id: str, revoked_at: int, *, revoked_by: str | None = None,
+        reason: str | None = None,
+    ) -> None:
         grant = self._grants.get(grant_id)
         if grant is None or grant.status != GrantStatus.active:
             logger.warning("gameplay_grant.revoke_ignored grant_id=%s", grant_id)
             return
+        if self._audit_logger is not None and not revoked_by:
+            raise ValueError("revoked_by_required")
         grant.status = GrantStatus.revoked
         grant.revoked_at = revoked_at
         if self._grant_store is not None:
             self._grant_store.save(grant)
+        if self._audit_logger is not None:
+            self._record_audit(grant, "revoke", revoked_by, revoked_at, reason or "revoked")
+
+    def _record_audit(
+        self, grant: GameplayGrantInstance, operation: str, operator_ref: str,
+        timestamp: int, reason: str, *, related_grant_id: str | None = None,
+        version: str | None = None, previous_version: str | None = None,
+    ) -> None:
+        if self._audit_logger is None:
+            return
+        self._audit_logger.record(GrantAuditLog(
+            operation=operation, grant_id=grant.grant_id,
+            related_grant_id=related_grant_id, actor_ref=grant.holder_ref,
+            operator_ref=operator_ref, timestamp=timestamp, reason=reason,
+            kind=grant.kind, capability_ref=grant.capability_ref,
+            version=version or grant.version, previous_version=previous_version,
+        ))
 
     def check_expired(self, current_ts: int) -> list[str]:
         expired = []
