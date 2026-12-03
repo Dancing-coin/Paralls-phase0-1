@@ -1293,3 +1293,9 @@
 - Code SHA `7fa0ea2269a33225d8f6c65d6e67eb9f1f5f894b`; exact-commit qualification suite `40 passed, 2 warnings`; registered selection `1/0/0`; frozen five `24/12/87/56/990`, all zero differences.
 - Evidence: `docs/verification/m2-2-organization-hierarchical-ref-20261203.md`; raw output: `F:/paralls-verification/thread-a/m2-2-organization-ref-7fa0ea22-20261203-01/` and `...-02/`.
 - This resolves the A-owned `organization:garrison:east@1` input rejection in R-B-003. Morale writer and positive reader route are not included. M2-2/U7 remains incomplete.
+
+### M2-2 Morale initialization event time propagation | 待门禁 | 2026-12-03
+
+- Code SHA `7a191ebdb2b1c1baa69f0751b5d880c6c5f7bd31` forwards the committed casualty `event_time` through `MoraleRefoldAuthority.initialize` to the first Pool initialization event. The RED regression observed initialization time `None` beside adjustment time `42`; the exact-commit focused suite returned `28 passed, 2 warnings`.
+- Exact-commit `m2-2-morale-event-time` and M1-3 Pool selections returned `2/0/0` and `50/0/0`. Frozen Ownership/Modifier/Equipment/Inventory/shared-replay returned `24/12/87/56/990`, all with zero differences. Evidence: `docs/verification/m2-2-morale-init-event-time-20261203.md`.
+- This completes only A's timestamp propagation input. The full backend, Harness all, production command assembly, and B's positive `GameplayReadAs` verification remain outstanding. M2-2/U7 remains incomplete.
