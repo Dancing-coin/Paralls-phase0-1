@@ -1,0 +1,11 @@
+{
+  "head": "49052663bcb47ad198684681d662c3184439ee12",
+  "description": "Facility public-use retries reject corrupted duplicate receipts without writes.",
+  "tests": [
+    {
+      "test_name": "tests/test_inf1aj_facility_public_use.py::test_facility_public_use_retry_rejects_corrupt_result_receipt_without_write",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

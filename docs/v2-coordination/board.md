@@ -1273,3 +1273,8 @@
 - P-1 scanned five credential-pattern families across additions with zero hits.
 - Evidence: `docs/verification/m3-3-mill-flour-certification-replay-receipts-20261203.md`; raw outputs: `F:/paralls-verification/thread-a/m3-3-mill-flour-replay-e25679a9-20261203-03/` and `...-04/`.
 - M3-3 remains in progress. Full backend, Harness all, other malformed receipt fields and durable reopen were not run. Construction/Production remains unassigned in BOUNDARIES, with bounded scope notice under continuing Thread A authorization.
+### M3-3 Facility public-use replay receipt validation | 待门禁 | 2026-12-03
+
+- Code SHA `49052663bcb47ad198684681d662c3184439ee12`; exact-commit three-file suite `20 passed, 2 warnings`; registered selection `1/0/0`; frozen five selections `24/12/87/56/990`, all zero differences.
+- Evidence: `docs/verification/m3-3-facility-public-use-replay-receipts-20261203.md`; raw outputs: `F:/paralls-verification/thread-a/m3-3-facility-public-use-replay-49052663-20261203-01/` and `...-02/`.
+- M3-3 remains in progress. Full backend, Harness all, other malformed receipt fields, durable reopen, and the separate reinforced-mill public-use command were not run. Construction/Production remains unassigned in BOUNDARIES with bounded scope notice in comms.
