@@ -6845,11 +6845,35 @@ class ConstructionProductionAuthority:
             raise ValueError("maintenance_state_source_invalid")
         existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
         if existing is not None:
-            existing_event = self._store.get_event(existing.committed_event_ids[0]) if existing.committed_event_ids else None
-            original_expected_revision = (existing_event.stream_revision - 1) if existing_event is not None else None
+            record = self._store.get_idempotency_record(self._PRINCIPAL, idempotency_key)
+            if record is None:
+                raise ValueError("idempotency_key_reused")
+            replayed = replay_duplicate(
+                self._store,
+                principal=self._PRINCIPAL,
+                idempotency_key=idempotency_key,
+                payload_digest=record.payload_digest,
+                error_factory=ValueError,
+                missing_result_code="owner_replay_result_missing",
+                expected_event_types=("gameplay.construction_production.maintenance_state_obligation_opened",),
+                expected_command_id=f"construction:maintenance-state:open:{state_event_id}",
+                expected_transaction_id=f"transaction:construction:maintenance-state:open:{state_event_id}",
+            )
+            if replayed is None:
+                raise ValueError("idempotency_key_reused")
+            existing_event = self._store.get_event(replayed.committed_event_ids[0])
+            original_expected_revision = existing_event.stream_revision - 1
             if (
-                existing_event is None
+                existing_event.stream_id != stream_id
+                or existing_event.visibility_policy != "project"
+                or existing_event.payload.get("facility_ref") != facility_ref
                 or existing_event.payload.get("state_event_id") != state_event_id
+                or existing_event.payload.get("state_event_revision") != source.stream_revision
+                or existing_event.payload.get("semantic_snapshot_digest") != payload["semantic_snapshot_digest"]
+                or existing_event.payload.get("policy_ref") != "policy:construction_maintenance_state_expiry@1"
+                or existing_event.payload.get("policy_revision") != "1"
+                or existing_event.payload.get("obligation_id")
+                != f"obligation:construction-maintenance-state:{facility_ref}:{state_event_id}"
                 or existing_event.payload.get("due_tick") != due_tick
                 or existing_event.correlation_id != correlation_id
                 or expected_revision != original_expected_revision
@@ -6868,7 +6892,7 @@ class ConstructionProductionAuthority:
                     visibility_scope="project",
                     source_refs=("policy:construction_maintenance_state_expiry@1", f"state_event:{state_event_id}"),
                 ),
-                append_result=existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True),
+                append_result=replayed,
             )
         if self._store.get_stream_head(stream_id) != expected_revision:
             raise ValueError("revision_conflict")

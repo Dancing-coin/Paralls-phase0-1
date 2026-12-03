@@ -476,6 +476,39 @@ def test_construction_maintenance_state_retry_rejects_corrupt_result_receipt_wit
     assert store.export_snapshot() == before
 
 
+def test_open_maintenance_state_obligation_retry_rejects_corrupt_receipt_without_writes(monkeypatch) -> None:
+    store, authority, _, state_event_id = _seed_applied_state()
+    original = authority.open_maintenance_state_obligation(
+        state_event_id=state_event_id,
+        due_tick=5,
+        expected_revision=2,
+        idempotency_key="construction:maintenance:open",
+        correlation_id="corr:maintenance:open",
+    )
+    assert original.committed is True
+    before = store.export_snapshot()
+    get_result = store.get_by_idempotency
+
+    def corrupt_result(principal: str, idempotency_key: str):
+        result = get_result(principal, idempotency_key)
+        if idempotency_key == "construction:maintenance:open" and result is not None:
+            return result.model_copy(update={"resulting_stream_revisions": {"corrupt": 99}})
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupt_result)
+
+    with pytest.raises(ValueError, match="owner_replay_transaction_mismatch"):
+        authority.open_maintenance_state_obligation(
+            state_event_id=state_event_id,
+            due_tick=5,
+            expected_revision=2,
+            idempotency_key="construction:maintenance:open",
+            correlation_id="corr:maintenance:open",
+        )
+
+    assert store.export_snapshot() == before
+
+
 def test_construction_maintenance_state_obligation_rejects_cancel_without_write() -> None:
     store, authority, facility, state_event_id = _seed_applied_state()
     opened = authority.open_maintenance_state_obligation(
