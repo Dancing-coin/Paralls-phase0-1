@@ -193,6 +193,52 @@ def test_inf1aj_exact_duplicate_replays_receipt_and_changed_duplicate_is_zero_wr
     assert duplicate.committed and duplicate.idempotency_status == "duplicate_replayed"
     assert duplicate.committed_event_ids == first.committed_event_ids
     assert store.export_snapshot() == before
+
+
+def test_facility_public_use_retry_rejects_corrupt_result_receipt_without_write(monkeypatch) -> None:
+    store, authority, verification_event = _verified_case(suffix="corrupt-receipt")
+    key = (
+        f"construction:facility-public-use-enable:{verification_event.event_id}:"
+        f"{verification_event.stream_revision}:0:{verification_event.stream_revision}:v1"
+    )
+    first = authority.enable_facility_public_use(
+        verification_event_id=verification_event.event_id,
+        expected_verification_revision=verification_event.stream_revision,
+        expected_facility_revision=0,
+        expected_stream_revision=verification_event.stream_revision,
+        command_id="inf1aj:corrupt-receipt:enable",
+        idempotency_key=key,
+        causation_id="cause:inf1aj",
+        correlation_id="corr:inf1aj",
+        submitted_at="2026-08-27T12:01:00Z",
+    )
+    assert first.committed
+    before = store.export_snapshot()
+    original_lookup = store.get_by_idempotency
+
+    def corrupted_lookup(principal_ref: str, idempotency_key: str):
+        result = original_lookup(principal_ref, idempotency_key)
+        if result is not None:
+            return result.model_copy(update={"resulting_stream_revisions": {"corrupt": 99}})
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_lookup)
+    duplicate = authority.enable_facility_public_use(
+        verification_event_id=verification_event.event_id,
+        expected_verification_revision=verification_event.stream_revision,
+        expected_facility_revision=0,
+        expected_stream_revision=verification_event.stream_revision,
+        command_id="inf1aj:corrupt-receipt:retry",
+        idempotency_key=key,
+        causation_id="cause:inf1aj",
+        correlation_id="corr:inf1aj",
+        submitted_at="2026-08-27T12:01:00Z",
+    )
+
+    assert not duplicate.committed
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "facility_public_use_idempotency_key_reused"
+    assert store.export_snapshot() == before
     changed = authority.enable_facility_public_use(
         verification_event_id=verification_event.event_id,
         expected_verification_revision=verification_event.stream_revision,
