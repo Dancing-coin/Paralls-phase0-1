@@ -1,0 +1,16 @@
+{
+  "head": "9df65ab1434e66dc044c9c3756a94a07883e6fd6",
+  "description": "Recipe production start duplicate validation precedes committed-event dereference.",
+  "tests": [
+    {
+      "test_name": "tests/test_recipe_production_construction.py::test_recipe_production_adapter_replays_same_intent_without_a_second_event",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_recipe_production_construction.py::test_recipe_production_adapter_rejects_changed_duplicate_without_writing",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

@@ -1369,3 +1369,9 @@
 - Code/test SHA `fa8089abb80b8b694522453ebba06eeffefc1e1b` validates the complete persisted duplicate receipt for two-stream weather-front maintenance fanout. The corrupt `resulting_stream_revisions` regression now rejects without writes.
 - Exact-commit focused suite returned `73 passed, 2 warnings`; the dedicated existing-node selection returned `2/0/0`; frozen Ownership/Modifier/Equipment/Inventory/shared-replay returned `24/12/87/56/990` with zero problems and improvements. Evidence `docs/verification/m3-3-weather-front-construction-fanout-replay-receipts-20261204.md`; raw output is under `F:/paralls-verification/thread-a/m3-3-weather-fanout-receipt-20261204-03/` and `...-05/`.
 - This closes only the fanout retry branch. Full backend, Harness all, all registered selections, other corrupt receipt fields and durable reopen remain unrun. M3-3 remains in progress.
+
+### M3-3 recipe production start replay validation order | 待门禁 | 2026-12-04
+
+- Code/test SHA `9df65ab1434e66dc044c9c3756a94a07883e6fd6` ensures persisted receipt validation happens before recipe-start duplicate event dereference. A missing referenced event now returns `owner_replay_event_missing` without writes instead of raising `KeyError`.
+- Exact-commit focused tests returned `63 passed, 2 warnings`; dedicated selection `2/0/0`; frozen five selections `24/12/87/56/990`, zero problems and improvements. Evidence `docs/verification/m3-3-recipe-production-start-replay-order-20261204.md`; raw output is under `F:/paralls-verification/thread-a/m3-3-recipe-start-replay-20261204-02/` and `...-red-01/`.
+- This closes one retry-order defect. Full backend, Harness all, other malformed receipt fields and full package Process lifecycle remain unrun. M3-3 and M1-5 remain incomplete.
