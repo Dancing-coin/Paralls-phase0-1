@@ -24,3 +24,9 @@
 - 负责人已明确授权独立版本合同及必要的 family/descriptor 接线。恢复既有 @1 事件名单与测试，只向闭合名单增加 `recipe_production@2`，保留逐项合同一致性断言。
 - 涉及 `closed_generic_gameplay_families.py`、`governed_contract_catalog.py`、`patch_runtime.py`、Construction 入口、本域测试。共享存储与经济/库存模块仍按边界执行。
 - 对方是否登记同一节点，未核实。本项由 A 实施，新增版本不改变已有持久事件类型。
+
+## C-A-002 | 日期 2026-12-03
+
+- 节点为 closed generic family Harness、harvest-to-custody genericity gate、Construction/Government descriptor 快照。17720946 全量和定向均复现三项失败。它们均不在冻结失败节点清单。
+- 负责人授权的独立版本合同需要这三处 family/descriptor 验证接线。保留 12 项 foundation 矩阵及原有证据门槛，显式报告未计入 foundation 认证的后续版本。目录快照保留既有断言，@2 由独立合同断言覆盖。
+- 范围为 closed_generic_gameplay_families.py、verify_closed_generic_gameplay_families.py、对应 Harness/descriptor 断言及 Production 单元选集。Harvest 域代码和测试无需修改。对方登记状态未核实。
