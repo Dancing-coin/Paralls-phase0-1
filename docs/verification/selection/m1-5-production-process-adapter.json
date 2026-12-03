@@ -1,6 +1,6 @@
 {
-  "head": "2345bb04",
-  "description": "Working tree atop claim commit 2345bb04. Explicit recipe_production@2 admission and lifecycle, immutable @1 compatibility, durable receipt and checkpoint replay.",
+  "head": "af6b698c",
+  "description": "Independent recipe_production@2 admission and lifecycle, immutable @1 compatibility, durable receipt and checkpoint replay, foundation verifier and descriptor compatibility.",
   "tests": [
     {
       "test_name": "tests/test_production_process_adapter.py::test_package_start_commits_process_and_step_with_real_source_revision",
@@ -124,6 +124,21 @@
     },
     {
       "test_name": "tests/test_production_process_adapter.py::test_legacy_activation_cannot_reuse_a_process_run_identity",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_closed_generic_gameplay_families_harness.py::test_closed_generic_gameplay_families_verifier_reports_family_matrix_and_blocker",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_harvest_to_custody_family.py::test_harvest_to_custody_genericity_gate_verifies_two_committed_manifest_source_pairs",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_governed_authority_contract_catalog.py::test_catalog_pins_admitted_construction_and_government_descriptors",
       "outcome": "passed",
       "failures": []
     }

@@ -36,6 +36,8 @@ def test_closed_generic_gameplay_families_verifier_reports_family_matrix_and_blo
     assert report["matrix_closure_passed"] is True
     assert report["foundation_matrix_closure_complete"] is True
     assert report["family_count"] == 12
+    assert report["additional_contract_family_refs"] == ["recipe_production@2"]
+    assert "recipe_production@2" not in report["genericity_evidence_family_refs"]
     assert (
         report["generic_implemented_family_count"]
         + report["bounded_adapter_family_count"]

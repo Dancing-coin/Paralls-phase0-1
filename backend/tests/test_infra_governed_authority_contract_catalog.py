@@ -326,6 +326,7 @@ def test_catalog_pins_admitted_construction_and_government_descriptors() -> None
                 "descriptor:organization-grain-intake@1",
                     "descriptor:economy-grain-intake-acceptance@1",
                     "descriptor:construction-recipe-production@1",
+                    "descriptor:construction-recipe-production@2",
                     "descriptor:construction-blueprint-placement@1",
         }
     ) == (

@@ -65,6 +65,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 from app.gameplay.closed_generic_gameplay_families import (  # noqa: E402
     CLOSED_GAMEPLAY_FAMILIES,
+    FOUNDATION_GAMEPLAY_FAMILIES,
     CLOSED_FAMILY_GENERICITY_BLOCKERS,
     PRODUCTION_OUTPUT_CUSTODY_BLOCKER,
 )
@@ -74,13 +75,13 @@ from app.gameplay.patch_runtime import GameplayPatchManifest  # noqa: E402
 
 def main() -> int:
     generic_implemented = [
-        item for item in CLOSED_GAMEPLAY_FAMILIES if item.status == "generic_implemented"
+        item for item in FOUNDATION_GAMEPLAY_FAMILIES if item.status == "generic_implemented"
     ]
     bounded_adapters = [
-        item for item in CLOSED_GAMEPLAY_FAMILIES if item.status == "bounded_adapter"
+        item for item in FOUNDATION_GAMEPLAY_FAMILIES if item.status == "bounded_adapter"
     ]
-    blocked = [item for item in CLOSED_GAMEPLAY_FAMILIES if item.status == "blocked"]
-    design_only = [item for item in CLOSED_GAMEPLAY_FAMILIES if item.status == "design_only"]
+    blocked = [item for item in FOUNDATION_GAMEPLAY_FAMILIES if item.status == "blocked"]
+    design_only = [item for item in FOUNDATION_GAMEPLAY_FAMILIES if item.status == "design_only"]
     rows = []
     genericity_evidence = {
         "recipe_production@1": "backend/tests/test_recipe_production_construction.py:test_recipe_production_adapter_supports_two_immutable_contents_via_same_family",
@@ -174,7 +175,7 @@ def main() -> int:
                     (ref for ref, family_paths in committed_manifest_evidence.items() if relative_path in family_paths),
                     None,
                 )
-                family = next((item for item in CLOSED_GAMEPLAY_FAMILIES if item.family_ref == family_ref), None)
+                family = next((item for item in FOUNDATION_GAMEPLAY_FAMILIES if item.family_ref == family_ref), None)
                 if family_ref == "fixed_service_exchange@1":
                     continue
                 if len(requests) != 1:
@@ -224,7 +225,7 @@ def main() -> int:
             for item in CLOSED_FAMILY_GENERICITY_BLOCKERS
         )
     )
-    for family in CLOSED_GAMEPLAY_FAMILIES:
+    for family in FOUNDATION_GAMEPLAY_FAMILIES:
         contract = GovernedAuthorityContractCatalog.require(
             contract_ref=family.contract_ref,
             contract_kind=family.contract_kind,
@@ -244,7 +245,11 @@ def main() -> int:
         )
     report = {
         "profile": "closed-generic-gameplay-families",
-        "family_count": len(CLOSED_GAMEPLAY_FAMILIES),
+        "family_count": len(FOUNDATION_GAMEPLAY_FAMILIES),
+        "additional_contract_family_refs": [
+            family.family_ref for family in CLOSED_GAMEPLAY_FAMILIES
+            if family not in FOUNDATION_GAMEPLAY_FAMILIES
+        ],
         "generic_implemented_family_count": len(generic_implemented),
         "bounded_adapter_family_count": len(bounded_adapters),
         "blocked_family_count": len(blocked),
@@ -288,7 +293,7 @@ def main() -> int:
             == {item.family_ref for item in CLOSED_FAMILY_GENERICITY_BLOCKERS}
         ),
         "matrix_closure_passed": (
-            len(CLOSED_GAMEPLAY_FAMILIES) == 12
+            len(FOUNDATION_GAMEPLAY_FAMILIES) == 12
             and len(generic_implemented) + len(bounded_adapters) + len(blocked) == 12
             and len(blocked) == 0
             and len(design_only) == 0

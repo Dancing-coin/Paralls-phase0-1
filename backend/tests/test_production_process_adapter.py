@@ -379,6 +379,16 @@ def test_process_v2_admission_pins_independent_contract_and_descriptor():
     assert binding.family_ref == "recipe_production@2"
     assert binding.descriptor_ref == "descriptor:construction-recipe-production@2"
     assert binding.descriptor_revision == binding.descriptor_ref
+    descriptor = GovernedAuthorityContractCatalog.require_descriptor(binding.descriptor_ref)
+    assert descriptor.target_event_types == (
+        "gameplay.construction_production.process_completed@1",
+        "gameplay.construction_production.process_failed@1",
+        "gameplay.construction_production.process_started@1",
+        "gameplay.construction_production.process_step_done@1",
+        "gameplay.construction_production.run_failed@1",
+        "gameplay.construction_production.run_finished",
+        "gameplay.construction_production.run_started",
+    )
     old = GovernedAuthorityContractCatalog.require(
         contract_ref="inf:construction-recipe-production@1", contract_kind="settlement",
     )
