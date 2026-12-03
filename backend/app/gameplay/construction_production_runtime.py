@@ -6567,12 +6567,24 @@ class ConstructionProductionAuthority:
             raise ValueError("maintenance_obligation_required")
         existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
         if existing is not None:
-            if len(existing.committed_event_ids) != 1:
+            record = self._store.get_idempotency_record(self._PRINCIPAL, idempotency_key)
+            if record is None:
                 return self._rejected_append(command_id, "idempotency_key_reused")
             try:
-                prior = self._store.get_event(existing.committed_event_ids[0])
-            except KeyError:
+                replayed = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=idempotency_key,
+                    payload_digest=record.payload_digest,
+                    error_factory=ValueError,
+                    missing_result_code="owner_replay_result_missing",
+                    expected_event_types=("gameplay.construction_production.maintenance_obligation_created",),
+                )
+            except ValueError as error:
+                return self._rejected_append(command_id, str(error))
+            if replayed is None:
                 return self._rejected_append(command_id, "idempotency_key_reused")
+            prior = self._store.get_event(replayed.committed_event_ids[0])
             if (
                 prior.event_type != "gameplay.construction_production.maintenance_obligation_created"
                 or prior.payload.get("run_ref") != run.run_ref
@@ -6581,7 +6593,7 @@ class ConstructionProductionAuthority:
                 or prior.correlation_id != correlation_id
             ):
                 return self._rejected_append(command_id, "idempotency_key_reused")
-            return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+            return replayed
         stream_id = f"gameplay:construction_production:{run.facility_ref}"
         facility = self.projector().facilities.get(run.facility_ref)
         payload = {"run_ref": run.run_ref, "obligation_ref": obligation_ref}

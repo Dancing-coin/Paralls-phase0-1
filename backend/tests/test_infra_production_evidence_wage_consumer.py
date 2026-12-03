@@ -186,3 +186,33 @@ def test_inf4z_wage_consumer_corrupt_duplicate_receipt_is_rejected_without_write
     assert duplicate.committed is False
     assert duplicate.stop_reason == "idempotency_key_reused"
     assert len(store.read_events()) == before
+
+
+def test_construction_maintenance_obligation_retry_rejects_corrupt_result_receipt_without_writes(monkeypatch) -> None:
+    store, authority, _ = _source()
+    command = {
+        "obligation_ref": "obligation:maintenance:receipt",
+        "command_id": "maintenance:receipt",
+        "idempotency_key": "maintenance:receipt",
+        "causation_id": "cause:receipt",
+        "correlation_id": "corr:receipt",
+    }
+    run = authority.projector().runs["run:bread:1"]
+    first = authority.settle_maintenance_obligation(run, **command)
+    assert first.committed
+    before = store.export_snapshot()
+    original_lookup = store.get_by_idempotency
+
+    def corrupted_lookup(principal_ref: str, idempotency_key: str):
+        result = original_lookup(principal_ref, idempotency_key)
+        if idempotency_key == command["idempotency_key"] and result is not None:
+            return result.model_copy(update={"resulting_stream_revisions": {"corrupt": 99}})
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_lookup)
+    duplicate = authority.settle_maintenance_obligation(run, **command)
+
+    assert duplicate.committed is False
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "owner_replay_transaction_mismatch"
+    assert store.export_snapshot() == before
