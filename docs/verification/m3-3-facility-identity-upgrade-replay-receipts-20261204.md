@@ -1,6 +1,6 @@
 # M3-3 facility identity upgrade replay receipt validation
 
-日期：2026-12-04  
+日期：2026-12-04
 代码提交：`18296cdcd5632d088e5d8abcfd50efb7ce05e2bc`
 
 ## 缺陷与修复
