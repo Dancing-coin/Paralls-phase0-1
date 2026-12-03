@@ -1,0 +1,16 @@
+{
+  "head": "f2ed3118e0de555200a50e48186eb5b728bd9fee",
+  "description": "Terminal reinforced-mill decommission retries reject corrupted receipts without writes and preserve exact replay behavior.",
+  "tests": [
+    {
+      "test_name": "tests/test_infra_construction_mill_decommission.py::test_mill_decommission_rejects_corrupt_duplicate_receipt_without_write",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_construction_mill_decommission.py::test_mill_decommission_duplicate_replay_and_checkpoint_tail_are_terminal",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
