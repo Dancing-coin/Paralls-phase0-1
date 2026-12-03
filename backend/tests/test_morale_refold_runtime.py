@@ -257,16 +257,19 @@ def test_first_valid_casualty_initializes_and_refolds_morale_from_the_configured
         event_type="gameplay.character.life_state_changed",
         payload={"actor_ref": member, "from_state": "alive", "to_state": "dead"},
         command_id="life-death:first",
+        event_time=42,
     )
 
     result = _authority(store).refold_after_casualty(death_event_id=death.event_id)
 
     assert result.committed
     assert _authority(store).projection(MORALE_FACT).value == Decimal("0")
-    assert [event.event_type for event in store.read_stream(MORALE_FACT)] == [
+    events = store.read_stream(MORALE_FACT)
+    assert [event.event_type for event in events] == [
         "gameplay.pool.initialized",
         "gameplay.pool.adjusted",
     ]
+    assert [event.event_time for event in events] == [42, 42]
 
 
 def test_morale_duplicate_rejects_incomplete_committed_event_receipt():
