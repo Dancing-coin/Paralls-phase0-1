@@ -1,0 +1,11 @@
+{
+  "head": "fede003dca541552dfa48873f059dbad5ceb156e",
+  "description": "Bakery reinforcement retries reject corrupted result receipts without writes while preserving the reused-key error contract.",
+  "tests": [
+    {
+      "test_name": "tests/test_infra_construction_bakery_reinforcement.py::test_bakery_reinforcement_retry_rejects_corrupt_result_receipt_without_write",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
