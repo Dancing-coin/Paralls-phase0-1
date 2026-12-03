@@ -23,6 +23,11 @@
       "failures": []
     },
     {
+      "test_name": "tests/test_process_runtime.py::test_temporal_process_work_rejects_tick_identity_that_disagrees_with_due_time",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
       "test_name": "tests/test_process_runtime.py::test_temporal_process_work_rejects_cross_timeline_ticks",
       "outcome": "passed",
       "failures": []

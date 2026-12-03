@@ -81,7 +81,10 @@ def temporal_process_work(
             raise ValueError("process_temporal_work_invalid")
         if work.due_time.timeline_id != now.timeline_id:
             raise ValueError("process_tick_timeline_mismatch")
-        identities.append(int(suffix))
+        tick_identity = int(suffix)
+        if tick_identity != work.due_time.step_index:
+            raise ValueError("process_temporal_work_invalid")
+        identities.append(tick_identity)
     if len(set(identities)) != len(identities):
         raise ValueError("process_tick_identity_duplicate")
     if identities != sorted(identities) or any(tick < 0 for tick in identities):

@@ -672,6 +672,35 @@ def test_temporal_process_work_rejects_duplicate_tick_identity():
         )
 
 
+def test_temporal_process_work_rejects_tick_identity_that_disagrees_with_due_time():
+    process = ProcessProjection(
+        process_id="process-1",
+        process_def_ref="pack:status/burn@1",
+        input_revisions=(),
+        stream_id="gameplay:status_tags:actor-1",
+    )
+    now = SimulationTime("timeline:1", 5, Fraction(5))
+    mismatched_tick = ScheduledWork(
+        work_ref="process-tick:process-1:4",
+        domain_ref="owner:status",
+        due_time=SimulationTime("timeline:1", 3, Fraction(3)),
+        trigger_ref="tick:status_effect@1",
+        ordering_key=("process-1", "00000000000000000004"),
+        expected_revision_vector=(),
+        owner_contract_ref="owner:status",
+    )
+
+    with pytest.raises(ValueError, match="^process_temporal_work_invalid$"):
+        temporal_process_work(
+            process,
+            ticks=(mismatched_tick,),
+            now=now,
+            expected_revision_vector=(),
+            owner_contract_ref="owner:status",
+            budget=1,
+        )
+
+
 def test_temporal_process_work_rejects_cross_timeline_ticks():
     process = ProcessProjection(
         process_id="process-1",
