@@ -204,7 +204,7 @@ def main() -> int:
             cwd=ROOT,
             capture_output=True,
             text=True,
-            env={**os.environ, "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1"},
+            env=os.environ.copy(),
         )
         genericity_test_results[family_ref] = {
             "target": test_target,
