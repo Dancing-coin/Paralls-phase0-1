@@ -1,0 +1,11 @@
+{
+  "head": "6044f6266e4cf9263305f53762514e6e09eb8b3d",
+  "description": "Public project step retries reject corrupted result receipts while preserving replay with a new command ID.",
+  "tests": [
+    {
+      "test_name": "tests/test_inf1ak_public_project_step_completion.py::test_inf1ak_public_project_step_retry_rejects_corrupt_result_receipt_without_writes",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
