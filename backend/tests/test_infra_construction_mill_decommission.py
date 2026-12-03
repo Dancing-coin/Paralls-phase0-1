@@ -243,6 +243,29 @@ def test_mill_decommission_duplicate_replay_and_checkpoint_tail_are_terminal() -
     assert not hasattr(authority, "compensate_mill_decommission")
 
 
+def test_mill_decommission_rejects_corrupt_duplicate_receipt_without_write(monkeypatch) -> None:
+    store, authority, _registry, acquisition_id, reinforcement_id = _setup()
+    intent = _intent(acquisition_id, reinforcement_id)
+    first = authority.decommission_reinforced_mill(intent)
+    assert first.committed, first.failure
+    before = _zero_write(store)
+    original_lookup = store.get_by_idempotency
+
+    def corrupted_lookup(principal_ref: str, idempotency_key: str):
+        result = original_lookup(principal_ref, idempotency_key)
+        if result is not None:
+            return result.model_copy(update={"resulting_stream_revisions": {"corrupt": 99}}, deep=True)
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_lookup)
+    duplicate = authority.decommission_reinforced_mill(intent)
+
+    assert not duplicate.committed
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "idempotency_key_reused"
+    assert _zero_write(store) == before
+
+
 def test_mill_decommission_replay_rejects_stream_or_privacy_tamper() -> None:
     store, authority, _registry, acquisition_id, reinforcement_id = _setup()
     result = authority.decommission_reinforced_mill(_intent(acquisition_id, reinforcement_id))
