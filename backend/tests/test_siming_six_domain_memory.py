@@ -117,6 +117,8 @@ def test_service_round_trips_all_six_domains() -> None:
         len(service.list_domain(scope, entry.domain, valid_at=20))
         for entry in _entries()
     ] == [1] * 6
+    world_fact = service.list_domain(scope, "world_fact", valid_at=20)[0]
+    assert world_fact.fact_type_ref == "esm_result_event"
 
 
 def test_list_domain_sorts_node_ids_without_adapter_ordering() -> None:
