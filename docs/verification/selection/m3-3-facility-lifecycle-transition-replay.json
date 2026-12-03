@@ -1,0 +1,21 @@
+{
+  "head": "27613be4a864b3bd165ef1984666ecf0be2a588a",
+  "description": "Facility lifecycle transition retries reject corrupted receipts without writes and preserve exact replay behavior.",
+  "tests": [
+    {
+      "test_name": "tests/test_facility_lifecycle_transition_family.py::test_lifecycle_transition_rejects_corrupt_duplicate_receipt_without_write",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_facility_lifecycle_transition_family.py::test_lifecycle_transition_replays_duplicate_and_rejects_changed_duplicate",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_facility_lifecycle_transition_family.py::test_lifecycle_transition_full_and_checkpoint_tail_replay_match",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
