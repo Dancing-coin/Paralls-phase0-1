@@ -1,6 +1,6 @@
 # M3-3 bounded project budget project-step replay receipt validation
 
-日期：2026-12-04  
+日期：2026-12-04
 代码/测试提交：`6b6aab795c986be0a8dfaea494f9f108b9a7a25f`
 
 ## 缺陷与修复
