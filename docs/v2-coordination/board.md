@@ -1178,3 +1178,7 @@
 ### M1-5 Status temporal effect input | 待输入 | 2026-12-03
 
 - Formal mapping names Status as a temporal Process family, but committed `StatusTagDefinition` only has modifier templates and expiry; no package declares `temporal_effects:`. Production migration needs a domain-authored target Pool, quantity per tick, tick policy/cadence and exit condition. See `docs/verification/m1-5-status-effect-source-audit-20261203.md` and H-A-381.
+
+### M3-3 Adventure Basic fixture receipt validation | 待门禁 | 2026-12-03
+
+- Code `7e114728` routes the fixed scenario fixture retry through `replay_duplicate`. RED reproduced corrupted receipt acceptance. Exact-commit focused tests passed 37 nodes; the registered one-node selection and frozen five selections `24/12/87/56/990` returned zero differences. Exact-commit full backend returned `5 failed, 11069 passed, 2 skipped, 2 xfailed, 227 warnings`, exit 1. The recovery-measurement failure passed in isolation after clearing inherited `GIT_CONFIG_*` (`1 passed, 2 warnings`), but the full suite was not rerun. Evidence: `docs/verification/m3-3-adventure-fixture-replay-20261203.md`, H-A-383.

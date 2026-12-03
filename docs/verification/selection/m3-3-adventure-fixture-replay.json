@@ -1,0 +1,11 @@
+{
+  "head": "7e114728d06ba575a26f5593970ae96e1d6460c7",
+  "description": "Adventure Basic scenario fixture retries validate the complete stored transaction and result receipt.",
+  "tests": [
+    {
+      "test_name": "tests/test_adventure_basic_scenario2.py::test_fixture_retry_replays_exact_result_and_rejects_corrupted_receipt",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
