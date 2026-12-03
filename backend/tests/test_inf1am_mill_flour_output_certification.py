@@ -122,6 +122,29 @@ def test_inf1am_duplicate_changed_duplicate_and_checkpoint_tail_replay_are_bound
     assert full.mill_flour_output_certifications == tail.mill_flour_output_certifications
 
 
+def test_inf1am_retry_rejects_corrupt_result_receipt_without_write(monkeypatch) -> None:
+    store, authority, _started, finished = _completed_case()
+    intent = _intent_for(finished)
+    first = authority.certify_mill_flour_output(intent)
+    assert first.committed
+    before = store.export_snapshot()
+    original_lookup = store.get_by_idempotency
+
+    def corrupted_lookup(principal_ref: str, idempotency_key: str):
+        result = original_lookup(principal_ref, idempotency_key)
+        if result is not None:
+            return result.model_copy(update={"resulting_stream_revisions": {"corrupt": 99}})
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_lookup)
+    duplicate = authority.certify_mill_flour_output(intent)
+
+    assert duplicate.committed is False
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "idempotency_key_reused"
+    assert store.export_snapshot() == before
+
+
 def test_inf1am_rejects_stale_source_and_wrong_run_partition_without_write() -> None:
     store, authority, started, finished = _completed_case()
     before = _zero_write(store)

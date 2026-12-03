@@ -3147,15 +3147,25 @@ class ConstructionProductionAuthority:
             return self._rejected_append(intent.command_id, "mill_flour_output_reference_invalid")
         existing = self._store.get_by_idempotency(self._PRINCIPAL, intent.idempotency_key)
         if existing is not None:
-            prior = next(
-                (
-                    event
-                    for event in self._store.read_events()
-                    if event.event_id in set(existing.committed_event_ids)
-                ),
-                None,
-            )
-            if prior is not None and prior.event_type == event_type and (
+            record = self._store.get_idempotency_record(self._PRINCIPAL, intent.idempotency_key)
+            if record is None:
+                return self._rejected_append(intent.command_id, "idempotency_key_reused")
+            try:
+                replayed = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=intent.idempotency_key,
+                    payload_digest=record.payload_digest,
+                    error_factory=ValueError,
+                    missing_result_code="owner_replay_result_missing",
+                    expected_event_types=(event_type,),
+                )
+            except ValueError:
+                return self._rejected_append(intent.command_id, "idempotency_key_reused")
+            if replayed is None:
+                return self._rejected_append(intent.command_id, "idempotency_key_reused")
+            prior = self._store.get_event(replayed.committed_event_ids[0])
+            if (
                 prior.payload.get("source_run_finished_event_id") == intent.run_finished_event_id
                 and prior.payload.get("source_run_finished_revision") == intent.expected_run_finished_revision
                 and prior.payload.get("source_run_started_revision") == intent.expected_run_started_revision
@@ -3164,7 +3174,7 @@ class ConstructionProductionAuthority:
                 and prior.causation_id == intent.causation_id
                 and prior.correlation_id == intent.correlation_id
             ):
-                return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+                return replayed
             return self._rejected_append(intent.command_id, "idempotency_key_reused")
 
         try:
