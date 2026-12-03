@@ -1385,3 +1385,13 @@
 
 - Code commit `b5f262ffe46c9a4d7533be771576f99899e98445` rejects a `run_failed` persisted event without valid `failure_reason` as `owner_replay_transaction_mismatch`, instead of raising `KeyError`. Exact-commit focused tests returned `71 passed, 2 warnings`; Production Process and temporal Process selections `28/0/0`, `9/0/0`; frozen five selections `24/12/87/56/990`, all zero differences.
 - Evidence `docs/verification/m3-3-production-failure-malformed-payload-20261204.md`; raw output under `F:/paralls-verification/thread-a/m3-3-production-failure-payload-exact-b5f262ff-20261204-01/`. Full backend and Harness all were not run. M3-3 and M1-5 remain incomplete.
+
+### M3-3 Production Process start missing snapshot replay | 待门禁 | 2026-12-04
+
+- Code commit `9051bfca2493fbdb63aed9cbae376ed8ebbafff2` rejects a `run_started` transaction without object-valued `recipe_snapshot` as `production_process_definition_source_missing`, preventing a duplicate-replay `KeyError`. Exact-commit focused tests returned `72 passed, 2 warnings`; Production Process/temporal Process selections `28/0/0`, `9/0/0`; frozen five selections `24/12/87/56/990`, all zero differences.
+- Evidence `docs/verification/m3-3-production-start-missing-snapshot-replay-20261204.md`; raw output under `F:/paralls-verification/thread-a/m3-3-process-start-snapshot-exact-9051bfca-20261204-01/`. Full backend and Harness all were not run. M3-3 and M1-5 remain incomplete.
+
+### M2-2 B Morale input blocker reconciliation | 待门禁 | 2026-12-04
+
+- B's R-B-002 and R-B-003 interface fixes are already present on the verified A branch: Pool initialization `event_time` (`d2db862f`, with Morale forwarding in `4b2caed1`/`7a191ebd`) and hierarchical Organization references (`7fa0ea22`). Current A-tip Pool + qualification tests returned `62 passed, 2 warnings`; evidence `docs/verification/m2-2-b-morale-input-blockers-current-tip-20261204.md`, raw output `F:/paralls-verification/thread-a/m2-2-b-blocker-current-tip-20261204-01/`.
+- They are not yet available from `integration`. Organization qualification authority/schema/read code is already present there by static tree comparison, while Pool and Morale runtimes are absent. The merge executor must selectively transfer the Organization reference fix and a coherent Pool/Morale dependency closure. A did not modify `integration` or `main`. B's reader and replay verification remain outstanding.
