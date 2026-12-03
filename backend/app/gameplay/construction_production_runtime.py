@@ -6706,9 +6706,24 @@ class ConstructionProductionAuthority:
         )
         existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
         if existing is not None:
-            record = self._store.get_idempotency_record(self._PRINCIPAL, idempotency_key)
-            if record is not None and record.payload_digest == proposal_digest:
-                return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+            if self._store.get_idempotency_record(self._PRINCIPAL, idempotency_key) is None:
+                return self._rejected_maintenance_state(command_id, "idempotency_key_reused")
+            try:
+                replayed = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=idempotency_key,
+                    payload_digest=proposal_digest,
+                    error_factory=ValueError,
+                    missing_result_code="owner_replay_result_missing",
+                    expected_event_types=("gameplay.construction_production.maintenance_state_applied",),
+                    expected_command_id=command_id,
+                    expected_transaction_id=f"transaction:{command_id}",
+                )
+            except ValueError as error:
+                return self._rejected_maintenance_state(command_id, str(error))
+            if replayed is not None:
+                return replayed
             return self._rejected_maintenance_state(command_id, "idempotency_key_reused")
         if self._store.get_stream_head(stream_id) != expected_revision:
             return self._rejected_maintenance_state(command_id, "revision_conflict")

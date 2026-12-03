@@ -423,6 +423,59 @@ def test_construction_maintenance_state_reapply_cannot_open_a_second_active_obli
     assert _snapshot(store) == before
 
 
+def test_construction_maintenance_state_retry_rejects_corrupt_result_receipt_without_writes(monkeypatch) -> None:
+    store, authority, facility, _ = _seed_applied_state()
+    before = store.export_snapshot()
+    get_result = store.get_by_idempotency
+
+    def corrupt_result(principal: str, idempotency_key: str):
+        result = get_result(principal, idempotency_key)
+        if idempotency_key == "construction:maintenance:apply" and result is not None:
+            return result.model_copy(update={"resulting_stream_revisions": {"corrupt": 99}})
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupt_result)
+
+    result = authority.apply_maintenance_state(
+        command_id="construction:maintenance:apply",
+        idempotency_key="construction:maintenance:apply",
+        facility_ref=facility.facility_ref,
+        expected_revision=1,
+        causation_id="cause:maintenance:apply",
+        correlation_id="corr:maintenance:apply",
+        source_ref="proposal:semantic:maintenance",
+        submitted_at="2026-08-14T00:00:00Z",
+        pinned_revisions={"semantic": 1},
+        semantic_snapshot_digest="sha256:maintenance-state",
+        application=EffectApplication(
+            effect_ref="effect:maintenance_required",
+            target_component_ref=facility.facility_ref,
+            magnitude=10,
+            stack_key="maintenance",
+            expires_at_tick=None,
+            causal_chain_id="chain:maintenance",
+        ),
+        resistance=ResistanceProfile(
+            effect_ref="effect:maintenance_required",
+            source_ref=facility.facility_ref,
+            modifier_basis_points=0,
+            revision=1,
+        ),
+        definition=StateDefinition(
+            state_ref="state:maintenance_due",
+            stack_policy="replace",
+            stack_limit=1,
+            expiry_policy="none",
+        ),
+    )
+
+    assert result.committed is False
+    assert result.idempotency_status == "rejected"
+    assert result.failure is not None
+    assert result.failure.error_code == "owner_replay_transaction_mismatch"
+    assert store.export_snapshot() == before
+
+
 def test_construction_maintenance_state_obligation_rejects_cancel_without_write() -> None:
     store, authority, facility, state_event_id = _seed_applied_state()
     opened = authority.open_maintenance_state_obligation(
