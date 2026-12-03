@@ -1,0 +1,16 @@
+{
+  "head": "4be76d4a5d7ce57b1762063501ef9b105769865f",
+  "description": "Legacy and canonical Frost due-finish retries reject corrupted result receipts without changing persisted state.",
+  "tests": [
+    {
+      "test_name": "tests/test_infra_regional_ecology.py::test_frost_finish_rejects_corrupt_duplicate_result_receipt_without_writes",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_hazard_propagation.py::test_canonical_hazard_rejects_corrupt_duplicate_result_receipt_without_writes",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
