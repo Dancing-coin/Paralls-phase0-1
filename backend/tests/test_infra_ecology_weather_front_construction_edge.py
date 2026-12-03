@@ -346,6 +346,39 @@ def test_weather_front_construction_edge_exact_duplicate_replays_without_second_
     assert len(store.read_events()) == before
 
 
+def test_weather_front_construction_edge_rejects_corrupt_receipt_without_write(monkeypatch) -> None:
+    store, ecology, construction, run = _setup()
+    intent, error = ecology.admit_weather_front_to_construction_maintenance(
+        facility_ref=run.facility_ref, region_ref="region:edge:target",
+    )
+    assert error is None and intent is not None
+    expected = store.get_stream_head("gameplay:construction_production:facility:edge")
+    command = dict(
+        command=intent.command, admission=intent.admission, run=run,
+        obligation_ref="obligation:weather:corrupt", command_id="command:weather-corrupt",
+        idempotency_key="construction:weather-corrupt", causation_id="cause",
+        correlation_id="corr", expected_revision=expected,
+    )
+    first = construction.settle_canonical_weather_front_maintenance(**command)
+    assert first.committed, first.failure
+    before = store.export_snapshot()
+    original_lookup = store.get_by_idempotency
+
+    def corrupted_lookup(principal_ref: str, idempotency_key: str):
+        result = original_lookup(principal_ref, idempotency_key)
+        if result is not None:
+            return result.model_copy(update={"resulting_stream_revisions": {"corrupt": 99}}, deep=True)
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_lookup)
+    duplicate = construction.settle_canonical_weather_front_maintenance(**command)
+
+    assert not duplicate.committed
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "idempotency_key_reused"
+    assert store.export_snapshot() == before
+
+
 def test_weather_front_construction_edge_rejects_stale_target_revision_without_writes() -> None:
     store, ecology, construction, run = _setup()
     intent, error = ecology.admit_weather_front_to_construction_maintenance(facility_ref=run.facility_ref, region_ref="region:edge:target")
