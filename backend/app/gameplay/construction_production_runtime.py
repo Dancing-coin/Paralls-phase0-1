@@ -5549,17 +5549,33 @@ class ConstructionProductionAuthority:
         command_id = f"construction:repair-compensate:{repair_event_id}"
         existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
         if existing is not None:
-            prior = next(
-                (event for event in self._store.read_events() if event.event_id in set(existing.committed_event_ids)),
-                None,
-            )
+            record = self._store.get_idempotency_record(self._PRINCIPAL, idempotency_key)
+            if record is None:
+                return self._rejected_append(command_id, "idempotency_key_reused")
+            try:
+                replayed = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=idempotency_key,
+                    payload_digest=record.payload_digest,
+                    error_factory=ValueError,
+                    missing_result_code="owner_replay_result_missing",
+                    expected_event_types=("gameplay.construction_production.facility_repair_compensated",),
+                    expected_command_id=command_id,
+                    expected_transaction_id=f"transaction:{command_id}",
+                )
+            except ValueError:
+                return self._rejected_append(command_id, "idempotency_key_reused")
+            if replayed is None:
+                return self._rejected_append(command_id, "idempotency_key_reused")
+            prior = self._store.get_event(replayed.committed_event_ids[0])
             if prior is not None and prior.event_type == "gameplay.construction_production.facility_repair_compensated" and (
                 prior.payload.get("repair_event_id") == repair_event_id
                 and prior.payload.get("reason_ref") == reason_ref
                 and prior.causation_id == causation_id
                 and prior.correlation_id == correlation_id
             ):
-                return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+                return replayed
             return self._rejected_append(command_id, "idempotency_key_reused")
         projection = self.projector()
         facility = projection.facilities.get(facility_ref)

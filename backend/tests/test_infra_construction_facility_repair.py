@@ -215,6 +215,40 @@ def test_facility_repair_compensation_exact_duplicate_replays_receipt_without_wr
     assert _zero_write(store) == before
 
 
+def test_facility_repair_compensation_retry_rejects_corrupt_result_receipt_without_write(monkeypatch) -> None:
+    store, authority = _seed()
+    repair = _repair(authority)
+    values = {
+        "repair_event_id": repair.committed_event_ids[0],
+        "expected_revision": 2,
+        "reason_ref": "policy:repair-reversal:1",
+        "idempotency_key": "repair:compensate:1",
+        "causation_id": repair.committed_event_ids[0],
+        "correlation_id": "corr:repair:compensate:1",
+        "source_ref": "policy:repair-reversal:1",
+        "submitted_at": "2026-08-17T00:01:00Z",
+        "privacy_scope": "project",
+    }
+    first = authority.compensate_facility_repair(**values)
+    assert first.committed
+    before = store.export_snapshot()
+    original_lookup = store.get_by_idempotency
+
+    def corrupted_lookup(principal_ref: str, idempotency_key: str):
+        result = original_lookup(principal_ref, idempotency_key)
+        if idempotency_key == values["idempotency_key"] and result is not None:
+            return result.model_copy(update={"resulting_stream_revisions": {"corrupt": 99}})
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_lookup)
+    duplicate = authority.compensate_facility_repair(**values)
+
+    assert duplicate.committed is False
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "idempotency_key_reused"
+    assert store.export_snapshot() == before
+
+
 def test_facility_repair_full_and_checkpoint_tail_replay_match() -> None:
     store, authority = _seed()
     repair = _repair(authority)
