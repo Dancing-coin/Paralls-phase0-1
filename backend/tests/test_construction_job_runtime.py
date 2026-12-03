@@ -250,6 +250,48 @@ def test_construction_job_completion_is_terminal_and_idempotent() -> None:
     assert authority.projector().jobs["job:mill:1"].status == "completed"
 
 
+def test_construction_job_complete_retry_rejects_corrupt_result_receipt_without_write(monkeypatch) -> None:
+    store, authority, plot, blueprint = _authority()
+    assert authority.start_construction_job(
+        plot=plot,
+        blueprint=blueprint,
+        job_ref="job:mill:1",
+        anchor=(0, 0),
+        footprint=(1, 1),
+        orientation=0,
+        command_id="command:job-start:1",
+        idempotency_key="construction:job-start:plot:job:1:blueprint:job:mill@1:job:mill:1:v1",
+        causation_id="causation:job-start:1",
+        correlation_id="correlation:job-start:1",
+    ).committed
+    values = {
+        "job_ref": "job:mill:1",
+        "expected_plot_revision": 1,
+        "command_id": "command:job-complete:1",
+        "idempotency_key": "construction:job-complete:job:mill:1:1:v1",
+        "causation_id": "causation:job-complete:1",
+        "correlation_id": "correlation:job-complete:1",
+    }
+    first = authority.complete_construction_job(**values)
+    assert first.committed
+    before = store.export_snapshot()
+    original_lookup = store.get_by_idempotency
+
+    def corrupted_lookup(principal_ref: str, idempotency_key: str):
+        result = original_lookup(principal_ref, idempotency_key)
+        if idempotency_key == values["idempotency_key"] and result is not None:
+            return result.model_copy(update={"resulting_stream_revisions": {"corrupt": 99}})
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_lookup)
+    duplicate = authority.complete_construction_job(**values)
+
+    assert duplicate.committed is False
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "idempotency_key_reused"
+    assert store.export_snapshot() == before
+
+
 def test_construction_job_start_rejects_blueprint_content_identity_conflict_before_append() -> None:
     store, authority, plot, blueprint = _authority()
     content = BlueprintContent.model_validate(

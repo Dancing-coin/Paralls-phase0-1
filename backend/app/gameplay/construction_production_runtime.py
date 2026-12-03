@@ -2556,7 +2556,26 @@ class ConstructionProductionAuthority:
             return self._rejected_append(command_id, "construction_job_idempotency_key_invalid")
         existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
         if existing is not None:
-            prior_events = tuple(self._store.get_event(event_id) for event_id in existing.committed_event_ids)
+            record = self._store.get_idempotency_record(self._PRINCIPAL, idempotency_key)
+            if record is None:
+                return self._rejected_append(command_id, "idempotency_key_reused")
+            try:
+                replayed = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=idempotency_key,
+                    payload_digest=record.payload_digest,
+                    error_factory=ValueError,
+                    missing_result_code="owner_replay_result_missing",
+                    expected_event_types=("gameplay.construction_production.construction_job_completed@1",),
+                    expected_command_id=command_id,
+                    expected_transaction_id=f"transaction:{command_id}",
+                )
+            except ValueError:
+                return self._rejected_append(command_id, "idempotency_key_reused")
+            if replayed is None:
+                return self._rejected_append(command_id, "idempotency_key_reused")
+            prior_events = tuple(self._store.get_event(event_id) for event_id in replayed.committed_event_ids)
             exact = (
                 len(prior_events) == 1
                 and prior_events[0].event_type == "gameplay.construction_production.construction_job_completed@1"
@@ -2569,7 +2588,7 @@ class ConstructionProductionAuthority:
             )
             if not exact:
                 return self._rejected_append(command_id, "idempotency_key_reused")
-            return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+            return replayed
         if job.status != "started":
             return self._rejected_append(command_id, "construction_job_terminal")
         if expected_plot_revision != job.plot_revision:
