@@ -85,6 +85,36 @@ def test_package_start_commits_process_and_step_with_real_source_revision():
     assert store.export_snapshot() == before
 
 
+def test_package_start_retry_rejects_missing_recipe_snapshot_without_writes(monkeypatch):
+    store, authority, facility = _authority()
+    intent = _intent(facility=facility)
+    original = authority.settle_recipe_production_start(intent=intent)
+    assert original.committed
+    transaction = store.get_transaction(original.transaction_id)
+    started_event = transaction.events[0]
+    payload = dict(started_event.payload)
+    payload.pop("recipe_snapshot")
+    corrupted_event = started_event.model_copy(update={"payload": payload}, deep=True)
+    corrupted_events = (corrupted_event, *transaction.events[1:])
+    corrupted_transaction = transaction.model_copy(update={"events": corrupted_events}, deep=True)
+    get_transaction = store.get_transaction
+    get_event = store.get_event
+    before = store.export_snapshot()
+
+    monkeypatch.setattr(store, "get_transaction", lambda transaction_id: (
+        corrupted_transaction if transaction_id == original.transaction_id else get_transaction(transaction_id)
+    ))
+    monkeypatch.setattr(store, "get_event", lambda event_id: (
+        corrupted_event if event_id == corrupted_event.event_id else get_event(event_id)
+    ))
+
+    result = authority.settle_recipe_production_start(intent=intent)
+
+    assert not result.committed
+    assert result.failure.error_code == "production_process_definition_source_missing"
+    assert store.export_snapshot() == before
+
+
 def test_package_finish_completes_process_with_original_result_and_receipt():
     store, authority, facility = _authority()
     assert authority.settle_recipe_production_start(intent=_intent(facility=facility)).committed

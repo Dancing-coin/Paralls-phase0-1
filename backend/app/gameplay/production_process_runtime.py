@@ -46,7 +46,9 @@ def _lifecycle_specs(batch: AtomicEventBatch) -> list[tuple[str, dict]]:
     }
     types = PRODUCTION_PROCESS_EVENT_TYPES
     if result.event_type == RUN_STARTED:
-        snapshot = payload["recipe_snapshot"]
+        snapshot = payload.get("recipe_snapshot")
+        if not isinstance(snapshot, dict):
+            raise ValueError("production_process_definition_source_missing")
         provenance_keys = ("package_revision", "content_digest", "declaration_digest", "descriptor_ref", "descriptor_revision")
         if any(not isinstance(snapshot.get(key), str) or not snapshot[key] for key in provenance_keys):
             raise ValueError("production_process_definition_source_missing")
