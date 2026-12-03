@@ -2628,3 +2628,13 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - At `17720946` the frozen five and 98 registered selections had zero differences. Full backend exited 1 with `8 failed, 11056 passed, 2 skipped, 2 xfailed, 228 warnings in 1432.66s`. The original @1 contract regression cleared. Three downstream family/descriptor verification failures reproduced independently, and one transport failure passed in isolation.
 - Claim C-A-002 `af6b698c` records scope. Reader repair `491c113eb7b619d6b0bda38d94f87f927888c9fb` preserves the 12-family foundation certification and reports additional admitted versions separately. Targeted verification returned `76 passed, 2 warnings`. Final serial selection/full reruns on the repair are in progress. G5 remains pending.
 - Evidence `docs/verification/m1-5-production-process-adapter-20261202.md`. No further owner decision is required for this repair. Deployment must register the Production schema bundle and explicitly activate a @2 package revision. Two further Process families, scheduler and Pool settlement remain 未做.
+
+### H-A-375 | Organization 历史资格输入合并申报 | 2026-12-03
+
+- 申报基线 `810a46c1249918c09b42fa1fe0c12d7d784579d2`。隔离交付分支 `thread-a/organization-qualification-delivery-20261203` 可独立于 A 其余迁移提交，按下列顺序纳入三个提交。
+  1. `5dedfaf88347d7c00eb40cf823f7aeb98f7c70ee` 从 207dd8d7 提取可选 `GameplayEvent.event_time` 与持久化测试。涉及共享 `models.py`，由合并执行者核对。
+  2. `86255953277080142e7404a10d1548db1f305987` 从 78fa4548 提取 `replay_duplicate` 的事务与回执校验，保留现有调用签名兼容性。
+  3. `239d3a96e80201eee0796ec0a5bd39a394601dfb` 汇入 8512c572、2d38f923、bd63a73e 的资格代码及测试，补该事件在 Stormnight factory 的注册、P-3 Organization 域断言和 33 节点选集。
+- 已验证以上提交组合。资格、持久化和 FactType 三文件定向 `62 passed, 2 warnings in 2.36s`，资格选集 `selected=33 problems=0 improvements=0`。Python 3.12.2、SQLite 3.43.1，app 从 F 盘隔离 worktree 导入。原始证据 `F:/paralls-verification/thread-a/organization-qualification-integration-20261203-01/`，包含 `committed-focused.log`、`committed-environment.log`、`selection.log`、`scope.txt`、`scope-and-p1.json`。冻结五组、其余单元选集及全量留待合并门禁。
+- Morale reader 依赖 `qualification_at(store, organization_ref=..., subject_ref=..., selector=..., as_of_tick=..., authoritative_tick=...)`。持久状态为 granted/revoked/unknown，读结果为 allowed/denied/unknown。历史读使用半开区间和 authoritative tick 上界，保留来源 stream、历史生效 revision 和已验证的 stream head。B 负责把它绑定到会话主体和权威时钟。生产命令装配与 main.py 属独立工作，Presence 仍等待其权威来源与时间合同。
+- 当前状态为待合并执行者门禁。交付分支已发布，integration 当前基线仍为 `810a46c1`，最终整合 SHA 或标签待合并后核实。
