@@ -2974,6 +2974,12 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - P-1 staged-addition scan across five credential-pattern families returned zero hits. Raw output: `F:/paralls-verification/thread-a/m3-1-current-tip-a6aaee54-20261204-01/p1-scan.log`.
 - Equivalent-code full backend returned `4 failed, 11,113 passed, 2 skipped, 2 xfailed`, exit 1. The four failures are the missing local `tokenizers` package, two Godot parser probes, and cold-ready resource bounds. Details are in `docs/verification/full-backend-current-tip-20261204-ee29275d.md`. M3-1 remains pending gate review; Harness all, production Gate, deployment, live Unreal transport, complete siege, and remaining G5 criteria were not verified.
 
+### H-A-428 | M1-3 Pool current-tip selection revalidation | 2026-12-04
+
+- At A code HEAD `a526136fe9a24bfc4e535a01a3d2b0835eb78465`, the registered Pool selection returned `50 passed, 6 warnings`. Frozen Ownership/Modifier/Equipment/Inventory/shared-replay returned `24/12/87/56/990`, all with zero problems and improvements. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified.
+- Evidence `docs/verification/m1-3-pool-current-tip-20261204-a526136f.md`; raw output `F:/paralls-verification/thread-a/m1-3-pool-current-tip-a526136f-20261204-01/`.
+- Full backend, Harness all, production temporal scheduler, subject-facing Morale/Pool reader, deploy configuration, and complete M1-3 U1–U11 remain unverified or incomplete. M1-3 and Architecture v2 are not complete.
+
 ### M2-2 B blocker and integration baseline recheck | 2026-12-04
 
 - `origin/integration` was fetched at `cd79102589670d64ac8d8b342dd91673c4d710e3`. The Organization qualification delivery is already present through `f3c59c8a`, `a1e835d9`, `ee5eef2b`, and `95b649f7`; these are the integration-mapped commits from H-A-375. B's statement that the qualification delivery remains only on A is stale against this fetched ref. A B worktree based earlier than this SHA may need a baseline refresh.
