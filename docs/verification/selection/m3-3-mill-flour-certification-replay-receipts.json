@@ -1,0 +1,11 @@
+{
+  "head": "e25679a9051b248ef4db0e8021aae2bc03844445",
+  "description": "Mill flour certification retries reject corrupted result receipts without writes.",
+  "tests": [
+    {
+      "test_name": "tests/test_inf1am_mill_flour_output_certification.py::test_inf1am_retry_rejects_corrupt_result_receipt_without_write",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
