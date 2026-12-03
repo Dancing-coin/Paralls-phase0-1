@@ -111,6 +111,79 @@ def test_package_finish_completes_process_with_original_result_and_receipt():
     assert store.export_snapshot() == before
 
 
+def test_package_failure_retry_rejects_incomplete_terminal_payload_without_writes(monkeypatch):
+    from app.gameplay.construction_production_runtime import ConstructionProductionAuthority
+    from app.gameplay.recipe_production_family import RecipeProductionFailureIntent
+    from test_recipe_production_construction import _acquire_facility, _build_authority
+    from test_recipe_production_descriptor_binding import _manifest
+
+    _, _, facility = _authority()
+    manifest = _process_manifest(_manifest())
+    extension = manifest.platform_extension
+    definition = extension.package_definitions[0]
+    typed_content = {
+        **definition.typed_content,
+        "recipe_schema_ref": "schema:construction-recipe@1",
+        "batch_size": 1,
+        "output_quantity": 1,
+        "quality_policy_revision_ref": "policy:quality:bread@1",
+        "quality_value": 0.8,
+        "wear_policy_ref": "policy:wear:bakery@1",
+        "failure_policy_mode": "rework",
+        "failure_policy_revision_ref": "policy:failure:rework@1",
+    }
+    definition = definition.model_copy(update={"typed_content": typed_content}, deep=True)
+    extension = extension.model_copy(update={"package_definitions": (definition,)}, deep=True)
+    manifest = manifest.model_copy(update={"platform_extension": extension}, deep=True)
+    manifest = manifest.model_copy(update={"content_digest": manifest.expected_content_digest()})
+    store, package_authority = _build_authority(manifest)
+    facility = _acquire_facility(
+        package_authority,
+        facility=facility,
+        owner_ref="organization:bakery",
+        command_id="acquire",
+        idempotency_key="acquire",
+        causation_id="acquire",
+        correlation_id="acquire",
+    )
+    authority = ConstructionProductionAuthority(
+        store=store,
+        package_registry=package_authority._package_registry,
+    )
+    assert authority.settle_recipe_production_start(intent=_intent(facility=facility)).committed
+    finish_intent = _finish_intent(store, authority, facility)
+    failure_intent = RecipeProductionFailureIntent(
+        **finish_intent.model_dump(exclude={"tick"}),
+        tick=finish_intent.tick,
+        failure_reason="material_damaged",
+    )
+    original = authority.settle_recipe_production_failure(intent=failure_intent)
+    assert original.committed
+    transaction = store.get_transaction(original.transaction_id)
+    failed_event = transaction.events[0]
+    payload = dict(failed_event.payload)
+    payload.pop("failure_reason")
+    corrupted_event = failed_event.model_copy(update={"payload": payload}, deep=True)
+    corrupted_events = (corrupted_event, *transaction.events[1:])
+    corrupted_transaction = transaction.model_copy(update={"events": corrupted_events}, deep=True)
+    get_transaction = store.get_transaction
+    get_event = store.get_event
+    before = store.export_snapshot()
+
+    monkeypatch.setattr(store, "get_transaction", lambda transaction_id: (
+        corrupted_transaction if transaction_id == original.transaction_id else get_transaction(transaction_id)
+    ))
+    monkeypatch.setattr(store, "get_event", lambda event_id: (
+        corrupted_event if event_id == corrupted_event.event_id else get_event(event_id)
+    ))
+
+    result = authority.settle_recipe_production_failure(intent=failure_intent)
+
+    assert not result.committed
+    assert result.failure.error_code == "owner_replay_transaction_mismatch"
+    assert store.export_snapshot() == before
+
+
 def test_rejected_package_source_revision_appends_no_lifecycle():
     store, authority, facility = _authority()
     before = store.export_snapshot()

@@ -105,6 +105,20 @@ def validate_production_process_transaction(store: GameplayEventStore, batch: At
     """Resolve committed receipt/results before accepting lifecycle facts."""
     result = batch.events[0]
     record = batch.idempotency_record
+    if (
+        not isinstance(result.payload.get("facility_ref"), str)
+        or not result.payload["facility_ref"]
+        or not isinstance(result.payload.get("run_ref"), str)
+        or not result.payload["run_ref"]
+        or (
+            result.event_type == RUN_FAILED
+            and (
+                not isinstance(result.payload.get("failure_reason"), str)
+                or not result.payload["failure_reason"]
+            )
+        )
+    ):
+        raise ValueError("owner_replay_transaction_mismatch")
     expected_types = production_process_event_vector(result.event_type)
     replayed = replay_duplicate(
         store, principal=PRODUCTION_PRINCIPAL,
