@@ -1299,3 +1299,8 @@
 - Code SHA `7a191ebdb2b1c1baa69f0751b5d880c6c5f7bd31` forwards the committed casualty `event_time` through `MoraleRefoldAuthority.initialize` to the first Pool initialization event. The RED regression observed initialization time `None` beside adjustment time `42`; the exact-commit focused suite returned `28 passed, 2 warnings`.
 - Exact-commit `m2-2-morale-event-time` and M1-3 Pool selections returned `2/0/0` and `50/0/0`. Frozen Ownership/Modifier/Equipment/Inventory/shared-replay returned `24/12/87/56/990`, all with zero differences. Evidence: `docs/verification/m2-2-morale-init-event-time-20261203.md`.
 - This completes only A's timestamp propagation input. The full backend, Harness all, production command assembly, and B's positive `GameplayReadAs` verification remain outstanding. M2-2/U7 remains incomplete.
+
+### A full backend at pushed tip 6a18f5ef | 未通过 | 2026-12-04
+
+- Exact source HEAD `6a18f5ef982a92299cbdab52966d766c48611df5` returned `5 failed, 11096 passed, 2 skipped, 2 xfailed, 227 warnings`, exit 1. Four failures are the missing optional tokenizer, two existing Godot type-resolution probes, and Population cold-ready report shape. The fifth was an inherited `GIT_CONFIG_VALUE_0` environment failure; the same recovery measurement node passed alone after removing inherited `GIT_CONFIG_*` variables.
+- Evidence `docs/verification/a-full-backend-current-tip-20261204-6a18f5ef.md`; raw output `F:/paralls-verification/thread-a/a-full-current-6a18f5ef-20261203-01/`. This is current-tip full-backend evidence and remains a failed run. Harness all was not run.
