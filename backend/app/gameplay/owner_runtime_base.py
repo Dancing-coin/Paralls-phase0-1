@@ -25,6 +25,10 @@ def replay_duplicate(
     if result is None:
         raise error_factory(missing_result_code)
 
+    # Existing callers validate replay with their own domain error codes.
+    if expected_event_types is None and expected_command_id is None and expected_transaction_id is None:
+        return result.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+
     transaction = store.get_transaction(result.transaction_id)
     if (
         not result.committed
