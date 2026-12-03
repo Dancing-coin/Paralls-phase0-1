@@ -1304,3 +1304,8 @@
 
 - Exact source HEAD `6a18f5ef982a92299cbdab52966d766c48611df5` returned `5 failed, 11096 passed, 2 skipped, 2 xfailed, 227 warnings`, exit 1. Four failures are the missing optional tokenizer, two existing Godot type-resolution probes, and Population cold-ready report shape. The fifth was an inherited `GIT_CONFIG_VALUE_0` environment failure; the same recovery measurement node passed alone after removing inherited `GIT_CONFIG_*` variables.
 - Evidence `docs/verification/a-full-backend-current-tip-20261204-6a18f5ef.md`; raw output `F:/paralls-verification/thread-a/a-full-current-6a18f5ef-20261203-01/`. This is current-tip full-backend evidence and remains a failed run. Harness all was not run.
+
+### M1-5 Process selection current-tip revalidation | 待门禁 | 2026-12-04
+
+- At A tip `891c55c532d3fb2bca254670153aadd81ca6c93b`, the registered Production Process @2 selection returned `28/0/0`, and the shared temporal Process selection returned `9/0/0`. Python 3.12.2, SQLite 3.43.1 and A-worktree import were verified.
+- Evidence `docs/verification/m1-5-current-tip-process-selections-20261204-891c55c5.md`; raw output `F:/paralls-verification/thread-a/m1-5-current-tip-891c55c5-20261204-01/`. The current-tip full backend result is recorded separately and remains failed. The selections do not close M1-5.
