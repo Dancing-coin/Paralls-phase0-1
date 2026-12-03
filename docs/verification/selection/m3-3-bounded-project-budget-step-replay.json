@@ -1,0 +1,16 @@
+{
+  "head": "6b6aab795c986be0a8dfaea494f9f108b9a7a25f",
+  "description": "Bounded project budget step retries reject corrupted receipts without writes and preserve exact replay behavior.",
+  "tests": [
+    {
+      "test_name": "tests/test_bounded_project_budget_family.py::test_bounded_project_budget_project_step_rejects_corrupt_result_receipt_without_writes",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_bounded_project_budget_family.py::test_bounded_project_budget_construction_adapter_accepts_maintenance_source_and_replays",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
