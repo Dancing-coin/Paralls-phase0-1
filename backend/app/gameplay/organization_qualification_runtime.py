@@ -19,7 +19,7 @@ from app.gameplay.settlement_plan import build_atomic_event_batch
 class QualificationKey(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    organization_ref: str = Field(pattern=r"^organization:[^\s:]+@[^\s:]+$")
+    organization_ref: str = Field(pattern=r"^organization:[^\s:@]+(?::[^\s:@]+)*@[^\s:@]+$")
     subject_ref: str = Field(pattern=r"^(character|organization):[^\s]+$")
     selector: str = Field(pattern=r"^(role|faction):[^\s]+$")
 
