@@ -328,6 +328,30 @@ def test_lifecycle_transition_replays_duplicate_and_rejects_changed_duplicate() 
     assert tuple(store.read_events()) == before
 
 
+def test_lifecycle_transition_rejects_corrupt_duplicate_receipt_without_write(monkeypatch) -> None:
+    store, authority, facility = _setup()
+    acquisition_id = store.read_stream(f"gameplay:construction_production:{facility.facility_ref}")[0].event_id
+    intent = _intent(facility, acquisition_id)
+    first = authority.settle_facility_lifecycle_transition(intent=intent)
+    assert first.committed, first.failure
+    before = store.export_snapshot()
+    original_lookup = store.get_by_idempotency
+
+    def corrupted_lookup(principal_ref: str, idempotency_key: str):
+        result = original_lookup(principal_ref, idempotency_key)
+        if result is not None:
+            return result.model_copy(update={"resulting_stream_revisions": {"corrupt": 99}}, deep=True)
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_lookup)
+    duplicate = authority.settle_facility_lifecycle_transition(intent=intent)
+
+    assert not duplicate.committed
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "idempotency_key_reused"
+    assert store.export_snapshot() == before
+
+
 def test_lifecycle_transition_full_and_checkpoint_tail_replay_match() -> None:
     store, authority, facility = _setup()
     acquisition_id = store.read_stream(f"gameplay:construction_production:{facility.facility_ref}")[0].event_id
