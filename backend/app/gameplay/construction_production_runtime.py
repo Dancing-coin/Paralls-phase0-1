@@ -7494,10 +7494,28 @@ class ConstructionProductionAuthority:
         stream_id = f"gameplay:construction_production:{run.facility_ref}"
         existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
         if existing is not None:
-            prior_events = tuple(self._store.get_event(event_id) for event_id in existing.committed_event_ids)
-            exact = bool(prior_events) and all(
-                event.event_type == "gameplay.construction_production.maintenance_obligation_created"
-                and event.command_id == command_id
+            record = self._store.get_idempotency_record(self._PRINCIPAL, idempotency_key)
+            if record is None:
+                return self._rejected_append(command_id, "idempotency_key_reused")
+            try:
+                replayed = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=idempotency_key,
+                    payload_digest=record.payload_digest,
+                    error_factory=ValueError,
+                    missing_result_code="owner_replay_result_missing",
+                    expected_event_types=("gameplay.construction_production.maintenance_obligation_created",),
+                    expected_command_id=command_id,
+                    expected_transaction_id=f"transaction:{command_id}",
+                )
+            except ValueError:
+                return self._rejected_append(command_id, "idempotency_key_reused")
+            if replayed is None:
+                return self._rejected_append(command_id, "idempotency_key_reused")
+            prior_events = tuple(self._store.get_event(event_id) for event_id in replayed.committed_event_ids)
+            exact = len(prior_events) == 1 and all(
+                event.command_id == command_id
                 and event.causation_id == causation_id
                 and event.correlation_id == correlation_id
                 and event.payload.get("run_ref") == run.run_ref
@@ -7507,7 +7525,7 @@ class ConstructionProductionAuthority:
             )
             if not exact:
                 return self._rejected_append(command_id, "idempotency_key_reused")
-            return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+            return replayed
         if self._store.get_stream_head(stream_id) != expected_revision:
             return self._rejected_append(command_id, "revision_conflict")
         fragment = OwnerAuthorizedFragment(

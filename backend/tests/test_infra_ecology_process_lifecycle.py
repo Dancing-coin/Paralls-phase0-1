@@ -221,6 +221,39 @@ def test_seasonal_maintenance_is_idempotent() -> None:
     assert len(store.read_stream(f"gameplay:construction_production:{run.facility_ref}")) == 1
 
 
+def test_seasonal_maintenance_rejects_corrupt_duplicate_receipt_without_write(monkeypatch) -> None:
+    store = GameplayEventStore()
+    _, construction, run, intent = _seasonal_intent(store)
+    first = construction.settle_canonical_seasonal_maintenance(
+        command=intent.command, admission=intent.admission, run=run,
+        obligation_ref="obligation:corrupt-receipt", command_id="command:corrupt-receipt",
+        idempotency_key="seasonal:corrupt-receipt", causation_id="cause:seasonal",
+        correlation_id="corr:seasonal", expected_revision=0,
+    )
+    assert first.committed, first.failure
+    before = store.export_snapshot()
+    original_lookup = store.get_by_idempotency
+
+    def corrupted_lookup(principal_ref: str, idempotency_key: str):
+        result = original_lookup(principal_ref, idempotency_key)
+        if result is not None:
+            return result.model_copy(update={"resulting_stream_revisions": {"corrupt": 99}}, deep=True)
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_lookup)
+    duplicate = construction.settle_canonical_seasonal_maintenance(
+        command=intent.command, admission=intent.admission, run=run,
+        obligation_ref="obligation:corrupt-receipt", command_id="command:corrupt-receipt",
+        idempotency_key="seasonal:corrupt-receipt", causation_id="cause:seasonal",
+        correlation_id="corr:seasonal", expected_revision=0,
+    )
+
+    assert not duplicate.committed
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "idempotency_key_reused"
+    assert store.export_snapshot() == before
+
+
 def test_seasonal_maintenance_rejects_stale_target_revision_without_writes() -> None:
     store = GameplayEventStore()
     _, construction, run, intent = _seasonal_intent(store)
