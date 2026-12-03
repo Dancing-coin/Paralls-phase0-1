@@ -268,3 +268,26 @@ def test_mill_reinforcement_duplicate_replay_and_checkpoint_tail_are_terminal() 
     assert full.source_revision_vector == tail.source_revision_vector
     assert not hasattr(authority, "compensate_mill_reinforcement")
     assert not hasattr(authority, "reverse_mill_reinforcement")
+
+
+def test_mill_reinforcement_rejects_corrupt_duplicate_receipt_without_write(monkeypatch) -> None:
+    store, authority, _registry, source_id = _setup()
+    intent = _intent(source_id)
+    first = authority.reinforce_mill_from_package(intent)
+    assert first.committed, first.failure
+    before = _zero_write(store)
+    original_lookup = store.get_by_idempotency
+
+    def corrupted_lookup(principal_ref: str, idempotency_key: str):
+        result = original_lookup(principal_ref, idempotency_key)
+        if result is not None:
+            return result.model_copy(update={"resulting_stream_revisions": {"corrupt": 99}}, deep=True)
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_lookup)
+    duplicate = authority.reinforce_mill_from_package(intent)
+
+    assert not duplicate.committed
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "idempotency_key_reused"
+    assert _zero_write(store) == before
