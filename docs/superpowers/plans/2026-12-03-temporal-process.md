@@ -64,3 +64,9 @@ flowchart TD
 - [ ] The Status domain lane uses the shared mechanism through its normal temporal consumer and registered Owner writer. Gate activation by the versioned contract. Record P-3 visibility for added events and test legacy reopen, paused driver, stale authorization and checkpoint plus tail replay. Use the existing expiry path as a regression control.
 - [ ] Register the temporal Process selection and run the focused tests, frozen five, all registered selections and normal full gate for shared or persisted changes. Use Python 3.12.2, worktree PYTHONPATH and a short, separate F drive temporary root. Retain raw evidence and record U1–U11.
 - [ ] Select the third family from the formal adoption mapping once its Owner and write boundary are confirmed. Ecology is a candidate with the Owner decision above. Evidence for Status or generic scheduling alone cannot satisfy the three-family milestone.
+
+### Shared work-selection slice
+
+- [x] Add a pure shared selector for already-resolved, uncompleted Owner ticks. It rejects duplicate identity and cross-timeline work, respects the confirmed cutoff and catch-up budget, and suppresses interrupted/terminal Process projections.
+- [x] Verify five meaningful selection cases, existing Process and Status/Ecology temporal compatibility, all frozen and registered selections, and full backend.
+- [ ] Resolve a durable next-tick source, clock authorization binding, versioned tick/exit policy, Pool receipt/recovery contract and an authorized domain caller before claiming the temporal Process path complete. Current evidence is a shared mechanism slice only.
