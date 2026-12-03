@@ -1380,3 +1380,8 @@
 
 - Code commit `c5da751823e3941a75d05c3f015de87308ad5ca6` rejects persisted singleton run receipts with missing or invalid `facility_ref` / `run_ref` before lifecycle detection can raise `KeyError`. Exact-commit focused tests returned `61 passed, 2 warnings`; registered Production Process selection `28/0/0`; frozen five selections `24/12/87/56/990`, all zero differences.
 - Evidence `docs/verification/m3-3-recipe-finish-malformed-legacy-payload-20261204.md`; raw output under `F:/paralls-verification/thread-a/m3-3-recipe-finish-malformed-payload-exact-c5da7518-20261204-01/`. Full backend and Harness all were not run. M3-3 remains incomplete.
+
+### M3-3 Production Process failure malformed payload replay | 待门禁 | 2026-12-04
+
+- Code commit `b5f262ffe46c9a4d7533be771576f99899e98445` rejects a `run_failed` persisted event without valid `failure_reason` as `owner_replay_transaction_mismatch`, instead of raising `KeyError`. Exact-commit focused tests returned `71 passed, 2 warnings`; Production Process and temporal Process selections `28/0/0`, `9/0/0`; frozen five selections `24/12/87/56/990`, all zero differences.
+- Evidence `docs/verification/m3-3-production-failure-malformed-payload-20261204.md`; raw output under `F:/paralls-verification/thread-a/m3-3-production-failure-payload-exact-b5f262ff-20261204-01/`. Full backend and Harness all were not run. M3-3 and M1-5 remain incomplete.
