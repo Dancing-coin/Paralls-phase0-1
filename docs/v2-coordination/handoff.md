@@ -2684,3 +2684,9 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - Converting expiry into a Process step would fail the formal Pool settlement contract. A production periodic effect still needs an authoritative target Pool, quantity per tick, tick policy/cadence, and exit condition. No values were found in formal Architecture v2 sources or committed packages. A did not change Status code or invent damage values.
 - Evidence: `docs/verification/m1-5-status-effect-source-audit-20261203.md`. This is static evidence only. The `next_tick` shared projection slice is complete and verified in H-A-380. Production Status adoption remains pending the effect definition. `integration` and `main` were not modified.
 - Documentation change check: `git diff --cached --check` passed. P-1 scanned five credential-pattern families across 43 added lines and found zero hits; raw output is `F:/paralls-verification/thread-a/m1-5-status-audit-p1-20261203-01/p1-additions.log`. No pytest was run because the update is static-only.
+
+### H-A-382 | M1-5 temporal Process plan status sync | 2026-12-03
+
+- Reconciled `docs/superpowers/plans/2026-12-03-temporal-process.md` with H-A-377 through H-A-380 and their evidence. The shared selector, next-tick projection/checkpoint compatibility, focused/frozen/registered checks, and full-backend execution are marked as completed work. The full-backend gate remains unmet with four failures matching the prior run.
+- Still open are an authoritative Owner tick source and policy, production writer/EventSchema/scheduler dispatch, Status domain adapter, production Pool settlement caller, and the third family migration. This documentation update does not close M1-5.
+- Documentation diff check passed. P-1 scanned five credential-pattern families with zero hits; raw output: `F:/paralls-verification/thread-a/m1-5-plan-sync-p1-20261203-01/p1-additions.log`. Pytest was not run for this evidence-index update.
