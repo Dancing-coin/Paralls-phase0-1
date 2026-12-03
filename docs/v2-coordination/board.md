@@ -1283,3 +1283,8 @@
 - Code SHA `a0a5e5a2eb12fe0457d7c33972b04ccad9aefaba`; exact-commit three-file suite `13 passed, 2 warnings`; registered selection `1/0/0`; frozen five selections `24/12/87/56/990`, all zero differences.
 - Evidence: `docs/verification/m3-3-mill-reinforced-public-use-replay-receipts-20261203.md`; raw outputs: `F:/paralls-verification/thread-a/m3-3-mill-reinforced-public-use-replay-a0a5e5a2-20261203-01/` and `...-02/`.
 - M3-3 remains in progress. Full backend, Harness all, other malformed receipt fields and durable reopen were not run. Construction/Production remains unassigned in BOUNDARIES with bounded scope notice in comms.
+### M2-2 Pool initialization event time input | 待门禁 | 2026-12-03
+
+- Code SHA `d2db862ff11fe26b3cada65048e2e96d7dfc30d6`; exact-commit Pool suite `22 passed, 2 warnings`; registered selection `2/0/0`; frozen five `24/12/87/56/990`, all zero differences.
+- Evidence: `docs/verification/m2-2-pool-initialize-event-time-20261203.md`; raw output: `F:/paralls-verification/thread-a/m2-2-pool-init-time-d2db862f-20261203-01/` and `...-02/`.
+- This closes the A-owned Pool initialization timestamp input only. Morale writer forwarding, `GameplayReadAs` assembly, session/clock binding and `main.py` route remain outstanding. M2-2/U7 remains incomplete.

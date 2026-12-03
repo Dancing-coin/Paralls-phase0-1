@@ -1,0 +1,16 @@
+{
+  "head": "d2db862ff11fe26b3cada65048e2e96d7dfc30d6",
+  "description": "Pool initialization persists optional event_time and binds it to idempotent replay.",
+  "tests": [
+    {
+      "test_name": "tests/test_pool_runtime.py::test_pool_initialize_event_time_persists_and_participates_in_idempotency",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pool_runtime.py::test_pool_initialize_rejects_invalid_event_time",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
