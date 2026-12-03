@@ -310,6 +310,49 @@ def test_bounded_project_budget_construction_adapter_accepts_maintenance_source_
     assert store.export_snapshot() == before
 
 
+def test_bounded_project_budget_project_step_rejects_corrupt_result_receipt_without_writes(monkeypatch) -> None:
+    store, _construction, _organization, fulfilled_source, _facility = _prepared_case(
+        work_order_ref="work-order:public-project:maintenance@1"
+    )
+    registry = _activated_budget_registry("bounded-project-budget-maintenance-v1")
+    construction = ConstructionProductionAuthority(store=store, package_registry=registry)
+    target_stream = "gameplay:construction_production:facility:inf1ak"
+    target_head = store.get_stream_head(target_stream)
+    intent = BoundedProjectBudgetProjectStepIntent(
+        source_event_id=fulfilled_source.event_id,
+        expected_source_revision=fulfilled_source.stream_revision,
+        expected_target_stream_revision=target_head,
+        command_id="bounded-budget:maintenance:step",
+        idempotency_key=(
+            f"construction:bounded-project-budget-step:{fulfilled_source.event_id}:"
+            f"{fulfilled_source.stream_revision}:{target_head}:v1"
+        ),
+        causation_id=fulfilled_source.event_id,
+        correlation_id="bounded-budget:maintenance:step",
+        submitted_at="2026-08-30T00:00:00Z",
+    )
+    first = construction.settle_bounded_project_budget_project_step(intent=intent)
+    assert first.committed, first.failure
+    before = store.export_snapshot()
+    original_lookup = store.get_by_idempotency
+
+    def corrupted_lookup(principal_ref: str, idempotency_key: str):
+        result = original_lookup(principal_ref, idempotency_key)
+        if idempotency_key == intent.idempotency_key and result is not None:
+            return result.model_copy(
+                update={"resulting_stream_revisions": {"corrupt": 99}}
+            )
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_lookup)
+    duplicate = construction.settle_bounded_project_budget_project_step(intent=intent)
+
+    assert not duplicate.committed
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "bounded_project_budget_project_step_idempotency_key_reused"
+    assert store.export_snapshot() == before
+
+
 def test_bounded_project_budget_economy_adapter_derives_maintenance_content_and_project() -> None:
     store, _construction, _organization, fulfilled_source, _facility = _prepared_case(
         work_order_ref="work-order:public-project:maintenance@1"
