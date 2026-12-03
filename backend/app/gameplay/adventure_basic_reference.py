@@ -52,6 +52,7 @@ from app.gameplay.land_right_runtime import (
 )
 from app.gameplay.gift_runtime import GiftAuthorityService, GiftRuntimeError
 from app.gameplay.modifier_runtime import ModifierDefinitionRegistry, ModifierTemplate
+from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.ownership_runtime import OwnershipAuthorityService, OwnershipProjector
 from app.gameplay.patch_runtime import GameplayPatchManifest, GameplayPatchRuntimeError
 from app.gameplay.resource_body_runtime import (
@@ -328,6 +329,19 @@ class AdventureBasicScenario2:
         digest = sha256(
             json.dumps(digest_payload, ensure_ascii=True, sort_keys=True, separators=(",", ":")).encode("utf-8")
         ).hexdigest()
+        duplicate = replay_duplicate(
+            self.store,
+            principal=self._fixture_principal,
+            idempotency_key=command_id,
+            payload_digest=f"sha256:{digest}",
+            error_factory=AdventureBasicScenarioError,
+            missing_result_code="adventure_basic_fixture_result_missing",
+            expected_event_types=(event_type,),
+            expected_command_id=command_id,
+            expected_transaction_id=transaction_id,
+        )
+        if duplicate is not None:
+            return duplicate
         result = self.store.append_batch(
             {
                 "transaction_id": transaction_id,

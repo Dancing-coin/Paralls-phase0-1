@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from app.gameplay.adventure_basic_reference import AdventureBasicScenario2
+import pytest
+
+from app.gameplay.adventure_basic_reference import AdventureBasicScenario2, AdventureBasicScenarioError
 
 
 def _equipped_scenario(*, stamina: int = 24) -> AdventureBasicScenario2:
@@ -63,3 +65,24 @@ def test_scenario2_successful_sword_action_consumes_stamina_and_settles_in_one_b
         "gameplay.action.settled",
     ]
     assert scenario.resources().entries[scenario.stamina_resource_id].current == 12
+
+
+def test_fixture_retry_replays_exact_result_and_rejects_corrupted_receipt(monkeypatch: pytest.MonkeyPatch) -> None:
+    scenario = AdventureBasicScenario2.create()
+    first = scenario.apply_right_arm_injury()
+    assert first.committed
+    exact_retry = scenario.apply_right_arm_injury()
+    assert exact_retry == first.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+
+    get_by_idempotency = scenario.store.get_by_idempotency
+
+    def corrupted_receipt(principal_ref: str, idempotency_key: str):
+        receipt = get_by_idempotency(principal_ref, idempotency_key)
+        if idempotency_key == "adventure-basic:scenario-2:injure-right-arm":
+            return receipt.model_copy(update={"resulting_stream_revisions": {}}, deep=True)
+        return receipt
+
+    monkeypatch.setattr(scenario.store, "get_by_idempotency", corrupted_receipt)
+
+    with pytest.raises(AdventureBasicScenarioError, match="^owner_replay_transaction_mismatch$"):
+        scenario.apply_right_arm_injury()
