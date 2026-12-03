@@ -11,7 +11,14 @@ from app.gameplay.organization_government_social_platform_runtime import (
     OrganizationGarrisonRosterSnapshot,
     organization_garrison_roster_at,
 )
-from app.gameplay.pool_runtime import PoolAuthorityService, PoolDefinition, PoolError, PoolProjector
+from app.gameplay.pool_event_schema import POOL_EVENT_TYPES
+from app.gameplay.pool_runtime import (
+    PoolAuthorityService,
+    PoolDefinition,
+    PoolError,
+    PoolProjection,
+    PoolProjector,
+)
 
 
 _MORALE_PRINCIPAL = "actor_gameplay.morale_domain"
@@ -202,6 +209,94 @@ class MoraleRefoldAuthority:
             self.store.read_stream(fact_type),
             definitions={fact_type: definition},
         )
+
+    def projection_at(
+        self,
+        fact_type: str,
+        *,
+        organization_ref: str,
+        role_ref: str,
+        as_of_tick: int,
+    ) -> tuple[PoolProjection, int, dict[str, int]] | None:
+        if type(as_of_tick) is not int or as_of_tick < 0:
+            raise PoolError("morale_read_tick_invalid")
+        definition = self._definitions.get((organization_ref, role_ref))
+        if definition is None or definition.fact_type != fact_type:
+            return None
+
+        events = self.store.read_stream(fact_type)
+        if (not events
+                or any(event.event_time is None for event in events)
+                or any(event.event_time > next_event.event_time
+                       for event, next_event in zip(events, events[1:]))):
+            return None
+        eligible = [event for event in events if event.event_time <= as_of_tick]
+        if not eligible:
+            return None
+
+        for event in eligible:
+            transaction = self.store.get_transaction(event.transaction_id)
+            if (transaction is None
+                    or transaction.idempotency_record.principal_ref != _MORALE_PRINCIPAL
+                    or event.visibility_policy != "authority_only"
+                    or event.event_type not in POOL_EVENT_TYPES):
+                return None
+            if any(
+                committed.stream_id != fact_type
+                or committed.event_type not in POOL_EVENT_TYPES
+                or committed.event_time != event.event_time
+                for committed in transaction.events
+            ):
+                return None
+            input_revisions = {
+                stream_id.removeprefix("input:"): revision
+                for stream_id, revision in transaction.pinned_revisions.items()
+                if stream_id.startswith("input:")
+            }
+            if (event.event_type == "gameplay.pool.adjusted"
+                    and (event.payload.get("model_ref") != "morale_refold@1" or not input_revisions)):
+                return None
+            if any(
+                transaction.read_stream_revisions.get(stream_id, -1) < revision
+                for stream_id, revision in input_revisions.items()
+            ):
+                return None
+            try:
+                receipt = replay_duplicate(
+                    self.store,
+                    principal=_MORALE_PRINCIPAL,
+                    idempotency_key=transaction.idempotency_record.idempotency_key,
+                    payload_digest=transaction.idempotency_record.payload_digest,
+                    error_factory=PoolError,
+                    missing_result_code="morale_read_receipt_missing",
+                    transaction_mismatch_code="morale_read_receipt_mismatch",
+                    event_count_mismatch_code="morale_read_receipt_event_count_mismatch",
+                    event_missing_code="morale_read_receipt_event_missing",
+                    expected_command_id=event.command_id,
+                    expected_transaction_id=event.transaction_id,
+                )
+            except PoolError:
+                return None
+            if receipt is None or event.event_id not in receipt.committed_event_ids:
+                return None
+
+        try:
+            projection = PoolProjector().rebuild(
+                eligible,
+                definitions={fact_type: definition},
+            )
+        except PoolError:
+            return None
+        latest_transaction = self.store.get_transaction(eligible[-1].transaction_id)
+        if latest_transaction is None:
+            return None
+        source_revision_vector = {
+            stream_id.removeprefix("input:"): revision
+            for stream_id, revision in latest_transaction.pinned_revisions.items()
+            if stream_id.startswith("input:")
+        }
+        source_revision_vector[fact_type] = projection.source_revision
+        return projection, eligible[-1].event_time, source_revision_vector
 
     def _definition(self, organization_ref: str, role_ref: str) -> PoolDefinition:
         try:
