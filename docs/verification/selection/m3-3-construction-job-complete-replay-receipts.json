@@ -1,0 +1,11 @@
+{
+  "head": "f00e05f92faca225682e81405340a7c768867f3e",
+  "description": "Construction job completion retries reject corrupted result receipts without writes and retain the reused-key error contract.",
+  "tests": [
+    {
+      "test_name": "tests/test_construction_job_runtime.py::test_construction_job_complete_retry_rejects_corrupt_result_receipt_without_write",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
