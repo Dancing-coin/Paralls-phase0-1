@@ -1,7 +1,7 @@
 # M3-3 A-owned replay receipt current-tip recheck
 
-日期：2026-12-04  
-工作树 HEAD：`69a6f4f49e381f3a3428e4dc7d7f5fdceca8e468`  
+日期：2026-12-04
+工作树 HEAD：`69a6f4f49e381f3a3428e4dc7d7f5fdceca8e468`
 本轮代码基线：`6a18f5ef982a92299cbdab52966d766c48611df5`（HEAD 之后仅文档提交）
 
 ## 已验证
