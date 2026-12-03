@@ -88,6 +88,38 @@ def test_bakery_reinforcement_exact_duplicate_replays_append_receipt_without_wri
     assert _zero_write(store) == before
 
 
+def test_bakery_reinforcement_retry_rejects_corrupt_result_receipt_without_write(monkeypatch) -> None:
+    store, authority, acquisition_event_id = _seed()
+    values = {
+        "facility_ref": FACILITY,
+        "acquisition_event_id": acquisition_event_id,
+        "expected_revision": 1,
+        "expected_facility_revision": 0,
+        "idempotency_key": f"facility-transform:bakery-reinforcement:{FACILITY}:{acquisition_event_id}:v1",
+        "causation_id": acquisition_event_id,
+        "correlation_id": "corr:bakery-reinforcement:1",
+        "submitted_at": "2026-08-17T00:00:00Z",
+    }
+    first = authority.reinforce_bakery_facility(**values)
+    assert first.committed
+    before = store.export_snapshot()
+    original_lookup = store.get_by_idempotency
+
+    def corrupted_lookup(principal_ref: str, idempotency_key: str):
+        result = original_lookup(principal_ref, idempotency_key)
+        if idempotency_key == values["idempotency_key"] and result is not None:
+            return result.model_copy(update={"resulting_stream_revisions": {"corrupt": 99}})
+        return result
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_lookup)
+    duplicate = authority.reinforce_bakery_facility(**values)
+
+    assert duplicate.committed is False
+    assert duplicate.failure is not None
+    assert duplicate.failure.error_code == "idempotency_key_reused"
+    assert store.export_snapshot() == before
+
+
 def test_bakery_reinforcement_changed_duplicate_is_zero_write() -> None:
     store, authority, acquisition_event_id = _seed()
     assert _reinforce(authority, acquisition_event_id).committed
