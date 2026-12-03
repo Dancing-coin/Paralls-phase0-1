@@ -1,0 +1,16 @@
+{
+  "head": "1c981c30476f1c597f437662c95d45b7aad721db",
+  "description": "Package-declared mill reinforcement retries reject corrupted receipts without writes and preserve exact replay behavior.",
+  "tests": [
+    {
+      "test_name": "tests/test_infra_construction_mill_reinforcement.py::test_mill_reinforcement_rejects_corrupt_duplicate_receipt_without_write",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_construction_mill_reinforcement.py::test_mill_reinforcement_duplicate_replay_and_checkpoint_tail_are_terminal",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
