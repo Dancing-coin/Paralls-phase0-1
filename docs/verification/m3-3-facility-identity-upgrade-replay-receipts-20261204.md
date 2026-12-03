@@ -39,3 +39,16 @@ D:\Temp\paralls-g0-py312\Scripts\python.exe -m pytest -q F:\codex-temp\paralls-v
 代码和回归测试可用 `git revert 18296cdcd5632d088e5d8abcfd50efb7ce05e2bc` 独立回退。该提交未改事件类型、payload、存储核心或共同禁区。
 
 本单元未运行全量 backend、所有登记选择集、Harness all、其它损坏回执字段或 durable reopen。最新已记录全量 backend 在较早代码 tip 失败，见 `a-full-backend-current-tip-20261204-6a18f5ef.md`。该修复只关闭一个 M3-3 重试分支，M3-3 整体仍进行中。
+
+## 2026-12-04 persisted event payload follow-up
+
+Code/test commit `1786e7b90bf96b61732b2e95d37eb71b4a0aaa71` extends duplicate validation to compare the full persisted `facility_transformed` payload against the admitted package binding, source acquisition, requested revisions, and target transition. It also checks the event stream, revision, and project visibility. The persisted event schema and normal commit behavior are unchanged.
+
+TDD RED changed `active_patch_set_revision` consistently in the stored event and transaction while leaving the idempotency receipt intact. The previous implementation returned `duplicate_replayed`; the repaired path returns `idempotency_key_reused` and leaves the store snapshot unchanged. The regression is registered in `selection/m3-3-facility-identity-upgrade-replay.json`.
+
+Exact-commit detached verification used `F:/codex-temp/a-identity-upgrade-payload-verify-1786e7b9` with Python `3.12.2`, SQLite `3.43.1`, and `app.__file__` under that worktree. Four focused files returned `52 passed, 2 warnings`. The dedicated selection returned `4/0/0`; frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections returned `24/12/87/56/990`, all with zero problems and improvements. Raw output: `F:/paralls-verification/thread-a/m3-3-identity-upgrade-payload-exact-1786e7b9-20261204-01/`.
+
+P-1 scanned five credential-pattern families across the code and test additions and found zero hits. Raw output: `F:/paralls-verification/thread-a/m3-3-identity-upgrade-payload-p1-code-20261204-01/p1-scan.log`.
+P-1 separately scanned five credential-pattern families across staged evidence, selection, and coordination additions and found zero hits. Raw output: `F:/paralls-verification/thread-a/m3-3-identity-upgrade-payload-p1-docs-20261204-01/p1-scan.log`.
+
+The exact-code follow-up did not run durable reopen, all registered selections, full backend, or Harness all. This closes only the identity-upgrade persisted payload replay branch; M3-3 and Architecture v2 remain incomplete. `integration` and `main` were not modified. Revert this follow-up with `git revert 1786e7b90bf96b61732b2e95d37eb71b4a0aaa71`.

@@ -1322,11 +1322,12 @@
 - RED reproduced `committed=True` with a forged `resulting_stream_revisions`. Exact-commit focused tests returned `24 passed, 2 warnings`; the new registered selection returned `2/0/0`; frozen five selections returned `24/12/87/56/990`, all zero differences. Evidence: `docs/verification/m3-3-bounded-project-budget-step-replay-20261204.md`; raw results under `F:/paralls-verification/thread-a/m3-3-bounded-project-step-committed-6b6aab79-20261204-01/`.
 - This closes one retry branch only. Full backend and all registered selections were not run for this unit; M3-3 remains in progress.
 
-### M3-3 facility identity upgrade replay receipt | 进行中 | 2026-12-04
+### M3-3 facility identity upgrade replay receipt | 待门禁 | 2026-12-04
 
 - Code/test commit `18296cdcd5632d088e5d8abcfd50efb7ce05e2bc` validates duplicate receipts through shared `replay_duplicate` before existing event checks. RED reproduced corrupted `resulting_stream_revisions` returning `committed=True`; exact-commit focused suite returned `9 passed, 2 warnings`.
 - Registered selection returned `3/0/0`; frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections returned `24/12/87/56/990`, all zero differences. Evidence `docs/verification/m3-3-facility-identity-upgrade-replay-receipts-20261204.md`; raw output `F:/paralls-verification/thread-a/m3-3-facility-identity-upgrade-20261204-02/`.
 - Full backend, all registered selections, Harness all, other malformed receipt fields, and durable reopen were not run for this unit. Construction/Production remains unassigned in BOUNDARIES with bounded scope notice in comms. This closes one retry branch only; M3-3 remains in progress.
+- Follow-up code/test `1786e7b90bf96b61732b2e95d37eb71b4a0aaa71` rejects a consistently corrupted persisted event payload that retained a valid receipt. Exact-commit four-file tests returned `52 passed, 2 warnings`; selection `4/0/0`; frozen five `24/12/87/56/990`, all zero differences. Evidence `docs/verification/m3-3-facility-identity-upgrade-replay-receipts-20261204.md`; raw output `F:/paralls-verification/thread-a/m3-3-identity-upgrade-payload-exact-1786e7b9-20261204-01/`. Durable reopen and broader gates remain unrun.
 
 ### M3-3 package facility transform replay receipt | 待门禁 | 2026-12-04
 
