@@ -89,7 +89,7 @@ At `177209461c722751ebb51e3f01f005b74b6d0504`, the frozen five selected 1,169 oc
 
 Claim C-A-002 at `af6b698c` records the authorized reader scope. Commit `491c113eb7b619d6b0bda38d94f87f927888c9fb` keeps the original foundation matrix and evidence thresholds, lists additional admitted contracts in `additional_contract_family_refs`, and pins the @2 target event vector in the Production tests. The existing snapshot still checks its original descriptor subset. Harvest source, verifier assertions about its evidence, and its test code are preserved.
 
-Raw logs are under `F:/paralls-verification/thread-a/m1-5-production-process-v2-readers-20261203-01/`. `reader-red` returned `3 failed, 1 passed, 2 warnings`, exit 1. `reader-green` returned `76 passed, 2 warnings in 45.12s`, exit 0. Expanded commands are in the paired environment JSON. The 28-node selection adds all three regression nodes. Final committed selection/full reruns are in progress. The new runner also sets TMPDIR to F. The preceding committed full log shows that an inherited TMPDIR still placed some transient Harness directories under D despite TEMP/TMP being on F.
+Raw logs are under `F:/paralls-verification/thread-a/m1-5-production-process-v2-readers-20261203-01/`. `reader-red` returned `3 failed, 1 passed, 2 warnings`, exit 1. `reader-green` returned `76 passed, 2 warnings in 45.12s`, exit 0. Expanded commands are in the paired environment JSON. The 28-node selection adds all three regression nodes. The repaired code passed the frozen five comparisons (1,169 selected occurrences) and all 98 registered selections (742 occurrences). All 103 comparisons returned `problems=0 improvements=0`. The Production selection returned `selected=28 problems=0 improvements=0`. Raw comparison commands and results are in `selection-results.json`. Full backend remains pending. The new runner also sets TMPDIR to F. The preceding committed full log shows that an inherited TMPDIR still placed some transient Harness directories under D despite TEMP/TMP being on F.
 
 ## Consumer evidence and review
 
@@ -118,7 +118,7 @@ Engineering decisions retained from the execution ledger
 | U6 | 已验证 focused; consumer completeness 仅静态 |
 | U7 | 已验证 project visibility/source; subject read_as migration 未做 |
 | U8 | 已验证 independent @2 package admission; complete ProcessDef package/Resolver migration 未做 |
-| U9 | First committed full exited 1; final repaired selection/full pending; Harness all 未运行 |
+| U9 | First committed full exited 1. Repaired selections returned zero differences. Repaired full remains pending. Harness all 未运行. |
 | U10 | Evidence and scope recorded; reader repair SHA 491c113e |
 | U11 | 28-node negative/replay and verifier regression selection registered |
 
