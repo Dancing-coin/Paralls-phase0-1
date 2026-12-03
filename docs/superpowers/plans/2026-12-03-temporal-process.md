@@ -1,0 +1,66 @@
+# M1-5 Temporal Process implementation plan
+
+**Goal** — Run Status effects through the shared Process lifecycle and settle each scheduled tick through the owning Pool.
+
+**Architecture** — Reuse the confirmed world timeline, `ScheduledWork` and `select_temporal_work`. The initiating Owner resolves its versioned tick and exit rules, derives the next due tick from committed events and projects progress through `ProcessProjector`. The Pool Owner owns each numeric settlement and its durable receipt. The existing Production adapter is family one. Status is the next candidate because Status is registered and already admits confirmed temporal work.
+
+## Authority and boundaries
+
+- A owns the shared temporal Process contract and its tests. Status has a registered Owner, while its domain writer, consumer and domain tests are under the domain migration boundary. Request that lane through the handoff before editing those files. Existing Production authorization covers its approved adapter.
+- The current Ecology consumer settles frost and drought obligations from the existing obligation projection. The v2 Owner registry omits Ecology. An Ecology Process migration needs a project decision about which registered Owner owns those facts before new lifecycle events can be declared.
+- Use the consumer's time authorization, timeline and pinned revisions. Resolve tick policy and exit condition through the package's versioned references. Reuse EventStore, Process and Pool contracts. Preserve the existing event types and replay of stores created before activation.
+- Each logical tick uses the pair of process identity and scheduled world tick for idempotency. The due tick, clock cutoff and Pool revision have distinct roles. Catch-up processes due ticks individually in canonical order within the confirmed wake budget. Suspension suppresses dispatch. Resumption follows the admitted tick policy. Terminal exit stops future scheduling.
+- The Process advances only after an authoritative receipt for that tick. A rejection leaves the same tick eligible. If Pool and Process receipts require separate commits, recover by validating the original Pool receipt for the same tick before appending the missing Process step. Pin command identity, tick, prior input revision and the Pool resulting revision against the persisted receipt. Duplicate retries return the original outcome after reopen.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Clock["Current confirmed world time"] --> Select["Current shared work selector"]
+    Store[("Current EventStore")] --> Project["Current Process projector"]
+    Project --> Due["Planned A temporal Process contract"]
+    Due --> Select
+    Select --> Status["Planned Status Owner adapter"]
+    Status --> Pool["Current Pool Owner"]
+    Status --> Store
+    Pool --> Store
+    Ecology["Deferred Ecology migration pending Owner decision"]
+```
+
+## Sequence
+
+```mermaid
+sequenceDiagram
+    participant C as Confirmed clock
+    participant S as Status Owner adapter
+    participant P as Pool Owner
+    participant E as EventStore
+    C->>S: Authorized cutoff and bounded wake budget
+    S->>E: Read committed Process and source revisions
+    S->>S: Evaluate exit and select the next scheduled tick
+    S->>P: Settle one tick using its durable idempotency key
+    P->>E: Commit Pool result or find original receipt
+    P-->>S: Return committed receipt and Pool revision
+    S->>E: Commit Process progress using the Pool receipt
+```
+
+## Data flow
+
+```mermaid
+flowchart TD
+    Def["Validated tick policy and exit condition"] --> Due["Derive due work"]
+    Hist["Committed Status Process history"] --> Due
+    Auth["Confirmed clock authorization and revisions"] --> Due
+    Due --> One["One process identity and scheduled world tick"]
+    One --> Request["Pool request with expected revision"]
+    Request --> Receipt["Authoritative Pool receipt"]
+    Receipt --> Refold["Status Owner commits and replays Process progress"]
+```
+
+## Implementation and acceptance
+
+- [ ] A implements the shared temporal work contract alongside `backend/app/gameplay/process_runtime.py`. Adapt to `backend/app/world_runtime/temporal_contracts.py` and `scheduling.py`. Pin integer scheduled world ticks to confirmed timeline data. Write failing checks for early cutoff, mismatched timeline, deterministic backlog ordering, terminal exit and distinct scheduled ticks in catch-up.
+- [ ] A verifies the settlement handoff against the existing Pool authority. Cover a rejected revision with zero Process advancement, committed Pool receipt validation, duplicate tick, and recovery after Pool commit and before Process step commit. Reopen the durable store and verify the same authoritative receipts and revisions.
+- [ ] The Status domain lane uses the shared mechanism through its normal temporal consumer and registered Owner writer. Gate activation by the versioned contract. Record P-3 visibility for added events and test legacy reopen, paused driver, stale authorization and checkpoint plus tail replay. Use the existing expiry path as a regression control.
+- [ ] Register the temporal Process selection and run the focused tests, frozen five, all registered selections and normal full gate for shared or persisted changes. Use Python 3.12.2, worktree PYTHONPATH and a short, separate F drive temporary root. Retain raw evidence and record U1–U11.
+- [ ] Select the third family from the formal adoption mapping once its Owner and write boundary are confirmed. Ecology is a candidate with the Owner decision above. Evidence for Status or generic scheduling alone cannot satisfy the three-family milestone.

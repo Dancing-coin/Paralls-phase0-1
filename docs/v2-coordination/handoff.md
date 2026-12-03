@@ -2641,3 +2641,9 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - Morale reader 依赖 `qualification_at(store, organization_ref=..., subject_ref=..., selector=..., as_of_tick=..., authoritative_tick=...)`。持久状态为 granted/revoked/unknown，读结果为 allowed/denied/unknown。历史读使用半开区间和 authoritative tick 上界，保留来源 stream、历史生效 revision 和已验证的 stream head。B 负责把它绑定到会话主体和权威时钟。生产命令装配与 main.py 属独立工作，Presence 仍等待其权威来源与时间合同。
 - 当前状态为待合并执行者门禁。交付分支已发布，integration 当前基线仍为 `810a46c1`，最终整合 SHA 或标签待合并后核实。
 - 仅静态核对发现 integration 上有七处既有 `replay_duplicate` 调用，涉及 Contract、Credential、Debt、FixedOffer、Gift、LandRight 和 Ownership。第四片保留未显式声明预期事件、命令或事务的调用的既有行为。调用清单见同一原始证据目录的 `integration-replay-callers.log`。
+
+### H-A-376 | M1-5 temporal Process contract and family boundary | 2026-12-03
+
+- A is advancing the shared temporal Process and Pool receipt contract. Status is the next family candidate. The Status domain lane needs its Owner writer and temporal consumer wired to that contract after the shared input is ready. The test entry points are the existing Status temporal consumer and replay tests.
+- Ecology legacy frost and drought obligations already use confirmed time and Ecology authority receipts. The v2 registered Owner list omits Ecology. Before Ecology can be commissioned as a Process family, the project owner needs to identify the registered Owner for those facts or approve the classification through D5. Both legacy expiry paths can continue as regression controls.
+- Static evidence and the sequence of implementation are recorded in [the temporal Process plan](../superpowers/plans/2026-12-03-temporal-process.md). Temporal implementation and its acceptance tests are pending.

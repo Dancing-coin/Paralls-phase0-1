@@ -1159,3 +1159,7 @@
 - Start after receipt repair `a89e015b`. Plan `docs/superpowers/plans/2026-12-02-production-process-adapter.md`. Domain-owned lifecycle batches, exact legacy/new receipts and durable replay are the current unit.
 
 - The project owner approved @2. Production code 17720946 passed the original immutable @1 assertion, with three downstream verifier regressions exposed by full backend. The reader repair 491c113e returned 76 passed on five targeted test files. The repaired frozen five (1,169) and 98 registered selections (742) returned zero differences. Full backend exited 1 with 19 failures. A short F temporary-root run cleared all 14 nested Harness nodes and a serial full rerun is in progress. H-A-374 records the remaining scope. M1-5 remains incomplete.
+
+### M1-5 Temporal Process | 进行中 | 2026-12-03
+
+- A advances shared confirmed-time scheduling and Pool receipt validation. Status is the next family candidate. Status domain integration awaits the shared contract. Ecology candidate awaits an Owner decision. See H-A-376 and the linked plan.
