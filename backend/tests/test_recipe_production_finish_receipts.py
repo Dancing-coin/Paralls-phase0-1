@@ -76,6 +76,29 @@ def test_package_finish_retry_rejects_wrong_transaction_event_type_without_write
     assert store.export_snapshot() == before
 
 
+@pytest.mark.parametrize("missing_field", ["facility_ref", "run_ref"])
+def test_package_finish_retry_rejects_incomplete_legacy_payload_without_writes(monkeypatch, missing_field):
+    store, authority, intent, original = _finish_package_run()
+    transaction = store.get_transaction(original.transaction_id)
+    event = transaction.events[0]
+    payload = dict(event.payload)
+    payload.pop(missing_field)
+    corrupted_event = event.model_copy(update={"payload": payload}, deep=True)
+    corrupted_transaction = transaction.model_copy(update={"events": [corrupted_event]}, deep=True)
+    get_transaction = store.get_transaction
+    before = store.export_snapshot()
+
+    monkeypatch.setattr(store, "get_transaction", lambda transaction_id: (
+        corrupted_transaction if transaction_id == original.transaction_id else get_transaction(transaction_id)
+    ))
+
+    result = authority.settle_recipe_production_finish(intent=intent)
+
+    assert not result.committed
+    assert result.failure.error_code == "owner_replay_transaction_mismatch"
+    assert store.export_snapshot() == before
+
+
 def test_package_finish_retry_preserves_valid_receipt_and_changed_tick_rejection():
     store, authority, intent, original = _finish_package_run()
     before = store.export_snapshot()

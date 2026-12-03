@@ -5997,8 +5997,12 @@ class ConstructionProductionAuthority:
             has_lifecycle = batch is not None and len(batch.events) > 1
             if batch is not None and batch.events:
                 payload = batch.events[0].payload
+                facility_ref = payload.get("facility_ref")
+                run_ref = payload.get("run_ref")
+                if not isinstance(facility_ref, str) or not facility_ref or not isinstance(run_ref, str) or not run_ref:
+                    return self._rejected_append(command_id, "owner_replay_transaction_mismatch")
                 has_lifecycle = has_lifecycle or has_production_process(
-                    self._store, payload["facility_ref"], payload["run_ref"],
+                    self._store, facility_ref, run_ref,
                 )
             expected = production_process_event_vector(event_type) if has_lifecycle else (event_type,)
             replayed = replay_duplicate(
