@@ -76,7 +76,7 @@
 - [x] Run the applicable registered M6-5 selections and frozen five-group comparisons using unique F: output paths.
 - [x] Record exact commands, raw outputs, environment, hashes, package versions, and all unrun validation.
 - [x] Update the board and handoff without claiming deployment, full siege, full backend, Harness `all`, or Architecture v2 completion.
-- [ ] Commit only the scoped paths and push only the A branch.
+- [x] Commit only the scoped paths and push only the A branch (`9a97a7282d80e94099009fafa14315900f92d444`).
 
 ### Verification status
 

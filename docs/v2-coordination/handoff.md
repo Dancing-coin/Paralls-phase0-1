@@ -3212,3 +3212,8 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - Updated evidence `docs/verification/m6-5-versioned-gate-content-20261204.md` records U1–U11 scope, exact rerun lineage and all unverified items. Final raw results are under `F:/paralls-verification/thread-a/m6-5-gate-all-selections-20261204-16/` and `F:/paralls-verification/thread-a/m6-5-gate-final-selections-20261204-18/`.
 - This closes only the versioned Gate-content slice at the recorded depth. M6-5 remains in progress pending deployment target, live Unreal transport, and complete siege acceptance. `integration` and `main` are unchanged.
 - Docs checker follow-up: the M6-5 spec now matches its renamed `2026-12-04-versioned-facility-gate-content-implementation-plan.md`. Direct evaluation still reports six other unmatched specs, so the previous Harness `all` docs gate remains unresolved outside this slice. Current direct-check JSON is under `F:/paralls-verification/thread-a/m6-5-gate-final-selections-20261204-18/docs-check-current.json`.
+
+### H-A-464 | M6-5 versioned Gate content branch delivery | 2026-12-04
+
+- Commit `9a97a7282d80e94099009fafa14315900f92d444` contains the approved versioned Gate content slice, selection correction, evidence, and coordination records. It is pushed to `origin/thread-a/ownership-bond-followup-20261121`.
+- The commit is scoped to M6-5 package validation/startup, tests, the two new content package versions, and evidence. No `integration` or `main` ref was changed. The commit's exact validation results and open M6-5 criteria are recorded in `docs/verification/m6-5-versioned-gate-content-20261204.md`.

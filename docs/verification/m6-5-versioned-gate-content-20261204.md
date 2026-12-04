@@ -2,6 +2,8 @@
 
 ## Scope and status
 
+Implementation commit: `9a97a7282d80e94099009fafa14315900f92d444`, pushed to `thread-a/ownership-bond-followup-20261121`.
+
 This A-branch slice makes the approved `gate-03` values the first versioned Facility content. The selected values are Pool bounds `0–100`, initial value `100`, integrity breach enter/exit thresholds `40/45`, and `impact_kind:battering-ram@1` impact delta `-20`.
 
 The implementation adds `county_siege_facility@1.0.1` and `county_siege_morale_presence@1.0.3`. Existing Facility `1.0.0` and Morale/Presence `1.0.2` remain available and unchanged. Runtime startup resolves the selected package before constructing Facility authorities. `SIEGE_FACILITY_GATE_PROFILES_JSON` is no longer a runtime setting. The ignored A-worktree `.env` was not edited.
