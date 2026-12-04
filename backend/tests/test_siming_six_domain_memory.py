@@ -47,6 +47,8 @@ def _entries() -> list[SimingHeavenlyMemoryEntry]:
             state_key="surface_state",
             state_value="removed_from_surface",
             fact_type_ref="esm_result_event",
+            source_owner="esm",
+            source_revision=1,
             authority_result_ref="authority:letter:removed",
             evidence_refs=["visual:letter:removed"],
         ),
@@ -134,6 +136,9 @@ def test_list_domain_sorts_node_ids_without_adapter_ordering() -> None:
                 world_anchor_id="obj_letter",
                 state_key="surface_state",
                 state_value="removed_from_surface",
+                fact_type_ref="esm_result_event",
+                source_owner="esm",
+                source_revision=1,
                 authority_result_ref=f"authority:{entry_id}",
             ),
         )
@@ -155,6 +160,9 @@ def test_conflicting_claims_and_temporal_revisions_are_preserved() -> None:
     service = SimingHeavenlyMemoryService(InMemoryHeavenlyGraphAdapter())
     scope = _scope()
     old = WorldFactMemoryEntry(
+        fact_type_ref="esm_result_event",
+        source_owner="esm",
+        source_revision=1,
         entry_id="fact:bell",
         world_anchor_id="obj_bell",
         state_key="heard",
@@ -165,9 +173,13 @@ def test_conflicting_claims_and_temporal_revisions_are_preserved() -> None:
         update={
             "state_value": "not_heard",
             "authority_result_ref": "authority:bell:not_heard",
+            "source_revision": 2,
         }
     )
     conflict = WorldFactMemoryEntry(
+        fact_type_ref="esm_result_event",
+        source_owner="esm",
+        source_revision=1,
         entry_id="fact:bell:other_claim",
         world_anchor_id="obj_bell",
         state_key="heard",

@@ -178,11 +178,14 @@ def _bridge_setup(
     scope = _scope()
     memory = SimingHeavenlyMemoryService(graph)
     fact = WorldFactMemoryEntry(
+        fact_type_ref="esm_result_event",
         entry_id="fact:letter:destroyed",
         world_anchor_id="obj_letter",
         state_key="surface_state",
         state_value="removed_from_surface",
         authority_result_ref="authority:letter:destroyed",
+        source_owner="esm",
+        source_revision=1,
     )
     memory.write_entry(
         scope=scope,

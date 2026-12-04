@@ -63,6 +63,8 @@ class WorldFactMemoryEntry(StrictMemoryModel):
     state_key: str
     state_value: JsonValue
     authority_result_ref: str
+    source_owner: str = ""
+    source_revision: int = 0
     evidence_refs: list[str] = Field(default_factory=list)
 
 

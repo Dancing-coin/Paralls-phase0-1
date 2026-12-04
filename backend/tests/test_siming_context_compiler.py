@@ -24,7 +24,7 @@ from app.services.siming_heavenly_memory import SimingHeavenlyMemoryService
 def test_compiler_rebuilds_identical_context_without_cache() -> None:
     graph = InMemoryHeavenlyGraphAdapter()
     scope = HeavenlyGraphScope(world_id="world:demo", session_id="session:demo", story_branch_id="branch:main")
-    entry = WorldFactMemoryEntry(entry_id="fact:letter:removed", world_anchor_id="obj_letter", state_key="surface", state_value="removed", authority_result_ref="authority:destroy:1")
+    entry = WorldFactMemoryEntry(entry_id="fact:letter:removed", world_anchor_id="obj_letter", state_key="surface", state_value="removed", authority_result_ref="authority:destroy:1", fact_type_ref="esm_result_event", source_owner="esm", source_revision=1)
     SimingHeavenlyMemoryService(graph).write_entry(scope=scope, entry=entry, validity=GraphValidity(valid_from=10), recorded_at=10, revision=1, supersedes_revision=None, provenance=GraphProvenance(source_kind="authority_event", source_ref="authority:destroy:1", causation_id="authority:destroy:1", correlation_id="corr:destroy", producer_system="system_l6"), transaction_id="tx:destroy", idempotency_key="memory:destroy")
     request = SimingContextRequest(scope=scope, valid_at=20, recorded_at=20, seed_node_ids=[entry.entry_id])
     first = SimingContextCompiler(graph).compile(request)
@@ -74,8 +74,8 @@ def _node(scope: HeavenlyGraphScope, entry: object) -> HeavenlyGraphNode:
 def test_compiler_canonicalizes_unordered_graph_context_into_all_six_domains() -> None:
     scope = HeavenlyGraphScope(world_id="world:demo", session_id="session:demo", story_branch_id="branch:main")
     entries = [
-        WorldFactMemoryEntry(entry_id="world:b", world_anchor_id="obj_bell", state_key="heard", state_value=True, authority_result_ref="authority:b"),
-        WorldFactMemoryEntry(entry_id="world:a", world_anchor_id="obj_bell", state_key="heard", state_value=False, authority_result_ref="authority:a"),
+        WorldFactMemoryEntry(entry_id="world:b", world_anchor_id="obj_bell", state_key="heard", state_value=True, authority_result_ref="authority:b", fact_type_ref="esm_result_event", source_owner="esm", source_revision=1),
+        WorldFactMemoryEntry(entry_id="world:a", world_anchor_id="obj_bell", state_key="heard", state_value=False, authority_result_ref="authority:a", fact_type_ref="esm_result_event", source_owner="esm", source_revision=1),
         CausalTimelineMemoryEntry(entry_id="cause:a", cause_ref="world:a", effect_ref="world:b", relation_type="CAUSED_BY"),
         ActorCognitionMemoryEntry(entry_id="actor:a", actor_id="char:a", revision_vector={"memory": "1"}, completeness="complete"),
         StorylineObligationMemoryEntry(entry_id="story:a", record_type="obligation", lifecycle="open"),
@@ -113,7 +113,7 @@ def test_compiler_rejects_memory_node_with_domain_or_id_mismatch() -> None:
 def test_compiler_excludes_memory_outside_the_requested_temporal_bound() -> None:
     graph = InMemoryHeavenlyGraphAdapter()
     scope = HeavenlyGraphScope(world_id="world:demo", session_id="session:demo", story_branch_id="branch:main")
-    entry = WorldFactMemoryEntry(entry_id="fact:expired", world_anchor_id="obj_bell", state_key="heard", state_value=True, authority_result_ref="authority:expired")
+    entry = WorldFactMemoryEntry(entry_id="fact:expired", world_anchor_id="obj_bell", state_key="heard", state_value=True, authority_result_ref="authority:expired", fact_type_ref="esm_result_event", source_owner="esm", source_revision=1)
     SimingHeavenlyMemoryService(graph).write_entry(
         scope=scope,
         entry=entry,
@@ -138,7 +138,7 @@ def test_compiler_rejects_invalid_planned_source_without_graph_writes(change):
     graph = InMemoryHeavenlyGraphAdapter()
     scope = HeavenlyGraphScope(world_id="world:demo", session_id="session:demo", story_branch_id="branch:main")
     node = _node(scope, WorldFactMemoryEntry(entry_id="fact:new", world_anchor_id="obj_bell",
-        state_key="heard", state_value=True, authority_result_ref="authority:new"))
+        state_key="heard", state_value=True, authority_result_ref="authority:new", fact_type_ref="esm_result_event", source_owner="esm", source_revision=1))
     updates = {
         "scope": {"scope": scope.model_copy(update={"world_id": "other"})},
         "future_valid": {"validity": GraphValidity(valid_from=3)},
@@ -161,7 +161,7 @@ def test_planned_subgraph_keeps_original_traversal_limits_and_revision_order(nod
     graph = InMemoryHeavenlyGraphAdapter()
     scope = HeavenlyGraphScope(world_id="world:demo", session_id="session:demo", story_branch_id="branch:main")
     nodes = [_node(scope, WorldFactMemoryEntry(entry_id=f"fact:{name}", world_anchor_id="obj_bell",
-        state_key="heard", state_value=True, authority_result_ref=f"authority:{name}")) for name in ("a", "b", "c")]
+        state_key="heard", state_value=True, authority_result_ref=f"authority:{name}", fact_type_ref="esm_result_event", source_owner="esm", source_revision=1)) for name in ("a", "b", "c")]
     graph.write_batch(HeavenlyGraphWriteBatch(transaction_id="seed", idempotency_key="seed", scope=scope, nodes=nodes,
         relations=[HeavenlyGraphRelation(relation_id=f"rel:{index}", relation_type="caused_by",
             source_node_id=nodes[index].node_id, target_node_id=nodes[index+1].node_id, scope=scope,

@@ -198,6 +198,7 @@ def _authority_destruction_event() -> AuthorityEvent:
                 "target_object_id": "obj_letter",
                 "current_state": "removed_from_surface",
                 "settlement_status": "applied",
+                "source_revision": 1,
             },
         }
     )
@@ -271,6 +272,7 @@ def test_authority_destruction_seeds_durable_story_context(tmp_path) -> None:
                     "target_object_id": "obj_letter",
                     "current_state": "removed_from_surface",
                     "settlement_status": "applied",
+                    "source_revision": 1,
                 },
             }
         )
@@ -296,6 +298,29 @@ def test_authority_destruction_seeds_durable_story_context(tmp_path) -> None:
         assert support._obligations.read(
             scope=scope, obligation_id="O6", valid_at=100
         ).status == "open"
+    finally:
+        state.close()
+
+
+def test_authority_destruction_without_source_revision_is_rejected(tmp_path) -> None:
+    state = main.build_runtime_state(
+        config_module.Settings(
+            siming_heavenly_mode="active",
+            heavenly_graph_path=str(tmp_path / "runtime.sqlite3"),
+        )
+    )
+    try:
+        event = _authority_destruction_event().model_copy(
+            update={"payload": {
+                "result_id": "result:letter:removed",
+                "result_type": "object_state_result",
+                "target_object_id": "obj_letter",
+                "current_state": "removed_from_surface",
+                "settlement_status": "applied",
+            }}
+        )
+        with pytest.raises(ValueError, match="source_revision_required"):
+            state.siming_runtime.heavenly_support.plan_authority_outcome(event)
     finally:
         state.close()
 
@@ -416,6 +441,7 @@ def test_graph_owned_tick_selects_after_same_correlation_authority_outcome(
                     "target_object_id": "obj_letter",
                     "current_state": "removed_from_surface",
                     "settlement_status": "applied",
+                    "source_revision": 1,
                 },
             }
         )
@@ -501,6 +527,7 @@ def test_prepare_rejects_obligation_reference_misclassified_as_supporting_fact(t
                     "target_object_id": "obj_letter",
                     "current_state": "removed_from_surface",
                     "settlement_status": "applied",
+                    "source_revision": 1,
                 },
             }
         )

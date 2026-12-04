@@ -673,6 +673,10 @@ class SimingHeavenlyRuntimeSupport:
             state_key="surface_state",
             state_value="removed_from_surface",
             authority_result_ref=result_ref,
+            source_owner=event.source.system,
+            source_revision=int(
+                event.payload.get("source_revision", event.payload.get("revision", 0)) or 0
+            ),
             evidence_refs=[result_ref],
         )
         if self._memory.get_entry(scope=scope, entry_id=fact.entry_id, valid_at=recorded_at) is None:

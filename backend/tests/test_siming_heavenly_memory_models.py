@@ -3,6 +3,7 @@ from pydantic import ValidationError
 from pydantic import TypeAdapter
 
 from app.models.siming_heavenly_graph import HeavenlyGraphScope
+from app.models.siming_heavenly_graph import GraphProvenance, GraphValidity
 from app.models.siming_heavenly_memory import (
     ActorCognitionMemoryEntry,
     CausalTimelineMemoryEntry,
@@ -14,6 +15,8 @@ from app.models.siming_heavenly_memory import (
     StorylineObligationMemoryEntry,
     WorldFactMemoryEntry,
 )
+from app.services.in_memory_heavenly_graph import InMemoryHeavenlyGraphAdapter
+from app.services.siming_heavenly_memory import SimingHeavenlyMemoryService
 
 
 def test_s5_world_fact_type_reference_roundtrips_and_validates_registration():
@@ -24,6 +27,61 @@ def test_s5_world_fact_type_reference_roundtrips_and_validates_registration():
     assert WorldFactMemoryEntry(**values).fact_type_ref is None
     with pytest.raises(ValidationError, match="fact_type_ref"):
         WorldFactMemoryEntry(**values, fact_type_ref="gameplay.inventory.undeclared")
+
+
+def test_legacy_world_fact_defaults_source_fields_when_deserialized():
+    values = dict(entry_id="fact:legacy", world_anchor_id="obj_letter", state_key="surface",
+                  state_value="removed", authority_result_ref="authority:legacy")
+    restored = WorldFactMemoryEntry.model_validate(values)
+    assert restored.fact_type_ref is None
+    assert restored.source_owner == ""
+    assert restored.source_revision == 0
+
+
+@pytest.mark.parametrize("changes, message", [
+    ({"fact_type_ref": None, "source_owner": "esm", "source_revision": 1}, "fact_type_ref_required"),
+    ({"fact_type_ref": "esm_result_event", "source_owner": "", "source_revision": 1}, "source_owner_required"),
+    ({"fact_type_ref": "esm_result_event", "source_owner": "esm", "source_revision": 0}, "source_revision_required"),
+    ({"fact_type_ref": "esm_result_event", "source_owner": "esm", "source_revision": -1}, "source_revision_required"),
+])
+def test_service_rejects_world_fact_without_required_source(changes, message):
+    values = dict(entry_id="fact:typed", world_anchor_id="obj_letter", state_key="surface",
+                  state_value="removed", authority_result_ref="authority:result",
+                  fact_type_ref="esm_result_event", source_owner="esm", source_revision=1)
+    values.update(changes)
+    entry = WorldFactMemoryEntry(**values)
+    service = SimingHeavenlyMemoryService(InMemoryHeavenlyGraphAdapter())
+    with pytest.raises(ValueError, match=message):
+        service.plan_write_entry(
+            scope=HeavenlyGraphScope(world_id="world:demo", session_id="session:demo", story_branch_id="branch:main"),
+            entry=entry, validity=GraphValidity(valid_from=1), recorded_at=1,
+            revision=1, supersedes_revision=None,
+            provenance=GraphProvenance(source_kind="authority_event", source_ref="authority:result",
+                causation_id="authority:result", correlation_id="corr:result", producer_system="system_l6"),
+            transaction_id="tx:result", idempotency_key="memory:result",
+        )
+
+
+def test_service_persists_world_fact_source_fields():
+    entry = WorldFactMemoryEntry(
+        entry_id="fact:typed", world_anchor_id="obj_letter", state_key="surface",
+        state_value="removed", authority_result_ref="authority:result",
+        fact_type_ref="esm_result_event", source_owner="esm", source_revision=4,
+    )
+    graph = InMemoryHeavenlyGraphAdapter()
+    service = SimingHeavenlyMemoryService(graph)
+    scope = HeavenlyGraphScope(world_id="world:demo", session_id="session:demo", story_branch_id="branch:main")
+    service.write_entry(
+        scope=scope, entry=entry, validity=GraphValidity(valid_from=1), recorded_at=1,
+        revision=1, supersedes_revision=None,
+        provenance=GraphProvenance(source_kind="authority_event", source_ref="authority:result",
+            causation_id="authority:result", correlation_id="corr:result", producer_system="system_l6"),
+        transaction_id="tx:result", idempotency_key="memory:result",
+    )
+    restored = service.get_entry(scope=scope, entry_id=entry.entry_id, valid_at=1)
+    assert (restored.fact_type_ref, restored.source_owner, restored.source_revision) == (
+        "esm_result_event", "esm", 4
+    )
 
 
 def test_world_fact_requires_authority_result_ref() -> None:

@@ -12,7 +12,10 @@ from app.models.siming_heavenly_graph import (
     HeavenlyNodeQuery,
     NodeLookupQuery,
 )
-from app.models.siming_heavenly_memory import SimingHeavenlyMemoryEntry
+from app.models.siming_heavenly_memory import (
+    SimingHeavenlyMemoryEntry,
+    WorldFactMemoryEntry,
+)
 from app.services.siming_heavenly_graph_port import HeavenlyGraphPort
 
 
@@ -36,6 +39,13 @@ class SimingHeavenlyMemoryService:
         siming_room_head=None,
     ) -> HeavenlyGraphWriteBatch:
         self._require_heavenly_scope(scope)
+        if entry.domain == "world_fact":
+            if entry.fact_type_ref is None:
+                raise ValueError("fact_type_ref_required")
+            if not entry.source_owner.strip():
+                raise ValueError("source_owner_required")
+            if entry.source_revision <= 0:
+                raise ValueError("source_revision_required")
         node = HeavenlyGraphNode(
             node_id=entry.entry_id,
             node_type=("siming_admission" if entry.domain == "siming_admission" else f"memory:{entry.domain}"),
