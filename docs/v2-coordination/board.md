@@ -1450,3 +1450,5 @@
 - Morale runtime 子片待门禁，独立交付 `ff071185d205a04c5fc695879d0e6d23f43e8561`，定向 80 passed，冻结 ownership 和 shared-replay 零差异。Reader 与 Resolver 接入仍进行中。见 H-A-438。
 
 - Morale 历史联测已覆盖伤亡前后与资格撤销、跨阵营隔离。仍需验证名单写入的生产 EventSchema assembly 与 GameplayReadAs 依赖闭包，见 H-A-439。
+
+- Morale 子片更新至 4cd88e52，Stormnight 严格 registry 的名单写入与重开已验证，待门禁。见 H-A-440。

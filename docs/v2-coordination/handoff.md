@@ -3059,3 +3059,9 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - A `0c448e32` 与 B 本机 `e2e79a32` 的隔离组合 `9cbacbce7bb8bbc8019b64d772fa03db08f6c8b6` 已运行正向探针。使用测试夹具提交四名守军的 Organization/LifeState 事件，使用 Morale 初始化和伤亡重算入口、Organization 资格签发与撤销入口写入。SQLite 重开后，tick 41 读到 100（Pool rev 1，事件 tick 5），tick 42 和 49 读到 75（rev 2，事件 tick 42）。tick 9、撤销生效的 tick 50、以及仅持有其他阵营资格的主体均无事实。读取前后快照相等。
 - Python 3.12.2、SQLite 3.43.1，已核验隔离检出的 app 路径。运行脚本、SHA 与原始输出在 `F:/paralls-verification/thread-a/morale-historical-read-20261204-02/`。首轮仅用 Stormnight factory 时，守军名单 fixture 的首条 append 被拒绝。复验显式调用已有 `register_organization_government_social_platform_event_schemas`，仓库代码未改。
 - 静态核对显示，Stormnight factory 未调用该注册函数。读方 `organization_garrison_roster_at` 依赖 `gameplay.organization.membership_delegation_recorded@1`。共同基线也缺 `FactTypeRegistry.fact_types_for_event`、Information runtime 和 GameplayReadAs。后续交付须覆盖名单写入采用的 registry，以及上述读取依赖。此探针未覆盖生产路由、checkpoint + tail reader 或全量。
+
+### H-A-440 | Stormnight 名单事件 schema | 2026-12-04
+
+- Stormnight 的严格 factory 复用 Organization 名单事件现有 EventSchema。Morale 独立交付新增 `4cd88e5239d1394dbf4613a4262b4c06f9edd9d9`，已推 `origin/thread-a/morale-runtime-delivery-20261204`。原始日志位于 `F:/paralls-verification/thread-a/morale-roster-schema-20261204-01/` 与 `F:/paralls-verification/thread-a/morale-roster-schema-20261204-03/`。
+- 基线 f071185 的新增回归用例在 append 的 event_schema 阶段失败。交付 SHA 的定向测试返回 90 passed、3 warnings。回归用例使用 Organization Owner 事件夹具验证严格 schema 下持久提交与 SQLite 重开，并比对领域 bundle 中已有的事件类型、版本和摘要。
+- 本批仅验证 Stormnight factory 与存储，未运行本提交的冻结选集、全量或 Harness all。生产名单命令的 Gateway 装配和共同基线 GameplayReadAs 仍待验证。
