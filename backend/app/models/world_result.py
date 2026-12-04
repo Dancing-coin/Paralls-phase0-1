@@ -62,6 +62,7 @@ class EnvironmentStateResult(WorldResultBase):
 
 class ObjectStateResult(WorldResultBase):
     result_type: str = "object_state_result"
+    source_revision: int | None = Field(default=None, gt=0)
     machine_id: str = ""
     interaction_attempt_id: str = ""
     grant_id: str = ""

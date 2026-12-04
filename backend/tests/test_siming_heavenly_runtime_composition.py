@@ -302,6 +302,61 @@ def test_authority_destruction_seeds_durable_story_context(tmp_path) -> None:
         state.close()
 
 
+def test_active_letter_destruction_uses_committed_source_revision(tmp_path, monkeypatch) -> None:
+    with monkeypatch.context() as patch:
+        patch.setattr(main.settings, "siming_heavenly_mode", "active")
+        patch.setattr(main.settings, "heavenly_graph_path", str(tmp_path / "runtime.sqlite3"))
+        try:
+            main.reset_runtime_state()
+            committed_revisions = []
+            commit = main.esm_service.commit_interaction_state
+
+            def record_commit(**kwargs):
+                revision = commit(**kwargs)
+                committed_revisions.append(revision)
+                return revision
+
+            patch.setattr(main.esm_service, "commit_interaction_state", record_commit)
+            for producer_ts, action in ((100, "inspect"), (200, "destroy")):
+                main._handle_envelope(main.Envelope(
+                    message_type="player_input",
+                    payload={
+                        "player_id": "p1",
+                        "room_id": "room_demo",
+                        "actor_id": "char_c",
+                        "intent_type": "interact_intent",
+                        "producer_ts": producer_ts,
+                        "target_object_id": "obj_letter",
+                        "interaction_type": action,
+                    },
+                ))
+
+            results = [
+                event for event in main.authority_event_bus.list_events(
+                    event_type="esm_result_event", current_only=False
+                )
+                if event.payload.get("result_type") == "object_state_result"
+                and event.payload.get("target_object_id") == "obj_letter"
+            ]
+            inspected, destroyed = results
+            assert inspected.payload["current_state"] == "visible"
+            assert destroyed.payload["current_state"] == "removed_from_surface"
+            assert committed_revisions == [1, 2]
+            assert [event.payload["source_revision"] for event in results] == committed_revisions
+            support = main.siming_event_pipeline._runtime.heavenly_support
+            entry = support._memory.get_entry(
+                scope=support._scope_for(destroyed),
+                entry_id="fact:letter:removed",
+                valid_at=destroyed.producer_ts,
+            )
+            assert entry is not None
+            assert entry.source_revision == committed_revisions[-1]
+        finally:
+            patch.setattr(main.settings, "siming_heavenly_mode", "off")
+            patch.setattr(main.settings, "heavenly_graph_path", ":memory:")
+            main.reset_runtime_state()
+
+
 def test_authority_destruction_without_source_revision_is_rejected(tmp_path) -> None:
     state = main.build_runtime_state(
         config_module.Settings(

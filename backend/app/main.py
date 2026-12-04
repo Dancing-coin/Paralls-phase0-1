@@ -6509,6 +6509,16 @@ def _handle_envelope(
             event_trace.record(transition.event_type)
             messages.extend(_publish_state_machine_transition_authority_event(transition))
 
+            source_revision = esm_service.commit_interaction_state(
+                room_id=event.room_id,
+                scene_id=event.scene_id,
+                zone_id=event.zone_id,
+                target_object_id=event.target_object_id,
+                current_state=current_object_state,
+                actor_id=event.actor_id,
+                interaction_type=event.interaction_type,
+            )
+
             object_state_result = esm_service.emit_object_state_result(
                 room_id=event.room_id,
                 scene_id=event.scene_id,
@@ -6519,6 +6529,7 @@ def _handle_envelope(
                 current_state=current_object_state,
                 machine_id=str(interaction_policy["machine_id"]),
                 producer_ts=world_result.producer_ts + 2,
+                source_revision=source_revision,
                 request_ref=world_result.request_ref,
                 causation_id=world_result.causation_id,
                 correlation_id=world_result.correlation_id,
@@ -6534,15 +6545,6 @@ def _handle_envelope(
             )
             event_trace.record(object_state_result.result_type)
             messages.extend(_publish_world_result_authority_event(object_state_result, source_event=event))
-            esm_service.commit_interaction_state(
-                room_id=event.room_id,
-                scene_id=event.scene_id,
-                zone_id=event.zone_id,
-                target_object_id=event.target_object_id,
-                current_state=object_state_result.current_state,
-                actor_id=event.actor_id,
-                interaction_type=event.interaction_type,
-            )
 
             body_state_result = esm_service.emit_body_state_result(
                 room_id=event.room_id,

@@ -629,6 +629,7 @@ class ESMService:
         self._recent_environment_results: list[EnvironmentStateResult] = []
         self._recent_state_machine_transitions: list[StateMachineTransitionEvent] = []
         self._registered_interaction_states: dict[tuple[str, str, str, str], str] = {}
+        self._registered_interaction_revisions: dict[tuple[str, str, str, str], int] = {}
         self._registered_interaction_owners: dict[tuple[str, str, str, str], str] = {}
         self._canonical_interaction_settlements: dict[
             str, tuple[tuple[object, ...], ActionResolutionResult | ConstraintStateResult]
@@ -1254,16 +1255,18 @@ class ESMService:
         current_state: str,
         actor_id: str = "",
         interaction_type: str = "",
-    ) -> None:
+    ) -> int | None:
         if self._object_store is not None and target_object_id in {"obj_plaque", "obj_worktable"}:
             raise ValueError("esm_object_durable_settlement_required")
         policy = self.INTERACTION_POLICIES.get(target_object_id)
         if policy is None or not bool(policy.get("stateful", False)):
-            return
+            return None
         state_key = (room_id, scene_id, zone_id, target_object_id)
         self._registered_interaction_states[state_key] = current_state
+        revision = self._registered_interaction_revisions.get(state_key, 0) + 1
+        self._registered_interaction_revisions[state_key] = revision
         if not bool(policy.get("actor_scoped", False)):
-            return
+            return revision
         transitions = policy.get("transitions", {})
         transition = transitions.get(interaction_type) if isinstance(transitions, dict) else None
         owner_effect = str(transition.get("owner_effect", "")) if isinstance(transition, dict) else ""
@@ -1271,6 +1274,7 @@ class ESMService:
             self._registered_interaction_owners[state_key] = actor_id
         elif owner_effect == "release":
             self._registered_interaction_owners.pop(state_key, None)
+        return revision
 
     def reject_unsupported_interaction(self, event: InteractIntent) -> ConstraintStateResult:
         request = self.build_action_request(event)
@@ -1697,8 +1701,10 @@ class ESMService:
         settlement_id: str = "",
         interaction_attempt_id: str = "",
         grant_id: str = "",
+        source_revision: int | None = None,
     ) -> ObjectStateResult:
         return ObjectStateResult(
+            source_revision=source_revision,
             request_ref=request_ref or f"object:{target_object_id}:{producer_ts}",
             result_id=f"object_result:{target_object_id}:{producer_ts}",
             room_id=room_id,
