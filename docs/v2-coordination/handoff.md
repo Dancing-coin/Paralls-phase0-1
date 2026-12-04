@@ -3047,3 +3047,9 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - Pool/OwnerCommitBuilder、生产 EventSchema/P-3 与初始化时间的独立交付为 `9b7999289b4474f81d5802e134efd62f1803842a`，远端 `origin/thread-a/pool-reader-foundation-20261204`，直接基于 `cd79102589670d64ac8d8b342dd91673c4d710e3`。定向 `58 passed, 2 warnings`，冻结五组 `24/12/87/56/990` 各为 `problems=0 improvements=0`。原始日志 `F:/paralls-verification/thread-a/pool-integration-foundation-20261204-02/`。
 - 交付有六个路径。共享 helper 增加 Pool 显式启用的回执校验，首次拼装中未开启校验导致损坏回执测试失败。最终提交已复验该用例。测试命令使用 Python 3.12.2、SQLite 3.43.1、隔离检出 backend，下列文件由 pytest 运行：`test_pool_runtime.py`、`test_owner_commit_builder.py`、`test_organization_qualification_runtime.py`。
 - 单片待合并执行者门禁。Morale runtime、Organization roster、Resolver 和 GameplayReadAs 仍待独立拼装。本片全量与 Harness all 未运行。
+
+### H-A-438 | Morale 守军名单与 refold runtime 独立交付 | 2026-12-04
+
+- 远端 `origin/thread-a/morale-runtime-delivery-20261204` 基于 `cd79102589670d64ac8d8b342dd91673c4d710e3`。按顺序交付 `9b7999289b4474f81d5802e134efd62f1803842a`（Pool）、`6836bf64a104ad14379d7649640973be2f56f891`（与独立修复 9761ce2f 内容相同，择一取用）、`6ec8a28a903a297b45c567a5112790389c62a7c8`（Organization 守军历史名单）、`ff071185d205a04c5fc695879d0e6d23f43e8561`（Morale refold）。共十二个路径。名单按伤亡事件 global sequence 查找，以 Organization 提交的 lifecycle 和 stream revision 为依据。
+- 在上述 tip 使用 Python 3.12.2、SQLite 3.43.1 及隔离 checkout 的 backend。pytest 跑 Morale、Organization roster、Organization qualification、Pool 和 OwnerCommitBuilder 五个测试文件，`80 passed, 2 warnings`。冻结 ownership `24/0/0` 和 shared-replay `990/0/0`（selected/problems/improvements）。原始输出 `F:/paralls-verification/thread-a/morale-runtime-delivery-20261204-02/`。
+- 本批覆盖 runtime、伤亡重算及持久重开。Morale Resolver/规则包、Information-backed GameplayReadAs、checkpoint + tail reader、全量和 Harness all 仍待验证。由合并执行者处理共同基线。
