@@ -3130,3 +3130,8 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - U4 局部验证。当前生产代码只有选择器定义，领域 scheduler 和 Pool 正式调用尚未接入。Production 的版本化 @2 writer 已存在；Status 仍需域负责人提供正式 Pool 目标、数量、cadence 和退出条件。Ecology 候选仍需负责人确认登记 Owner，M1-5 保持进行中。
 
 - 冻结五组 24/12/87/56/990 均零差异。精确代码提交的全量已启动，终端会话 80399，原始输出 F:/pv/ta/proc76full01/full.log，等待 exit.log。其余登记选集待复跑。
+
+### H-A-451 | M1-5 Production @2 Frost 终态缺口 | 2026-12-04
+
+- 在 A `a9f14bbd` 使用既有 Ecology 源和 Production 命令复现。两条 Frost 完成路径都允许结束已迁移的 @2 运行，只提交 `run_finished`，精确重试也回放该单事件。随后 `rebuild_production_processes` 返回 `owner_replay_transaction_mismatch`。
+- 依 AUTONOMY §二/四，需对领域 writer 与已持久异常终态的处置登记裁定。建议用 Production @2 已有原子追加和重试校验，保留 Frost 的 outbox 与 revision pin，@1 的单事件回执继续可读。共享 semantic writer 是否也可触达 @2 尚未核实，维持独立边界。证据见 [Frost 终态缺口](../verification/m1-5-production-frost-terminal-20261204.md)，原始探针 `F:/pv/ta/prod-frost-src01/`。该子项阻塞，M1-5 继续进行。

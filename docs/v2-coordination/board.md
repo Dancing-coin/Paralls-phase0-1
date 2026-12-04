@@ -1470,3 +1470,5 @@
 - M2-2 Morale 交付 `5872b12b` 待门禁，R-B-002/R-B-003 已在交付闭包。B reader 隔离组合 `844e72b1` 定向 72 项通过，验证 SQLite 重开、非空尾放与全量回放等价、伤亡前后读值和阵营隔离。生产入口和 B 的验收仍待完成，M2-2/U7 保持开放。见 H-A-448。
 
 - M2-2 / M6-5 Presence 历史输入证据已补，测试 `386bdd87`。已验证 tick 700 的破口与 tick 701 的独立评估，重开恢复时保留原 tick、来源 revision 和结果。B 的主体 reader 验收及共同基线交付仍待推进。见 H-A-449。
+
+- M1-5 待决子项 | 阻塞 | Production @2 的 legacy/canonical Frost 终态均绕过 Process batch，两个真实调用探针都复现回放拒绝。需裁定领域 writer 接线与可能已持久化的异常终态处置。见 H-A-451；共享 semantic writer 触达范围仅静态。
