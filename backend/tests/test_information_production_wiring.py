@@ -13,6 +13,7 @@ from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.facility_integrity_runtime import FacilityIntegrityAuthority
 from app.gameplay.information_runtime import SiegeReportPublicationReceipt
 from app.gameplay.m6_5_siege_runtime import DEFAULT_MORALE_DEFINITIONS, build_m6_5_siege_runtime
+from app.gameplay.morale_refold_runtime import MoraleRefoldAuthority
 from app.gameplay.p5.social_delivery import SocialDeliveryAuthority, SocialDeliveryWindow
 from app.gameplay.pool_runtime import PoolDefinition, PoolThreshold
 from app.gameplay.rule_pack_validator import load_pack
@@ -228,9 +229,26 @@ def _signed_facility_report(store):
     assert breach.committed
     source = store.get_event(breach.committed_event_ids[-1])
     assert source.event_type == "gameplay.pool.threshold_crossed"
+    return _signed_report(source, report_ref="report:east-gate:breach", summary="The east gate is breached.")
+
+
+def _signed_morale_report(store):
+    (organization_ref, role_ref), = DEFAULT_MORALE_DEFINITIONS
+    morale = MoraleRefoldAuthority(store=store, definitions=DEFAULT_MORALE_DEFINITIONS)
+    initialized = morale.initialize(
+        organization_ref=organization_ref, role_ref=role_ref, event_time=5,
+        command_id="morale:report-init", idempotency_key="morale:report-init",
+    )
+    assert initialized.committed
+    source = store.get_event(initialized.committed_event_ids[0])
+    assert source.visibility_policy == "authority_only"
+    return _signed_report(source, report_ref="report:east-garrison:morale", summary="Garrison morale is 100.")
+
+
+def _signed_report(source, *, report_ref, summary):
     unsigned = SiegeReportPublicationReceipt(
-        authority_ref=SIGNER, receipt_id="receipt:east-gate", report_ref="report:east-gate:breach",
-        recipient_ref=RECIPIENT, summary="The east gate is breached.",
+        authority_ref=SIGNER, receipt_id=report_ref, report_ref=report_ref,
+        recipient_ref=RECIPIENT, summary=summary,
         source_event_id=source.event_id, source_stream_id=source.stream_id,
         source_revision=source.stream_revision, effective_from=10, effective_to=20,
         signature="0" * 64,
@@ -242,6 +260,14 @@ def _signed_facility_report(store):
 
 
 def test_report_publication_http_commits_private_report_and_knowledge(monkeypatch, tmp_path):
+    _assert_report_publication_http(monkeypatch, tmp_path, sign_report=_signed_facility_report)
+
+
+def test_morale_report_publication_http_commits_private_report_and_knowledge(monkeypatch, tmp_path):
+    _assert_report_publication_http(monkeypatch, tmp_path, sign_report=_signed_morale_report)
+
+
+def _assert_report_publication_http(monkeypatch, tmp_path, *, sign_report):
     from app import main
 
     monkeypatch.setattr(main.settings, "heavenly_graph_path", str(tmp_path / "graph.sqlite"))
@@ -251,7 +277,7 @@ def test_report_publication_http_commits_private_report_and_knowledge(monkeypatc
     main.reset_runtime_state(restore_gameplay=True)
     try:
         store = main.gameplay_event_store
-        receipt = _signed_facility_report(store)
+        receipt = sign_report(store)
         published = []
         for event_type in (REPORT_EVENT_TYPE, INFORMATION_EVENT_TYPE):
             main.authority_event_bus.subscribe(event_type, published.append)
@@ -272,6 +298,8 @@ def test_report_publication_http_commits_private_report_and_knowledge(monkeypatc
         knowledge, = store.read_events(event_type=INFORMATION_EVENT_TYPE)
         assert knowledge.payload["report_ref"] == report.event_id
         assert report.payload["source_event_id"] == receipt.source_event_id
+        assert report.payload["source_stream_id"] == receipt.source_stream_id
+        assert report.payload["source_revision"] == receipt.source_revision
         assert report.visibility_policy == knowledge.visibility_policy == f"actor:{RECIPIENT}"
         assert [event.routing.audience_mode for event in published] == [f"actor:{RECIPIENT}"] * 2
         assert private == [published[0]]

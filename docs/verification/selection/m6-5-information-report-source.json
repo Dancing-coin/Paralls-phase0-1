@@ -83,6 +83,11 @@
       "failures": []
     },
     {
+      "test_name": "tests/test_information_production_wiring.py::test_morale_report_publication_http_commits_private_report_and_knowledge",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
       "test_name": "tests/test_information_production_wiring.py::test_report_publication_http_rejects_unsigned_requests_without_writes[False]",
       "outcome": "passed",
       "failures": []
