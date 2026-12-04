@@ -3217,3 +3217,10 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 
 - Commit `9a97a7282d80e94099009fafa14315900f92d444` contains the approved versioned Gate content slice, selection correction, evidence, and coordination records. It is pushed to `origin/thread-a/ownership-bond-followup-20261121`.
 - The commit is scoped to M6-5 package validation/startup, tests, the two new content package versions, and evidence. No `integration` or `main` ref was changed. The commit's exact validation results and open M6-5 criteria are recorded in `docs/verification/m6-5-versioned-gate-content-20261204.md`.
+
+### H-A-465 | M1-3 Pool current A-tip verification and remaining inputs | 2026-12-05
+
+- At A code tip `a1111f3b63e0a5899ddbd640785966a601574456`, the focused Process/Production/Pool/Status/Ecology suite returned `136 passed, 2 warnings`. M1-5 temporal, Production adapter, terminal Owner receipt, M1-3 Pool, and Pool domain Owner selections returned `15/30/7/50/1` selected nodes with zero problems and improvements. Frozen selections returned `24/12/87/56/990`, all zero differences.
+- The F: raw evidence is `F:/paralls-verification/thread-a/m1-5-current-a1111f3b-20261204-01/`; the report is `docs/verification/m1-3-pool-current-tip-audit-20261205.md`.
+- Current `rg` evidence finds `PoolAuthorityService.integrate` only in Pool tests, with no production dispatcher. The remaining M1-3 input is a domain-authoritative rate-bearing Pool fact and its versioned rate, world-window identity/cadence, and close-boundary rules. Existing Facility Gate values are instantaneous adjustments and do not define a continuous rate. M1-5 Status effects likewise still lack an authoritative target Pool, quantity, cadence and exit condition.
+- No code, `integration`, or `main` ref changed. Full backend and Harness `all` were not run. M1-3 and M1-5 remain in progress.

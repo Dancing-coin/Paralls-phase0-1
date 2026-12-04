@@ -1499,3 +1499,9 @@
 - Focused suite with the specified Python 3.12.2: `265 passed`. M6-5 registered selections: `5/19/26/3/3/8/29/6`, zero problems/improvements. Frozen five: `24/12/87/56/990`, zero differences.
 - Backend full suite: `5 failed, 11131 passed, 2 skipped, 2 xfailed`, exit 1. Four failures are external tokenizer, two Godot type-resolution probes, and Population cold-ready evidence. The fifth recovery-node file-access failure passed isolated retry. Harness `all` stopped at the docs profile (`superpowers_specs_have_plans=missing`).
 - A-branch startup and deployment-archive composition verified. Live deployment, Unreal transport, complete siege, remaining M6-5 criteria, and Architecture v2 acceptance remain unverified. No integration/main branch update.
+
+### M1-3 Pool current A-tip audit | 进行中 | 2026-12-05
+
+- At A code tip `a1111f3b63e0a5899ddbd640785966a601574456`, focused Process/Production/Pool/Status/Ecology tests returned `136 passed, 2 warnings`. M1-3 Pool and Pool Owner selections returned `50/0/0` and `1/0/0`; frozen five selections returned `24/12/87/56/990`, all zero differences.
+- Current `rg` call inventory found no production caller of `PoolAuthorityService.integrate`. Production temporal scheduling still needs an owner-defined rate-bearing Pool declaration and world-window boundary contract. Evidence: `docs/verification/m1-3-pool-current-tip-audit-20261205.md`; raw output: `F:/paralls-verification/thread-a/m1-5-current-a1111f3b-20261204-01/`.
+- No code changed. Full backend and Harness `all` were not run. M1-3/M1-5 remain incomplete.
