@@ -1,6 +1,6 @@
 {
   "head": "af6b698c",
-  "description": "Independent recipe_production@2 admission and lifecycle, immutable @1 compatibility, durable receipt and checkpoint replay, foundation verifier and descriptor compatibility.",
+  "description": "Independent recipe_production@2 admission and lifecycle, immutable @1 compatibility, committed Process receipt validation at Production projection, durable checkpoint replay, and contract compatibility.",
   "tests": [
     {
       "test_name": "tests/test_production_process_adapter.py::test_package_start_commits_process_and_step_with_real_source_revision",
@@ -19,6 +19,11 @@
     },
     {
       "test_name": "tests/test_production_process_adapter.py::test_legacy_start_and_finish_preserve_singleton_receipts_and_no_process",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_projection_rejects_uncommitted_process_event_matching_legacy_run",
       "outcome": "passed",
       "failures": []
     },

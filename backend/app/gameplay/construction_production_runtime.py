@@ -814,6 +814,8 @@ class ConstructionProductionProjector:
                         or not any(
                             event.stream_id == f"gameplay:construction_production:{run.facility_ref}"
                             and event.payload.get("process_id") == production_process_id(run.facility_ref, run.run_ref)
+                            and recipes_by_run.get(run.run_ref) is not None
+                            and recipes_by_run[run.run_ref].descriptor_ref == "descriptor:construction-recipe-production@2"
                             for run in runs.values()
                         )):
                     raise ValueError("production_process_source_conflict")

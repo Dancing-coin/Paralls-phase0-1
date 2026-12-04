@@ -243,6 +243,35 @@ def test_legacy_start_and_finish_preserve_singleton_receipts_and_no_process():
     assert rebuild_production_processes(store) == {}
 
 
+def test_projection_rejects_uncommitted_process_event_matching_legacy_run(monkeypatch):
+    from app.gameplay.production_process_runtime import production_process_id
+
+    store, authority, facility = _legacy_authority()
+    start = authority.settle_recipe_production_start(intent=_intent(facility=facility))
+    assert start.committed
+    run_event = store.get_event(start.committed_event_ids[0])
+    forged_event = run_event.model_copy(update={
+        "event_id": "event:uncommitted-production-process",
+        "event_type": "gameplay.construction_production.process_started@1",
+        "stream_revision": run_event.stream_revision + 1,
+        "global_sequence": run_event.global_sequence + 1,
+        "transaction_id": "transaction:uncommitted-production-process",
+        "command_id": "command:uncommitted-production-process",
+        "payload": {
+            "process_id": production_process_id(
+                run_event.payload["facility_ref"], run_event.payload["run_ref"],
+            ),
+            "process_def_ref": "process_def:forged",
+            "input_revisions": {},
+        },
+    }, deep=True)
+    read_events = store.read_events
+    monkeypatch.setattr(store, "read_events", lambda: [*read_events(), forged_event])
+
+    with pytest.raises(ValueError, match="production_process_source_conflict"):
+        authority.projector()
+
+
 @pytest.mark.parametrize("lookup", ["get_idempotency_record", "get_by_idempotency", "get_transaction", "get_event"])
 def test_process_rebuild_rejects_missing_committed_reference(monkeypatch, lookup):
     from app.gameplay.production_process_runtime import rebuild_production_processes
