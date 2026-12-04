@@ -3151,3 +3151,8 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - 远端分支和标签 `integration-2026-12-03` 均核验为 `cd79102589670d64ac8d8b342dd91673c4d710e3`。资格 authority、EventSchema 和注册已由 `f3c59c8a`、`a1e835d9`、`ee5eef2b`、`95b649f7` 合入，可使用 H-A-375 的 `qualification_at` 合同。
 - 两项接口增量可独立于 A 其他迁移提交交付。R-B-002 取 `9b7999289b4474f81d5802e134efd62f1803842a`，支持可选初始化时间、事件持久化和幂等摘要，定向 58 passed，原始日志 `F:/paralls-verification/thread-a/pool-integration-foundation-20261204-02/`。R-B-003 取 `9761ce2f836c134dd838a60f94ba70a301b10d4b`，核验层级组织引用的持久重开、同引用读取和非法格式拒绝，定向 40 passed。两枚提交都直接基于当前 integration，本轮 Git 合并树检查无冲突，独立验证见 下方原始日志及 [接口证据](../verification/m2-2-b-morale-blockers-integration-current-20261204.md)。
 - 若合并执行者需要直接给 B 完整 Morale 联测底座，按 H-A-448 取 `cd791025..5872b12b`。该范围已经包含 Pool 和等价的组织引用修复 `6836bf64`，增量采用一次即可。与 B reader 的隔离联测为 72 passed，含 11+3 事件检查点尾放。完整闭包和两枚接口增量均已推到各自 A 交付分支，仍待合并执行者推进。生产 session/clock 与 B reader 验收待办，接口闭包不含 `main.py`。
+
+### H-A-455 | M2-3 守城主体获知时间验收 | 2026-12-04
+
+- B 联测源 `e2e79a32b46fef5b5c1932be63a56ba4fec889c9` 的 Morale reader 目前使用 `known_time=event_time`，生产守城 FactType 声明报告渠道。H-A-448 的历史回放结果仍成立；传播时间和最新已送达 revision 的选择待验收。
+- [验收合同](../verification/m2-3-siege-known-time-contract-20261204.md) 给 B 提供送达前空结果、伤亡后仍只见旧值、送达后 75、撤销、跨阵营及持久尾放向量。需要 A 核对能绑定来源 revision 与接收主体的生产报告路径。Presence direct 仍须实际观察依据。状态为仅静态，M2-3 待权威输入。

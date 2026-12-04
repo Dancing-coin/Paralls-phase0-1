@@ -1,0 +1,28 @@
+# M2-3 守城主体获知时间验收
+
+基线 A `043c45da7f5f261ae0c7b05d676fe2b1984aabaf`。Morale 核对的是参与 H-A-448 联测的 B 本机提交 `e2e79a32b46fef5b5c1932be63a56ba4fec889c9`。联测记录已有历史资格和 11+3 事件恢复证据。本页补充传播输入合同与待执行向量，核对等级为仅静态。
+
+正式依据为迁移计划 M2-3、迁移规格成功标准 4、Architecture v2「三本账与投影」§5 和「传播延迟与失真」§2。主体投影先验证可见性及历史资格，再要求可证明的 `known_time <= as_of_tick`。传播基于事实来源、主体和渠道，缺少必需输入时无可见事实。结果保留事件时间、获知时间、来源 revision 和 `freshness = as_of_tick - known_time`。
+
+| FactType | 当前证据 | 待补的输入或验收 |
+|---|---|---|
+| `fact:information:siege:report` 和 `fact:information:siege:report_knowledge` | `information_runtime.py:342–403,438–503` 核验接收者、事件、送达关系及获知时间并计算 freshness。送达写方 `p5/social_delivery.py:139–165` 持久化接收者、来源 ID/stream/revision 及 `known_at_world_tick`。历史接收者结果见 `test_siege_information_runtime.py:554–555,688–693`。 | 作为接收方有据可查的参照。知识派生事件可能比送达晚落库，不能将派生提交时间当成收到报告的时间，也不能省去对派生事件存在性的检查。 |
+| `fact:unit:garrison-east:morale` | `packs/county_siege_morale_presence_1_0_2/fact_types/morale.yaml` 声明 faction selector 和 `channel: report`。B 联测源 `read_as.py:148–179` 核对查询时点资格并选历史 Pool 决策，同时直接赋 `known_time=event_time`。 | 缺绑定 Morale 来源 revision 与接收主体的可信报告送达，或经登记的传播模型及其 revision 输入。当前联测值仅作为领域历史输入的验收；有资格尚不足以正向公开报告渠道的事实。 |
+| `fact:place:gate-03:passability` | 守城包 `fact_types/gate_passability.yaml` 声明 faction 与 `channel: direct`。H-A-453 的 tick 700/701 验证 Facility/Place 源的事件发生和恢复。 | direct 的零延迟需要可证明的直接观察。在场与观察必须来自相应的事实依据，阵营资格与评估完成时间属于各自的输入。已核对的 Presence 交付向量未提供该主体的观察证据。 |
+
+## 最小验收向量
+
+以下 tick 为 B 测试用值。Morale 源复用 H-A-448 的 revision 1（tick 5，值 100）、revision 2（tick 42，值 75）、资格 tick 10 授予、tick 50 撤销。新增夹具在 tick 12 与 45 分别给同一主体送达这两条来源，记录精确的来源 ID 和 revision。向量只用于待实现渠道的验证。
+
+| 查询 | 预期 |
+|---|---|
+| tick 11，已获资格但首条报告未送达 | 空结果 |
+| tick 12，首条报告送达 | 100，`event_time=5`、`known_time=12`、`freshness=0` |
+| tick 42 至 44，新值已提交 | 仍只可读已送达的 100，来源 revision 1 |
+| tick 45 与 49，新值已经送达 | 75，`event_time=42`、`known_time=45`，freshness 为 0 与 4 |
+| tick 50、其他主体或阵营、缺送达、来源 revision 不一致 | 对该主体不可见。外部结果遵守 M2-2 的统一拒绝合同 |
+| SQLite 重开、检查点 + 包含第二次送达和撤销的非空尾部 | 与同一切点全量回放的事实、来源 revision、获知时间及拒绝结果相等。读取零写入 |
+| Presence tick 701 只有 assessment，或获资格但没有直接观察 | 无可见通行性事实 |
+| Presence 有直接观察证据 | 只有证据能证明观察与被披露事实同一时点时，采用 direct 零延迟。迟到观察按经登记的渠道解释后再开放 |
+
+B 负责主体 reader 的可见时点筛选、最新可见 revision 选择和回放验收。A 负责核对真实传播来源及生产接线。现有送达接口不能直接接 Morale。Pool 以 `authority_only` 写事件（`pool_runtime.py:629`），`p5/social_delivery.py:139–145,365–379` 只接收可见源，另有 Gov 公告专用分支。已核对的生产调用方为 Information 报告与 Gov 公告。可复用现有 Information 接收方私有发布，但需要确定 Morale 报告派发触发、授权主体、来源绑定与收件人选择；保持 Pool 原事件受限。若使用规则包传播模型，须有已批准的输入与参数。Presence 的直接观察权威仍待提供，或由项目负责人确认其他渠道和相应事实合同。当前向量未运行，未新增事件、Owner、延迟默认值或生产 Gate 参数。
