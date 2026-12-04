@@ -6958,15 +6958,25 @@ class ConstructionProductionAuthority:
             if not validated.committed:
                 return validated
             prior_events = tuple(self._store.get_event(event_id) for event_id in existing.committed_event_ids)
+            expected_payload = {
+                "run_ref": run.run_ref,
+                "facility_ref": run.facility_ref,
+                "recipe_ref": recipe.recipe_ref,
+                "completed_tick": tick,
+                "output_item": recipe.output_item,
+            }
+            if output_quantity is not None:
+                expected_payload["output_quantity"] = output_quantity
+            if output_quality is not None:
+                expected_payload["output_quality"] = float(output_quality)
+            if recipe_provenance is not None:
+                expected_payload.update(dict(recipe_provenance))
             exact = (
                 prior_events[0].event_type == "gameplay.construction_production.run_finished"
                 and prior_events[0].command_id == command_id
                 and prior_events[0].causation_id == causation_id
                 and prior_events[0].correlation_id == correlation_id
-                and prior_events[0].payload.get("run_ref") == run.run_ref
-                and prior_events[0].payload.get("facility_ref") == run.facility_ref
-                and prior_events[0].payload.get("completed_tick") == tick
-                and prior_events[0].payload.get("recipe_ref") == recipe.recipe_ref
+                and dict(prior_events[0].payload) == expected_payload
             )
             if not exact:
                 return self._rejected_append(command_id, "idempotency_key_reused")

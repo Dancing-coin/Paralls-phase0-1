@@ -243,6 +243,55 @@ def test_legacy_start_and_finish_preserve_singleton_receipts_and_no_process():
     assert rebuild_production_processes(store) == {}
 
 
+@pytest.mark.parametrize(
+    ("original_options", "retry_options"),
+    [
+        ({"output_quantity": 2}, {"output_quantity": 3}),
+        ({"output_quality": 0.8}, {"output_quality": 0.6}),
+        (
+            {"recipe_provenance": {"package_revision": "package:one"}},
+            {"recipe_provenance": {"package_revision": "package:two"}},
+        ),
+    ],
+)
+def test_legacy_finish_rejects_changed_output_on_duplicate_without_writing(original_options, retry_options):
+    store, authority, facility = _legacy_authority()
+    recipe = Recipe(recipe_ref="recipe:legacy@1", output_item="item:bread@1", duration_ticks=10)
+    started = authority.settle_start_run(
+        facility=facility, recipe=recipe, run_ref="run:legacy", tick=10,
+        command_id="legacy-start", idempotency_key="legacy-start",
+        causation_id="legacy-cause", correlation_id="legacy-corr",
+    )
+    assert started.committed
+    run = authority.projector().runs["run:legacy"]
+
+    original = authority.settle_finish_run(
+        run, tick=20, recipe=recipe, command_id="legacy-finish", idempotency_key="legacy-finish",
+        causation_id="legacy-finish-cause", correlation_id="legacy-corr", **original_options,
+    )
+    assert original.committed
+    committed_events = tuple(store.read_events())
+
+    retry = authority.settle_finish_run(
+        run, tick=20, recipe=recipe, command_id="legacy-finish", idempotency_key="legacy-finish",
+        causation_id="legacy-finish-cause", correlation_id="legacy-corr", **retry_options,
+    )
+
+    assert not retry.committed
+    assert retry.failure is not None
+    assert retry.failure.error_code == "idempotency_key_reused"
+    assert tuple(store.read_events()) == committed_events
+
+    exact_retry = authority.settle_finish_run(
+        run, tick=20, recipe=recipe, command_id="legacy-finish", idempotency_key="legacy-finish",
+        causation_id="legacy-finish-cause", correlation_id="legacy-corr", **original_options,
+    )
+
+    assert exact_retry.committed
+    assert exact_retry.idempotency_status == "duplicate_replayed"
+    assert tuple(store.read_events()) == committed_events
+
+
 def test_projection_rejects_uncommitted_process_event_matching_legacy_run(monkeypatch):
     from app.gameplay.production_process_runtime import production_process_id
 

@@ -1,6 +1,6 @@
 {
-  "head": "af6b698c",
-  "description": "Independent recipe_production@2 admission and lifecycle, immutable @1 compatibility, failure-retry request identity, committed Process receipt validation, durable checkpoint replay, and contract compatibility.",
+  "head": "working-tree",
+  "description": "Independent recipe_production@2 admission and lifecycle, immutable @1 compatibility, finish-output retry identity, failure-retry request identity, committed Process receipt validation, durable checkpoint replay, and contract compatibility.",
   "tests": [
     {
       "test_name": "tests/test_production_process_adapter.py::test_package_start_commits_process_and_step_with_real_source_revision",
@@ -149,6 +149,21 @@
     },
     {
       "test_name": "tests/test_recipe_production_construction.py::test_recipe_production_failure_derives_package_mode_and_replays",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_legacy_finish_rejects_changed_output_on_duplicate_without_writing[original_options0-retry_options0]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_legacy_finish_rejects_changed_output_on_duplicate_without_writing[original_options1-retry_options1]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_legacy_finish_rejects_changed_output_on_duplicate_without_writing[original_options2-retry_options2]",
       "outcome": "passed",
       "failures": []
     }
