@@ -1460,3 +1460,5 @@
 - Morale 规则包与依赖 57f18e7c 待门禁，已与 B reader 隔离验证。生产接线与 checkpoint + tail 待验证，见 H-A-443。
 
 - Morale 交付 57f18e7ca89b7cdd182ac767449fb3c137312a13 已补齐冻结五组精确提交证据，待门禁。见 H-A-444。
+
+- Morale 交付 tip 更新至 `5872b12b`，兼容 LifeState 旧包，交付树两份登记选集零差异，待门禁。见 H-A-445。

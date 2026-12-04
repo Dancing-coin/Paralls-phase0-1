@@ -3089,3 +3089,9 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - 在远端交付 SHA `57f18e7ca89b7cdd182ac767449fb3c137312a13`，Python 3.12.2、SQLite 3.43.1、app 导入来自隔离 worktree，通过 compare_selection.py 串行验证 ownership、modifier、equipment、inventory、shared-replay。实际 selected 为 24、12、87、56、990，每组 problems=0、improvements=0，退出码均为 0。原始日志 F:/paralls-verification/thread-a/morale-pack-frozen-57f18e7c-20261204-01/。
 - P-3 探针检查 13 个本批使用的 Pool、Information、名单、Facility machine 与 Place 事件。Stormnight factory 均接受版本 1，图 FactType 注册表均能解析事件并得到域。首轮探针误用了 require 的返回值，第二轮把事件字符串直接传给 domain_for。最终探针按实际 API 调用，输出在 p3-verified.log。
 - 基线 cd791025 至交付 tip 的九笔提交可按 git log --reverse cd791025..57f18e7c 核对，共 54 个路径。Organization 层级引用修复 6836bf64 与独立交付 9761ce2f 选其一。109 项组合测试仍对应 H-A-443 的 B 隔离 SHA。全部登记单元选集、全量、Harness all、生产装配及 checkpoint + tail 待验证。
+
+### H-A-445 | Morale 交付登记选集与 LifeState 兼容 | 2026-12-04
+
+- 交付 `5872b12b29d2c005e571fa4acaf9ccdf28c718f0` 已推至 `origin/thread-a/morale-read-dependencies-20261204`。登记选集在前一提交复现 LifeState 12/1/0，修复后 LifeState 12/0/0、Organization qualification 33/0/0。这是该交付树内的全部两份登记选集。定向 60 passed、2 warnings。原始日志位于 `F:/paralls-verification/thread-a/morale-registered-5872b12b-20261204-01/`。
+- 规则包校验器兼容旧版 `life_state@1.0.0` 的 `fact:character:*:lifestate` 缺少 schema 引用。显式引用仍经现有 schema 校验，包内容保持原版本。首次失败原始输出位于 `F:/paralls-verification/thread-a/morale-registered-57f18e7c-20261204-01/`。
+- H-A-444 的冻结五组证据对应父提交。修复提交的冻结五组、全量、生产装配与 checkpoint + tail 待验证。
