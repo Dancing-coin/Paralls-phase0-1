@@ -54,3 +54,5 @@ B 的 reader 仍需解析交付报告来源并发现最新可见 revision。生�
 探针复用 `test_report_publication_http_commits_private_report_and_knowledge` 的现有断言，将 Facility 来源夹具替换为 Morale Pool writer 在 tick 5 提交的 revision 1。测试签发者和服务端测试时钟经原入口 `POST /api/v2/siege/information/report-publication-input` 发布。验证报告携带 Morale 来源 ID，收件人私有报告、送达、L5 派生 knowledge 与图事件按原合同提交，其他角色不收到私有报告。持久重开后同一签名回执返回原报告和送达事件，且只保留一条 knowledge。
 
 签发侧接线可使用既有回执，携带已提交 Morale 的 event ID、stream 和 revision，以及明确的 recipient 与有效窗口。发布入口由服务端时钟确定获知时间，并检查来源仍为 stream head。过时来源的首次发布会被拒，已提交回执的重试继续恢复原结果。生产部署仍需签发方提供合法收件人、发布时机与签发配置。B 的主体读路径仍须依历史资格与实际送达来源选择 revision。这里使用内进程 HTTP 测试客户端、测试签发者及测试时钟。
+
+HTTP 发布路径已加入长期回归，提交 `6786eb220d4e0faad53beac3f0c644a6b23eba62`。原 Facility 节点和新增 Morale 节点共用发布、接收者隔离、派生 knowledge 和重开断言，并核对来源事件 ID、stream、revision。定向 13 passed、6 warnings，发布登记选集 selected=26 problems=0 improvements=0。日志在 `F:/pv/ta/morale-http-reg01/` 和 `F:/pv/ta/morale-http-sel01/`。
