@@ -3135,3 +3135,8 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 
 - 在 A `a9f14bbd` 使用既有 Ecology 源和 Production 命令复现。两条 Frost 完成路径都允许结束已迁移的 @2 运行，只提交 `run_finished`，精确重试也回放该单事件。随后 `rebuild_production_processes` 返回 `owner_replay_transaction_mismatch`。
 - 依 AUTONOMY §二/四，需对领域 writer 与已持久异常终态的处置登记裁定。建议用 Production @2 已有原子追加和重试校验，保留 Frost 的 outbox 与 revision pin，@1 的单事件回执继续可读。共享 semantic writer 是否也可触达 @2 尚未核实，维持独立边界。证据见 [Frost 终态缺口](../verification/m1-5-production-frost-terminal-20261204.md)，原始探针 `F:/pv/ta/prod-frost-src01/`。该子项阻塞，M1-5 继续进行。
+
+### H-A-452 | M1-5 Semantic 终态路径同样可触达 Production @2 | 2026-12-04
+
+- 两条真实 Semantic 结算入口均接受已提交的 @2 运行，并只写 `run_finished`，随后 Process 重建返回 `production_process_receipt_missing`。见 [复现证据](../verification/m1-5-production-frost-terminal-20261204.md)。原始探针 `F:/pv/ta/prod-sem-src02/`。
+- Semantic receipt 使用 `authority:semantic`，Process 终态 receipt 要求 Production principal。建议让 @2 终态经 Production Owner 入口原子提交，Frost 和 Semantic 各自保留来源校验与回执绑定。等待跨边界接线及历史异常回执处置裁定。

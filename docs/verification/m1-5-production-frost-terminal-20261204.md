@@ -23,3 +23,16 @@
 按 AUTONOMY §二和 §四升级，探针需要改领域 writer。建议将两条 Frost 路径接入现有 Production @2 append/replay，单批提交原结果、`process_step_done` 和 `process_completed`，保留现有 outbox。历史 @1 继续使用原单事件回执。在决定如何处理已经持久化的 @2 单事件 Frost 终态前，应先核实是否存在此类实际存档。将这两条路径放行后，需要验证 @1 兼容、@2 SQLite 重开和 checkpoint + tail、Graph、读取 revision 和重复提交零写入。共享 semantic writer 另行确认适用性与边界。
 
 本次只有复现与静态审计。修复、持久重开、选择集和完整验收均未执行。
+
+## 共享 Semantic 路径的追加复现
+
+在代码等价的 A 文档提交 `f2d72ea1116dfaa5d78d22c48ff44cea9bbbb1fd` 对照两条 Semantic 入口。使用相同正常 @2 启动、投影中的运行与锁定配方、当前 Production stream revision 和已有合法 Semantic 注册夹具。
+
+| 入口 | 首次结算 | Process 重建 |
+|---|---|---|
+| `SemanticSettlementAuthority.settle_production_finish` | committed，仅一条 `run_finished` | `production_process_receipt_missing` |
+| `SemanticSettlementAuthority.settle_closed_production_finish` | committed，仅一条 `run_finished` | `production_process_receipt_missing` |
+
+原始输出与复现命令入口位于 `F:/pv/ta/prod-sem-src02/`，退出 0。首轮探针在 `prod-sem-src01` 把 Frost 的错误码用于 Semantic，首个入口实际返回不同错误码，断言失败。第二轮校正后两条入口均复现。
+
+Semantic 批次以 `authority:semantic` 为幂等 principal。Process receipt 校验要求 Production principal。只给原 Semantic 批次补事件仍无法通过 Process receipt 验证。建议 @2 由 Semantic 提交经过校验的提案，再交给 Production Owner 统一构造和持久化终态。@1 保留现有路径。等待边界裁定，以及核实是否存在需要修复的已持久 @2 异常回执。
