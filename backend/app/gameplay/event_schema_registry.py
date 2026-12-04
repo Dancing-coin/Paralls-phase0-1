@@ -441,7 +441,10 @@ def gameplay_schema_event_types() -> tuple[str, ...]:
 
 
 def create_stormnight_event_schema_registry() -> EventSchemaRegistry:
+    from app.gameplay.facility_gate_event_schema import register_facility_gate_event_schemas
+    from app.gameplay.place_event_schema import register_place_event_schemas
     from app.gameplay.pool_event_schema import register_pool_event_schemas
+    from app.gameplay.siege_physical_input_event_schema import register_siege_physical_input_event_schemas
     from app.gameplay.organization_qualification_event_schema import register_organization_qualification_event_schemas
     from app.services.economy_random_command_service import ECONOMY_RANDOM_COMMAND_SCHEMAS
     registry = EventSchemaRegistry()
@@ -451,6 +454,9 @@ def create_stormnight_event_schema_registry() -> EventSchemaRegistry:
     register_population_presence_event_schemas(registry)
     register_organization_qualification_event_schemas(registry)
     register_pool_event_schemas(registry)
+    register_facility_gate_event_schemas(registry)
+    register_place_event_schemas(registry)
+    register_siege_physical_input_event_schemas(registry)
     for event_type, digest in (
         ("gameplay.social.knowledge_observed", "sha256:stormnight-social-knowledge-v1"),
         ("gameplay.quest.evidence_registered", "sha256:stormnight-quest-evidence-v1"),
