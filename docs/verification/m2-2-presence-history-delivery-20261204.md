@@ -30,3 +30,5 @@
 ## B 的读取与待验证项
 
 B 可用 `backend/tests/test_presence_historical_source.py` 作为输入夹具，配合 [来源与时间合同](m2-2-facility-presence-source-contract-20261201.md#9-已验证的分层破口时点与持久恢复) 的 tick 700/701 向量，再接 `qualification_at`、session principal 和权威 clock。交付只有领域输入与写入事实。主体 reader、生产路由、真实 Gate 参数及 Unreal 未覆盖。两份精确提交的冻结五组和全量未运行，合并门禁仍待执行。U3/U8 有注册、时点和重放证据，U7 仍开放，U9 局部验证，U10/U11 已登记，U1/U2/U4–U6 本轮未全面验收。
+
+组合提交 2647362e 的后续 G5 复验已完成交付树内三份登记选集，LifeState/Organization qualification/Presence source 为 12/33/15，零差异。冻结 ownership/modifier/equipment/inventory 为 24/12/87/56，零差异。原始输出 F:/pv/ta/pres-combo-g5/。shared-replay 已排在 Process 全量之后，终端会话 16427，输出 F:/pv/ta/pres-combo-shared/。
