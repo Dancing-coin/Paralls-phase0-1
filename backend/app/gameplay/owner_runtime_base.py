@@ -1,9 +1,44 @@
 """Shared owner mechanics; domain validation and commit semantics remain local."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.models import AppendBatchResult, GameplayFailure
+
+
+class OwnerCommitBuilder:
+    @staticmethod
+    def build(
+        *,
+        principal_ref: str,
+        command_id: str,
+        transaction_id: str,
+        idempotency_key: str,
+        payload_digest: str,
+        events: Sequence[Mapping[str, object]],
+        expected_stream_revisions: Mapping[str, int],
+        pinned_revisions: Mapping[str, int],
+        result_digest: str,
+        read_stream_revisions: Mapping[str, int] | None = None,
+    ) -> dict[str, object]:
+        batch: dict[str, object] = {
+            "transaction_id": transaction_id,
+            "command_id": command_id,
+            "expected_stream_revisions": dict(expected_stream_revisions),
+            "pinned_revisions": dict(pinned_revisions),
+            "events": list(events),
+            "idempotency_record": {
+                "principal_ref": principal_ref,
+                "idempotency_key": idempotency_key,
+                "payload_digest": payload_digest,
+            },
+            "outbox_entries": [],
+            "result_digest": result_digest,
+            "projection_refresh_hints": [],
+        }
+        if read_stream_revisions is not None:
+            batch["read_stream_revisions"] = dict(read_stream_revisions)
+        return batch
 
 
 def replay_duplicate(
@@ -15,6 +50,7 @@ def replay_duplicate(
     expected_event_types: Sequence[str] | None = None,
     expected_command_id: str | None = None,
     expected_transaction_id: str | None = None,
+    validate_receipt: bool = False,
 ) -> AppendBatchResult | None:
     record = store.get_idempotency_record(principal, idempotency_key)
     if record is None:
@@ -26,7 +62,12 @@ def replay_duplicate(
         raise error_factory(missing_result_code)
 
     # Existing callers validate replay with their own domain error codes.
-    if expected_event_types is None and expected_command_id is None and expected_transaction_id is None:
+    if (
+        not validate_receipt
+        and expected_event_types is None
+        and expected_command_id is None
+        and expected_transaction_id is None
+    ):
         return result.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
 
     transaction = store.get_transaction(result.transaction_id)
