@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 import heapq
+import re
 from types import MappingProxyType
 from typing import Any
 
@@ -33,6 +34,77 @@ REGISTERED_OWNER_IDS = frozenset({
     "Campaign",
     "Credential",  # Legacy pack identifier; not a v2 domain Owner.
 })
+REGISTERED_FACT_TYPE_PRIMITIVES = frozenset({"pool", "machine", "holdings", "bond", "process", "place"})
+_FACT_TYPE_DOMAIN_PATTERN = re.compile(r"^[a-z_]{2,24}$")
+_FACT_TYPE_NAME_PATTERN = re.compile(r"^[a-z0-9_-]{2,48}$")
+_FACT_TYPE_FIELD_PRIMITIVES = {
+    "aggregation": {"pool", "holdings"},
+    "refold_model_ref": {"pool", "holdings"},
+    "state_set_ref": {"machine"},
+    "bond_types": {"bond"},
+    "place_kind": {"place"},
+}
+_SELECTOR_REFERENCE_PATTERN = re.compile(r"^[^\s()]+$")
+_FACT_TYPE_PATTERN_SEGMENT = re.compile(r"^[a-z0-9_-]{1,48}$")
+
+
+@dataclass(frozen=True)
+class OwnerDeclaration:
+    owner_id: str
+    kind: str
+    domain: str
+    writes: tuple[str, ...]
+    denies: tuple[str, ...]
+    invariants: tuple[str, ...]
+    commands: tuple[str, ...]
+    resolvers: tuple[str, ...]
+    reads: tuple[str, ...]
+    default_scope: str
+    host: str
+
+
+REGISTERED_OWNER_DECLARATIONS = MappingProxyType({
+    "Morale": OwnerDeclaration(
+        owner_id="Morale",
+        kind="native",
+        domain="morale",
+        writes=("fact:unit:*:morale",),
+        denies=(
+            "fact:organization:*:roster",
+            "fact:character:*:lifestate",
+            "fact:place:*:passability",
+            "fact:facility:*:integrity",
+        ),
+        invariants=("MORALE_D8_NARROW@1",),
+        commands=("morale.refold",),
+        resolvers=("morale_refold@1",),
+        reads=("fact:organization:*:roster", "fact:character:*:lifestate"),
+        default_scope="garrison",
+        host="paralls",
+    ),
+})
+
+
+def _principal_selector_error(selector: Any) -> str | None:
+    if not isinstance(selector, str) or not selector or selector != selector.strip():
+        return "facttype_selector_invalid"
+    if selector in ("world", "self", "recipient_of(subject)"):
+        return None
+    for prefix in ("faction:", "role:"):
+        if selector.startswith(prefix):
+            reference = selector[len(prefix):]
+            return None if _SELECTOR_REFERENCE_PATTERN.fullmatch(reference) else "facttype_selector_invalid"
+    for function in ("owner_of", "holder_of"):
+        prefix = f"{function}("
+        if selector.startswith(prefix) and selector.endswith(")"):
+            reference = selector[len(prefix):-1]
+            return None if _SELECTOR_REFERENCE_PATTERN.fullmatch(reference) else "facttype_selector_invalid"
+    if selector.startswith("group_of(") and selector.endswith(")"):
+        nested = selector[len("group_of("):-1]
+        if nested.startswith("group_of("):
+            return "facttype_selector_nesting_invalid"
+        return _principal_selector_error(nested) or None
+    return "facttype_selector_invalid"
 
 
 @dataclass(frozen=True)
@@ -93,8 +165,16 @@ class FactType:
     owner_ref: str
     primitive: str
     visibility: Mapping[str, Any]
-    state_set_ref: str
+    state_set_ref: str | None
     resolution_order: int
+    event_schema_ref: str | None = None
+    identity: str | None = None
+
+
+@dataclass(frozen=True)
+class FactTypeInstance:
+    fact_type: FactType
+    fact_type_ref: str
 
 
 @dataclass(frozen=True)
@@ -111,21 +191,176 @@ class Model:
     handler: Callable[[RestrictedInputs, Mapping[str, Any]], Any]
 
 
+def _valid_fact_type_pattern(pattern: Any) -> bool:
+    if not isinstance(pattern, str):
+        return False
+    parts = pattern.split(":")
+    return (
+        len(parts) == 4
+        and parts[0] == "fact"
+        and _FACT_TYPE_DOMAIN_PATTERN.fullmatch(parts[1]) is not None
+        and all(part == "*" or _FACT_TYPE_PATTERN_SEGMENT.fullmatch(part) for part in parts[2:])
+    )
+
+
+def _fact_type_pattern_matches(pattern: str, fact_type: str) -> bool:
+    return all(expected == "*" or expected == actual for expected, actual in zip(pattern.split(":"), fact_type.split(":")))
+
+
+def _fact_type_patterns_overlap(left: str, right: str) -> bool:
+    return all(
+        left_part == "*" or right_part == "*" or left_part == right_part
+        for left_part, right_part in zip(left.split(":"), right.split(":"))
+    )
+
+
+def _declaration_values(declaration: OwnerDeclaration, field_name: str) -> tuple[str, ...]:
+    values = getattr(declaration, field_name)
+    return values if isinstance(values, tuple) else ()
+
+
 class FactTypeRegistry:
-    def __init__(self, facts: Mapping[str, FactType], models: Mapping[str, Model], machines: Mapping[str, Any]):
+    def __init__(
+        self, facts: Mapping[str, FactType], models: Mapping[str, Model],
+        machines: Mapping[str, Any],
+        owner_declarations: Mapping[str, OwnerDeclaration] | None = None,
+    ):
         self.facts = MappingProxyType(dict(facts))
+        by_schema_ref: dict[str, list[FactType]] = {}
+        by_event_schema_key: dict[tuple[str, int], list[FactType]] = {}
+        if any(fact.event_schema_ref is not None for fact in self.facts.values()):
+            from app.gameplay.event_schema_registry import resolve_event_schema_ref
+
+        for fact in self.facts.values():
+            if fact.event_schema_ref is not None:
+                by_schema_ref.setdefault(fact.event_schema_ref, []).append(fact)
+                for event_schema_key in resolve_event_schema_ref(fact.event_schema_ref):
+                    by_event_schema_key.setdefault(event_schema_key, []).append(fact)
+        self.facts_by_event_schema_ref = MappingProxyType({
+            schema_ref: tuple(values)
+            for schema_ref, values in by_schema_ref.items()
+        })
+        self.facts_by_event_schema_key = MappingProxyType({
+            event_schema_key: tuple(sorted(values, key=lambda fact: fact.fact_type_id))
+            for event_schema_key, values in by_event_schema_key.items()
+        })
         # Code and data models use this same table and evaluation entry point.
         self.models = MappingProxyType(dict(models))
         self.machines = freeze(machines)
+        self.owner_declarations = MappingProxyType(dict(owner_declarations or {}))
 
     @classmethod
     def compile(cls, *, facts: Mapping[str, Any], models: Mapping[str, Any],
                 machines: Mapping[str, Any], owners: Sequence[str], resolve_order: Mapping[str, Any] | None,
-                handlers: Mapping[str, Callable], locations: Mapping[str, tuple[str, int]] | None = None) -> FactTypeRegistry:
+                handlers: Mapping[str, Callable], locations: Mapping[str, tuple[str, int]] | None = None,
+                pool_defs: Mapping[str, Any] | None = None,
+                owner_declarations: Mapping[str, OwnerDeclaration] | None = None,
+                active_owner_ids: Sequence[str] = (),
+                command_catalog: Mapping[str, Any] | None = None) -> FactTypeRegistry:
         issues: list[Violation] = []
         def reject(code: str, target: str, hint: str) -> None:
             file, line = (locations or {}).get(target, ("<declaration>", 1))
             issues.append(Violation(code, target, file, line, hint))
+
+        declarations = REGISTERED_OWNER_DECLARATIONS if owner_declarations is None else owner_declarations
+        command_specs = command_catalog or {}
+        for owner_id, declaration in declarations.items():
+            target = f"owner:{owner_id}"
+            if not isinstance(declaration, OwnerDeclaration) or declaration.owner_id != owner_id:
+                reject("owner_declaration_invalid", target, "register a declaration whose owner_id matches its key")
+                continue
+            if owner_id not in REGISTERED_OWNER_IDS:
+                reject("owner_identity_unknown", target, "use a code-registered Owner ID")
+            if declaration.kind not in ("native", "stewarded"):
+                reject("owner_kind_invalid", target, "use native or stewarded")
+            if declaration.kind == "native" and not declaration.resolvers:
+                reject("owner_native_resolver_missing", target, "native Owners must register at least one Resolver")
+            if declaration.kind == "stewarded" and declaration.resolvers:
+                reject("owner_stewarded_resolver_invalid", target, "stewarded Owners cannot register a Resolver")
+            if not isinstance(declaration.domain, str) or not _FACT_TYPE_DOMAIN_PATTERN.fullmatch(declaration.domain):
+                reject("owner_domain_invalid", target, "use a registered short domain name")
+            for field_name in ("writes", "denies", "invariants", "commands", "resolvers", "reads"):
+                values = getattr(declaration, field_name)
+                if not isinstance(values, tuple) or any(not isinstance(value, str) or not value for value in values):
+                    reject("owner_declaration_field_invalid", f"{target}:{field_name}", "use an immutable tuple of nonempty strings")
+                elif len(set(values)) != len(values):
+                    reject("owner_declaration_field_duplicate", f"{target}:{field_name}", "remove duplicate entries")
+            if isinstance(declaration.invariants, tuple) and not declaration.invariants:
+                reject("owner_no_invariants", target, "declare at least one cross-fact invariant")
+            if not declaration.writes:
+                reject("owner_writes_missing", target, "declare at least one write pattern")
+            if not declaration.denies:
+                reject("owner_denies_missing", target, "declare the neighboring facts this Owner cannot write")
+            for field_name in ("writes", "denies", "reads"):
+                for pattern in _declaration_values(declaration, field_name):
+                    if not _valid_fact_type_pattern(pattern):
+                        reject("owner_fact_pattern_invalid", f"{target}:{field_name}:{pattern}", "use fact:domain:scope:name with whole-segment wildcards")
+            if any(
+                _valid_fact_type_pattern(write_pattern)
+                and _valid_fact_type_pattern(denied_pattern)
+                and _fact_type_patterns_overlap(write_pattern, denied_pattern)
+                for write_pattern in _declaration_values(declaration, "writes")
+                for denied_pattern in _declaration_values(declaration, "denies")
+            ):
+                reject("owner_writes_denied", target, "declared write patterns must not overlap this Owner's denied patterns")
+            if not isinstance(declaration.default_scope, str) or not declaration.default_scope.strip():
+                reject("owner_default_scope_invalid", target, "declare a nonempty default authority scope")
+            if declaration.host not in ("ue", "paralls", "either"):
+                reject("owner_host_invalid", target, "use ue, paralls, or either")
+
+        declared = [declaration for declaration in declarations.values() if isinstance(declaration, OwnerDeclaration)]
+        for index, left in enumerate(declared):
+            for right in declared[index + 1:]:
+                if any(
+                    _fact_type_patterns_overlap(a, b)
+                    for a in _declaration_values(left, "writes")
+                    for b in _declaration_values(right, "writes")
+                ):
+                    reject("owner_overlaps_owner", f"owner:{left.owner_id}:{right.owner_id}", "declared write patterns must be disjoint")
+
+        for owner_id, declaration in declarations.items():
+            if not isinstance(declaration, OwnerDeclaration):
+                continue
+            writes = _declaration_values(declaration, "writes")
+            resolvers = _declaration_values(declaration, "resolvers")
+            commands = _declaration_values(declaration, "commands")
+            if owner_id not in active_owner_ids:
+                continue
+
+            for pattern in writes:
+                if not _valid_fact_type_pattern(pattern):
+                    continue
+                for fact_type, spec in facts.items():
+                    if _fact_type_pattern_matches(pattern, fact_type) and spec.get("owner_ref") != owner_id:
+                        reject("owner_fact_owner_mismatch", fact_type, "a declared write pattern must not cover another Owner's FactType")
+
+            owned_facts = [fact_type for fact_type, spec in facts.items() if spec.get("owner_ref") == owner_id]
+            for fact_type in owned_facts:
+                if not any(_valid_fact_type_pattern(pattern) and _fact_type_pattern_matches(pattern, fact_type) for pattern in writes):
+                    reject("owner_fact_write_missing", fact_type, "include each owned FactType in the Owner write set")
+
+            owned_models = {model_ref: spec for model_ref, spec in models.items() if spec.get("owner_ref") == owner_id}
+            if owner_id in owners:
+                for model_ref in resolvers:
+                    if model_ref not in owned_models:
+                        reject("owner_resolver_missing", model_ref, "register each declared Resolver for this Owner in the loaded package")
+            for model_ref, spec in owned_models.items():
+                if model_ref not in resolvers:
+                    reject("owner_resolver_undeclared", model_ref, "include each owned Resolver in the Owner declaration")
+                for fact_type in spec.get("writes_fact_types", []):
+                    if not any(_valid_fact_type_pattern(pattern) and _fact_type_pattern_matches(pattern, fact_type) for pattern in writes):
+                        reject("owner_resolver_write_mismatch", model_ref, "Resolver outputs must be covered by the Owner write set")
+
+            if owner_id in owners:
+                for command_type, spec in command_specs.items():
+                    if spec.get("handled_by") == owner_id and command_type not in commands:
+                        reject("owner_command_undeclared", command_type, "include each handled command in the Owner declaration")
+                for command_type in commands:
+                    spec = command_specs.get(command_type)
+                    if spec is None:
+                        reject("owner_command_missing", command_type, "register each declared command in the loaded package")
+                    elif spec.get("handled_by") != owner_id:
+                        reject("owner_command_owner_mismatch", command_type, "declared commands must be handled by the declaring Owner")
 
         if any(owner not in REGISTERED_OWNER_IDS for owner in owners):
             reject("facttype_owner_unknown", "owners", "reference a code-registered Owner ID")
@@ -133,15 +368,70 @@ class FactTypeRegistry:
         for target, spec in facts.items():
             if not spec.get("visibility"):
                 reject("facttype_visibility_missing", target, "visibility must be explicitly nonempty")
+            visibility = spec.get("visibility")
+            if isinstance(visibility, Mapping) and "learnable_by" in visibility:
+                selectors = visibility["learnable_by"]
+                if not isinstance(selectors, (list, tuple)):
+                    reject("facttype_selector_invalid", target, "learnable_by must be a list of principal selectors")
+                else:
+                    for selector in selectors:
+                        code = _principal_selector_error(selector)
+                        if code is not None:
+                            reject(code, target, "use a registered principal selector with at most one group_of layer")
             if spec.get("owner_ref") not in owners:
                 reject("facttype_owner_unknown", target, "register the fact owner first")
-            if spec.get("primitive") != "machine":
-                reject("facttype_primitive_unknown", target, "this reference slice supports machine facts")
-            if spec.get("state_set_ref") not in machines:
-                reject("facttype_schema_unknown", target, "register the machine state set")
+            if spec.get("aggregation") == "distribution":
+                refold_model_ref = spec.get("refold_model_ref")
+                if not isinstance(refold_model_ref, str) or not refold_model_ref:
+                    reject("facttype_refold_missing", target, "distribution FactTypes must reference a refold model")
+            primitive = spec.get("primitive")
+            if "process_kind" in spec and (
+                primitive != "process" or spec["process_kind"] not in ("temporal", "stepwise")
+            ):
+                reject("facttype_process_kind_invalid", target,
+                       "use temporal or stepwise only for the process primitive")
+            if any(field in spec and primitive not in allowed_primitives
+                   for field, allowed_primitives in _FACT_TYPE_FIELD_PRIMITIVES.items()):
+                reject("facttype_field_primitive_invalid", target,
+                       "remove fields that are not supported by the FactType primitive")
+            if primitive is None:
+                reject("primitive_missing", target, "declare one of the registered FactType primitives")
+            elif primitive not in REGISTERED_FACT_TYPE_PRIMITIVES:
+                reject("facttype_primitive_unknown", target, "declare a registered FactType primitive")
+            elif primitive == "machine":
+                if spec.get("state_set_ref") not in machines:
+                    reject("facttype_schema_unknown", target, "register the machine state set")
+            elif primitive == "pool":
+                if pool_defs is None or target not in pool_defs:
+                    reject("facttype_schema_unknown", target, "register the Pool definition for this FactType")
             parts = target.split(":")
-            if len(parts) != 4 or parts[0] != "fact" or not all(parts[1:]):
+            has_missing_scope = (
+                (len(parts) == 3 and parts[0] == "fact" and all(parts[1:]))
+                or (len(parts) == 4 and parts[0] == "fact" and parts[1] != ""
+                    and parts[2] == "" and parts[3] != "")
+            )
+            if has_missing_scope:
+                reject("facttype_scope_missing", target, "include a nonempty scope in fact:domain:scope:name")
+            elif (
+                len(parts) != 4
+                or parts[0] != "fact"
+                or not all(parts[1:])
+                or len(target) > 128
+                or not _FACT_TYPE_DOMAIN_PATTERN.fullmatch(parts[1])
+                or not _FACT_TYPE_NAME_PATTERN.fullmatch(parts[3])
+            ):
                 reject("facttype_naming_invalid", target, "use fact:domain:scope:name")
+            else:
+                identity = spec.get("identity")
+                scope = parts[2]
+                if identity is None:
+                    reject("facttype_identity_missing", target, "declare one of the registered FactType identities")
+                elif identity not in ("singleton", "entity_ref", "collection_ref", "region_ref"):
+                    reject("facttype_identity_invalid", target, "use a registered FactType identity")
+                elif identity == "singleton" and scope != "global":
+                    reject("facttype_identity_scope_mismatch", target, "singleton FactTypes must use the global scope")
+                elif identity != "singleton" and scope == "global":
+                    reject("facttype_identity_scope_mismatch", target, "only singleton FactTypes may use the global scope")
 
         for target, machine in machines.items():
             states = machine.get("states", [])
@@ -167,16 +457,16 @@ class FactTypeRegistry:
         for target in facts:
             if target not in covered:
                 reject("facttype_resolution_order_missing", target, "declare a before edge or explicit unrelated membership")
-        ready = [name for name, degree in degrees.items() if degree == 0]
+        ready = [(facts[name]["owner_ref"], name) for name, degree in degrees.items() if degree == 0]
         heapq.heapify(ready)
         ordered = []
         while ready:
-            name = heapq.heappop(ready)
+            _, name = heapq.heappop(ready)
             ordered.append(name)
             for next_name in sorted(adjacency[name]):
                 degrees[next_name] -= 1
                 if degrees[next_name] == 0:
-                    heapq.heappush(ready, next_name)
+                    heapq.heappush(ready, (facts[next_name]["owner_ref"], next_name))
         if len(ordered) != len(facts):
             reject("facttype_resolution_order_cycle", "resolve_order", "remove the dependency cycle")
 
@@ -193,8 +483,15 @@ class FactTypeRegistry:
                     if fact not in writes:
                         reject("resolver_writes_undeclared", target, "layer outputs must belong to the model write set")
             policy = spec.get("determinism_policy", {})
-            if (policy.get("iteration_order") != "resolution_order" or policy.get("random") != "none"
-                    or policy.get("numeric_precision") not in ("fixed_point", "decimal")
+            random_policy = policy.get("random")
+            seeded_source_valid = (
+                random_policy != "seeded"
+                or policy.get("seed_source") in ("world_tick", "command_id")
+            )
+            if (policy.get("iteration_order") != "resolution_order"
+                    or random_policy not in ("none", "seeded")
+                    or not seeded_source_valid
+                    or policy.get("numeric_precision") not in ("fixed_point", "decimal", "float64")
                     or policy.get("rounding") not in ("half_up", "floor", "truncate")):
                 reject("resolver_missing_determinism", target, "pin precision, rounding, iteration order and randomness")
             kind = spec.get("implementation")
@@ -212,10 +509,50 @@ class FactTypeRegistry:
             unique = {(v.code, v.target): v for v in issues}
             raise RegistrationRejected(sorted(unique.values(), key=lambda v: (v.file, v.line, v.code, v.target)))
         compiled = {name: FactType(name, facts[name]["owner_ref"], facts[name]["primitive"],
-            freeze(facts[name]["visibility"]), facts[name]["state_set_ref"], index + 10)
+            freeze(facts[name]["visibility"]), facts[name].get("state_set_ref"), index + 10,
+            facts[name].get("event_schema_ref"), facts[name]["identity"])
             for index, name in enumerate(ordered)}
-        return cls(compiled, compiled_models, machines)
+        valid_declarations = {
+            owner_id: declaration for owner_id, declaration in declarations.items()
+            if isinstance(declaration, OwnerDeclaration)
+        }
+        return cls(compiled, compiled_models, machines, valid_declarations)
 
     def evaluate(self, model_ref: str, values: Mapping[str, Any]) -> Any:
         model = self.models[model_ref]
         return model.handler(RestrictedInputs(values, model.reads), model.params)
+
+    def fact_types_for_event(
+        self, event_type: str, schema_version: int,
+    ) -> tuple[FactType, ...]:
+        return self.facts_by_event_schema_key.get((event_type, schema_version), ())
+
+    def resolve_event_fact_type(
+        self, *, event_type: str, schema_version: int, stream_id: str,
+        payload: Mapping[str, Any],
+    ) -> FactTypeInstance | None:
+        candidates = self.fact_types_for_event(event_type, schema_version)
+        matches = [
+            fact for fact in candidates
+            if _matches_fact_type_instance(fact, stream_id)
+        ]
+        if len(matches) != 1:
+            return None
+
+        if "fact_type" in payload and payload["fact_type"] != stream_id:
+            return None
+        return FactTypeInstance(matches[0], stream_id)
+
+
+def _matches_fact_type_instance(fact: FactType, fact_type_ref: str) -> bool:
+    declaration = fact.fact_type_id.split(":")
+    instance = fact_type_ref.split(":")
+    if len(declaration) != 4 or len(instance) != 4:
+        return False
+    if declaration[:2] != instance[:2] or declaration[3] != instance[3]:
+        return False
+    if declaration[2] not in ("*", instance[2]):
+        return False
+    if fact.identity == "singleton":
+        return declaration[2] == "global" and instance[2] == "global"
+    return instance[2] not in ("", "*", "global")

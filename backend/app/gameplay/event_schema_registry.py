@@ -283,6 +283,61 @@ class EventSchemaRegistry:
         return registry
 
 
+def resolve_event_schema_ref(schema_ref: object) -> tuple[tuple[str, int], ...]:
+    """Return the exact event type and version keys declared by a schema reference."""
+    from app.gameplay.pool_event_schema import POOL_EVENT_TYPES
+
+    pool_entries = tuple((event_type, 1) for event_type in POOL_EVENT_TYPES)
+    from app.gameplay.holdings_event_schema import HOLDINGS_EVENT_TYPES
+
+    holdings_entries = tuple((event_type, 1) for event_type in HOLDINGS_EVENT_TYPES)
+    from app.gameplay.place_event_schema import PLACE_EVENT_SCHEMAS
+
+    place_entries = tuple(
+        (registration.event_type, registration.schema_version)
+        for registration in PLACE_EVENT_SCHEMAS
+    )
+    references = {
+        "pool@v1": pool_entries,
+        "gameplay.pool@1": pool_entries,
+        "holdings@v1": holdings_entries,
+        "gameplay.holdings@1": holdings_entries,
+        "place@v1": place_entries,
+        "machine@v1": (("gameplay.machine.transitioned", 1),),
+        "gameplay.machine.transitioned@1": (("gameplay.machine.transitioned", 1),),
+        "gameplay.information.siege_report_published@1": (
+            ("gameplay.information.siege_report_published@1", 1),
+        ),
+        "gameplay.information.knowledge_updated@1": (
+            ("gameplay.information.knowledge_updated@1", 1),
+        ),
+    }
+    if schema_ref == "credential_link_legacy_v1":
+        from app.gameplay.credential_v2_event_schema import CREDENTIAL_V1_EVENT_TYPES
+
+        if CREDENTIAL_V1_EVENT_TYPES != (
+            "gameplay.credential.issued",
+            "gameplay.credential.revoked",
+            "gameplay.credential.superseded",
+        ):
+            raise EventSchemaRegistryError("event_schema_unregistered")
+        return tuple((event_type, 1) for event_type in CREDENTIAL_V1_EVENT_TYPES)
+
+    entries = references.get(schema_ref) if isinstance(schema_ref, str) else None
+    if entries is None:
+        raise EventSchemaRegistryError("event_schema_unregistered")
+    return entries
+
+
+def require_event_schema_ref(registry: EventSchemaRegistry, schema_ref: object) -> None:
+    """Reject references whose explicitly declared schemas are not registered."""
+    entries = resolve_event_schema_ref(schema_ref)
+    if schema_ref == "credential_link_legacy_v1":
+        return
+    for event_type, schema_version in entries:
+        registry.require(event_type, schema_version)
+
+
 _GENERAL_ECONOMY_PLATFORM_EVENTS = (
     "gameplay.economy.currency_issuance_recorded@1", "gameplay.economy.fx_fixing_recorded@1",
     "gameplay.economy.ledger_posted@1", "gameplay.economy.hold_recorded@1",
