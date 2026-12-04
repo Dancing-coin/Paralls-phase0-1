@@ -1,0 +1,17 @@
+{
+  "head": "bab6eb1bf9aefe52f79520b985df87db0f155cf9",
+  "description": "M1-2 Holdings: conserved quantities, reservations, lot transformations, persistence, exact retries, zero-write rejection, aggregation, and graph visibility",
+  "tests": [
+    {"test_name": "tests/test_holdings_runtime.py::test_holdings_reservation_transfer_and_retry_preserve_total_quantity", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_holdings_runtime.py::test_holdings_projection_reopens_from_durable_events", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_holdings_runtime.py::test_holdings_split_merge_and_reservation_transfer_keep_units_and_total", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_holdings_runtime.py::test_holdings_release_settlement_and_losses_are_explicit_sinks", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_holdings_runtime.py::test_holdings_capacity_and_incompatible_merge_are_zero_write", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_holdings_runtime.py::test_holdings_distribution_requires_registered_refold_inputs", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_holdings_runtime.py::test_holdings_exact_retries_replay_before_state_dependent_validation", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_holdings_runtime.py::test_holdings_reservation_ref_is_the_idempotency_key", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_holdings_runtime.py::test_holdings_transfer_requires_step_reference_without_writing", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_holdings_runtime.py::test_holdings_projector_rejects_transfer_event_without_step_reference", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_holdings_event_visibility.py::test_holdings_events_are_registered_and_reach_graph_projection", "outcome": "passed", "failures": []}
+  ]
+}
