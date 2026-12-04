@@ -2987,6 +2987,13 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - The full-run pytest basetemp `F:/m5d81-01/pytest` is owned by this run. Cleanup was rejected by the execution environment, so it remains on F:. The detached verification worktree was removed.
 - This closes only the shared selector identity consistency case. Scheduler/clock authority, production adapters and dispatch, Pool receipt-driven progress, three Process families, Harness all, production Gate values, deployment and complete siege remain open. M1-5 and Architecture v2 are incomplete.
 
+### H-A-430 | M2-2 B Morale interface blockers current-tip recheck | 2026-12-04
+
+- Fresh test run at A tip `1c0d2d5e`: `test_pool_runtime.py`, `test_morale_refold_runtime.py`, and `test_organization_qualification_runtime.py` returned `68 passed, 2 warnings`. Python `3.12.2`, SQLite `3.43.1`, and `app.__file__` under the A worktree were verified. Raw output: `F:/paralls-verification/thread-a/m2-2-b-blocker-current-tip-20261204-03/`.
+- R-B-002 is implemented by `d2db862ff11fe26b3cada65048e2e96d7dfc30d6`, with Morale time forwarding in `4b2caed10e5edee433f2004cb55761eab4d56b9a` and `7a191ebdb2b1c1baa69f0751b5d880c6c5f7bd31`. R-B-003 is implemented by `7fa0ea2269a33225d8f6c65d6e67eb9f1f5f894b`; its exact-commit suite covers durable reopen/read of `organization:garrison:east@1` and malformed-reference rejection.
+- Against the observed `origin/integration`, `7fa0ea22` is the narrow Organization change. Pool and Morale runtimes are absent there, so the three R-B-002 fix commits do not by themselves form a usable integration dependency closure. The merge executor must select the needed Pool/Morale foundation or B must verify on a branch that already contains it. A did not change `integration` or `main`.
+- This run verifies A only and did not fetch B's latest remote tip. B still owns the positive Morale `GameplayReadAs` reader and checkpoint + tail reader verification. M2-2/U7 remains incomplete.
+
 ### M2-2 B blocker and integration baseline recheck | 2026-12-04
 
 - `origin/integration` was fetched at `cd79102589670d64ac8d8b342dd91673c4d710e3`. The Organization qualification delivery is already present through `f3c59c8a`, `a1e835d9`, `ee5eef2b`, and `95b649f7`; these are the integration-mapped commits from H-A-375. B's statement that the qualification delivery remains only on A is stale against this fetched ref. A B worktree based earlier than this SHA may need a baseline refresh.

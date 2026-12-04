@@ -18,6 +18,14 @@ At A code tip `9051bfca2493fbdb63aed9cbae376ed8ebbafff2`, the combined focused r
 - Raw output: `F:/paralls-verification/thread-a/m2-2-b-blocker-current-tip-20261204-01/`.
 - P-1 five-family scan of the staged evidence/handoff and current code/test slice returned `patterns-scanned=5 credential-pattern-hits=0`; raw output: `F:/paralls-verification/thread-a/m2-2-b-morale-input-p1-20261204-01/p1-scan.log`.
 
+### Fresh recheck at A tip `1c0d2d5e`
+
+- Re-ran Pool, Morale refold, and Organization qualification tests together. Result: `68 passed, 2 warnings`.
+- Python `3.12.2`, SQLite `3.43.1`, `PYTHONPATH=F:/codex-temp/paralls-v2-thread-a-bond-20261121/backend`; `app.__file__` resolved to the A worktree.
+- Pytest temporary files and raw output are under `F:/paralls-verification/thread-a/m2-2-b-blocker-current-tip-20261204-03/` (`environment.log`, `focused.log`, and `pytest/`).
+- This rechecks A-side code at the current branch tip. It does not establish that either fix is present on `integration` or on B's latest remote branch.
+- P-1 scan of the staged documentation additions found `patterns-scanned=5 credential-pattern-hits=0`; raw output: `F:/paralls-verification/thread-a/m2-2-b-blocker-current-tip-20261204-03/p1-scan.log`.
+
 ## Integration boundary and dependencies
 
 The verified remote A branch contains both fix commits. No integration or main ref was changed. At the observed `origin/integration` tip, the Organization qualification authority, event schema registration, and historical read implementation already exist; the A-vs-integration runtime diff for that module is the hierarchical-reference pattern change. The Pool runtime and Morale refold runtime are absent from `origin/integration`, so `d2db862f` alone cannot be applied as a usable Morale dependency. Pool/Morale dependencies require a selective merge plan covering the relevant foundational commits rather than only the final timestamp fix.

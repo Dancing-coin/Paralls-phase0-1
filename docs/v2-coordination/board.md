@@ -1415,3 +1415,9 @@
 - Current A code HEAD `a526136fe9a24bfc4e535a01a3d2b0835eb78465`: registered Pool selection `50 passed, 6 warnings`; frozen ownership/modifier/equipment/inventory/shared-replay returned `24/12/87/56/990`, all zero problems and improvements.
 - Evidence `docs/verification/m1-3-pool-current-tip-20261204-a526136f.md`; raw outputs `F:/paralls-verification/thread-a/m1-3-pool-current-tip-a526136f-20261204-01/`.
 - This is current-tip selection evidence only. Full backend, Harness all, production schedule integration, subject-facing reader, and full M1-3 U1–U11 remain incomplete.
+
+### M2-2 B Morale interface blockers current-tip recheck | 待门禁 | 2026-12-04
+
+- At A code tip `1c0d2d5e`, `test_pool_runtime.py`, `test_morale_refold_runtime.py`, and `test_organization_qualification_runtime.py` returned `68 passed, 2 warnings`. Python 3.12.2, SQLite 3.43.1, and A-worktree import were verified. Raw output: `F:/paralls-verification/thread-a/m2-2-b-blocker-current-tip-20261204-03/`.
+- R-B-002 is covered by `d2db862f` and Morale forwarding `4b2caed1`/`7a191ebd`. R-B-003 is covered by `7fa0ea22`, including durable reopen/read and malformed-reference rejection in its exact-commit suite. `7fa0ea22` is independently transferable against the observed integration tree. Pool/Morale runtime foundations are absent from that tree, so timestamp code alone is not a complete integration dependency closure.
+- The current-tip run verifies A code only. B's latest remote tip was not fetched in this recheck. No integration/main ref was changed. B's positive Morale GameplayReadAs and checkpoint + tail reader validation remain open; M2-2/U7 is incomplete.
