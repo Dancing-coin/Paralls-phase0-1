@@ -3122,3 +3122,11 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - B 可在 A 的现有 runtime 上使用这份输入证据，主体 as-of reader、角色/阵营资格和生产 session/clock 的组合由 B 验收。此测试提交使用 A 上既存的 Facility 与 Presence 实现，尚未在 integration 上验证独立应用，M2-2/U7 保持开放。生产 Gate 参数、实时 Unreal 与完整守城未验证。
 
 - 精确测试提交定向 92 passed、6 warnings；Facility/Presence 与 layered execution 登记选集为 112/0/0、29/0/0，冻结 shared-replay 为 990/0/0。原始输出位于 F:/paralls-verification/thread-a/presence-recovery-checkpoint-20261204-02/。
+
+### H-A-450 | M1-5 Process 从已提交的 next_tick 恢复调度 | 2026-12-04
+
+- 提交 `76a81735d916cdd4bd789817f6782d8b3fc57d7f`。共享选择器在 Process 已记录下一 tick 时，只放行该到期候选。缺少该候选或时序步骤已提交空 successor 时，返回空。旧版候选预算路径继续有效。
+- RED 三项均复现选中已完成或未获准的 tick。精确提交定向 136 passed、2 warnings，登记 temporal 选集 15/0/0。见 [验证证据](../verification/m1-5-process-committed-next-tick-20261204.md)。
+- U4 局部验证。当前生产代码只有选择器定义，领域 scheduler 和 Pool 正式调用尚未接入。Production 的版本化 @2 writer 已存在；Status 仍需域负责人提供正式 Pool 目标、数量、cadence 和退出条件。Ecology 候选仍需负责人确认登记 Owner，M1-5 保持进行中。
+
+- 冻结五组 24/12/87/56/990 均零差异。精确代码提交的全量已启动，终端会话 80399，原始输出 F:/pv/ta/proc76full01/full.log，等待 exit.log。其余登记选集待复跑。
