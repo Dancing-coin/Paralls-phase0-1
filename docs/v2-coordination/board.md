@@ -1452,3 +1452,5 @@
 - Morale 历史联测已覆盖伤亡前后与资格撤销、跨阵营隔离。仍需验证名单写入的生产 EventSchema assembly 与 GameplayReadAs 依赖闭包，见 H-A-439。
 
 - Morale 子片更新至 4cd88e52，Stormnight 严格 registry 的名单写入与重开已验证，待门禁。见 H-A-440。
+
+- M2-2 Information runtime 子片 22d86cd4 待门禁。FactType 事件映射、规则包加载与 GameplayReadAs 共同交付仍进行中。见 H-A-441。

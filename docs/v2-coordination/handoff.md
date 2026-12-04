@@ -3065,3 +3065,9 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - Stormnight 的严格 factory 复用 Organization 名单事件现有 EventSchema。Morale 独立交付新增 `4cd88e5239d1394dbf4613a4262b4c06f9edd9d9`，已推 `origin/thread-a/morale-runtime-delivery-20261204`。原始日志位于 `F:/paralls-verification/thread-a/morale-roster-schema-20261204-01/` 与 `F:/paralls-verification/thread-a/morale-roster-schema-20261204-03/`。
 - 基线 f071185 的新增回归用例在 append 的 event_schema 阶段失败。交付 SHA 的定向测试返回 90 passed、3 warnings。回归用例使用 Organization Owner 事件夹具验证严格 schema 下持久提交与 SQLite 重开，并比对领域 bundle 中已有的事件类型、版本和摘要。
 - 本批仅验证 Stormnight factory 与存储，未运行本提交的冻结选集、全量或 Harness all。生产名单命令的 Gateway 装配和共同基线 GameplayReadAs 仍待验证。
+
+### H-A-441 | Information 读取依赖子片 | 2026-12-04
+
+- Information runtime、report/knowledge EventSchema 和 Social Delivery schema 已随 `22d86cd49df8cf32136b73923d5d39c517316a40` 推送到 `origin/thread-a/morale-read-dependencies-20261204`，直接父提交为 Morale 名单 schema 交付 `4cd88e52`。
+- Python 3.12.2、SQLite 3.43.1，核验隔离 worktree 的 app 路径。定向测试 Information、P5 Social Delivery、Morale refold、Organization qualification 和图 FactType 共 102 passed、2 warnings。原始输出在 F:/paralls-verification/thread-a/information-reader-deps-20261204-02/。
+- 本子片验证领域读写与身份隔离。共同基线的 GameplayReadAs、FactType 事件映射和 pack 加载仍需组合验证。原 A 分支的 GameplayReadAs 规则包联测留在后续读取层，Information checkpoint + tail、冻结选集与全量未在本提交运行。共同基线由合并执行者推进。
