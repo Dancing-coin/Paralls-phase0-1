@@ -3077,3 +3077,9 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - Information 的规则包装载、FactType 事件映射与 GameplayReadAs 由 `d948b52887b31b5e00baf2ab8e0c87aaceacfcfe` 交付，应用时需同时取后续兼容修复 `1263ac17aa13e4b1d28d09db65b6344a303cef66`。远端为 `origin/thread-a/morale-read-dependencies-20261204`，直接承接 H-A-441 的 `22d86cd4`。
 - 首次 shared-replay 有四项旧 Credential 回归，直接调用 FactTypeRegistry.compile 时没有 identity 字段。修复保留这些直接调用，规则包仍要求显式 identity。修复后的精确提交在 Python 3.12.2、SQLite 3.43.1 和隔离 worktree 导入下，定向 139 passed、2 warnings。冻结 ownership 24/0/0、shared-replay 990/0/0（selected/problems/improvements）。原始输出在 F:/paralls-verification/thread-a/morale-rule-pack-20261204-02/ 与 F:/paralls-verification/thread-a/morale-rule-pack-20261204-04/。
 - 定向联测使用实际 Information 包和领域运行时，覆盖 report/knowledge FactType 映射、收件人读取和可见性拒绝。Morale 包与 B reader 的共同基线组合、checkpoint + tail、全量和 Harness all 仍待验证。
+
+### H-A-443 | Morale 规则包与 B reader 组合验证 | 2026-12-04
+
+- A 交付提交 `57f18e7ca89b7cdd182ac767449fb3c137312a13` 已推至 `origin/thread-a/morale-read-dependencies-20261204`。它增加原版 Morale/Presence 1.0.2 包、Facility 父包和两包所需的 Facility 与 Place EventSchema 注册。此前组合在包加载阶段拒绝 latch 与 passability 的 EventSchema 引用。
+- B 可将自己的 `e2e79a32b46fef5b5c1932be63a56ba4fec889c9` 应用到该提交。隔离组合 SHA `6c59c0daa8d512979cd9583d8545d66cd8f9a89b` 下，109 项定向通过，2 warnings。F 盘探针复用了 A 的 Resolver 函数和真实规则包，通过独立装配代替 B 测试对生产 siege 模块的导入。SQLite 重开后的历史正向读取为 tick 41 的 100 和 tick 42 的 75。未生效、撤销和其他阵营均无事实，读取零写入。默认 Stormnight factory 即可提交名单夹具。
+- Python 3.12.2、SQLite 3.43.1，app 导入来自隔离检出。原始日志和探针位于 `F:/paralls-verification/thread-a/morale-pack-combo-20261204-02/`。B reader、生产 siege/Gateway 装配、checkpoint + tail、最终提交冻结选集和全量仍待各自门禁。

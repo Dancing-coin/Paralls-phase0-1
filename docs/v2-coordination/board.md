@@ -1456,3 +1456,5 @@
 - M2-2 Information runtime 子片 22d86cd4 待门禁。FactType 事件映射、规则包加载与 GameplayReadAs 共同交付仍进行中。见 H-A-441。
 
 - Information 共享读取入口子片 1263ac17 待门禁，Morale reader 和规则包接线仍进行中。见 H-A-442。
+
+- Morale 规则包与依赖 57f18e7c 待门禁，已与 B reader 隔离验证。生产接线与 checkpoint + tail 待验证，见 H-A-443。
