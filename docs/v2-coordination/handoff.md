@@ -3168,3 +3168,5 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 
 - 在精确代码 `35588b4d` 将现有发布集成测试的来源替换为真实 Morale Pool 事件。1 passed、6 warnings。原 HTTP 路由经服务端测试时钟写入接收者私有报告、送达与 L5 knowledge，验证事件总线、图、其他接收者隔离及 SQLite 重开重复提交。原始结果 `F:/pv/ta/morale-http01/pytest.log`。
 - 生产签发方可用既有回执提交精确的 Morale source ID/stream/revision 与收件人和有效窗口。部署签发配置、发布触发、收件人选择、B 的历史可见 revision reader 与 Presence direct 观察待验收。见 [M2-3 证据](../verification/m2-3-siege-known-time-contract-20261204.md#morale-来源进入现有-http-发布链)。
+
+- H-A-457 续：`F:/pv/ta/morale-lookup01/` 验证从真实 Morale revision 推导接收者报告候选，在重开后得到预期可见时点。普通回执允许自选引用，探针的命名是候选约定。B 须将 Information 报告流 revision 与原 Morale revision 区分，生产引用合同及长历史读取成本待验收。

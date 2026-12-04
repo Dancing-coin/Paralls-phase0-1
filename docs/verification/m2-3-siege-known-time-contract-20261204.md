@@ -56,3 +56,9 @@ B 的 reader 仍需解析交付报告来源并发现最新可见 revision。生�
 签发侧接线可使用既有回执，携带已提交 Morale 的 event ID、stream 和 revision，以及明确的 recipient 与有效窗口。发布入口由服务端时钟确定获知时间，并检查来源仍为 stream head。过时来源的首次发布会被拒，已提交回执的重试继续恢复原结果。生产部署仍需签发方提供合法收件人、发布时机与签发配置。B 的主体读路径仍须依历史资格与实际送达来源选择 revision。这里使用内进程 HTTP 测试客户端、测试签发者及测试时钟。
 
 HTTP 发布路径已加入长期回归，提交 `6786eb220d4e0faad53beac3f0c644a6b23eba62`。原 Facility 节点和新增 Morale 节点共用发布、接收者隔离、派生 knowledge 和重开断言，并核对来源事件 ID、stream、revision。定向 13 passed、6 warnings，发布登记选集 selected=26 problems=0 improvements=0。日志在 `F:/pv/ta/morale-http-reg01/` 和 `F:/pv/ta/morale-http-sel01/`。
+
+## 从来源 revision 定位报告的探针
+
+A `c7538000` 使用同一双报告向量。按 Morale 事实流逆序检查查询时点已发生的 revision，再由接收者与候选 `report_ref` 定位报告流，调用现有 Information reader 核对送达。匹配已提交报告的来源 ID、stream、revision 和时间后，返回第一个可见 revision。探针在读取时从事实流推导报告引用，验证了重开后的全部时点、阵营隔离、撤销和零写入，退出 0。脚本与原始输出在 `F:/pv/ta/morale-lookup01/`。
+
+普通发布回执允许签发方自选 `report_ref`。该探针采用测试命名 `report:garrison-east:morale:<revision>`，生产要复用这一查找方式，须由发布与读取两端共用明确的来源到报告引用合同。现有 `InformationReportView.source_revision` 是报告流版本，原 Morale revision 取自经验证的报告来源绑定。当前探针扫描指定 Morale 流并按键读取报告候选，现有 Information reader 仍按事件类型检查撤销。生产发现入口、长历史的读取成本和任意签发引用的兼容性待验收。
