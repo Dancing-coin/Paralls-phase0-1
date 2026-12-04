@@ -18,6 +18,7 @@ from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.production_process_event_schema import PRODUCTION_PROCESS_EVENT_TYPES
 from app.gameplay.production_process_runtime import (
     has_production_process, production_process_event_vector, production_process_id,
+    production_process_receipt_vector,
     rebuild_production_processes, validate_production_process_transaction, with_production_process,
 )
 from app.gameplay.replay import GameplayProjectionReplay
@@ -5307,6 +5308,13 @@ class ConstructionProductionAuthority:
         idempotency_key = f"frost-production:{command.source_event_id}"
         existing_record = self._store.get_idempotency_record(self._PRINCIPAL, idempotency_key)
         if existing_record is not None:
+            prior_result = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
+            prior_batch = self._store.get_transaction(prior_result.transaction_id) if prior_result else None
+            expected_types = (
+                production_process_receipt_vector(prior_batch)
+                if prior_batch is not None and prior_batch.events
+                else ("gameplay.construction_production.run_finished",)
+            )
             try:
                 existing = replay_duplicate(
                     self._store,
@@ -5315,7 +5323,7 @@ class ConstructionProductionAuthority:
                     payload_digest=existing_record.payload_digest,
                     error_factory=ValueError,
                     missing_result_code="owner_replay_result_missing",
-                    expected_event_types=("gameplay.construction_production.run_finished",),
+                    expected_event_types=expected_types,
                 )
             except ValueError as exc:
                 return FrostFinishSettlementResult(
@@ -5324,12 +5332,13 @@ class ConstructionProductionAuthority:
             prior_events = tuple(
                 self._store.get_event(event_id) for event_id in existing.committed_event_ids
             ) if existing is not None else ()
-            run_ref = prior_events[0].payload.get("run_ref") if len(prior_events) == 1 else None
+            result_event = prior_events[0] if prior_events else None
+            run_ref = result_event.payload.get("run_ref") if result_event is not None else None
             exact = (
-                len(prior_events) == 1
-                and prior_events[0].causation_id == command.source_event_id
-                and prior_events[0].payload.get("frost_propagation") == command.model_dump(mode="json")
-                and prior_events[0].command_id
+                result_event is not None
+                and result_event.causation_id == command.source_event_id
+                and result_event.payload.get("frost_propagation") == command.model_dump(mode="json")
+                and result_event.command_id
                 == f"command:frost-production:{command.source_event_id}:{run_ref}"
             )
             if not exact or existing is None:
@@ -5405,7 +5414,10 @@ class ConstructionProductionAuthority:
             },
             deep=True,
         )
-        result = self._store.append_batch(batch)
+        result = self._append_run_batch(
+            batch,
+            track_process=has_production_process(self._store, target.run.facility_ref, target.run.run_ref),
+        )
         return FrostFinishSettlementResult(
             committed=result.committed,
             idempotency_status=result.idempotency_status,
@@ -5443,6 +5455,13 @@ class ConstructionProductionAuthority:
             return FrostFinishSettlementResult(committed=False, error_code="canonical_hazard_source_revision_conflict")
         existing_record = self._store.get_idempotency_record(self._PRINCIPAL, command.idempotency_key)
         if existing_record is not None:
+            prior_result = self._store.get_by_idempotency(self._PRINCIPAL, command.idempotency_key)
+            prior_batch = self._store.get_transaction(prior_result.transaction_id) if prior_result else None
+            expected_types = (
+                production_process_receipt_vector(prior_batch)
+                if prior_batch is not None and prior_batch.events
+                else ("gameplay.construction_production.run_finished",)
+            )
             try:
                 existing = replay_duplicate(
                     self._store,
@@ -5451,7 +5470,7 @@ class ConstructionProductionAuthority:
                     payload_digest=existing_record.payload_digest,
                     error_factory=ValueError,
                     missing_result_code="owner_replay_result_missing",
-                    expected_event_types=("gameplay.construction_production.run_finished",),
+                    expected_event_types=expected_types,
                 )
             except ValueError as exc:
                 return FrostFinishSettlementResult(
@@ -5460,13 +5479,14 @@ class ConstructionProductionAuthority:
             prior_events = tuple(
                 self._store.get_event(event_id) for event_id in existing.committed_event_ids
             ) if existing is not None else ()
-            exact = bool(prior_events) and all(
-                event.event_type == "gameplay.construction_production.run_finished"
-                and event.causation_id == command.hazard_event_id
-                and isinstance(event.payload.get("canonical_hazard_propagation"), dict)
-                and event.payload["canonical_hazard_propagation"] == command.model_dump(mode="json")
-                and event.command_id == f"command:{command.idempotency_key}:{event.payload.get('run_ref')}"
-                for event in prior_events
+            result_event = prior_events[0] if prior_events else None
+            exact = (
+                result_event is not None
+                and result_event.event_type == "gameplay.construction_production.run_finished"
+                and result_event.causation_id == command.hazard_event_id
+                and isinstance(result_event.payload.get("canonical_hazard_propagation"), dict)
+                and result_event.payload["canonical_hazard_propagation"] == command.model_dump(mode="json")
+                and result_event.command_id == f"command:{command.idempotency_key}:{result_event.payload.get('run_ref')}"
             )
             if not exact or existing is None:
                 return FrostFinishSettlementResult(committed=False, idempotency_status="rejected", error_code="idempotency_key_reused")
@@ -5491,7 +5511,10 @@ class ConstructionProductionAuthority:
         batch = build_multi_stream_atomic_event_batch_from_fragments(command_id=f"command:{command.idempotency_key}:{target.run.run_ref}", idempotency_principal_ref=self._PRINCIPAL, idempotency_key=command.idempotency_key, causation_id=command.hazard_event_id, correlation_id=f"canonical-hazard:{command.hazard_ref}:{target.run.run_ref}", fragments=(fragment,))
         event = batch.events[0]
         batch = batch.model_copy(update={"outbox_entries": [GameplayOutboxEntry(outbox_id=f"outbox:{event.event_id}", transaction_id=batch.transaction_id, event_id=event.event_id, global_sequence=0, topic="construction_production.scoped_projection", audience="project", payload_projection={"facility_ref": target.run.facility_ref, "run_ref": target.run.run_ref, "completed_tick": command.due_tick})]}, deep=True)
-        result = self._store.append_batch(batch)
+        result = self._append_run_batch(
+            batch,
+            track_process=has_production_process(self._store, target.run.facility_ref, target.run.run_ref),
+        )
         return FrostFinishSettlementResult(committed=result.committed, idempotency_status=result.idempotency_status, error_code=result.failure.error_code if result.failure else None, committed_event_ids=tuple(result.committed_event_ids))
 
     @staticmethod
@@ -6061,7 +6084,10 @@ class ConstructionProductionAuthority:
                 has_lifecycle = has_lifecycle or has_production_process(
                     self._store, facility_ref, run_ref,
                 )
-            expected = production_process_event_vector(event_type) if has_lifecycle else (event_type,)
+            expected = (
+                production_process_receipt_vector(batch)
+                if has_lifecycle and batch is not None else (event_type,)
+            )
             replayed = replay_duplicate(
                 self._store,
                 principal=self._PRINCIPAL,
@@ -6090,7 +6116,13 @@ class ConstructionProductionAuthority:
                 return self._rejected_append(batch.command_id, "process_already_started")
         if track_process:
             try:
-                rebuild_production_processes(self._store)
+                processes = rebuild_production_processes(self._store)
+                if result.event_type == "gameplay.construction_production.run_finished":
+                    process = processes.get(production_process_id(
+                        result.payload["facility_ref"], result.payload["run_ref"],
+                    ))
+                    if process is None or process.status != "active" or process.next_step != 1:
+                        return self._rejected_append(batch.command_id, "production_process_state_invalid")
                 batch = with_production_process(batch)
                 GovernedAuthorityContractCatalog.require_operation(
                     contract_ref="inf:construction-recipe-production@2",
@@ -6102,6 +6134,26 @@ class ConstructionProductionAuthority:
             except (ValueError, GovernedAuthorityContractError) as error:
                 return self._rejected_append(batch.command_id, str(error))
         return self._store.append_batch(batch)
+
+    def commit_semantic_process_finish(self, batch: AtomicEventBatch) -> AppendBatchResult:
+        """Commit a validated Semantic finish proposal through the Production Owner."""
+        if len(batch.events) != 1:
+            return self._rejected_append(batch.command_id, "production_process_semantic_batch_invalid")
+        result = batch.events[0]
+        payload = result.payload
+        if (
+            batch.idempotency_record.principal_ref != self._PRINCIPAL
+            or result.event_type != "gameplay.construction_production.run_finished"
+            or result.stream_id != f"gameplay:construction_production:{payload.get('facility_ref')}"
+            or result.schema_version != 1
+            or result.visibility_policy != "project"
+            or not has_production_process(self._store, payload.get("facility_ref", ""), payload.get("run_ref", ""))
+            or any(not isinstance(payload.get(field), str) or not payload[field] for field in (
+                "effect_ref", "rule_set_revision", "semantic_snapshot_digest", "causal_chain_id", "trace_digest",
+            ))
+        ):
+            return self._rejected_append(batch.command_id, "production_process_semantic_source_invalid")
+        return self._append_run_batch(batch, track_process=True)
 
     def settle_start_run(
         self,

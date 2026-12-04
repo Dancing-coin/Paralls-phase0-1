@@ -1,0 +1,41 @@
+{
+  "head": "working-tree",
+  "description": "M1-5 Production Process terminal receipts: Frost and Semantic owner routing, exact retry, additive reconciliation, and rejection without writes.",
+  "tests": [
+    {
+      "test_name": "tests/test_m1_5_process_terminal_owner_receipts.py::test_frost_finish_routes_active_production_process_through_owner_batch[legacy]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_m1_5_process_terminal_owner_receipts.py::test_frost_finish_routes_active_production_process_through_owner_batch[canonical]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_m1_5_process_terminal_owner_receipts.py::test_semantic_finish_routes_active_process_through_production_owner[False]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_m1_5_process_terminal_owner_receipts.py::test_semantic_finish_routes_active_process_through_production_owner[True]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_m1_5_process_terminal_owner_receipts.py::test_legacy_single_event_finish_reconciliation_is_explicit_additive_and_replayable",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_m1_5_process_terminal_owner_receipts.py::test_legacy_reconciliation_rejects_invalid_source_without_writes[unknown]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_m1_5_process_terminal_owner_receipts.py::test_legacy_reconciliation_rejects_invalid_source_without_writes[run_started]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

@@ -1476,3 +1476,11 @@
 - M1-5 待决补充 | H-A-452 确认两条 Semantic 结算路径同样能写已迁移运行的单事件终态。Production Owner receipt 与 Semantic receipt principal 边界需一并裁定。
 
 - M2-2 Presence 历史输入 | 待门禁 | Pool 底座独立提交 `ad4cc2cd`，Morale 闭包接续提交 `2647362e`，按共同基线择一。已验证输入，B 的主体 reader 和生产 session/clock 仍待验收。见 H-A-453。
+
+### M1-5 Production Process terminal owner receipts | 进行中 | 2026-12-04
+
+- Scope is the Production @2 Frost and Semantic finish paths plus explicit reconciliation for existing singleton `run_finished` transactions. Keep @1 receipts unchanged. The domain-Owner stream decision is already in force, and the user authorized autonomous A continuation.
+- Design and test plan are in `docs/verification/m1-5-process-terminal-owner-design-20261204.md` and `docs/verification/m1-5-process-terminal-owner-plan-20261204.md`. Unassigned Semantic and Construction/Production path notice is recorded in `comms/2026-12-04-thread-a.md`.
+- Implementation and evidence are in `docs/verification/m1-5-process-terminal-owner-evidence-20261204.md`. The 121-test Production/Semantic/Frost regression passed. Five frozen selections and all 130 registered selections returned zero differences, covering 817 registered test-node executions.
+- Full backend on the verified worktree returned `5 failed, 11127 passed, 2 skipped, 2 xfailed, 227 warnings`, exit 1. The five failed nodes match H-A-458's earlier full-run failure names. This is not a full-suite pass.
+- Active @2 Frost and Semantic finish vectors, exact retry, additive historical reconciliation, full replay, checkpoint-plus-tail, and invalid-input zero-write behavior are covered. The terminal-receipt slice is verified at these stated depths. Broader M1-5 remains in progress.

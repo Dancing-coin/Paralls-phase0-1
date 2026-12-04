@@ -11,6 +11,11 @@ from app.gameplay.econ1_economy_runtime import EconomyAuthority
 from app.gameplay.entity_causal_projection import EntityCausalProjection
 from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.models import AppendBatchResult, GameplayFailure, GameplayOutboxEntry, StrictGameplayModel
+from app.gameplay.owner_runtime_base import replay_duplicate
+from app.gameplay.production_process_runtime import (
+    PRODUCTION_PRINCIPAL, has_production_process, production_process_event_vector,
+    validate_production_process_transaction,
+)
 from app.gameplay.replay import GameplayProjectionReplay
 from app.gameplay.semantic_registry import SemanticRegistry
 from app.gameplay.semantic_effects import EffectApplication, EffectLifecycleEvaluator, ResistanceProfile, StateDefinition
@@ -1102,8 +1107,47 @@ class SemanticSettlementAuthority:
             definition=state_contract.definition,
         )
 
+    def _replay_production_process_finish(
+        self, command: SemanticProductionFinishCommand, *, command_digest: str,
+    ) -> AppendBatchResult | None:
+        idempotency_key = command.idempotency_key
+        record = self.store.get_idempotency_record(PRODUCTION_PRINCIPAL, idempotency_key)
+        if record is None:
+            return None
+        if record.payload_digest != command_digest:
+            return self._production_failure(command, "idempotency_key_reused_with_different_payload")
+        try:
+            replayed = replay_duplicate(
+                self.store,
+                principal=PRODUCTION_PRINCIPAL,
+                idempotency_key=idempotency_key,
+                payload_digest=command_digest,
+                error_factory=ValueError,
+                missing_result_code="production_process_receipt_missing",
+                expected_event_types=production_process_event_vector(
+                    "gameplay.construction_production.run_finished",
+                ),
+                expected_command_id=command.command_id,
+                expected_transaction_id=f"transaction:{command.command_id}",
+            )
+            if replayed is None:
+                return self._production_failure(command, "production_process_receipt_missing")
+            batch = self.store.get_transaction(replayed.transaction_id)
+            if batch is None:
+                return self._production_failure(command, "production_process_receipt_missing")
+            validate_production_process_transaction(self.store, batch)
+        except ValueError as error:
+            return self._production_failure(command, str(error))
+        return replayed.model_copy(update={"idempotency_status": "duplicate_replayed"})
+
     def settle_production_finish(self, command: SemanticProductionFinishCommand) -> AppendBatchResult:
         """Map one closed semantic proposal through the production owner's fragment."""
+        command_digest = _digest(command.model_dump(mode="json"))
+        process_replay = self._replay_production_process_finish(
+            command, command_digest=command_digest,
+        )
+        if process_replay is not None:
+            return process_replay
         existing = self.store.get_by_idempotency(command.principal_ref, command.idempotency_key)
         if existing is not None and existing.committed:
             prior_events = tuple(self.store.get_event(event_id) for event_id in existing.committed_event_ids)
@@ -1162,9 +1206,12 @@ class SemanticSettlementAuthority:
                 },
                 deep=True,
             )
+            tracks_process = has_production_process(
+                self.store, command.run.facility_ref, command.run.run_ref,
+            )
             batch = build_multi_stream_atomic_event_batch_from_fragments(
                 command_id=command.command_id,
-                idempotency_principal_ref=command.principal_ref,
+                idempotency_principal_ref=PRODUCTION_PRINCIPAL if tracks_process else command.principal_ref,
                 idempotency_key=command.idempotency_key,
                 causation_id=command.causal_chain_id,
                 correlation_id=f"semantic-production:{command.run.run_ref}",
@@ -1173,6 +1220,9 @@ class SemanticSettlementAuthority:
             event = batch.events[0]
             batch = batch.model_copy(
                 update={
+                    "idempotency_record": batch.idempotency_record.model_copy(
+                        update={"payload_digest": command_digest},
+                    ),
                     "outbox_entries": [
                         GameplayOutboxEntry(
                             outbox_id=f"outbox:{event.event_id}",
@@ -1192,6 +1242,8 @@ class SemanticSettlementAuthority:
                 },
                 deep=True,
             )
+            if tracks_process:
+                return ConstructionProductionAuthority(store=self.store).commit_semantic_process_finish(batch)
             return self.store.append_batch(batch)
         except ValueError as exc:
             return self._production_failure(command, str(exc) or "semantic_production_settlement_rejected")
@@ -1199,8 +1251,13 @@ class SemanticSettlementAuthority:
     def settle_closed_production_finish(self, command: SemanticProductionFinishCommand) -> AppendBatchResult:
         """Admit the production row only when the closed registry confirms it."""
         try:
-            existing = self.store.get_by_idempotency(command.principal_ref, command.idempotency_key)
             command_digest = _digest(command.model_dump(mode="json"))
+            process_replay = self._replay_production_process_finish(
+                command, command_digest=command_digest,
+            )
+            if process_replay is not None:
+                return process_replay
+            existing = self.store.get_by_idempotency(command.principal_ref, command.idempotency_key)
             if existing is not None and existing.committed:
                 stored = self.store.get_idempotency_record(command.principal_ref, command.idempotency_key)
                 if stored is None or stored.payload_digest != command_digest:
@@ -1291,9 +1348,14 @@ class SemanticSettlementAuthority:
             fragment = ConstructionProductionAuthority.build_due_finish_fragment(run=command.run, recipe=command.recipe, tick=command.tick, expected_revision=command.expected_revision)
             payload = fragment.event_specs[stream_id][0][1]
             fragment = fragment.model_copy(update={"source_rule_ref": command.source_rule_ref, "pinned_revisions": {**fragment.pinned_revisions, "semantic": command.semantic_snapshot.source_revision_vector.get("semantic", 0)}, "event_specs": {stream_id: (("gameplay.construction_production.run_finished", {**payload, "effect_ref": command.effect_ref, "rule_set_revision": command.rule_set_revision, "semantic_snapshot_digest": command.semantic_snapshot.digest, "causal_chain_id": command.causal_chain_id, "trace_digest": trace_digest}),)}}, deep=True)
-            batch = build_multi_stream_atomic_event_batch_from_fragments(command_id=command.command_id, idempotency_principal_ref=command.principal_ref, idempotency_key=command.idempotency_key, causation_id=command.causal_chain_id, correlation_id=f"semantic-production:{command.run.run_ref}", fragments=(fragment,))
+            tracks_process = has_production_process(
+                self.store, command.run.facility_ref, command.run.run_ref,
+            )
+            batch = build_multi_stream_atomic_event_batch_from_fragments(command_id=command.command_id, idempotency_principal_ref=PRODUCTION_PRINCIPAL if tracks_process else command.principal_ref, idempotency_key=command.idempotency_key, causation_id=command.causal_chain_id, correlation_id=f"semantic-production:{command.run.run_ref}", fragments=(fragment,))
             event = batch.events[0]
             batch = batch.model_copy(update={"idempotency_record": batch.idempotency_record.model_copy(update={"payload_digest": command_digest}), "outbox_entries": [GameplayOutboxEntry(outbox_id=f"outbox:{event.event_id}", transaction_id=batch.transaction_id, event_id=event.event_id, global_sequence=0, topic="construction_production.scoped_projection", audience=command.privacy_scope, payload_projection={"facility_ref": command.run.facility_ref, "run_ref": command.run.run_ref, "effect_ref": command.effect_ref, "trace_digest": trace_digest})]}, deep=True)
+            if tracks_process:
+                return ConstructionProductionAuthority(store=self.store).commit_semantic_process_finish(batch)
             return self.store.append_batch(batch)
         except ValueError as exc:
             return self._production_failure(command, str(exc) or "semantic_closed_rule_rejected")
