@@ -25,7 +25,7 @@
 | Presence tick 701 只有 assessment，或获资格但没有直接观察 | 无可见通行性事实 |
 | Presence 有直接观察证据 | 只有证据能证明观察与被披露事实同一时点时，采用 direct 零延迟。迟到观察按经登记的渠道解释后再开放 |
 
-B 负责主体 reader 的可见时点筛选、最新可见 revision 选择和回放验收。A 负责核对真实传播来源及生产接线。现有送达接口不能直接接 Morale。Pool 以 `authority_only` 写事件（`pool_runtime.py:629`），`p5/social_delivery.py:139–145,365–379` 只接收可见源，另有 Gov 公告专用分支。已核对的生产调用方为 Information 报告与 Gov 公告。可复用现有 Information 接收方私有发布，但需要确定 Morale 报告派发触发、授权主体、来源绑定与收件人选择；保持 Pool 原事件受限。若使用规则包传播模型，须有已批准的输入与参数。Presence 的直接观察权威仍待提供，或由项目负责人确认其他渠道和相应事实合同。当前向量未运行，未新增事件、Owner、延迟默认值或生产 Gate 参数。
+B 负责主体 reader 的可见时点筛选、最新可见 revision 选择和回放验收。A 负责核对真实传播来源及生产接线。现有送达接口不能直接接 Morale。Pool 以 `authority_only` 写事件（`pool_runtime.py:629`），`p5/social_delivery.py:139–145,365–379` 只接收可见源，另有 Gov 公告专用分支。已核对的生产调用方为 Information 报告与 Gov 公告。可复用现有 Information 接收方私有发布，但需要确定 Morale 报告派发触发、授权主体、来源绑定与收件人选择；保持 Pool 原事件受限。若使用规则包传播模型，须有已批准的输入与参数。Presence 的直接观察权威仍待提供，或由项目负责人确认其他渠道和相应事实合同。已执行的向量见下方证据。
 
 ## 已验证的发布路径
 
@@ -46,3 +46,11 @@ A 可复用现有签名发布入口。生产授权与收件人选择尚未接入
 同一检出执行 `F:/pv/ta/mr35/probe.py`，退出 0。复用真实 Morale 更新、Organization 资格 writer 与签名 Information 发布。探针用两份已知报告作为验收输入，调用现有 Information reader 和 `qualification_at`，再按可见来源 revision 断言结果。tick 11 为空，tick 12 与 42–44 为 revision 1，tick 45 和 49 为 revision 2，tick 50 撤销后及对立阵营均为空。首份报告在来源头部前进后的精确重试零写入。SQLite 重开后，13 条检查点前缀加 5 条尾部事件与 18 条全量回放的状态、revision vector、事件 ID、末序号及投影 hash 一致，读取零写入。见 `F:/pv/ta/mr35/probe.log`。
 
 B 的 reader 仍需解析交付报告来源并发现最新可见 revision。生产签发、派发、收件人选择与 Presence 直接观察待接线。代码提交的冻结选集、登记选集和后端全量按顺序执行，终端会话 25888，进度见 `F:/pv/ta/mr35/phase.log`。
+
+## Morale 来源进入现有 HTTP 发布链
+
+隔离检出 `35588b4d6ffdd8b318de467af8c6e6c0018daff1`。Python 3.12.2、SQLite 3.43.1。从检出根运行 `python -m pytest -q -p no:cacheprovider --basetemp F:/pv/ta/morale-http01/pt F:/pv/ta/morale-http01/test_morale_publication.py`，得到 `1 passed, 6 warnings`，退出 0。原始环境与输出在 `F:/pv/ta/morale-http01/`。
+
+探针复用 `test_report_publication_http_commits_private_report_and_knowledge` 的现有断言，将 Facility 来源夹具替换为 Morale Pool writer 在 tick 5 提交的 revision 1。测试签发者和服务端测试时钟经原入口 `POST /api/v2/siege/information/report-publication-input` 发布。验证报告携带 Morale 来源 ID，收件人私有报告、送达、L5 派生 knowledge 与图事件按原合同提交，其他角色不收到私有报告。持久重开后同一签名回执返回原报告和送达事件，且只保留一条 knowledge。
+
+签发侧接线可使用既有回执，携带已提交 Morale 的 event ID、stream 和 revision，以及明确的 recipient 与有效窗口。发布入口由服务端时钟确定获知时间，并检查来源仍为 stream head。过时来源的首次发布会被拒，已提交回执的重试继续恢复原结果。生产部署仍需签发方提供合法收件人、发布时机与签发配置。B 的主体读路径仍须依历史资格与实际送达来源选择 revision。这里使用内进程 HTTP 测试客户端、测试签发者及测试时钟。

@@ -3163,3 +3163,8 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 
 - 主工作分支 `35588b4d6ffdd8b318de467af8c6e6c0018daff1` 接回交付 `4cd88e52` 中已有的 Stormnight 名单 schema 接线。已有守城调度用例在严格 factory 上 RED，修复后同一用例通过。Organization bundle digest 与图域通过核对。
 - 精确提交定向 110 项通过。双报告输入探针验证 tick 12/45 分别解锁 revision 1/2，tick 42–44 仍只看见已送达的 revision 1。持久重开、13+5 尾放、阵营隔离、资格撤销、重试和读取零写入均有证据。B reader 和生产发送仍待接入。见 [合同与输出位置](../verification/m2-3-siege-known-time-contract-20261204.md#双送达与检查点恢复)。
+
+### H-A-457 | Morale 来源复用 Information HTTP 发布 | 2026-12-04
+
+- 在精确代码 `35588b4d` 将现有发布集成测试的来源替换为真实 Morale Pool 事件。1 passed、6 warnings。原 HTTP 路由经服务端测试时钟写入接收者私有报告、送达与 L5 knowledge，验证事件总线、图、其他接收者隔离及 SQLite 重开重复提交。原始结果 `F:/pv/ta/morale-http01/pytest.log`。
+- 生产签发方可用既有回执提交精确的 Morale source ID/stream/revision 与收件人和有效窗口。部署签发配置、发布触发、收件人选择、B 的历史可见 revision reader 与 Presence direct 观察待验收。见 [M2-3 证据](../verification/m2-3-siege-known-time-contract-20261204.md#morale-来源进入现有-http-发布链)。
