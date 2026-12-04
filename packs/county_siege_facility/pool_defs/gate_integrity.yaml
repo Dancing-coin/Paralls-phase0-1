@@ -6,5 +6,5 @@
   integration: {mode: "none"}
   hysteresis:
     - {state: "breach", enter_below: "40", exit_above: "45"}
-  description: "M6-5 demo gate integrity. Demo content only."
+  description: "County siege Gate v1 integrity with 40/45 breach hysteresis."
   version: 1

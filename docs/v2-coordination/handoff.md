@@ -101,3 +101,10 @@
 - 建议最小合并集合为上述两个提交，各自可从当前 integration 独立应用；若需要处理线性序列，先合入 `9b799928` 再合入其后代 `6836bf64a104ad14379d7649640973be2f56f891` 也经 62 项定向测试验证。不要用 A 分支 tip 替代该范围。
 - 独立验证：`9b799928` 临时 worktree 运行 `test_pool_runtime.py` 与 `test_owner_commit_builder.py`，25 passed；`9761ce2f` 临时 worktree 运行 `test_organization_qualification_runtime.py`，40 passed。均使用 Python 3.12.2、SQLite 3.43.1，`app.__file__` 位于对应 F 盘临时 worktree。原始输出见 `F:/paralls-verification/thread-a/morale-inputs-20261205-independent/raw-output.txt`。临时 worktree 已移除。
 - 本轮没有修改或推送 `integration` / `main`，没有运行冻结选择集、全量后端测试或 Unreal 守城流程。交给 B 前仍由合并执行者将最小提交集合纳入共同基线并记录最终 integration SHA。
+
+### H-A-006 | Gate v1 数值决定与冲击输入边界 | 部分已配置，冲击来源待裁定 | 2026-12-05
+- 项目负责人已同意把现有 Gate 数值作为首个正式内容版本：耐久/完整度范围 `0–100`、初值 `100`、完整度低于 `40` 进入 breach、高于 `45` 退出，攻城槌冲击 `-20`。
+- `county_siege_facility@1.0.0` 已将三项 pool 描述正式化为 County siege Gate v1；叶片、闩锁与完整度均为 `0–100`、初值 `100`，完整度 hysteresis 为 `40/45`。pack loader 与数值断言通过，原始输出见 `F:/paralls-verification/thread-a/gate-content-20261205-01/raw-output.txt`。本次只把已批准的既有数值正式纳入描述，不声称完成运行时受击执行。
+- `impact_profiles/gate.yaml` 是受击层路由；正式架构《05-规则包/02-受击剖面.md》§4 明确剖面不能指定目标事实值，冲击 magnitude 应来自已授权的输入事实。当前 A 代码中没有找到已登记的 Facility Gate 冲击输入 schema/command；`facility_gate_impact@1` 目前只以 pack resolver descriptor 出现，生产执行路径未验证。
+- 因此 `-20` 尚未接入可回放的 Gate impact 输入。M0-5 仍将 S-1 Combat 分类列为未决，A 不自行新增或分类 Combat Owner，也不将伤害常量塞入仅承担路由职责的 impact profile。建议由项目负责人先确认现有 `CanonicalCombatAuthority` 是否作为 Native Combat 输入 Gate impact magnitude，再由 Production 按 Gate 剖面写入其自有 pool，Presence 仍独立评估通行性。
+- M6-5 Gate impact 输入仍为静态检查结论，未运行生产流程。该依赖只阻塞 Gate impact 输入接线，不阻止 A 继续其他独立单元。

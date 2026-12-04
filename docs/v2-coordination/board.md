@@ -43,6 +43,7 @@ M0 盘点 + M1-1 分片提交。两者都是准备性质：**尚未迁移任何�
 | M4 第 4 波（枢纽） | 未定 | 待开工 | 同上 | 前序波次回归证据 | 1–11 |
 | M5 规则包完整化 | A | 待开工 | 加载器 + 校验规则 | — | 5 |
 | M6 L5 引擎 | A | 待开工 | reaction/pipeline/workflow/play_pattern | 须在对应探针前落地 | 6 |
+| M6-5 Gate breach → Presence 最小集 | A | 阻塞 | Gate v1 pool values and production impact input | Gate leaf/integrity ranges and hysteresis values exist in the A pack; `-20` needs an authoritative impact source. S-1 Combat classification remains unresolved; see H-A-006 | 6 |
 | M7 第二真相收口 | A/B | 阻塞 | — | S-2、S-3 未决 | 11 |
 | M8 综合验收 | 负责人 | 待开工 | 逐条对照 | 全部里程碑完成 | 1–11 |
 

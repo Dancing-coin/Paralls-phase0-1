@@ -5,5 +5,5 @@
   decimals: 0
   integration: {mode: "none"}
   hysteresis: []
-  description: "M6-5 demo latch durability. Demo content only."
+  description: "County siege Gate v1 latch durability."
   version: 1
