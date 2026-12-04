@@ -3041,3 +3041,9 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - R-B-003 独立交付 `9761ce2f836c134dd838a60f94ba70a301b10d4b`，已推 `origin/thread-a/organization-qualification-ref-20261204`。父提交为当前 `integration-2026-12-03` 的 `cd79102589670d64ac8d8b342dd91673c4d710e3`。两条路径，资格测试 `40 passed, 2 warnings`。合并执行者可单独处理此提交。
 - R-B-002 的 A 修复与 B 本机 reader `e2e79a32` 在 A `0c448e32` 上组合验证，隔离 SHA `9cbacbce7bb8bbc8019b64d772fa03db08f6c8b6`，`72 passed, 2 warnings`。生产写入接口持久化初始化时间，真实资格写入后，SQLite 重开可在有效时点读到士气 100。变更时间的同键重试拒绝且零写入。B 可用 A 基线继续 reader 验证。共同基线仍需单独交付 Pool/Morale 与共享底座。
 - 证据见 [组合验证](../verification/m2-2-morale-reader-dependencies-20261204.md)。B 仍负责跨阵营、真实伤亡后的正向读取与 checkpoint + tail reader，M2-2/U7 待验证。
+
+### H-A-437 | Pool 时间底座独立交付 | 2026-12-04
+
+- Pool/OwnerCommitBuilder、生产 EventSchema/P-3 与初始化时间的独立交付为 `9b7999289b4474f81d5802e134efd62f1803842a`，远端 `origin/thread-a/pool-reader-foundation-20261204`，直接基于 `cd79102589670d64ac8d8b342dd91673c4d710e3`。定向 `58 passed, 2 warnings`，冻结五组 `24/12/87/56/990` 各为 `problems=0 improvements=0`。原始日志 `F:/paralls-verification/thread-a/pool-integration-foundation-20261204-02/`。
+- 交付有六个路径。共享 helper 增加 Pool 显式启用的回执校验，首次拼装中未开启校验导致损坏回执测试失败。最终提交已复验该用例。测试命令使用 Python 3.12.2、SQLite 3.43.1、隔离检出 backend，下列文件由 pytest 运行：`test_pool_runtime.py`、`test_owner_commit_builder.py`、`test_organization_qualification_runtime.py`。
+- 单片待合并执行者门禁。Morale runtime、Organization roster、Resolver 和 GameplayReadAs 仍待独立拼装。本片全量与 Harness all 未运行。
