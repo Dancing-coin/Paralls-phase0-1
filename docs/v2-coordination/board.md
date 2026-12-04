@@ -1427,3 +1427,9 @@
 - Code commit `0c865a2934862510cd6002ef38a6ca933075d281` rejects invalid checkpoint schedule metadata. Test/selection commit `ebaedfd4972b98fa4de333a94708cd19dcd68547` adds a separate legacy-steps-plus-`next_tick` regression and isolates mixed temporal/legacy history. Exact RED reproduced acceptance on `ee9a2453`; current A focused tests returned `117 passed, 2 warnings`; Process selection `12/0/0`.
 - Evidence `docs/verification/m1-5-checkpoint-schedule-consistency-20261204.md`; raw RED/GREEN and selection logs are under `F:/paralls-verification/thread-a/`. Frozen five selections remain zero-difference at the code SHA. Full backend returned `5 failed, 11114 passed, 2 skipped, 2 xfailed`, exit 1, with known environment/probe failures plus inherited Git configuration affecting one recovery test.
 - M1-5 remains incomplete. Status temporal inputs, production scheduler/tick authority and domain Process adoption remain open.
+
+### M1-5 Production projector receipt source validation | 待门禁 | 2026-12-04
+
+- Code/test/selection commit `df69251738f516d199f2ce9c3ee1977daa22fbb6` binds Process lifecycle projection to a committed `recipe_production@2` run. RED reproduced acceptance of a forged uncommitted lifecycle event matching a legacy run. Exact-commit focused tests returned `118 passed, 2 warnings`; Process, checkpoint and temporal selections returned `29/0/0`, `37/0/0`, and `12/0/0`.
+- Frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections returned `24/12/87/56/990`, all zero differences after a fresh-temp rerun of shared-replay. Full backend returned `4 failed, 11117 passed, 2 skipped, 2 xfailed, 227 warnings`, exit 1. All four failures reproduced at parent `e5aaf5d5`.
+- Evidence `docs/verification/m1-5-projector-receipt-validation-20261204.md`; raw output under `F:/paralls-verification/thread-a/m1-5-projector-receipt-*20261204*`. This closes one projector provenance case. M1-5 remains in progress.
