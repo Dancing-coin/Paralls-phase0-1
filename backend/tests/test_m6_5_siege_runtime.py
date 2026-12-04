@@ -11,6 +11,7 @@ from app.config import (
     RulePackDeploymentSettings,
     Settings,
 )
+from app.gameplay.event_schema_registry import create_stormnight_event_schema_registry
 from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
 from app.gameplay.information_runtime import InformationAuthority
 from app.gameplay.facility_integrity_runtime import FacilityIntegrityAuthority
@@ -354,7 +355,7 @@ def test_m6_5_runtime_rejects_incomplete_package_consumer_configuration():
 
 
 def test_m6_5_production_dispatch_refolds_morale_and_keeps_missing_presence_input_unknown():
-    store = GameplayEventStore()
+    store = GameplayEventStore(event_schema_registry=create_stormnight_event_schema_registry())
     runtime = build_m6_5_siege_runtime(
         store=store,
         morale_definitions={(ORGANIZATION, ROLE): _morale_pool()},
