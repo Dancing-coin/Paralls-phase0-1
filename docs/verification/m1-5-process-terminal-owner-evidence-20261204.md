@@ -26,6 +26,7 @@
 
   Raw output: `F:/paralls-verification/thread-a/m1-5-final-frozen-20261204-01/`.
 - Full backend command: `python -m pytest -p no:cacheprovider --basetemp F:/pv/ta/m1p5-terminal-owner-full-20261204-02/pytest-temp -q backend/tests`. Result: `5 failed, 11127 passed, 2 skipped, 2 xfailed, 227 warnings`, exit 1, elapsed 1515.00 seconds. Raw output: `F:/pv/ta/m1p5-terminal-owner-full-20261204-02/pytest.log`.
+- The full run preceded a mechanical helper-signature cleanup in `production_process_receipt_vector` and its call sites. The exact final worktree received the focused, all-registered, and frozen-selection reruns above, but the full backend suite was not rerun after that cleanup.
 - The five failed nodes were `test_all_22_repaired_budgets_equal_fixed_official_usage`, `test_task45_headless_probe_observes_shared_path_and_contact_contract`, `test_cold_ready`, `test_recovery_owner_probe_measures_original_startup_before_full_oracle`, and `test_task8_headless_registry_probe_resolves_profiles_and_blocks_rejected_registration`. The same five names appear in the earlier full-run record H-A-458 at code snapshot `35588b4d`. The current full run does not establish a full-suite pass.
 - `git diff --check` passed.
 
