@@ -658,6 +658,47 @@ def test_temporal_process_work_returns_only_due_ticks_in_world_tick_order():
     assert all(item.expected_revision_vector == (("status:actor-1", 4),) for item in work)
 
 
+@pytest.mark.parametrize(
+    ("next_tick", "candidate_ticks", "expected"),
+    [
+        (8, (5, 8, 9), ["process-tick:process-1:8"]),
+        (8, (5, 9), []),
+        (None, (5, 8, 9), []),
+    ],
+    ids=("committed-next", "missing-next", "schedule-exhausted"),
+)
+def test_temporal_process_work_uses_committed_next_tick_after_replay(next_tick, candidate_ticks, expected):
+    projector = ProcessProjector()
+    started = event(1, "started", {
+        "process_id": "process-1",
+        "process_def_ref": "pack:status:burn@1",
+        "input_revisions": {"status:actor-1": 4},
+        "next_tick": 5,
+    })
+    step = event(2, "step_done", {
+        "process_id": "process-1",
+        "step_index": 0,
+        "result_ref": "pool:event:tick-5",
+        "receipt_ref": "pool:transaction:tick-5",
+        "scheduled_world_tick": 5,
+        "next_tick": next_tick,
+    })
+    checkpoint = projector.create_checkpoint([started], EVENT_TYPES)
+    full = projector.rebuild([started, step], EVENT_TYPES)
+    restored = projector.rebuild([step], EVENT_TYPES, checkpoint=checkpoint)
+
+    assert restored == full
+    work = temporal_process_work(
+        restored["process-1"],
+        ticks=tuple(tick(world_tick, world_tick) for world_tick in candidate_ticks),
+        now=SimulationTime("timeline:1", 9, Fraction(9)),
+        expected_revision_vector=(("status:actor-1", 4),),
+        owner_contract_ref="owner:status",
+        budget=3,
+    )
+    assert [item.work_ref for item in work] == expected
+
+
 def test_temporal_process_work_respects_catch_up_budget_without_merging_ticks():
     process = ProcessProjection(
         process_id="process-1",

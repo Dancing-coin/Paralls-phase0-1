@@ -61,6 +61,21 @@
       "test_name": "tests/test_process_runtime.py::test_temporal_process_rejects_step_for_a_different_scheduled_tick",
       "outcome": "passed",
       "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_temporal_process_work_uses_committed_next_tick_after_replay[committed-next]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_temporal_process_work_uses_committed_next_tick_after_replay[missing-next]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_process_runtime.py::test_temporal_process_work_uses_committed_next_tick_after_replay[schedule-exhausted]",
+      "outcome": "passed",
+      "failures": []
     }
   ]
 }

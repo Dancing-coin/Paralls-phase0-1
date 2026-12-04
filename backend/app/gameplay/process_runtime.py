@@ -56,7 +56,7 @@ def temporal_process_work(
     owner_contract_ref: str,
     budget: int,
 ) -> tuple[ScheduledWork, ...]:
-    """Select due, uncompleted ticks resolved by the initiating Owner's policy."""
+    """Select the committed next tick, or due policy candidates for legacy processes."""
     if not process.process_id or not owner_contract_ref:
         raise ValueError("process_temporal_identity_invalid")
     if process.status != "active":
@@ -89,13 +89,19 @@ def temporal_process_work(
         raise ValueError("process_tick_identity_duplicate")
     if identities != sorted(identities) or any(tick < 0 for tick in identities):
         raise ValueError("process_tick_order_invalid")
+    next_tick = process.next_tick
+    if next_tick is None and process.completed_steps and process.completed_steps[-1].scheduled_world_tick is not None:
+        return ()
+
     pending = []
-    for index, work in enumerate(tick_list):
+    for tick_identity, work in zip(identities, tick_list, strict=True):
+        if next_tick is not None and tick_identity != next_tick:
+            continue
         if work.due_time.canonical_time_value > now.canonical_time_value:
             continue
         pending.append(replace(
             work,
-            ordering_key=(process.process_id, f"{identities[index]:020d}"),
+            ordering_key=(process.process_id, f"{tick_identity:020d}"),
             expected_revision_vector=expected_revision_vector,
             owner_contract_ref=owner_contract_ref,
         ))
