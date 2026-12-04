@@ -1448,3 +1448,5 @@
 - Pool 时间底座子片待门禁。Pool/OwnerCommitBuilder、生产 EventSchema/P-3 与初始化时间的独立交付为 `9b7999289b4474f81d5802e134efd62f1803842a`，远端 `origin/thread-a/pool-reader-foundation-20261204`，直接基于 `cd79102589670d64ac8d8b342dd91673c4d710e3`。定向 `58 passed, 2 warnings`，冻结五组 `24/12/87/56/990` 各为 `problems=0 improvements=0`。原始日志 `F:/paralls-verification/thread-a/pool-integration-foundation-20261204-02/`。 Morale reader 依赖闭包仍进行中，见 H-A-437。
 
 - Morale runtime 子片待门禁，独立交付 `ff071185d205a04c5fc695879d0e6d23f43e8561`，定向 80 passed，冻结 ownership 和 shared-replay 零差异。Reader 与 Resolver 接入仍进行中。见 H-A-438。
+
+- Morale 历史联测已覆盖伤亡前后与资格撤销、跨阵营隔离。仍需验证名单写入的生产 EventSchema assembly 与 GameplayReadAs 依赖闭包，见 H-A-439。

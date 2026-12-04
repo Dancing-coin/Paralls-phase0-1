@@ -3053,3 +3053,9 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - 远端 `origin/thread-a/morale-runtime-delivery-20261204` 基于 `cd79102589670d64ac8d8b342dd91673c4d710e3`。按顺序交付 `9b7999289b4474f81d5802e134efd62f1803842a`（Pool）、`6836bf64a104ad14379d7649640973be2f56f891`（与独立修复 9761ce2f 内容相同，择一取用）、`6ec8a28a903a297b45c567a5112790389c62a7c8`（Organization 守军历史名单）、`ff071185d205a04c5fc695879d0e6d23f43e8561`（Morale refold）。共十二个路径。名单按伤亡事件 global sequence 查找，以 Organization 提交的 lifecycle 和 stream revision 为依据。
 - 在上述 tip 使用 Python 3.12.2、SQLite 3.43.1 及隔离 checkout 的 backend。pytest 跑 Morale、Organization roster、Organization qualification、Pool 和 OwnerCommitBuilder 五个测试文件，`80 passed, 2 warnings`。冻结 ownership `24/0/0` 和 shared-replay `990/0/0`（selected/problems/improvements）。原始输出 `F:/paralls-verification/thread-a/morale-runtime-delivery-20261204-02/`。
 - 本批覆盖 runtime、伤亡重算及持久重开。Morale Resolver/规则包、Information-backed GameplayReadAs、checkpoint + tail reader、全量和 Harness all 仍待验证。由合并执行者处理共同基线。
+
+### H-A-439 | Morale 历史读取联测与 EventSchema 缺口 | 2026-12-04
+
+- A `0c448e32` 与 B 本机 `e2e79a32` 的隔离组合 `9cbacbce7bb8bbc8019b64d772fa03db08f6c8b6` 已运行正向探针。使用测试夹具提交四名守军的 Organization/LifeState 事件，使用 Morale 初始化和伤亡重算入口、Organization 资格签发与撤销入口写入。SQLite 重开后，tick 41 读到 100（Pool rev 1，事件 tick 5），tick 42 和 49 读到 75（rev 2，事件 tick 42）。tick 9、撤销生效的 tick 50、以及仅持有其他阵营资格的主体均无事实。读取前后快照相等。
+- Python 3.12.2、SQLite 3.43.1，已核验隔离检出的 app 路径。运行脚本、SHA 与原始输出在 `F:/paralls-verification/thread-a/morale-historical-read-20261204-02/`。首轮仅用 Stormnight factory 时，守军名单 fixture 的首条 append 被拒绝。复验显式调用已有 `register_organization_government_social_platform_event_schemas`，仓库代码未改。
+- 静态核对显示，Stormnight factory 未调用该注册函数。读方 `organization_garrison_roster_at` 依赖 `gameplay.organization.membership_delegation_recorded@1`。共同基线也缺 `FactTypeRegistry.fact_types_for_event`、Information runtime 和 GameplayReadAs。后续交付须覆盖名单写入采用的 registry，以及上述读取依赖。此探针未覆盖生产路由、checkpoint + tail reader 或全量。
