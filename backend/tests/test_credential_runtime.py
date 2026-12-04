@@ -5,11 +5,33 @@ import pytest
 from app.gameplay.credential_runtime import CredentialAuthorityService, CredentialPresentationValidator, CredentialProjector, CredentialRuntimeError
 from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.inventory_runtime import ContainerSpec, InventoryAuthorityService, InventoryDefinitionRegistry, ItemDefinition
+from app.gameplay.owner_runtime_base import OwnerCommitBuilder
 from app.gameplay.ownership_runtime import OwnershipAuthorityService, OwnershipProjector
 
 
 ASSET = "land:observatory"
 RIGHT = "right:observatory"
+
+
+def test_credential_commit_uses_shared_owner_builder(monkeypatch: pytest.MonkeyPatch) -> None:
+    _store, _, service = _setup()
+    calls = []
+    build = OwnerCommitBuilder.build
+
+    def capture_build(**kwargs):
+        calls.append(kwargs)
+        return build(**kwargs)
+
+    monkeypatch.setattr(OwnerCommitBuilder, "build", staticmethod(capture_build))
+
+    result = _issue(service)
+
+    assert result.committed
+    assert len(calls) == 1
+    assert calls[0]["principal_ref"] == service._PRINCIPAL
+    assert calls[0]["idempotency_key"] == "issue"
+    assert calls[0]["payload_digest"]
+    assert calls[0]["pinned_revisions"] == calls[0]["expected_stream_revisions"]
 
 
 def _setup() -> tuple[GameplayEventStore, InventoryDefinitionRegistry, CredentialAuthorityService]:

@@ -3,10 +3,41 @@ from __future__ import annotations
 import pytest
 
 from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.owner_runtime_base import OwnerCommitBuilder
 from app.gameplay.ownership_runtime import OwnershipAuthorityService, OwnershipProjector, OwnershipRuntimeError
 
 
 ASSET = "land:observatory"
+
+
+def test_ownership_commit_uses_shared_owner_builder(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = []
+    build = OwnerCommitBuilder.build
+
+    def capture_build(**kwargs):
+        calls.append(kwargs)
+        return build(**kwargs)
+
+    monkeypatch.setattr(OwnerCommitBuilder, "build", staticmethod(capture_build))
+    store = GameplayEventStore()
+    service = OwnershipAuthorityService(store=store)
+
+    result = service.grant_initial_title(
+        command_id="cmd:grant-builder",
+        asset_ref=ASSET,
+        holder_ref="actor:alice",
+        right_id="right:observatory",
+        idempotency_key="grant-builder",
+        causation_id="cause",
+        correlation_id="corr",
+    )
+
+    assert result.committed
+    assert len(calls) == 1
+    assert calls[0]["principal_ref"] == service._PRINCIPAL
+    assert calls[0]["idempotency_key"] == "grant-builder"
+    assert calls[0]["expected_stream_revisions"] == {"gameplay:ownership": 0}
+    assert calls[0]["pinned_revisions"] == {"ownership": 0}
 
 
 def test_initial_title_and_independent_transfer_are_event_derived() -> None:
