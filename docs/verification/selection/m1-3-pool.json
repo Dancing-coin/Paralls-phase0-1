@@ -1,6 +1,6 @@
 {
-  "head": "8fd06bf4",
-  "description": "M1-3 Pool primitives, casualty refold, versioned Morale package Resolver, Owner declaration compilation, M6-5 package assembly, compatibility, schemas, and hysteresis",
+  "head": "3617df55",
+  "description": "M1-3 Pool primitives, event-timed window integration, casualty refold, versioned Morale package Resolver, Owner declaration compilation, M6-5 package assembly, compatibility, schemas, and hysteresis",
   "tests": [
     {
       "test_name": "tests/test_owner_declaration_registry.py::test_morale_native_owner_declaration_compiles_with_its_package",
@@ -99,6 +99,11 @@
     },
     {
       "test_name": "tests/test_pool_runtime.py::test_pool_rate_integrates_once_per_window_from_its_definition",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pool_runtime.py::test_pool_rate_integration_persists_event_time_and_binds_it_to_retry",
       "outcome": "passed",
       "failures": []
     },

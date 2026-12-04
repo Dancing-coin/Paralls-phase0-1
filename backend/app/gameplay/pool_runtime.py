@@ -448,7 +448,7 @@ class PoolAuthorityService:
 
     def integrate(self, *, fact_type: str, ticks: int, window_ref: str, command_id: str,
                   idempotency_key: str, expected_revision: int, causation_id: str,
-                  correlation_id: str) -> AppendBatchResult:
+                  correlation_id: str, event_time: int | None = None) -> AppendBatchResult:
         if type(ticks) is not int or ticks <= 0 or not window_ref:
             raise PoolError("pool_integration_invalid")
         delta = self._definition(fact_type).rate_per_tick * ticks
@@ -456,7 +456,7 @@ class PoolAuthorityService:
             fact_type=fact_type, delta=delta, reason_code="integrate", window_ref=window_ref,
             command_id=command_id, idempotency_key=idempotency_key,
             expected_revision=expected_revision, causation_id=causation_id,
-            correlation_id=correlation_id,
+            correlation_id=correlation_id, event_time=event_time,
         )
 
     def reserve(self, *, fact_type: str, reservation_ref: str, amount: Decimal, holder_ref: str,

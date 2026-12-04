@@ -403,6 +403,50 @@ def test_pool_rate_integrates_once_per_window_from_its_definition():
     assert projection.value == Decimal("45")
 
 
+def test_pool_rate_integration_persists_event_time_and_binds_it_to_retry(tmp_path):
+    database_path = tmp_path / "pool-integration-event-time.db"
+    store, service, definition = service_with_pool(
+        store=DurableGameplayEventStore(database_path)
+    )
+    args = {
+        "fact_type": FACT_TYPE,
+        "ticks": 10,
+        "window_ref": "window:pool:historical-rate-1",
+        "command_id": "pool:integrate:historical-1",
+        "idempotency_key": "pool:integrate:historical-1",
+        "expected_revision": 1,
+        "causation_id": "evt:seed",
+        "correlation_id": "corr:pool",
+        "event_time": 25,
+    }
+
+    before_invalid = store.export_snapshot()
+    with pytest.raises(PoolError, match="^pool_event_time_invalid$"):
+        service.integrate(**(args | {"event_time": True}))
+    assert store.export_snapshot() == before_invalid
+
+    first = service.integrate(**args)
+    assert first.committed
+    event_id = next(
+        event_id for event_id in first.committed_event_ids
+        if store.get_event(event_id).event_type == "gameplay.pool.adjusted"
+    )
+    assert store.get_event(event_id).event_time == 25
+    assert service.integrate(**args).idempotency_status == "duplicate_replayed"
+    with pytest.raises(PoolError, match="^idempotency_key_reused$"):
+        service.integrate(**(args | {"event_time": 26}))
+    store.close()
+
+    reopened = DurableGameplayEventStore(database_path)
+    restored_event = reopened.get_event(event_id)
+    assert restored_event.event_time == 25
+    reopened_service = PoolAuthorityService(
+        store=reopened, definitions=(definition,), owner_ref=PRINCIPAL
+    )
+    assert reopened_service.integrate(**args).idempotency_status == "duplicate_replayed"
+    reopened.close()
+
+
 def test_pool_failed_consume_and_bound_change_write_nothing_then_release_succeeds():
     store, service, definition = service_with_pool()
     reservation = service.reserve(
