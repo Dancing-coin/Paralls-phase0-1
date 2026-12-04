@@ -321,10 +321,18 @@ class ProcessProjector:
                            for stream, revision in checkpoint.source_revision_vector.items())):
                 raise ValueError("process_checkpoint_invalid")
             for process_id, process in processes.items():
+                has_scheduled_steps = any(
+                    step.scheduled_world_tick is not None for step in process.completed_steps
+                )
+                has_legacy_steps = any(
+                    step.scheduled_world_tick is None for step in process.completed_steps
+                )
                 if (not process_id or process_id != process.process_id or not process.process_def_ref
                         or not process.stream_id or process.stream_id not in checkpoint.source_revision_vector
                         or process.next_step != len(process.completed_steps)
                         or [step.step_index for step in process.completed_steps] != list(range(process.next_step))
+                        or (has_scheduled_steps and has_legacy_steps)
+                        or (process.next_tick is not None and process.completed_steps and not has_scheduled_steps)
                         or (process.next_tick is not None
                             and (type(process.next_tick) is not int or process.next_tick < 0))
                         or any(not step.receipt_ref or step.result_ref == "" for step in process.completed_steps)

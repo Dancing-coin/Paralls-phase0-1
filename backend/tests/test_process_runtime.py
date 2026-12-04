@@ -537,6 +537,45 @@ def test_process_checkpoint_restores_history_without_temporal_fields():
     assert recovered["process-1"].completed_steps[0].scheduled_world_tick is None
 
 
+def test_checkpoint_rejects_mixed_temporal_and_legacy_step_history():
+    projector = ProcessProjector()
+    events = [
+        event(1, "started", {
+            "process_id": "process-1",
+            "process_def_ref": "pack:status:burn@1",
+            "input_revisions": {},
+            "next_tick": 5,
+        }),
+        event(2, "step_done", {
+            "process_id": "process-1",
+            "step_index": 0,
+            "result_ref": "pool:event:tick-5",
+            "receipt_ref": "pool:transaction:tick-5",
+            "scheduled_world_tick": 5,
+            "next_tick": 8,
+        }),
+        event(3, "step_done", {
+            "process_id": "process-1",
+            "step_index": 1,
+            "result_ref": "pool:event:tick-8",
+            "receipt_ref": "pool:transaction:tick-8",
+            "scheduled_world_tick": 8,
+            "next_tick": 11,
+        }),
+    ]
+    checkpoint = projector.create_checkpoint(events, EVENT_TYPES)
+    checkpoint.state["processes"]["process-1"]["completed_steps"][1]["scheduled_world_tick"] = None
+    checkpoint.projection_hash = projector._checkpoint_digest(
+        checkpoint.state,
+        checkpoint.source_revision_vector,
+        checkpoint.last_global_sequence,
+        checkpoint.applied_event_ids,
+    )
+
+    with pytest.raises(ValueError, match="^process_checkpoint_invalid$"):
+        projector.rebuild([], EVENT_TYPES, checkpoint=checkpoint)
+
+
 def test_temporal_process_rejects_step_for_a_different_scheduled_tick():
     events = [
         event(1, "started", {
