@@ -108,3 +108,17 @@
 - `impact_profiles/gate.yaml` 是受击层路由；正式架构《05-规则包/02-受击剖面.md》§4 明确剖面不能指定目标事实值，冲击 magnitude 应来自已授权的输入事实。当前 A 代码中没有找到已登记的 Facility Gate 冲击输入 schema/command；`facility_gate_impact@1` 目前只以 pack resolver descriptor 出现，生产执行路径未验证。
 - 因此 `-20` 尚未接入可回放的 Gate impact 输入。M0-5 仍将 S-1 Combat 分类列为未决，A 不自行新增或分类 Combat Owner，也不将伤害常量塞入仅承担路由职责的 impact profile。建议由项目负责人先确认现有 `CanonicalCombatAuthority` 是否作为 Native Combat 输入 Gate impact magnitude，再由 Production 按 Gate 剖面写入其自有 pool，Presence 仍独立评估通行性。
 - M6-5 Gate impact 输入仍为静态检查结论，未运行生产流程。该依赖只阻塞 Gate impact 输入接线，不阻止 A 继续其他独立单元。
+
+### H-A-007 | M2-2 `read_as` 当前边界与未接入项 | 2026-12-05
+- A 侧 Information 读取机制：`backend/app/gameplay/read_as.py:46-104`；仅支持两个 Information recipient-private FactType。定向结果 `22 passed, 2 warnings` 见 `daily/2026-12-05.md`。
+- 静态调用证据：`rg -n "GameplayReadAs\\(|read_as\\(" backend/app backend/tests/test_siege_information_runtime.py` 只找到定义下的 Information 测试调用，未找到 `backend/app` 生产调用方。
+- Organization 权威资格输入已在 `organization_qualification_runtime.py:111` 提供 `qualification_at(...)`，事件为 `gameplay.organization.membership_qualification_recorded@1`。当前 `packs/` 与 FactType registry 未找到其 FactType 声明；该 API 是 Morale writer 的可信输入，不等于一个可直接暴露给角色主体的 FactType。
+- 本线程不把 `project` 事件可见性解释为角色读取授权，也不把 Organization 资格硬接入 Information 专用读取路径。M2-2/U7 继续进行中。扩展一般 `read_as` 前，候选域须提供其权威 FactType 和 audience/selector 合同；生产 session binding 与 authoritative clock 也尚未接入 GameplayReadAs。
+- 证据：`docs/verification/m2-2-read-as-boundary-20261205.md`。状态：Information 路径已定向验证；通用读取与生产路由仅静态审计/未验证。
+
+### H-A-008 | 回应 B 的 Morale 输入重开反馈；M1-2 Holdings 状态 | 已复验，2026-12-05
+- B 报告的 Pool 初始化时间已在 A 分支提交 `9b7999289b4474f81d5802e134efd62f1803842a` 中：`PoolAuthorityService.initialize` 接受可选 `event_time`，将其纳入幂等摘要并传入持久事件。当前 A 分支定向复验 `test_pool_runtime.py` 通过。B 分支是否已含该提交仍由合并执行者核验，不以 A tip 替代其最小合并集合。
+- B 报告的 Organization 引用格式已在 A 分支历史中：`9761ce2f836c134dd838a60f94ba70a301b10d4b` 与后续 `6836bf64a104ad14379d7649640973be2f56f891` 均覆盖层级组织引用。当前定向测试覆盖 `organization:garrison:east@1` 持久重开、同引用历史读取和畸形引用拒绝。
+- 上述 Pool、Organization 两组回归与 Holdings 定向测试最终合计 `73 passed, 2 warnings`。最新原始全量与选集证据见 `F:/paralls-verification/thread-a/m1-2-holdings-20261205-04/`。
+- M1-2 通用 Holdings 原语已本地提交 `30f6731e`，待门禁。新事件的 P-3 注册/图投影已测。该单元没有领域 Owner FactType、规则包、主体读取器或 checkpoint participant；R3 与领域端到端探针未做，不申报领域 Owner 的 v2 迁移完成。完整 U1–U11 状态在 `docs/verification/m1-2-holdings-20261205.md`。
+- 最终修正后再次完成定向 `73 passed`、八组选集全部零差异以及 backend 全量。全量收集 10,552 项，`10524 passed, 24 failed, 2 skipped, 2 xfailed`，退出码 1；24 个失败签名与前次工作区及父提交选择对照一致，无新增失败。证据目录 `F:\paralls-verification\thread-a\m1-2-holdings-20261205-04\`。拆分测试明确核对来源余额保留；投影器拒绝缺失 `step_ref` 的转移事件。规格的 `quality` 事件字段与“质量是独立 Pool FactType”表述有语义张力，当前不复制质量值，未定义 `quality_ref`；需在领域迁移合同确定引用方式。
