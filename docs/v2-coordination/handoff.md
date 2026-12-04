@@ -2980,6 +2980,13 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - Evidence `docs/verification/m1-3-pool-current-tip-20261204-a526136f.md`; raw output `F:/paralls-verification/thread-a/m1-3-pool-current-tip-a526136f-20261204-01/`.
 - Full backend, Harness all, production temporal scheduler, subject-facing Morale/Pool reader, deploy configuration, and complete M1-3 U1–U11 remain unverified or incomplete. M1-3 and Architecture v2 are not complete.
 
+### H-A-429 | M1-5 temporal Process tick identity consistency | 2026-12-04
+
+- Commit `d81a339c980337e360b4d7cc804177dfdd9a5604` rejects `ScheduledWork` when the integer tick in `work_ref` differs from `due_time.step_index`. The RED test demonstrated the prior selector accepted a mismatched candidate. Focused Process/Status/Ecology suite returned `82 passed, 2 warnings`.
+- Registered temporal Process selection returned `10/0/0`; frozen five returned `24/12/87/56/990`, all zero differences. Exact-commit full backend returned `4 failed, 11,114 passed, 2 skipped, 2 xfailed`, exit 1. The four failures are missing `tokenizers`, two Godot parser probes and Population cold-ready resource bounds, matching prior failure classes. Full log and environment are under `F:/paralls-verification/thread-a/m1-5-process-tick-identity-full-d81a339c-20261204-01/`.
+- The full-run pytest basetemp `F:/m5d81-01/pytest` is owned by this run. Cleanup was rejected by the execution environment, so it remains on F:. The detached verification worktree was removed.
+- This closes only the shared selector identity consistency case. Scheduler/clock authority, production adapters and dispatch, Pool receipt-driven progress, three Process families, Harness all, production Gate values, deployment and complete siege remain open. M1-5 and Architecture v2 are incomplete.
+
 ### M2-2 B blocker and integration baseline recheck | 2026-12-04
 
 - `origin/integration` was fetched at `cd79102589670d64ac8d8b342dd91673c4d710e3`. The Organization qualification delivery is already present through `f3c59c8a`, `a1e835d9`, `ee5eef2b`, and `95b649f7`; these are the integration-mapped commits from H-A-375. B's statement that the qualification delivery remains only on A is stale against this fetched ref. A B worktree based earlier than this SHA may need a baseline refresh.
