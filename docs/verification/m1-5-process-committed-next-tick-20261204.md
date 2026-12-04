@@ -20,4 +20,23 @@ Python 3.12.2、SQLite 3.43.1，`PYTHONPATH=F:/codex-temp/paralls-v2-thread-a-bo
 
 U4 验证投影恢复后的到期选择和缺失候选，U9 记录当前门禁，U10/U11 记录证据与回归节点。U1–U3、U5–U8 本轮未复验。当前 `git grep -n temporal_process_work -- backend/app` 只有定义。领域调度器、Pool 正式结算调用、Status 策略的目标事实与每 tick 数量、第三族的 Owner 接入仍未完成，M1-5 继续开放。
 
-冻结五组 ownership、modifier、equipment、inventory、shared-replay 分别为 24/12/87/56/990，全部 problems=0 improvements=0。全量在精确代码提交启动，终端会话 80399，日志 F:/pv/ta/proc76full01/full.log。其余登记选集待复跑。
+冻结五组 ownership、modifier、equipment、inventory、shared-replay 分别为 24/12/87/56/990，全部 problems=0 improvements=0。
+
+## 后端全量
+
+从 A worktree 根执行：
+
+```powershell
+& D:/Temp/paralls-g0-py312/Scripts/python.exe -m pytest -q -p no:cacheprovider --basetemp F:/pv/ta/proc76full01/pt backend/tests
+```
+
+代码源为 `76a81735d916cdd4bd789817f6782d8b3fc57d7f`。环境和源码树记录见 `F:/pv/ta/proc76full01/environment.log`。退出记录为 `exit=1 same_source_trees=True`，原始日志为 `F:/pv/ta/proc76full01/full.log`。
+
+结果为 `4 failed, 11120 passed, 2 skipped, 2 xfailed, 227 warnings in 1311.85s`。失败节点与 [上一轮全量](m1-5-process-tick-identity-20261204-d81a339c.md#verification) 的原始日志逐项一致。
+
+- `test_calibration_repair_contracts.py::test_all_22_repaired_budgets_equal_fixed_official_usage`，缺少本机 `tokenizers`。
+- `test_character_task45_behavior.py::test_task45_headless_probe_observes_shared_path_and_contact_contract`，Godot 解析错误。
+- `test_population_cold_ready_gate.py::test_cold_ready`，资源界限断言失败。24/40 个体样本的 SQL 行数为 394/458，payload 字节数为 277654/341017，decode 调用为 359/423。
+- `test_role_presentation_adapter_contract.py::test_task8_headless_registry_probe_resolves_profiles_and_blocks_rejected_registration`，Godot 解析错误。
+
+其余登记选集与 Harness all 待运行。Population 原始报告另存为 `F:/pv/ta/proc76full01/population-cold-ready-report.json`。执行环境拒绝了清理本轮独立 `pt` 目录的命令，该目录留在 F 盘。

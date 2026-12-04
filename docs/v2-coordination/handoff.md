@@ -3129,7 +3129,7 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - RED 三项均复现选中已完成或未获准的 tick。精确提交定向 136 passed、2 warnings，登记 temporal 选集 15/0/0。见 [验证证据](../verification/m1-5-process-committed-next-tick-20261204.md)。
 - U4 局部验证。当前生产代码只有选择器定义，领域 scheduler 和 Pool 正式调用尚未接入。Production 的版本化 @2 writer 已存在；Status 仍需域负责人提供正式 Pool 目标、数量、cadence 和退出条件。Ecology 候选仍需负责人确认登记 Owner，M1-5 保持进行中。
 
-- 冻结五组 24/12/87/56/990 均零差异。精确代码提交的全量已启动，终端会话 80399，原始输出 F:/pv/ta/proc76full01/full.log，等待 exit.log。其余登记选集待复跑。
+- 冻结五组 24/12/87/56/990 均零差异。代码提交 76a81735 的全量结束，4 failed、11120 passed、2 skipped、2 xfailed、227 warnings，退出 1，源码树一致。四个失败节点与 d81a339c 全量一致，见证据与原始日志 F:/pv/ta/proc76full01/full.log。其余登记选集及 Harness all 待运行。
 
 ### H-A-451 | M1-5 Production @2 Frost 终态缺口 | 2026-12-04
 
@@ -3144,7 +3144,7 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 ### H-A-453 | M2-2 Presence 历史来源独立交付 | 2026-12-04
 
 - 只需 Pool 与 Presence 时，合并执行者按 `9b7999289b4474f81d5802e134efd62f1803842a` → `ad4cc2cd47451d188c687a9090468c01a5540cc8` 取依赖。若已采用 Morale 交付 `5872b12b29d2c005e571fa4acaf9ccdf28c718f0`，取 `2647362ee1324fea7e484b92228a2a36c54049ea`。均为 A 的独立远端交付，Presence 两枚提交择一。组合版本解决唯一共享 schema factory 冲突，已核对重复 schema 定义相同。
-- 独立、组合分别为定向 37 和 83 项通过、各 2 warnings。登记选集均 15/0/0，覆盖严格 EventSchema、P-3、真实签名输入、破口和评估有效时间、revision、持久重开与尾放。证据在 [独立交付记录](../verification/m2-2-presence-history-delivery-20261204.md)。B 的主体 reader 与生产 session/clock 待验收，冻结五组、全量、Harness all 尚待运行。
+- 独立、组合分别为定向 37 和 83 项通过、各 2 warnings。登记选集均 15/0/0，覆盖严格 EventSchema、P-3、真实签名输入、破口和评估有效时间、revision、持久重开与尾放。证据在 [独立交付记录](../verification/m2-2-presence-history-delivery-20261204.md)。B 的主体 reader 与生产 session/clock 待验收。组合提交 2647362e 的冻结五组 24/12/87/56/990 及三份登记选集 12/33/15 均零差异。990 节点原始日志在 F:/pv/ta/pres-combo-shared/selection.log。独立交付的冻结五组及两份交付的全量、Harness all 待运行。
 
 ### H-A-454 | B 的 Morale 接口阻塞移交 | 2026-12-04
 
