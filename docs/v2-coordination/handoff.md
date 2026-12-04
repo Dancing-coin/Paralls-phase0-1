@@ -3114,3 +3114,11 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - 远端共同基线为 `cd79102589670d64ac8d8b342dd91673c4d710e3`。Organization qualification authority 与事件注册已在该基线。R-B-003 单独取 `9761ce2f836c134dd838a60f94ba70a301b10d4b` 即可；合并执行者若采用 Morale 依赖闭包 `cd791025..5872b12b`，其中已有等价的 `6836bf64`。R-B-002 Pool 底座可单独取 `9b7999289b4474f81d5802e134efd62f1803842a`，完整 Morale reader 还需要后续闭包。远端交付 tip 为 `5872b12b29d2c005e571fa4acaf9ccdf28c718f0`，由合并执行者处理。
 - 在交付 tip 隔离应用 B 本机 reader `e2e79a32b46fef5b5c1932be63a56ba4fec889c9`，组合 SHA `844e72b13cc707d8d5462e12e812fa96921a1ca6`。定向 `72 passed, 2 warnings`。探针通过严格 Stormnight EventSchema 提交真实 Pool 初始化、名单与资格，在 SQLite 中保存 11 事件检查点，再提交死亡、士气调减和撤销三条尾部事件。重开后，14 事件全量回放与检查点尾放的状态、revision vector、应用事件 ID、末序号及投影哈希一致。历史读取在 tick 41/42 为 100/75，tick 50 撤销后无结果，其他阵营无结果，读操作零写入。
 - 隔离夹具仅替换 B 测试对生产守城装配的导入，使用真实规则包与等价 Resolver。B reader 的 `projection_at` 当前从事件流读历史。证据覆盖持久检查点尾放等价与重开后的历史读，生产入口的 session/clock、完整 U7、Presence 来源及时间合同仍待各自验收。验证记录见 [组合证据](../verification/m2-2-morale-checkpoint-tail-20261204.md)，远端共同基线仍待合并执行者推进。
+
+### H-A-449 | Presence 历史来源的持久恢复验证 | 2026-12-04
+
+- A 测试提交 `386bdd8700b06d73598c441285848b43718a17e2` 扩展现有已登记节点。生产守城 runtime 配合测试输入写入 tick 700 的 Facility breach。没有独立评估时，Place 保持 unknown。评估于 701 持久化，SQLite 重开在模拟 tick 900 恢复 Place 状态，事件仍取 701，且保留 impact、评估来源 ID 和 integrity breach revision。
+- 检查点后的评估与 Place 两条事件经尾放后，状态、来源 revision、应用事件 ID 和投影哈希与全量回放一致。恢复重试回放原提交，快照无变化。两窗口的最小复跑向量见 [来源与时间合同](../verification/m2-2-facility-presence-source-contract-20261201.md#9-已验证的分层破口时点与持久恢复)。
+- B 可在 A 的现有 runtime 上使用这份输入证据，主体 as-of reader、角色/阵营资格和生产 session/clock 的组合由 B 验收。此测试提交使用 A 上既存的 Facility 与 Presence 实现，尚未在 integration 上验证独立应用，M2-2/U7 保持开放。生产 Gate 参数、实时 Unreal 与完整守城未验证。
+
+- 精确测试提交定向 92 passed、6 warnings；Facility/Presence 与 layered execution 登记选集为 112/0/0、29/0/0，冻结 shared-replay 为 990/0/0。原始输出位于 F:/paralls-verification/thread-a/presence-recovery-checkpoint-20261204-02/。

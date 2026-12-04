@@ -4,7 +4,7 @@
 
 ## 结论
 
-当前可接入的正向输入链只有同一 `gate_ref` 的 Facility/Production 事实、经过认证的物理输入和 Presence 的独立评估。Facility 破口不会直接写 Place 通行性。Presence 必须提交独立评估，并把所有来源事件及其 stream revision 固定在 receipt 中。缺少来源、来源时间或来源 revision 时，结果保持 `unknown`，拒绝提交且零写入。
+当前可接入的正向输入链只有同一 `gate_ref` 的 Facility/Production 事实、经过认证的物理输入和 Presence 的独立评估。Facility 破口不会直接写 Place 通行性。Presence 必须提交独立评估，并把所有来源事件及其 stream revision 固定在 receipt 中。缺少必要来源或来源 revision 时，提交被拒绝且零写入。旧输入可缺少 `event_time`，相应的历史读取保持 `unknown`。
 
 线程 B 可以据此实现 subject-facing `GameplayReadAs`。A 当前没有实现 B-owned reader，也没有声称 M2-2/U7 完成。
 
@@ -40,7 +40,7 @@ Schema 注册和 digest 在 `siege_physical_input_event_schema.py:9-34`、`place
 
 ### 2.2 时间与 revision 合同
 
-`event_time` 是历史重建所需的世界 tick。认证输入接受显式 `event_time` 时，Facility 派生事件和 Presence 派生事件复制该值。旧输入可以没有 `event_time`，但这类记录只能支持当前态或不可判定结果，不能被解释为某个历史 tick 的事实。`physics_tick` 是来源 receipt 的物理 tick，不能替代 `event_time`，stream revision 或 global sequence 也不能替代它。
+`event_time` 是历史重建所需的世界 tick。Facility 派生事件复制已提交 impact 的 `event_time`，Presence 派生事件复制独立评估的 `event_time`。两项输入可在不同世界 tick 提交。旧输入可以没有 `event_time`，但这类记录只能支持当前态或不可判定结果，不能被解释为某个历史 tick 的事实。`physics_tick` 是来源 receipt 的物理 tick，不能替代 `event_time`，stream revision 或 global sequence 也不能替代它。
 
 所有跨流读取必须同时保存 `source_event_ids`、`source_stream_revisions` 或 `read_stream_revisions`，并把它们作为 `pinned_revisions` 提交。任何 pinned revision 与当前 head 不同都返回 `place_assessment_source_stale` 或对应的 Facility revision conflict，不能部分写入。
 
@@ -99,7 +99,7 @@ Schema 注册和 digest 在 `siege_physical_input_event_schema.py:9-34`、`place
 2. 同一 gate，可信 Presence evidence `source_event_ids=(breach, evidence)`，source revisions 与 heads 相等，state `passable`。预期提交一条 `place_passability_changed`，visibility `project`。
 3. 在提交前推进 integrity revision。使用旧 source vector。预期 `place_assessment_source_stale`，所有 stream head 不变。
 4. 使用未由 Facility principal 提交的 breach。预期 `place_breach_source_invalid`，零写入。
-5. 认证 input 带 `event_time=700`，重复命令在当前 tick 重试。预期原始 event、Facility 派生事件和 Presence 派生事件都保持 700。
+5. 认证 impact 带 `event_time=700`，独立评估带 `event_time=701`，重复命令在更晚 tick 重试。预期 impact 与 Facility 派生事件保持 700，评估与 Presence 派生事件保持 701。
 6. 认证 input 缺 `event_time`，请求 `as_of_tick=700`。预期历史 reader 返回 unknown，不使用当前 Place state 替代。
 7. Organization qualification 在 tick 10 grant、tick 30 到期。`as_of_tick=29` 允许，`as_of_tick=30` denied。缺资格或损坏 receipt 统一 `read_as_qualification_unavailable`。
 8. durable close/reopen 后运行 checkpoint + tail。预期 source revision vector、幂等 receipt 和 Place 状态与连续 replay 相同，损坏 receipt 零写入。
@@ -172,3 +172,25 @@ flowchart TD
   T -->|全部可验证| Y[read_as result]
   T -->|缺时间/资格/revision| U[unknown + zero write]
 ```
+
+## 9. 已验证的分层破口、时点与持久恢复
+
+本轮新增证据位于测试提交 `386bdd8700b06d73598c441285848b43718a17e2`，沿用已登记节点 `backend/tests/test_facility_gate_layered_runtime.py::test_impact_presence_recovery_settles_durable_assessment_without_double_damage`。测试通过 `build_m6_5_siege_runtime` 和严格 Stormnight EventSchema，使用测试 Gate 数值和签名输入。
+
+| 世界 tick | 事件与读取预期 |
+|---|---|
+| 700 | 签名 impact 与 Facility integrity breach 登记为 700。此时独立 Presence 评估尚未提交，Place 仍为 `unknown`。保存持久检查点。 |
+| 701 | 独立签名 Presence assessment 登记为 701，随后模拟进程关闭。 |
+| 900 | SQLite 重开后，恢复入口使用原评估 tick 701 提交 Place，得到 `passable`。保留 impact 与评估的事件 ID，事务读取向量等于事件中的 `read_stream_revisions`，其中 integrity 项指向已提交 breach 的 revision。 |
+
+检查点后的两条事件是已签名的 assessment 与恢复写出的 Place 状态。完整回放与检查点加尾部回放在状态、来源 revision、应用事件 ID 和投影哈希上一致。再次恢复为 `duplicate_replayed`，SQLite 快照无变化。B 可直接复用此节点的已持久化输入验证 `as_of_tick=700` 与 `701` 两侧的结果，再加入 Organization role/faction 资格、隔离和过期向量。当前态 `state(GATE)` 的断言与通用回放等价均已验证，B 的主体历史 reader 和生产 session/clock 接线待验收。
+
+定向命令在 A 根目录运行，`PYTHONPATH` 指向 A 的 backend。Python 3.12.2、SQLite 3.43.1，`app.__file__` 已核验。TEMP、TMP、TMPDIR 和 pytest basetemp 位于 F 盘。
+
+```powershell
+& D:/Temp/paralls-g0-py312/Scripts/python.exe -m pytest -q -p no:cacheprovider --basetemp F:/paralls-verification/thread-a/presence-recovery-checkpoint-20261204-02/pt backend/tests/test_facility_gate_layered_runtime.py backend/tests/test_m6_5_siege_runtime.py backend/tests/test_place_passability_runtime.py backend/tests/test_siege_physical_input_runtime.py
+```
+
+结果 `92 passed, 6 warnings in 3.86s`，退出 0。两份登记选择集由 `compare_selection.py` 对比，Facility/Presence source contract 为 `selected=112 problems=0 improvements=0`，layered execution 为 `selected=29 problems=0 improvements=0`。原始日志目录为 `F:/paralls-verification/thread-a/presence-recovery-checkpoint-20261204-02/`。
+
+冻结 shared-replay 为 selected=990 problems=0 improvements=0。全量 backend 与 Harness all 本轮未运行。
