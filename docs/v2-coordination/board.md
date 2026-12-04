@@ -1424,6 +1424,6 @@
 
 ### M1-5 Process checkpoint schedule consistency follow-up | 待门禁 | 2026-12-04
 
-- Code commit `0c865a2934862510cd6002ef38a6ca933075d281` rejects invalid checkpoint schedule metadata. Test/selection commit `ebaedfd4` adds a separate legacy-steps-plus-`next_tick` regression and isolates mixed temporal/legacy history. Exact RED reproduced acceptance on `ee9a2453`; current A focused tests returned `117 passed, 2 warnings`; Process selection `12/0/0`.
+- Code commit `0c865a2934862510cd6002ef38a6ca933075d281` rejects invalid checkpoint schedule metadata. Test/selection commit `ebaedfd4972b98fa4de333a94708cd19dcd68547` adds a separate legacy-steps-plus-`next_tick` regression and isolates mixed temporal/legacy history. Exact RED reproduced acceptance on `ee9a2453`; current A focused tests returned `117 passed, 2 warnings`; Process selection `12/0/0`.
 - Evidence `docs/verification/m1-5-checkpoint-schedule-consistency-20261204.md`; raw RED/GREEN and selection logs are under `F:/paralls-verification/thread-a/`. Frozen five selections remain zero-difference at the code SHA. Full backend returned `5 failed, 11114 passed, 2 skipped, 2 xfailed`, exit 1, with known environment/probe failures plus inherited Git configuration affecting one recovery test.
 - M1-5 remains incomplete. Status temporal inputs, production scheduler/tick authority and domain Process adoption remain open.
