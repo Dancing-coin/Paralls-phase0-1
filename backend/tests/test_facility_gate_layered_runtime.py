@@ -23,6 +23,7 @@ from app.gameplay.m6_5_siege_runtime import (
 )
 from app.gameplay.l5_pipeline import Pipeline
 from app.gameplay.pool_runtime import PoolDefinition, PoolError, PoolThreshold
+from app.gameplay.replay import GameplayProjectionReplay
 from app.gameplay.siege_physical_input_runtime import (
     GateImpactReceiptV2,
     PresenceAssessmentReceiptV2,
@@ -840,42 +841,85 @@ def test_presence_rejects_corrupt_replay_receipt_without_writing(unchanged):
 
 def test_impact_presence_recovery_settles_durable_assessment_without_double_damage(tmp_path):
     database_path = tmp_path / "impact-presence.db"
-    store = DurableGameplayEventStore(database_path, event_schema_registry=create_stormnight_event_schema_registry())
-    _, inputs, facility = _authorities_for_store(store)
-    runtime = build_m6_5_siege_runtime(
-        store=store,
-        morale_definitions=DEFAULT_MORALE_DEFINITIONS,
-        physical_authority_secrets={AUTHORITY: SECRET},
-        layered_facility=facility,
+    registry = create_stormnight_event_schema_registry()
+    replay = GameplayProjectionReplay(
+        projector_id="test.presence-source", projector_version="1", event_schema_registry=registry,
     )
-    evidence, damage, _ = runtime.record_gate_impact_v2(_receipt("impact:restart-assessment"))
-    assert damage.committed
-    impact = store.get_event(evidence.committed_event_ids[0])
-    assessment = PresenceAssessmentReceiptV2.model_validate(_presence_input(store, impact, "presence:restart"))
-    assert inputs.record_presence_assessment(assessment).committed
-    assert runtime.impact_gate_obligations()[0].status == "open"
-    store.close()
-
-    reopened = DurableGameplayEventStore(database_path, event_schema_registry=create_stormnight_event_schema_registry())
+    store = DurableGameplayEventStore(database_path, event_schema_registry=registry)
     try:
-        _, _, recovered_facility = _authorities_for_store(reopened)
+        _, inputs, facility = _authorities_for_store(store, magnitude="270")
+        runtime = build_m6_5_siege_runtime(
+            store=store,
+            morale_definitions=DEFAULT_MORALE_DEFINITIONS,
+            physical_authority_secrets={AUTHORITY: SECRET},
+            layered_facility=facility,
+            world_tick_provider=lambda: 700,
+        )
+        evidence, damage, _ = runtime.record_gate_impact_v2(_receipt("impact:restart-assessment"))
+        assert evidence.committed and damage.committed
+        impact = store.get_event(evidence.committed_event_ids[0])
+        breach, = store.read_events(event_type="gameplay.pool.threshold_crossed")
+        assert impact.event_time == breach.event_time == 700
+        assert breach.event_id in damage.committed_event_ids
+        assert runtime.presence.state(GATE) == "unknown"
+
+        checkpoint = replay.create_checkpoint(store.read_events())
+        store.save_projection_checkpoint(checkpoint)
+        assessment = PresenceAssessmentReceiptV2.model_validate(
+            _presence_input(store, impact, "presence:restart")
+        )
+        recorded = inputs.record_presence_assessment(assessment, event_time=701)
+        assert recorded.committed
+        assert runtime.impact_gate_obligations()[0].status == "open"
+    finally:
+        store.close()
+
+    reopened = DurableGameplayEventStore(database_path, event_schema_registry=registry)
+    try:
+        _, _, recovered_facility = _authorities_for_store(reopened, magnitude="270")
         restored = build_m6_5_siege_runtime(
             store=reopened,
             morale_definitions=DEFAULT_MORALE_DEFINITIONS,
             physical_authority_secrets={AUTHORITY: SECRET},
             layered_facility=recovered_facility,
+            world_tick_provider=lambda: 900,
         )
         recovered = restored.recover_physical_input_obligations()
         assert recovered[0][1].idempotency_status == "duplicate_replayed"
-        assert recovered[1][1].committed
+        settled = recovered[1][1]
+        assert settled.committed
         assert restored.impact_gate_obligations()[0].status == "settled"
         assert restored.presence.state(GATE) == "passable"
+        assert reopened.get_stream_head(facility.fact_type_for(GATE, "durability")) == 2
+        assert reopened.get_stream_head(restored.presence.stream_id(GATE)) == 1
+
+        assessment_event = reopened.get_event(recorded.committed_event_ids[0])
+        place = reopened.get_event(settled.committed_event_ids[0])
+        assert assessment_event.event_time == place.event_time == 701
+        assert place.payload["source_event_ids"] == [impact.event_id, assessment_event.event_id]
+        pins = reopened.get_transaction(settled.transaction_id).read_stream_revisions
+        assert pins == place.payload["read_stream_revisions"]
+        assert pins[breach.stream_id] == breach.stream_revision
+
+        restored_checkpoint = reopened.get_projection_checkpoint(checkpoint.checkpoint_id)
+        assert restored_checkpoint == checkpoint
+        events = reopened.read_events()
+        tail = [event for event in events if event.global_sequence > checkpoint.last_global_sequence]
+        assert [event.event_id for event in tail] == [assessment_event.event_id, place.event_id]
+        full = replay.full_replay(events)
+        replayed = replay.checkpoint_plus_tail_replay(restored_checkpoint, tail)
+        assert full.succeeded and replayed.succeeded
+        assert replayed.state == full.state
+        assert replayed.source_revision_vector == full.source_revision_vector
+        assert replayed.applied_event_ids == full.applied_event_ids
+        assert replayed.projection_hash == full.projection_hash
+
+        before = reopened.export_snapshot()
         assert all(
             result.idempotency_status == "duplicate_replayed"
             for _, result in restored.recover_physical_input_obligations()
         )
-        assert reopened.get_stream_head(facility.fact_type_for(GATE, "durability")) == 2
-        assert reopened.get_stream_head(restored.presence.stream_id(GATE)) == 1
+        assert reopened.export_snapshot() == before
     finally:
         reopened.close()
 
@@ -915,7 +959,7 @@ def test_layered_impact_recovers_after_durable_store_restart(tmp_path):
     reopened_store.close()
 
 
-def _authorities_for_store(store):
+def _authorities_for_store(store, *, magnitude="20"):
     inputs = SiegePhysicalInputAuthority(
         store=store,
         authority_secrets={AUTHORITY: SECRET},
@@ -927,7 +971,7 @@ def _authorities_for_store(store):
     authority = FacilityGateLayeredAuthority(
         store=store,
         definitions={GATE: definitions},
-        impact_magnitudes={GATE: {"impact_kind:battering-ram@1": Decimal("20")}},
+        impact_magnitudes={GATE: {"impact_kind:battering-ram@1": Decimal(magnitude)}},
     )
     assert all(result.committed for result in authority.initialize(
         gate_ref=GATE,
