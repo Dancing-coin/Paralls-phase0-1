@@ -3095,3 +3095,10 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - 交付 `5872b12b29d2c005e571fa4acaf9ccdf28c718f0` 已推至 `origin/thread-a/morale-read-dependencies-20261204`。登记选集在前一提交复现 LifeState 12/1/0，修复后 LifeState 12/0/0、Organization qualification 33/0/0。这是该交付树内的全部两份登记选集。定向 60 passed、2 warnings。原始日志位于 `F:/paralls-verification/thread-a/morale-registered-5872b12b-20261204-01/`。
 - 规则包校验器兼容旧版 `life_state@1.0.0` 的 `fact:character:*:lifestate` 缺少 schema 引用。显式引用仍经现有 schema 校验，包内容保持原版本。首次失败原始输出位于 `F:/paralls-verification/thread-a/morale-registered-57f18e7c-20261204-01/`。
 - H-A-444 的冻结五组证据对应父提交。修复提交的冻结五组、全量、生产装配与 checkpoint + tail 待验证。
+
+### H-A-446 | Morale 交付冻结复验与后端全量 | 2026-12-04
+
+- 验证交付 SHA `5872b12b29d2c005e571fa4acaf9ccdf28c718f0`。Python 3.12.2、SQLite 3.43.1，app 导入来自隔离检出。冻结五组 ownership/modifier/equipment/inventory/shared-replay 为 24/12/87/56/990，均 problems=0、improvements=0，退出 0。此前两份登记选集结果见 H-A-445。
+- 从检出根执行 python -m pytest -q -p no:cacheprovider --basetemp <run>/full-tmp backend/tests。结果 10 failed、10525 passed、2 skipped、2 xfailed、227 warnings，耗时 1359.79s，退出 1。日志在 `F:/paralls-verification/thread-a/morale-gate-5872b12b-20261204-01/`。
+- 七个嵌套 Harness 用例在长临时路径下无法写报告，改用 F 盘短路径复跑得到 7 passed、33 deselected、2 warnings，日志在 `F:/pv/ta/m5872path/`。其余三个失败为缺少 tokenizers 和两个 Godot 解析探针。用精确 integration 基线 cd791025 复跑，三项同样失败，日志在 `F:/pv/ta/m5872parent/`。短路径下尚未重跑整个套件。
+- Harness all、生产装配和 Morale checkpoint + tail 尚待验证。共同基线由合并执行者推进。
