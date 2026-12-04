@@ -78,6 +78,8 @@ from app.gameplay.m6_5_siege_runtime import (
     build_facility_gate_layered_authority,
     build_facility_integrity_authority,
     build_m6_5_siege_runtime,
+    facility_gate_profiles_from_pack,
+    load_m6_5_package,
 )
 from app.gameplay.package_migration_runtime import (
     PackageRef,
@@ -1962,26 +1964,6 @@ def _reset_runtime_state(*, restore_gameplay: bool = False) -> None:
         if restore_gameplay and graph_path.name != ":memory:"
         else GameplayEventStore()
     )
-    facility_authority = build_facility_integrity_authority(
-        store=gameplay_event_store,
-        profiles=tuple(settings.siege_facility_gate_profiles),
-    )
-    layered_facility_authority = build_facility_gate_layered_authority(
-        store=gameplay_event_store,
-        profiles=tuple(settings.siege_facility_gate_profiles),
-    )
-    if layered_facility_authority is not None:
-        for profile in settings.siege_facility_gate_profiles:
-            if profile.durability_lower is None:
-                continue
-            initialization = layered_facility_authority.initialize(
-                gate_ref=profile.gate_ref,
-                command_prefix=f"facility:layered-gate-init:{profile.gate_ref}",
-                causation_id=f"siege:configured-gate:{profile.gate_ref}",
-                correlation_id=f"siege:{profile.gate_ref}",
-            )
-            if not all(result.committed for result in initialization):
-                raise RuntimeError("siege_facility_layered_initialization_failed")
     package_archive = None
     package_refs = None
     m6_5_siege_world_ref = None
@@ -2006,6 +1988,28 @@ def _reset_runtime_state(*, restore_gameplay: bool = False) -> None:
             },
         )
         m6_5_siege_world_ref = deployment.world_ref
+    siege_content_pack = load_m6_5_package(package_archive, package_refs)
+    gate_profiles = facility_gate_profiles_from_pack(siege_content_pack)
+    facility_authority = build_facility_integrity_authority(
+        store=gameplay_event_store,
+        profiles=gate_profiles,
+    )
+    layered_facility_authority = build_facility_gate_layered_authority(
+        store=gameplay_event_store,
+        profiles=gate_profiles,
+    )
+    if layered_facility_authority is not None:
+        for profile in gate_profiles:
+            if profile.durability_lower is None:
+                continue
+            initialization = layered_facility_authority.initialize(
+                gate_ref=profile.gate_ref,
+                command_prefix=f"facility:layered-gate-init:{profile.gate_ref}",
+                causation_id=f"siege:configured-gate:{profile.gate_ref}",
+                correlation_id=f"siege:{profile.gate_ref}",
+            )
+            if not all(result.committed for result in initialization):
+                raise RuntimeError("siege_facility_layered_initialization_failed")
     m6_5_siege_runtime = build_m6_5_siege_runtime(
         store=gameplay_event_store,
         morale_definitions=DEFAULT_MORALE_DEFINITIONS,

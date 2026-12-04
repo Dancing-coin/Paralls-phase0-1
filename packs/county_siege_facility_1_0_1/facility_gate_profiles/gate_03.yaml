@@ -1,0 +1,6 @@
+"gate-03":
+  integrity_fact_type: "fact:facility:gate-03:integrity"
+  durability_fact_type: "fact:facility:gate-03:durability"
+  latch_durability_fact_type: "fact:facility:gate-03:latch-durability"
+  impact_deltas:
+    "impact_kind:battering-ram@1": "-20"

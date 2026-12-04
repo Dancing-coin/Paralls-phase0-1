@@ -9,7 +9,6 @@ from app import main
 from app.config import (
     FacilityGateProfileSettings,
     RulePackDeploymentSettings,
-    Settings,
 )
 from app.gameplay.event_schema_registry import create_stormnight_event_schema_registry
 from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
@@ -17,14 +16,17 @@ from app.gameplay.information_runtime import InformationAuthority
 from app.gameplay.facility_integrity_runtime import FacilityIntegrityAuthority
 from app.gameplay.m6_5_siege_runtime import (
     FACILITY_PACK,
+    FACILITY_V1_0_1_PACK,
     INFORMATION_PACK,
     M6_5_LEGACY_PACK,
     M6_5_PACK,
     M6_5_RESOLVER_HANDLERS,
     MORALE_OWNER_DOMAINS,
+    facility_gate_profiles_from_pack,
     build_facility_integrity_authority,
     build_facility_gate_layered_authority,
     build_m6_5_siege_runtime,
+    load_m6_5_package,
 )
 from app.gameplay.package_migration_runtime import (
     PackageArchive,
@@ -93,7 +95,7 @@ def test_m6_5_package_registers_morale_pool_and_casualty_refold():
     pack = load_pack(
         M6_5_PACK,
         handlers=M6_5_RESOLVER_HANDLERS,
-        parent_packs={("county_siege_facility", "1.0.0"): FACILITY_PACK},
+        parent_packs={("county_siege_facility", "1.0.1"): FACILITY_V1_0_1_PACK},
         owner_domains=MORALE_OWNER_DOMAINS,
         command_fact_outputs={
             "morale.refold": {MORALE_FACT},
@@ -119,7 +121,7 @@ def _assert_read_as_candidate_unavailable(fact_type: str, scope: dict[str, str])
     pack = load_pack(
         M6_5_PACK,
         handlers=M6_5_RESOLVER_HANDLERS,
-        parent_packs={("county_siege_facility", "1.0.0"): FACILITY_PACK},
+        parent_packs={("county_siege_facility", "1.0.1"): FACILITY_V1_0_1_PACK},
         owner_domains=MORALE_OWNER_DOMAINS,
         command_fact_outputs={
             "morale.refold": {MORALE_FACT},
@@ -164,6 +166,7 @@ def _m6_5_archive():
     prior_morale_ref = PackageRef("county_siege_morale_presence", "1.0.1")
     information_ref = PackageRef("county_siege_information", "1.0.0")
     facility_pack = load_pack(FACILITY_PACK, handlers={})
+    facility_v1_0_1_pack = load_pack(FACILITY_V1_0_1_PACK, handlers={})
     legacy_morale_pack = load_pack(
         M6_5_LEGACY_PACK,
         handlers={},
@@ -184,7 +187,7 @@ def _m6_5_archive():
         },
     )
     morale_pack = load_pack(
-        M6_5_PACK,
+        M6_5_PACK.parent / "county_siege_morale_presence_1_0_2",
         handlers=M6_5_RESOLVER_HANDLERS,
         parent_packs={("county_siege_facility", "1.0.0"): FACILITY_PACK},
         owner_domains=MORALE_OWNER_DOMAINS,
@@ -201,13 +204,27 @@ def _m6_5_archive():
             "information.update_knowledge": {"fact:information:knowledge"},
         },
     )
+    formal_morale_ref = PackageRef("county_siege_morale_presence", "1.0.3")
+    formal_morale_pack = load_pack(
+        M6_5_PACK,
+        handlers=M6_5_RESOLVER_HANDLERS,
+        parent_packs={("county_siege_facility", "1.0.1"): FACILITY_V1_0_1_PACK},
+        owner_domains=MORALE_OWNER_DOMAINS,
+        command_fact_outputs={
+            "morale.refold": {MORALE_FACT},
+            "presence.reevaluate": {PLACE_STREAM},
+        },
+    )
     return PackageArchive(
-        (facility_pack, legacy_morale_pack, prior_morale_pack, morale_pack, information_pack),
+        (facility_pack, facility_v1_0_1_pack, legacy_morale_pack, prior_morale_pack,
+         morale_pack, formal_morale_pack, information_pack),
         expected_content_hashes={
             PackageRef("county_siege_facility", "1.0.0"): facility_pack.content_hash,
+            PackageRef("county_siege_facility", "1.0.1"): facility_v1_0_1_pack.content_hash,
             legacy_morale_ref: legacy_morale_pack.content_hash,
             prior_morale_ref: prior_morale_pack.content_hash,
             morale_ref: morale_pack.content_hash,
+            formal_morale_ref: formal_morale_pack.content_hash,
             information_ref: information_pack.content_hash,
         },
     ), {
@@ -261,10 +278,20 @@ def test_m6_5_runtime_keeps_legacy_package_pin_without_compiled_pipeline():
 
 
 def test_m6_5_runtime_can_bootstrap_from_deployment_manifest():
-    morale_hash = load_pack(
-        M6_5_PACK,
+    morale_1_0_2_hash = load_pack(
+        M6_5_PACK.parent / "county_siege_morale_presence_1_0_2",
         handlers=M6_5_RESOLVER_HANDLERS,
         parent_packs={("county_siege_facility", "1.0.0"): FACILITY_PACK},
+        owner_domains=MORALE_OWNER_DOMAINS,
+        command_fact_outputs={
+            "morale.refold": {MORALE_FACT},
+            "presence.reevaluate": {PLACE_STREAM},
+        },
+    ).content_hash
+    morale_1_0_3_hash = load_pack(
+        M6_5_PACK,
+        handlers=M6_5_RESOLVER_HANDLERS,
+        parent_packs={("county_siege_facility", "1.0.1"): FACILITY_V1_0_1_PACK},
         owner_domains=MORALE_OWNER_DOMAINS,
         command_fact_outputs={
             "morale.refold": {MORALE_FACT},
@@ -283,13 +310,16 @@ def test_m6_5_runtime_can_bootstrap_from_deployment_manifest():
     archive = load_deployment_package_archive(
         {
             "county_siege_facility@1.0.0": "packs/county_siege_facility",
+            "county_siege_facility@1.0.1": "packs/county_siege_facility_1_0_1",
             "county_siege_morale_presence@1.0.0": "packs/county_siege_morale_presence",
             "county_siege_morale_presence@1.0.1": "packs/county_siege_morale_presence_1_0_1",
             "county_siege_morale_presence@1.0.2": "packs/county_siege_morale_presence_1_0_2",
+            "county_siege_morale_presence@1.0.3": "packs/county_siege_morale_presence_1_0_3",
             "county_siege_information@1.0.0": "packs/county_siege_information",
         },
         {
             "county_siege_facility@1.0.0": facility_hash,
+            "county_siege_facility@1.0.1": load_pack(FACILITY_V1_0_1_PACK, handlers={}).content_hash,
             "county_siege_morale_presence@1.0.0": load_pack(
                 M6_5_LEGACY_PACK,
                 handlers={},
@@ -309,7 +339,8 @@ def test_m6_5_runtime_can_bootstrap_from_deployment_manifest():
                     "presence.reevaluate": {PLACE_STREAM},
                 },
             ).content_hash,
-            "county_siege_morale_presence@1.0.2": morale_hash,
+            "county_siege_morale_presence@1.0.2": morale_1_0_2_hash,
+            "county_siege_morale_presence@1.0.3": morale_1_0_3_hash,
             "county_siege_information@1.0.0": information_hash,
         },
         base_directory=M6_5_PACK.parents[1],
@@ -326,7 +357,7 @@ def test_m6_5_runtime_can_bootstrap_from_deployment_manifest():
         morale_definitions={(ORGANIZATION, ROLE): _morale_pool()},
         package_archive=archive,
         package_refs={
-            "morale_presence": PackageRef("county_siege_morale_presence", "1.0.2"),
+            "morale_presence": PackageRef("county_siege_morale_presence", "1.0.3"),
             "information": PackageRef("county_siege_information", "1.0.0"),
         },
         world_ref="world:siege",
@@ -922,6 +953,27 @@ def test_configured_gate_content_profile_builds_facility_authority_without_defau
     assert store.read_stream(INTEGRITY_FACT)[0].payload["initial"] == "100"
 
 
+def test_versioned_facility_content_supplies_the_production_gate_profile():
+    pack = load_m6_5_package()
+    profiles = facility_gate_profiles_from_pack(pack)
+
+    assert pack.version == "1.0.3"
+    assert [(item.pack_id, item.pack_version) for item in pack.resolved_packs] == [
+        ("county_siege_facility", "1.0.1"),
+        ("county_siege_morale_presence", "1.0.3"),
+    ]
+    assert len(profiles) == 1
+    assert profiles[0].gate_ref == GATE
+    assert profiles[0].integrity_lower == Decimal("0")
+    assert profiles[0].integrity_upper == Decimal("100")
+    assert profiles[0].integrity_initial == Decimal("100")
+    assert profiles[0].breach_threshold == Decimal("40")
+    assert profiles[0].breach_reset_threshold == Decimal("45")
+    assert profiles[0].impact_deltas == {"impact_kind:battering-ram@1": Decimal("-20")}
+    assert profiles[0].durability_initial == Decimal("100")
+    assert profiles[0].latch_durability_initial == Decimal("100")
+
+
 def test_empty_gate_content_configuration_keeps_facility_unconfigured():
     assert build_facility_integrity_authority(
         store=GameplayEventStore(),
@@ -978,21 +1030,6 @@ def test_layered_gate_profile_requires_all_durability_layer_values():
             "impact_deltas": {"impact_kind:battering-ram@1": "-20"},
             "durability_lower": "0",
         })
-
-
-def test_settings_reject_duplicate_gate_content_profiles():
-    profile = FacilityGateProfileSettings.model_validate({
-        "gate_ref": GATE,
-        "integrity_lower": "0",
-        "integrity_upper": "100",
-        "integrity_initial": "100",
-        "breach_threshold": "40",
-        "breach_reset_threshold": "45",
-        "impact_deltas": {"impact_kind:battering-ram@1": "-20"},
-    })
-
-    with pytest.raises(ValueError, match="siege_facility_gate_profile_duplicate"):
-        Settings(siege_facility_gate_profiles=[profile, profile])
 
 
 def test_rule_pack_deployment_contract_requires_all_manifest_inputs():

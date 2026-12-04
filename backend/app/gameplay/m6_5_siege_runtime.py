@@ -57,9 +57,10 @@ from app.gameplay.rule_pack_validator import LoadedPack, load_pack
 from app.gameplay.package_migration_runtime import PackageArchive, PackageRef
 
 
-M6_5_PACK = Path(__file__).resolve().parents[3] / "packs" / "county_siege_morale_presence_1_0_2"
+M6_5_PACK = Path(__file__).resolve().parents[3] / "packs" / "county_siege_morale_presence_1_0_3"
 M6_5_LEGACY_PACK = Path(__file__).resolve().parents[3] / "packs" / "county_siege_morale_presence"
 FACILITY_PACK = Path(__file__).resolve().parents[3] / "packs" / "county_siege_facility"
+FACILITY_V1_0_1_PACK = Path(__file__).resolve().parents[3] / "packs" / "county_siege_facility_1_0_1"
 INFORMATION_PACK = Path(__file__).resolve().parents[3] / "packs" / "county_siege_information"
 MORALE_OWNER_DOMAINS = {
     "Morale": "morale",
@@ -181,6 +182,64 @@ def build_facility_integrity_authority(
             for profile in profiles
         },
     )
+
+
+def facility_gate_profiles_from_pack(
+    pack: LoadedPack,
+) -> tuple[FacilityGateProfileSettings, ...]:
+    profiles = []
+    for gate_ref, declaration in pack.facility_gate_profiles.items():
+        integrity = pack.pool_defs[declaration["integrity_fact_type"]]
+        durability = pack.pool_defs[declaration["durability_fact_type"]]
+        latch_durability = pack.pool_defs[declaration["latch_durability_fact_type"]]
+        breach = next(
+            threshold for threshold in integrity["hysteresis"]
+            if threshold["state"] == "breach"
+        )
+        profiles.append(FacilityGateProfileSettings.model_validate({
+            "gate_ref": gate_ref,
+            "integrity_lower": integrity["bound_lower"],
+            "integrity_upper": integrity["bound_upper"],
+            "integrity_initial": integrity["initial"],
+            "breach_threshold": breach["enter_below"],
+            "breach_reset_threshold": breach["exit_above"],
+            "impact_deltas": declaration["impact_deltas"],
+            "durability_lower": durability["bound_lower"],
+            "durability_upper": durability["bound_upper"],
+            "durability_initial": durability["initial"],
+            "latch_durability_lower": latch_durability["bound_lower"],
+            "latch_durability_upper": latch_durability["bound_upper"],
+            "latch_durability_initial": latch_durability["initial"],
+        }))
+    return tuple(profiles)
+
+
+def load_m6_5_package(
+    package_archive: PackageArchive | None = None,
+    package_refs: Mapping[str, PackageRef] | None = None,
+) -> LoadedPack:
+    if (package_archive is None) != (package_refs is None):
+        raise ValueError("m6_5_package_consumer_configuration_incomplete")
+    if package_archive is None:
+        return load_pack(
+            M6_5_PACK,
+            handlers=M6_5_RESOLVER_HANDLERS,
+            parent_packs={
+                ("county_siege_facility", "1.0.1"): FACILITY_V1_0_1_PACK,
+            },
+            owner_domains=MORALE_OWNER_DOMAINS,
+            command_fact_outputs={
+                "morale.refold": {
+                    definition.fact_type for definition in DEFAULT_MORALE_DEFINITIONS.values()
+                },
+                "presence.reevaluate": {"place:gate-03:passability"},
+            },
+        )
+    assert package_refs is not None
+    morale_ref = package_refs.get("morale_presence")
+    if not isinstance(morale_ref, PackageRef):
+        raise ValueError("m6_5_package_consumer_package_refs_missing")
+    return package_archive.resolve(morale_ref)
 
 
 def build_facility_gate_layered_authority(
@@ -495,23 +554,10 @@ def build_m6_5_siege_runtime(
         "morale.refold": {definition.fact_type for definition in morale_definitions.values()},
         "presence.reevaluate": {presence.stream_id("gate-03")},
     }
-    if (package_archive is None) != (package_refs is None):
-        raise ValueError("m6_5_package_consumer_configuration_incomplete")
-    if package_archive is None:
-        pack = load_pack(
-            M6_5_PACK,
-            handlers=M6_5_RESOLVER_HANDLERS,
-            parent_packs={("county_siege_facility", "1.0.0"): FACILITY_PACK},
-            owner_domains=MORALE_OWNER_DOMAINS,
-            command_fact_outputs=command_outputs,
-        )
-    else:
-        assert package_refs is not None
-        morale_ref = package_refs.get("morale_presence")
-        information_ref = package_refs.get("information")
-        if not isinstance(morale_ref, PackageRef) or not isinstance(information_ref, PackageRef):
-            raise ValueError("m6_5_package_consumer_package_refs_missing")
-        pack = package_archive.resolve(morale_ref)
+    pack = load_m6_5_package(package_archive, package_refs)
+    information_ref = None if package_refs is None else package_refs.get("information")
+    if package_refs is not None and not isinstance(information_ref, PackageRef):
+        raise ValueError("m6_5_package_consumer_package_refs_missing")
     package_morale_definitions = _morale_definitions_from_pack(pack)
     if package_morale_definitions:
         morale_definitions = package_morale_definitions

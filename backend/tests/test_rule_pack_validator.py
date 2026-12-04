@@ -157,6 +157,81 @@ def test_compiled_registry_resolves_event_type_to_all_exact_fact_type_candidates
     assert loaded.registry.fact_types_for_event("gameplay.pool.adjusted", 2) == ()
 
 
+def test_pack_loads_facility_gate_impact_content_separately_from_impact_routing(tmp_path):
+    destination = shutil.copytree(FACILITY_PACK, tmp_path / "facility-gate-content")
+    manifest_path = destination / "pack.yaml"
+    manifest = manifest_path.read_text(encoding="utf-8")
+    manifest_path.write_text(
+        manifest.replace(
+            '  pool_defs: ["gate_leaf_durability", "gate_latch_durability", "gate_integrity"]\n',
+            '  pool_defs: ["gate_leaf_durability", "gate_latch_durability", "gate_integrity"]\n'
+            '  facility_gate_profiles: ["gate_03"]\n',
+            1,
+        ),
+        encoding="utf-8",
+    )
+    profile_path = destination / "facility_gate_profiles" / "gate_03.yaml"
+    profile_path.parent.mkdir()
+    profile_path.write_text(
+        '"gate-03":\n'
+        '  integrity_fact_type: "fact:facility:gate-03:integrity"\n'
+        '  durability_fact_type: "fact:facility:gate-03:durability"\n'
+        '  latch_durability_fact_type: "fact:facility:gate-03:latch-durability"\n'
+        '  impact_deltas:\n'
+        '    "impact_kind:battering-ram@1": "-20"\n',
+        encoding="utf-8",
+    )
+
+    loaded = load_pack(destination, handlers={})
+
+    assert loaded.facility_gate_profiles["gate-03"]["impact_deltas"] == {
+        "impact_kind:battering-ram@1": "-20",
+    }
+
+
+@pytest.mark.parametrize(
+    ("profile_change", "expected_code"),
+    [
+        (lambda profile: profile.replace(
+            'fact:facility:gate-03:integrity', 'fact:facility:gate-04:integrity'
+        ),
+         "facility_gate_pool_reference_invalid"),
+        (lambda profile: profile.replace('"-20"', '"0"'), "facility_gate_impact_invalid"),
+        (lambda profile: profile.replace('impact_deltas:', 'unexpected: true\n  impact_deltas:'),
+         "facility_gate_profile_invalid"),
+    ],
+)
+def test_pack_rejects_invalid_facility_gate_content(tmp_path, profile_change, expected_code):
+    destination = shutil.copytree(FACILITY_PACK, tmp_path / "invalid-facility-gate-content")
+    manifest_path = destination / "pack.yaml"
+    manifest = manifest_path.read_text(encoding="utf-8")
+    manifest_path.write_text(
+        manifest.replace(
+            '  pool_defs: ["gate_leaf_durability", "gate_latch_durability", "gate_integrity"]\n',
+            '  pool_defs: ["gate_leaf_durability", "gate_latch_durability", "gate_integrity"]\n'
+            '  facility_gate_profiles: ["gate_03"]\n',
+            1,
+        ),
+        encoding="utf-8",
+    )
+    profile_path = destination / "facility_gate_profiles" / "gate_03.yaml"
+    profile_path.parent.mkdir()
+    profile = (
+        '"gate-03":\n'
+        '  integrity_fact_type: "fact:facility:gate-03:integrity"\n'
+        '  durability_fact_type: "fact:facility:gate-03:durability"\n'
+        '  latch_durability_fact_type: "fact:facility:gate-03:latch-durability"\n'
+        '  impact_deltas:\n'
+        '    "impact_kind:battering-ram@1": "-20"\n'
+    )
+    profile_path.write_text(profile_change(profile), encoding="utf-8")
+
+    with pytest.raises(RegistrationRejected) as error:
+        load_pack(destination, handlers={})
+
+    assert expected_code in {violation.code for violation in error.value.violations}
+
+
 def test_compiled_registry_resolves_legacy_credential_schema_alias():
     loaded = load_pack(PACK, handlers=HANDLERS)
 

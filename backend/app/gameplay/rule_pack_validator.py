@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -55,6 +55,7 @@ class LoadedPack:
     reactions: Mapping[str, Reaction] = field(default_factory=lambda: MappingProxyType({}))
     play_patterns: Mapping[str, PlayPattern] = field(default_factory=lambda: MappingProxyType({}))
     temporal_effects: Mapping[str, Mapping[str, Any]] = field(default_factory=lambda: MappingProxyType({}))
+    facility_gate_profiles: Mapping[str, Mapping[str, Any]] = field(default_factory=lambda: MappingProxyType({}))
 
 
 def _validate_pool_definition(target: str, spec: Any) -> None:
@@ -103,6 +104,57 @@ def _validate_pool_definition(target: str, spec: Any) -> None:
         target, decimal_value(spec.get("bound_lower")), decimal_value(spec.get("bound_upper")),
         decimal_value(spec.get("initial")), rate, tuple(thresholds),
     )
+
+
+def _facility_gate_profile_violations(
+    gate_ref: str,
+    spec: Any,
+    *,
+    fact_specs: Mapping[str, Any],
+    pool_defs: Mapping[str, Any],
+) -> Iterator[tuple[str, str]]:
+    fields = {
+        "integrity_fact_type", "durability_fact_type", "latch_durability_fact_type", "impact_deltas",
+    }
+    if not isinstance(spec, dict) or spec.keys() != fields:
+        yield "facility_gate_profile_invalid", "declare the three Gate Pool FactTypes and impact deltas"
+        return
+
+    for field, suffix in (
+        ("integrity_fact_type", "integrity"),
+        ("durability_fact_type", "durability"),
+        ("latch_durability_fact_type", "latch-durability"),
+    ):
+        fact_type = spec[field]
+        expected = f"fact:facility:{gate_ref}:{suffix}"
+        fact_spec = fact_specs.get(expected)
+        if (fact_type != expected or expected not in pool_defs or not isinstance(fact_spec, dict)
+                or fact_spec.get("owner_ref") != "Production" or fact_spec.get("primitive") != "pool"):
+            yield "facility_gate_pool_reference_invalid", f"reference the registered Production Pool {expected}"
+
+    hysteresis = pool_defs.get(f"fact:facility:{gate_ref}:integrity", {}).get("hysteresis")
+    if not isinstance(hysteresis, list) or sum(
+        isinstance(row, dict) and row.get("state") == "breach" for row in hysteresis
+    ) != 1:
+        yield "facility_gate_breach_threshold_missing", "integrity Pool must declare one breach hysteresis"
+
+    impact_deltas = spec["impact_deltas"]
+    if not isinstance(impact_deltas, dict) or not impact_deltas:
+        yield "facility_gate_impact_invalid", "declare nonempty negative deltas for versioned impact kinds"
+        return
+    for impact_kind_ref, delta in impact_deltas.items():
+        try:
+            valid_delta = (
+                isinstance(impact_kind_ref, str)
+                and re.fullmatch(r"impact_kind:[a-z0-9-]+@[1-9][0-9]*", impact_kind_ref) is not None
+                and type(delta) is str
+                and Decimal(delta).is_finite()
+                and Decimal(delta) < 0
+            )
+        except InvalidOperation:
+            valid_delta = False
+        if not valid_delta:
+            yield "facility_gate_impact_invalid", "use finite negative decimal-string deltas and versioned impact-kind refs"
 
 
 def _impact_violations(
@@ -397,7 +449,7 @@ def _read_pack(directory: Path, *, running: bool = False) -> _PackSource:
     sections = {name: {} for name in (
         "fact_types", "machine_defs", "models", "pool_defs", "entity_types", "impact_profiles",
         "aggregation_models", "bindings", "command_catalog", "pipelines", "workflows",
-        "reactions", "play_patterns", "temporal_effects",
+        "reactions", "play_patterns", "temporal_effects", "facility_gate_profiles",
     )}
     declared = {"pack.yaml"}
     if not isinstance(contents, dict):
@@ -602,6 +654,15 @@ def load_pack(
             require_event_schema_ref(schema_registry, spec.get("event_schema_ref"))
         except EventSchemaRegistryError:
             reject("facttype_schema_unknown", target, file, line, "reference a registered event schema")
+    for target, spec in sections["facility_gate_profiles"].items():
+        file, line = locations["facility_gate_profiles", target]
+        for code, hint in _facility_gate_profile_violations(
+            target,
+            spec,
+            fact_specs=sections["fact_types"],
+            pool_defs=sections["pool_defs"],
+        ):
+            reject(code, target, file, line, hint)
     registered_domains = {
         owner: domain for owner, domain in (owner_domains or {}).items()
         if owner in REGISTERED_OWNER_IDS and owner != "Credential"
@@ -724,5 +785,5 @@ def load_pack(
         freeze(sections["aggregation_models"]), freeze(sections["bindings"]), revisions,
         freeze(sections["command_catalog"]), MappingProxyType(pipelines), MappingProxyType(workflows),
         MappingProxyType(reactions), MappingProxyType(play_patterns),
-        freeze(sections["temporal_effects"]),
+        freeze(sections["temporal_effects"]), freeze(sections["facility_gate_profiles"]),
     )

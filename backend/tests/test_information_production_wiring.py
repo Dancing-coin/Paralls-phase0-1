@@ -216,15 +216,19 @@ def _signed_facility_report(store):
             thresholds=(PoolThreshold("breach", Decimal("40"), Decimal("45")),),
         )},
     )
-    initialized = integrity.initialize(
-        gate_ref=gate_ref, command_id="facility:report-init", idempotency_key="facility:report-init",
-        causation_id="siege:setup", correlation_id="siege:east-gate",
-    )
-    assert initialized.committed
+    initialized_events = store.read_stream(FacilityIntegrityAuthority.fact_type_for(gate_ref))
+    if not initialized_events:
+        initialized = integrity.initialize(
+            gate_ref=gate_ref, command_id="facility:report-init", idempotency_key="facility:report-init",
+            causation_id="siege:setup", correlation_id="siege:east-gate",
+        )
+        assert initialized.committed
+        initialized_events = store.read_stream(FacilityIntegrityAuthority.fact_type_for(gate_ref))
+    initialized = initialized_events[0]
     breach = integrity.apply_delta(
         gate_ref=gate_ref, delta=Decimal("-65"), reason_code="damage", expected_revision=1,
         command_id="facility:report-breach", idempotency_key="facility:report-breach",
-        causation_id=initialized.committed_event_ids[0], correlation_id="siege:east-gate",
+        causation_id=initialized.event_id, correlation_id="siege:east-gate",
     )
     assert breach.committed
     source = store.get_event(breach.committed_event_ids[-1])

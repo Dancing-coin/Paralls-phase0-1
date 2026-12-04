@@ -373,7 +373,7 @@
       "failures": []
     },
     {
-      "test_name": "tests/test_m6_5_siege_runtime.py::test_settings_reject_duplicate_gate_content_profiles",
+      "test_name": "tests/test_m6_5_siege_runtime.py::test_versioned_facility_content_supplies_the_production_gate_profile",
       "outcome": "passed",
       "failures": []
     },

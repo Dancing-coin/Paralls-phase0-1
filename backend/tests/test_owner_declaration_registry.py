@@ -7,6 +7,7 @@ from app.gameplay import fact_type_registry
 from app.gameplay.fact_type_registry import RegistrationRejected
 from app.gameplay.m6_5_siege_runtime import (
     FACILITY_PACK,
+    FACILITY_V1_0_1_PACK,
     M6_5_PACK,
     M6_5_RESOLVER_HANDLERS,
     MORALE_OWNER_DOMAINS,
@@ -33,7 +34,7 @@ def test_morale_native_owner_declaration_compiles_with_its_package():
     pack = load_pack(
         M6_5_PACK,
         handlers=M6_5_RESOLVER_HANDLERS,
-        parent_packs={("county_siege_facility", "1.0.0"): FACILITY_PACK},
+        parent_packs={("county_siege_facility", "1.0.1"): FACILITY_V1_0_1_PACK},
         owner_domains=MORALE_OWNER_DOMAINS,
         command_fact_outputs={
             "morale.refold": {"fact:unit:garrison-east:morale"},

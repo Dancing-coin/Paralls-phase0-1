@@ -301,23 +301,12 @@ class Settings(BaseModel):
     embodied_controller_trusted_local_launch_profiles: list[EmbodiedControllerTrustedLocalLaunchProfileSettings] = Field(default_factory=list)
     embodied_spatial_scopes: list[EmbodiedSpatialScope] = Field(default_factory=list)
     physics_contact_authority_secrets: dict[str, str] = Field(default_factory=dict, repr=False, exclude=True)
-    siege_facility_gate_profiles: list[FacilityGateProfileSettings] = Field(default_factory=list)
     siege_information_report_authority_secrets: dict[str, str] = Field(
         default_factory=dict, repr=False, exclude=True,
     )
     rule_pack_deployment: RulePackDeploymentSettings | None = None
     embodied_controller_launcher_bootstrap_secret: str | None = Field(default=None, repr=False, exclude=True)
     world_admin_credentials: list[WorldAdminCredentialSettings] = Field(default_factory=list, repr=False, exclude=True)
-
-    @field_validator("siege_facility_gate_profiles")
-    @classmethod
-    def validate_unique_siege_gates(
-        cls, profiles: list[FacilityGateProfileSettings]
-    ) -> list[FacilityGateProfileSettings]:
-        gate_refs = [profile.gate_ref for profile in profiles]
-        if len(gate_refs) != len(set(gate_refs)):
-            raise ValueError("siege_facility_gate_profile_duplicate")
-        return profiles
 
     gameplay_mirror_projection_queue_capacity: int = Field(default=160, ge=1, le=1024)
     gameplay_mirror_control_queue_capacity: int = Field(default=8, ge=1, le=128)
@@ -581,10 +570,6 @@ settings = Settings(
     embodied_spatial_scopes=[EmbodiedSpatialScope.model_validate(item)
                              for item in _env_object_list("EMBODIED_SPATIAL_SCOPES_JSON")],
     physics_contact_authority_secrets=_env_secret_map("PHYSICS_CONTACT_AUTHORITY_SECRETS_JSON"),
-    siege_facility_gate_profiles=[
-        FacilityGateProfileSettings.model_validate(item)
-        for item in _env_object_list("SIEGE_FACILITY_GATE_PROFILES_JSON")
-    ],
     siege_information_report_authority_secrets=_env_secret_map(
         "SIEGE_INFORMATION_REPORT_AUTHORITY_SECRETS_JSON"
     ),
