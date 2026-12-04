@@ -661,6 +661,46 @@ def test_garrison_roster_ignores_membership_payloads_without_organization_owner_
     ) is None
 
 
+def test_garrison_membership_schema_supports_stormnight_durable_roster(tmp_path) -> None:
+    from app.gameplay.event_schema_registry import (
+        EventSchemaRegistry,
+        create_stormnight_event_schema_registry,
+        register_organization_government_social_platform_event_schemas,
+    )
+    from app.gameplay.event_store import DurableGameplayEventStore
+    from app.gameplay.organization_government_social_platform_runtime import (
+        organization_garrison_roster_at,
+    )
+
+    event_type = "gameplay.organization.membership_delegation_recorded@1"
+    domain_registry = EventSchemaRegistry()
+    register_organization_government_social_platform_event_schemas(domain_registry)
+    registry = create_stormnight_event_schema_registry()
+    path = tmp_path / "garrison.sqlite"
+    store = DurableGameplayEventStore(path, event_schema_registry=registry)
+    try:
+        sequence = _append_garrison_membership(
+            store, member_ref="character:garrison-defender", state="active"
+        )
+    finally:
+        store.close()
+
+    assert registry.require(event_type, 1) == domain_registry.require(event_type, 1)
+    reopened = DurableGameplayEventStore(path, event_schema_registry=registry)
+    try:
+        roster = organization_garrison_roster_at(
+            reopened,
+            organization_ref="organization:garrison:east@1",
+            role_ref="role:garrison-defender@1",
+            global_sequence=sequence,
+        )
+        assert roster is not None
+        assert roster.member_refs == ("character:garrison-defender",)
+        assert roster.source_stream_revision == 1
+    finally:
+        reopened.close()
+
+
 def _append_garrison_membership(
     store: GameplayEventStore, *, member_ref: str, state: str
 ) -> int:

@@ -351,9 +351,15 @@ _GENERAL_INVENTORY_PLATFORM_EVENTS = (
 )
 
 
+_ORGANIZATION_MEMBERSHIP_SCHEMA = EventSchemaRegistration(
+    "gameplay.organization.membership_delegation_recorded@1",
+    1,
+    "sha256:organization-government-social-platform:gameplay.organization.membership_delegation_recorded@1:v1",
+)
+
 _ORGANIZATION_GOVERNMENT_SOCIAL_PLATFORM_EVENTS = (
     "gameplay.organization.lifecycle_transitioned@1",
-    "gameplay.organization.membership_delegation_recorded@1",
+    _ORGANIZATION_MEMBERSHIP_SCHEMA.event_type,
     "gameplay.organization.operating_period_recorded@1",
     "gameplay.organization.commitment_budget_proposed@1",
     "gameplay.government.policy_lifecycle_recorded@1",
@@ -390,10 +396,12 @@ def register_organization_government_social_platform_event_schemas(
 ) -> None:
     """Register the source-controlled schema bundle for the federated OGS portfolio."""
     for event_type in _ORGANIZATION_GOVERNMENT_SOCIAL_PLATFORM_EVENTS:
-        registration = EventSchemaRegistration(
-            event_type,
-            1,
-            f"sha256:organization-government-social-platform:{event_type}:v1",
+        registration = (
+            _ORGANIZATION_MEMBERSHIP_SCHEMA
+            if event_type == _ORGANIZATION_MEMBERSHIP_SCHEMA.event_type
+            else EventSchemaRegistration(
+                event_type, 1, f"sha256:organization-government-social-platform:{event_type}:v1"
+            )
         )
         try:
             registry.register(registration)
@@ -450,6 +458,7 @@ def create_stormnight_event_schema_registry() -> EventSchemaRegistry:
     register_stormnight_scripted_mystery_event_schemas(registry)
     register_population_presence_event_schemas(registry)
     register_organization_qualification_event_schemas(registry)
+    registry.register(_ORGANIZATION_MEMBERSHIP_SCHEMA)
     register_pool_event_schemas(registry)
     for event_type, digest in (
         ("gameplay.social.knowledge_observed", "sha256:stormnight-social-knowledge-v1"),
