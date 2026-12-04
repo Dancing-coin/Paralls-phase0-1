@@ -3102,3 +3102,9 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - 从检出根执行 python -m pytest -q -p no:cacheprovider --basetemp <run>/full-tmp backend/tests。结果 10 failed、10525 passed、2 skipped、2 xfailed、227 warnings，耗时 1359.79s，退出 1。日志在 `F:/paralls-verification/thread-a/morale-gate-5872b12b-20261204-01/`。
 - 七个嵌套 Harness 用例在长临时路径下无法写报告，改用 F 盘短路径复跑得到 7 passed、33 deselected、2 warnings，日志在 `F:/pv/ta/m5872path/`。其余三个失败为缺少 tokenizers 和两个 Godot 解析探针。用精确 integration 基线 cd791025 复跑，三项同样失败，日志在 `F:/pv/ta/m5872parent/`。短路径下尚未重跑整个套件。
 - Harness all、生产装配和 Morale checkpoint + tail 尚待验证。共同基线由合并执行者推进。
+
+### H-A-447 | Morale 交付短路径完整后端复验 | 2026-12-04
+
+- 交付 SHA `5872b12b29d2c005e571fa4acaf9ccdf28c718f0`，从隔离 worktree 根执行 `python -m pytest -q -p no:cacheprovider --basetemp F:/pv/ta/m5872full/tmp backend/tests`。Python 3.12.2、SQLite 3.43.1，app 导入来自隔离检出，TEMP/TMP/TMPDIR 指向 `F:/pv/ta/m5872full`。
+- 全量结果 3 failed、10532 passed、2 skipped、2 xfailed、227 warnings，1330.44 秒，退出 1。H-A-446 中七项长路径失败在这次完整运行中消失。剩余三项来自缺少 tokenizers 与 Godot task45/task8 解析，均在精确 integration 基线 cd791025 的定向复验中失败。
+- 原始输出 `F:/pv/ta/m5872full/full.log`，环境和退出码见同目录。冻结五组与两份登记选集见 H-A-445/H-A-446。Harness all、生产装配、Morale checkpoint + tail 待验证，由合并执行者推进共同基线。
