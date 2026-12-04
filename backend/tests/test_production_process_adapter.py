@@ -1,6 +1,6 @@
 import pytest
 
-from app.gameplay.construction_production_runtime import Recipe
+from app.gameplay.construction_production_runtime import Recipe, WorkerContributionRef
 from app.gameplay.recipe_production_family import RecipeProductionFinishIntent
 from test_recipe_production_construction import _authority as _legacy_authority, _intent
 
@@ -241,6 +241,82 @@ def test_legacy_start_and_finish_preserve_singleton_receipts_and_no_process():
     from app.gameplay.production_process_runtime import rebuild_production_processes
 
     assert rebuild_production_processes(store) == {}
+
+
+def test_start_retry_rejects_changed_recipe_duration_without_writes():
+    store, authority, facility = _authority()
+    original_recipe = Recipe(recipe_ref="recipe:legacy@1", output_item="item:bread@1", duration_ticks=10)
+    changed_recipe = original_recipe.model_copy(update={"duration_ticks": 11})
+    original = authority.settle_start_run(
+        facility=facility, recipe=original_recipe, run_ref="run:retry", tick=10,
+        command_id="command:retry", idempotency_key="idempotency:retry",
+        causation_id="cause:retry", correlation_id="corr:retry",
+    )
+    assert original.committed
+    before = store.export_snapshot()
+
+    retry = authority.settle_start_run(
+        facility=facility, recipe=changed_recipe, run_ref="run:retry", tick=10,
+        command_id="command:retry", idempotency_key="idempotency:retry",
+        causation_id="cause:retry", correlation_id="corr:retry",
+    )
+
+    assert not retry.committed
+    assert retry.failure.error_code == "idempotency_key_reused"
+    assert store.export_snapshot() == before
+
+
+@pytest.mark.parametrize(
+    "changed_field",
+    [
+        "reservation_refs",
+        "reservation_evidence",
+        "worker_contribution_refs",
+        "due_completion_policy_revision",
+        "recipe_provenance",
+    ],
+)
+def test_start_retry_rejects_changed_persisted_inputs_without_writes(changed_field):
+    store, authority, facility = _authority()
+    recipe = Recipe(recipe_ref="recipe:legacy@1", output_item="item:bread@1", duration_ticks=10)
+    original = authority.settle_start_run(
+        facility=facility, recipe=recipe, run_ref="run:retry", tick=10,
+        command_id="command:retry", idempotency_key="idempotency:retry",
+        causation_id="cause:retry", correlation_id="corr:retry",
+    )
+    assert original.committed
+    changed_inputs = {
+        "reservation_refs": {"reservation_refs": ("reservation:changed",)},
+        "reservation_evidence": {
+            "reservation_evidence": {"reservation:changed": {"revision": 1}}
+        },
+        "worker_contribution_refs": {
+            "worker_contribution_refs": (
+                WorkerContributionRef(
+                    actor_ref="character:worker",
+                    assignment_ref="assignment:worker",
+                    work_order_ref="work-order:worker",
+                    contribution_digest="sha256:worker-contribution",
+                ),
+            )
+        },
+        "due_completion_policy_revision": {
+            "due_completion_policy_revision": "policy:changed@1"
+        },
+        "recipe_provenance": {"recipe_provenance": {"package_revision": "package:changed@1"}},
+    }[changed_field]
+    before = store.export_snapshot()
+
+    retry = authority.settle_start_run(
+        facility=facility, recipe=recipe, run_ref="run:retry", tick=10,
+        command_id="command:retry", idempotency_key="idempotency:retry",
+        causation_id="cause:retry", correlation_id="corr:retry",
+        **changed_inputs,
+    )
+
+    assert not retry.committed
+    assert retry.failure.error_code == "idempotency_key_reused"
+    assert store.export_snapshot() == before
 
 
 @pytest.mark.parametrize(

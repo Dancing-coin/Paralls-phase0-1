@@ -6155,6 +6155,72 @@ class ConstructionProductionAuthority:
             return self._rejected_append(batch.command_id, "production_process_semantic_source_invalid")
         return self._append_run_batch(batch, track_process=True)
 
+    @staticmethod
+    def _started_run_payload(
+        *,
+        facility: Facility,
+        recipe: Recipe,
+        run_ref: str,
+        tick: int,
+        reservation_refs: tuple[str, ...],
+        reservation_evidence: Mapping[str, Mapping[str, object]] | None,
+        worker_contribution_refs: tuple[WorkerContributionRef, ...],
+        due_completion_policy_revision: str,
+        recipe_provenance: Mapping[str, str] | None,
+    ) -> dict[str, object]:
+        payload: dict[str, object] = {
+            "run_ref": run_ref,
+            "facility_ref": facility.facility_ref,
+            "recipe_ref": recipe.recipe_ref,
+            "started_tick": tick,
+            "finish_tick": tick + recipe.duration_ticks,
+            "reservation_refs": reservation_refs,
+            "output_item": recipe.output_item,
+            "worker_contributions": [
+                contribution.model_dump(mode="json")
+                for contribution in worker_contribution_refs
+            ],
+            "recipe_snapshot": {
+                "recipe_ref": recipe.recipe_ref,
+                "output_item": recipe.output_item,
+                "duration_ticks": recipe.duration_ticks,
+                **({"batch_size": recipe.batch_size} if recipe.batch_size != 1 else {}),
+                **(
+                    {"quality_policy_revision": recipe.quality_policy_revision}
+                    if recipe.quality_policy_revision is not None
+                    else {}
+                ),
+                **({"wear_policy_ref": recipe.wear_policy_ref} if recipe.wear_policy_ref is not None else {}),
+                **(
+                    {"failure_policy_mode": recipe.failure_policy_mode}
+                    if recipe.failure_policy_mode is not None
+                    else {}
+                ),
+                **(
+                    {"failure_policy_revision": recipe.failure_policy_revision}
+                    if recipe.failure_policy_revision is not None
+                    else {}
+                ),
+                **(dict(recipe_provenance) if recipe_provenance is not None else {}),
+            },
+            "due_obligation_id": ConstructionDueCompletionPolicy.obligation_id_for(run_ref=run_ref),
+            "due_policy_ref": "policy:construction_due_completion",
+            "due_policy_revision": due_completion_policy_revision,
+        }
+        if reservation_evidence is not None:
+            payload["reservation_evidence"] = dict(reservation_evidence)
+        if recipe.batch_size != 1:
+            payload["batch_size"] = recipe.batch_size
+        if recipe.quality_policy_revision is not None:
+            payload["quality_policy_revision"] = recipe.quality_policy_revision
+        if recipe.wear_policy_ref is not None:
+            payload["wear_policy_ref"] = recipe.wear_policy_ref
+        if recipe.failure_policy_mode is not None:
+            payload["failure_policy_mode"] = recipe.failure_policy_mode
+        if recipe.failure_policy_revision is not None:
+            payload["failure_policy_revision"] = recipe.failure_policy_revision
+        return payload
+
     def settle_start_run(
         self,
         *,
@@ -6183,15 +6249,24 @@ class ConstructionProductionAuthority:
             if not validated.committed:
                 return validated
             prior_events = tuple(self._store.get_event(event_id) for event_id in existing.committed_event_ids)
+            expected_payload = self._started_run_payload(
+                facility=facility,
+                recipe=recipe,
+                run_ref=run_ref,
+                tick=tick,
+                reservation_refs=reservation_refs,
+                reservation_evidence=reservation_evidence,
+                worker_contribution_refs=worker_contribution_refs,
+                due_completion_policy_revision=due_completion_policy_revision,
+                recipe_provenance=recipe_provenance,
+            )
             exact = (
-                prior_events[0].event_type == "gameplay.construction_production.run_started"
+                bool(prior_events)
+                and prior_events[0].event_type == "gameplay.construction_production.run_started"
                 and prior_events[0].command_id == command_id
                 and prior_events[0].causation_id == causation_id
                 and prior_events[0].correlation_id == correlation_id
-                and prior_events[0].payload.get("run_ref") == run_ref
-                and prior_events[0].payload.get("facility_ref") == facility.facility_ref
-                and prior_events[0].payload.get("recipe_ref") == recipe.recipe_ref
-                and prior_events[0].payload.get("started_tick") == tick
+                and prior_events[0].payload == expected_payload
             )
             if not exact:
                 return self._rejected_append(command_id, "idempotency_key_reused")
@@ -6254,6 +6329,17 @@ class ConstructionProductionAuthority:
             slot_capacity=facility.slot_capacity,
         )
         stream_id = f"gameplay:construction_production:{facility.facility_ref}"
+        payload = self._started_run_payload(
+            facility=facility,
+            recipe=recipe,
+            run_ref=run_ref,
+            tick=tick,
+            reservation_refs=reservation_refs,
+            reservation_evidence=reservation_evidence,
+            worker_contribution_refs=worker_contribution_refs,
+            due_completion_policy_revision=due_completion_policy_revision,
+            recipe_provenance=recipe_provenance,
+        )
         batch = build_atomic_event_batch(
             command_id=command_id,
             principal_ref=self._PRINCIPAL,
@@ -6262,69 +6348,7 @@ class ConstructionProductionAuthority:
             event_specs=[
                 (
                     "gameplay.construction_production.run_started",
-                    {
-                        "run_ref": run.run_ref,
-                        "facility_ref": run.facility_ref,
-                        "recipe_ref": run.recipe_ref,
-                        "started_tick": run.started_tick,
-                        "finish_tick": run.finish_tick,
-                        "reservation_refs": run.reservation_refs,
-                        **(
-                            {"reservation_evidence": dict(reservation_evidence)}
-                            if reservation_evidence is not None
-                            else {}
-                        ),
-                        "output_item": run.output_item,
-                        "worker_contributions": [
-                            contribution.model_dump(mode="json")
-                            for contribution in worker_contribution_refs
-                        ],
-                        **({"batch_size": run.batch_size} if run.batch_size != 1 else {}),
-                        **(
-                            {"quality_policy_revision": run.quality_policy_revision}
-                            if run.quality_policy_revision is not None
-                            else {}
-                        ),
-                        **({"wear_policy_ref": run.wear_policy_ref} if run.wear_policy_ref is not None else {}),
-                        **(
-                            {"failure_policy_mode": run.failure_policy_mode}
-                            if run.failure_policy_mode is not None
-                            else {}
-                        ),
-                        **(
-                            {"failure_policy_revision": run.failure_policy_revision}
-                            if run.failure_policy_revision is not None
-                            else {}
-                        ),
-                        "recipe_snapshot": {
-                            "recipe_ref": recipe.recipe_ref,
-                            "output_item": recipe.output_item,
-                            "duration_ticks": recipe.duration_ticks,
-                            **({"batch_size": recipe.batch_size} if recipe.batch_size != 1 else {}),
-                            **(
-                                {"quality_policy_revision": recipe.quality_policy_revision}
-                                if recipe.quality_policy_revision is not None
-                                else {}
-                            ),
-                            **({"wear_policy_ref": recipe.wear_policy_ref} if recipe.wear_policy_ref is not None else {}),
-                            **(
-                                {"failure_policy_mode": recipe.failure_policy_mode}
-                                if recipe.failure_policy_mode is not None
-                                else {}
-                            ),
-                            **(
-                                {"failure_policy_revision": recipe.failure_policy_revision}
-                                if recipe.failure_policy_revision is not None
-                                else {}
-                            ),
-                            **(dict(recipe_provenance) if recipe_provenance is not None else {}),
-                        },
-                        "due_obligation_id": ConstructionDueCompletionPolicy.obligation_id_for(
-                            run_ref=run.run_ref
-                        ),
-                        "due_policy_ref": "policy:construction_due_completion",
-                        "due_policy_revision": due_completion_policy_revision,
-                    },
+                    payload,
                 )
             ],
             idempotency_key=idempotency_key,

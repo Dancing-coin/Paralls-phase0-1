@@ -1,9 +1,39 @@
 {
   "head": "working-tree",
-  "description": "Independent recipe_production@2 admission and lifecycle, immutable @1 compatibility, finish-output retry identity, failure-retry request identity, committed Process receipt validation, durable checkpoint replay, and contract compatibility.",
+  "description": "Independent recipe_production@2 admission and lifecycle, immutable @1 compatibility, start/finish/failure retry identity, committed Process receipt validation, durable checkpoint replay, and contract compatibility.",
   "tests": [
     {
       "test_name": "tests/test_production_process_adapter.py::test_package_start_commits_process_and_step_with_real_source_revision",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_start_retry_rejects_changed_recipe_duration_without_writes",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_start_retry_rejects_changed_persisted_inputs_without_writes[reservation_refs]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_start_retry_rejects_changed_persisted_inputs_without_writes[reservation_evidence]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_start_retry_rejects_changed_persisted_inputs_without_writes[worker_contribution_refs]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_start_retry_rejects_changed_persisted_inputs_without_writes[due_completion_policy_revision]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_start_retry_rejects_changed_persisted_inputs_without_writes[recipe_provenance]",
       "outcome": "passed",
       "failures": []
     },
