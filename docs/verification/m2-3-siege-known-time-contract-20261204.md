@@ -36,3 +36,13 @@ B 负责主体 reader 的可见时点筛选、最新可见 revision 选择和回
 - SQLite 重开后，tick 11 无结果，tick 12 对目标主体可读，对另一个主体为空，读取零写入。原始输出 `F:/pv/ta/morale-delivery01/probe.log`，退出 0。
 
 A 可复用现有签名发布入口。生产授权与收件人选择尚未接入 Morale，B 还需把该来源绑定用在 Morale 的主体历史读取。此探针只验证首条报告经正常 writer 发布及重开。表中的第二条延迟报告、资格撤销、尾放、Presence 直接观察及生产时钟仍待验证。
+
+## 双送达与检查点恢复
+
+代码提交 `35588b4d6ffdd8b318de467af8c6e6c0018daff1` 将独立 Morale 交付 `4cd88e52` 已包含的名单注册补到 A 主工作分支。变更前，现有守城调度用例改用严格 Stormnight factory 后，第一条名单写入即因 schema 校验失败。变更后 Organization bundle 和 Stormnight 的名单 schema 完全相同，联合注册成功，P-3 图域为 `organization`。原始 RED 与 P-3 输出分别在 `F:/pv/ta/morale-reg-red01/pytest.log` 与 `F:/pv/ta/morale-reg-green01/p3.log`。
+
+使用 Python 3.12.2、SQLite 3.43.1，app 由隔离检出 `F:/pv/w/mr35/backend` 导入。定向运行守城调度、Organization schema、Morale、Information 和资格五个测试文件，得到 `110 passed, 6 warnings`，退出 0。原始输出与命令环境位于 `F:/pv/ta/mr35/`。
+
+同一检出执行 `F:/pv/ta/mr35/probe.py`，退出 0。复用真实 Morale 更新、Organization 资格 writer 与签名 Information 发布。探针用两份已知报告作为验收输入，调用现有 Information reader 和 `qualification_at`，再按可见来源 revision 断言结果。tick 11 为空，tick 12 与 42–44 为 revision 1，tick 45 和 49 为 revision 2，tick 50 撤销后及对立阵营均为空。首份报告在来源头部前进后的精确重试零写入。SQLite 重开后，13 条检查点前缀加 5 条尾部事件与 18 条全量回放的状态、revision vector、事件 ID、末序号及投影 hash 一致，读取零写入。见 `F:/pv/ta/mr35/probe.log`。
+
+B 的 reader 仍需解析交付报告来源并发现最新可见 revision。生产签发、派发、收件人选择与 Presence 直接观察待接线。代码提交的冻结选集、登记选集和后端全量按顺序执行，终端会话 25888，进度见 `F:/pv/ta/mr35/phase.log`。
