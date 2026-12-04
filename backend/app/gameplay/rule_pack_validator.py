@@ -598,6 +598,14 @@ def load_pack(
     )
     for target, spec in sections["fact_types"].items():
         file, line = locations["fact_types", target]
+        # The original LifeState package predates explicit event schema references.
+        if (
+            (leaf.revision.pack_id, leaf.revision.pack_version) == ("life_state", "1.0.0")
+            and target == "fact:character:*:lifestate"
+            and spec.get("owner_ref") == "LifeState"
+            and "event_schema_ref" not in spec
+        ):
+            continue
         try:
             require_event_schema_ref(schema_registry, spec.get("event_schema_ref"))
         except EventSchemaRegistryError:
