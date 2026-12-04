@@ -10,6 +10,8 @@ The implementation adds `county_siege_facility@1.0.1` and `county_siege_morale_p
 
 This verifies the versioned content on A's branch. It does not establish deployment configuration on `integration` or another production target, a complete siege flow, or Architecture v2 completion.
 
+Project-owner approval was reconfirmed on 2026-12-05. The approved values remain the values in this versioned package. A current-tip focused revalidation at `b96e5f3e26b223171bc11c914e03cbf1fc04c9e4` returned `265 passed, 6 warnings` using Python 3.12.2 and SQLite 3.43.1. Raw output: `F:\paralls-verification\thread-a\gate-content-current-tip-b96e5f3e-20261205-01\focused.log`; environment: `environment.log` in the same directory. This revalidation did not run the full backend, registered selections, Harness `all`, deployment, or complete siege.
+
 ## Package pins
 
 Hashes below are the effective `load_pack` content hashes. The new `1.0.3` combined package resolves the listed Facility and Morale/Presence revisions.

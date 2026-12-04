@@ -1505,3 +1505,14 @@
 - At A code tip `a1111f3b63e0a5899ddbd640785966a601574456`, focused Process/Production/Pool/Status/Ecology tests returned `136 passed, 2 warnings`. M1-3 Pool and Pool Owner selections returned `50/0/0` and `1/0/0`; frozen five selections returned `24/12/87/56/990`, all zero differences.
 - Current `rg` call inventory found no production caller of `PoolAuthorityService.integrate`. Production temporal scheduling still needs an owner-defined rate-bearing Pool declaration and world-window boundary contract. Evidence: `docs/verification/m1-3-pool-current-tip-audit-20261205.md`; raw output: `F:/paralls-verification/thread-a/m1-5-current-a1111f3b-20261204-01/`.
 - No code changed. Full backend and Harness `all` were not run. M1-3/M1-5 remain incomplete.
+
+### M2-2 B Morale interface current A-tip verification | 待门禁 | 2026-12-05
+
+- At A HEAD `b96e5f3e26b223171bc11c914e03cbf1fc04c9e4`, `test_pool_runtime.py` and `test_organization_qualification_runtime.py` returned `62 passed, 2 warnings`. Python 3.12.2, SQLite 3.43.1, and A-worktree `app.__file__` were verified.
+- This confirms current A code supports timestamped Pool initialization and valid hierarchical Organization references. The independently reviewable integration candidates remain `9b7999289b4474f81d5802e134efd62f1803842a` and `9761ce2f836c134dd838a60f94ba70a301b10d4b`, as recorded in H-A-460.
+- Evidence: `docs/verification/m2-2-b-morale-interfaces-current-a-tip-20261205.md`; raw output: `F:/paralls-verification/thread-a/morale-interface-current-tip-b96e5f3e-20261205-01/`. B's positive reader and checkpoint-plus-tail acceptance, full backend, and Harness `all` were not run.
+
+### M6-5 approved versioned Facility Gate current-tip revalidation | 待门禁 | 2026-12-05
+
+- Project-owner approval reconfirmed the existing `gate-03` values. At A HEAD `b96e5f3e26b223171bc11c914e03cbf1fc04c9e4`, the focused Facility, M6-5, Information wiring, Owner declaration, package validator, and package migration suite returned `265 passed, 6 warnings`. Python 3.12.2, SQLite 3.43.1, and A-worktree `app.__file__` were verified.
+- Evidence is recorded in `docs/verification/m6-5-versioned-gate-content-20261204.md`; raw output is under `F:/paralls-verification/thread-a/gate-content-current-tip-b96e5f3e-20261205-01/`. Full backend, all registered selections, Harness `all`, deployment, live Unreal transport, and complete siege were not run in this revalidation.

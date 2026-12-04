@@ -3224,3 +3224,15 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - The F: raw evidence is `F:/paralls-verification/thread-a/m1-5-current-a1111f3b-20261204-01/`; the report is `docs/verification/m1-3-pool-current-tip-audit-20261205.md`.
 - Current `rg` evidence finds `PoolAuthorityService.integrate` only in Pool tests, with no production dispatcher. The remaining M1-3 input is a domain-authoritative rate-bearing Pool fact and its versioned rate, world-window identity/cadence, and close-boundary rules. Existing Facility Gate values are instantaneous adjustments and do not define a continuous rate. M1-5 Status effects likewise still lack an authoritative target Pool, quantity, cadence and exit condition.
 - No code, `integration`, or `main` ref changed. Full backend and Harness `all` were not run. M1-3 and M1-5 remain in progress.
+
+### H-A-466 | B Morale interface current A-tip revalidation | 2026-12-05
+
+- At A HEAD `b96e5f3e26b223171bc11c914e03cbf1fc04c9e4`, `backend/tests/test_pool_runtime.py` plus `backend/tests/test_organization_qualification_runtime.py` returned `62 passed, 2 warnings`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified. Raw output: `F:/paralls-verification/thread-a/morale-interface-current-tip-b96e5f3e-20261205-01/`.
+- The current A tree verifies optional Pool initialization `event_time` persistence and idempotency binding, plus valid hierarchical Organization references with malformed-reference rejection and durable historical reads. The minimal independently reviewable integration candidates and their isolated combined verification remain those recorded in H-A-460: `9b7999289b4474f81d5802e134efd62f1803842a` and `9761ce2f836c134dd838a60f94ba70a301b10d4b`.
+- This does not establish that those candidates have entered `integration`, and it does not verify B's positive Morale reader, selector/session/clock wiring, or checkpoint-plus-tail reader behavior. No runtime code or shared ref changed.
+
+### H-A-467 | Approved versioned Facility Gate current-tip revalidation | 2026-12-05
+
+- The project owner reconfirmed the existing `gate-03` content values: Pool bounds `0–100`, initial value `100`, breach hysteresis `40/45`, and battering-ram impact `-20`. They are already represented in `county_siege_facility@1.0.1` and `county_siege_morale_presence@1.0.3` from commit `9a97a7282d80e94099009fafa14315900f92d444`.
+- At current A HEAD `b96e5f3e26b223171bc11c914e03cbf1fc04c9e4`, the seven-file focused package/Facility suite returned `265 passed, 6 warnings`; Python `3.12.2`, SQLite `3.43.1`, and A-worktree import were verified. Raw output: `F:/paralls-verification/thread-a/gate-content-current-tip-b96e5f3e-20261205-01/`.
+- This confirms the approved values remain loaded from versioned packages on A. It does not establish their presence on `integration` or deployment, and this revalidation did not run the full backend, all registered selections, Harness `all`, live Unreal transport, or the complete siege flow.
