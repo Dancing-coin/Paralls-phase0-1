@@ -1439,3 +1439,8 @@
 - Code/test/selection commit `661f2bbf` rejects a `run_failed@1` retry whose tick differs from persisted `failed_tick`; RED reproduced erroneous duplicate success, and the rejection returns `recipe_production_failure_idempotency_reused` with zero writes. Exact-commit focused tests returned `120 passed, 2 warnings`; registered Production Process selection returned `30/0/0`; frozen five selections `24/12/87/56/990`, all zero differences.
 - Full backend returned `5 failed, 11116 passed, 2 skipped, 2 xfailed, 227 warnings`, exit 1. One Population recovery measurement failure came from inherited Git config and passed when rerun in a clean process environment. The other four failures were missing `tokenizers`, two Godot parser probes and Population cold-ready `resource_bounds`. Full suite was not rerun after environment cleanup.
 - Evidence `docs/verification/m3-3-recipe-production-failure-retry-tick-20261204.md`; raw output under `F:/paralls-verification/thread-a/m3-3-recipe-failure-tick-*20261204-01/`. This closes one bounded retry case only. M3-3 and M1-5 remain incomplete; Production Gate values remain unconfigured.
+
+### M2-2 Morale reader 依赖交付 | 待门禁 | 2026-12-04
+
+- R-B-003 独立交付 `9761ce2f836c134dd838a60f94ba70a301b10d4b`，待合并执行者门禁。R-B-002 已在 A 验证，共同基线仍需 Pool/Morale 底座。
+- B reader 在 A `0c448e32` 的隔离组合中通过定向测试和真实初始化后的持久重开读取探针。U7 的跨阵营、真实伤亡正向读取和 checkpoint + tail 由 B 继续验证。见 H-A-436。
