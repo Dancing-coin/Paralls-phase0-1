@@ -32,7 +32,7 @@ M0 盘点 + M1-1 分片提交。两者都是准备性质：**尚未迁移任何�
 | M2-4 投影增量推进 | A | 待开工 | cursor + 区间校验 | — | 7 |
 | M2-5 B4 前置设计 | A | 待开工 | 设计文档 | 实现须负责人确认 | 4 |
 | M2-6 首条生产流受 epoch 保护 | A | 待开工 | 实现 + 证据 | 依赖 M2-5、负责人选流 | 4 |
-| M3-1 `OwnerCommitBuilder` | A | 待开工 | 模块 + 测试 | 无依赖时的默认下一项 | 3 |
+| M3-1 `OwnerCommitBuilder` | A | 待门禁 | `3a064f4f9ba0fc719602548f0695291b9ec5277c`；Ownership/Credential 接入 + 采用测试；`docs/verification/m3-1-owner-commit-builder-20261205.md` | 七组选集零差异；backend 全量 10,532 passed、5 个父提交同样失败、2 skipped、2 xfailed，故全量不记通过；证据提交 SHA 见 `daily/2026-12-05.md` | 3 |
 | M3-2 `StoreReadSnapshot` 推广 | A | 待开工 | 逐域接入 | 先测再改 | 3 |
 | M3-3 R2 推广 | A/B | 待开工 | 按域并入 | 每域单独提交 | 7 |
 | M3-4 `pinned_revisions` 校验 | A | 阻塞 | — | S-4 未决 | 3 |
