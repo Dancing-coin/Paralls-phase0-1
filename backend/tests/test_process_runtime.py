@@ -565,6 +565,25 @@ def test_checkpoint_rejects_mixed_temporal_and_legacy_step_history():
     ]
     checkpoint = projector.create_checkpoint(events, EVENT_TYPES)
     checkpoint.state["processes"]["process-1"]["completed_steps"][1]["scheduled_world_tick"] = None
+    checkpoint.state["processes"]["process-1"]["next_tick"] = None
+    checkpoint.projection_hash = projector._checkpoint_digest(
+        checkpoint.state,
+        checkpoint.source_revision_vector,
+        checkpoint.last_global_sequence,
+        checkpoint.applied_event_ids,
+    )
+
+    with pytest.raises(ValueError, match="^process_checkpoint_invalid$"):
+        projector.rebuild([], EVENT_TYPES, checkpoint=checkpoint)
+
+
+def test_checkpoint_rejects_next_tick_with_legacy_completed_steps():
+    projector = ProcessProjector()
+    checkpoint = projector.create_checkpoint(lifecycle_events("completed")[:3], EVENT_TYPES)
+    process_state = checkpoint.state["processes"]["process-1"]
+    process_state["next_tick"] = 11
+    for step in process_state["completed_steps"]:
+        step.pop("scheduled_world_tick", None)
     checkpoint.projection_hash = projector._checkpoint_digest(
         checkpoint.state,
         checkpoint.source_revision_vector,
