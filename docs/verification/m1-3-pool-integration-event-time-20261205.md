@@ -38,6 +38,18 @@ The updated M1-3 registered selection returned `selected=51 problems=0 improveme
 
 The final M1-3 rerun output is `F:\paralls-verification\thread-a\pool-integrate-event-time-final-20261205-01\m1-3-pool.log`. The five frozen selection logs and batch outputs are under `F:\paralls-verification\thread-a\pool-integrate-event-time-selections-20261205-01\`.
 
+## Full backend regression
+
+The full command was:
+
+```powershell
+& 'D:\Temp\paralls-g0-py312\Scripts\python.exe' -m pytest -q -p no:cacheprovider --basetemp 'F:\paralls-verification\thread-a\pool-integrate-event-time-full-backend-20261205-01\pytest-temp' backend/tests
+```
+
+The inherited `GIT_CONFIG_COUNT` was set to `0` in this test shell because inherited indexed Git configuration variables were present. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified. Full result: `18 failed, 11119 passed, 2 skipped, 2 xfailed, 227 warnings`, exit code 1, in `1777.81s`. Raw output: `F:\paralls-verification\thread-a\pool-integrate-event-time-full-backend-20261205-01\pytest.log`.
+
+Four failures remained outside Pool: the optional `tokenizers` module is missing; the Task45 and Task8 Godot probes cannot resolve project types; and Population `test_cold_ready` fails its resource-bound assertion. Fourteen failures were parameterizations of `test_nested_gameplay_evidence` whose nested temporary paths exceeded the usable path length under this long run directory. Re-running the complete `test_population_harness_evidence.py` file with a short F: temp root returned `40 passed, 2 warnings` in `13.11s`. This confirms those fourteen are path-dependent test harness failures, while the full backend result remains failed.
+
 ## U1–U11 status for this bounded change
 
 | Criterion | Status |
@@ -65,4 +77,4 @@ The final M1-3 rerun output is `F:\paralls-verification\thread-a\pool-integrate-
 
 Static call-graph evidence still finds no production caller of `PoolAuthorityService.integrate`. A production domain must provide a registered Owner/FactType and versioned rate. The scheduler contract still needs authoritative window identity/cadence and close-boundary rules for revisions, thresholds, pause, handoff, and version changes. Status temporal effects also lack a confirmed Pool target, amount, cadence, and exit condition. These are not inferred from Facility's instantaneous impact values.
 
-The full backend, Harness `all`, production deployment, live Unreal transport, and complete siege flow were not run. M1-3 and M1-5 remain incomplete.
+Harness `all`, production deployment, live Unreal transport, and complete siege flow were not run. M1-3 and M1-5 remain incomplete.
