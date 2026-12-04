@@ -3108,3 +3108,9 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - 交付 SHA `5872b12b29d2c005e571fa4acaf9ccdf28c718f0`，从隔离 worktree 根执行 `python -m pytest -q -p no:cacheprovider --basetemp F:/pv/ta/m5872full/tmp backend/tests`。Python 3.12.2、SQLite 3.43.1，app 导入来自隔离检出，TEMP/TMP/TMPDIR 指向 `F:/pv/ta/m5872full`。
 - 全量结果 3 failed、10532 passed、2 skipped、2 xfailed、227 warnings，1330.44 秒，退出 1。H-A-446 中七项长路径失败在这次完整运行中消失。剩余三项来自缺少 tokenizers 与 Godot task45/task8 解析，均在精确 integration 基线 cd791025 的定向复验中失败。
 - 原始输出 `F:/pv/ta/m5872full/full.log`，环境和退出码见同目录。冻结五组与两份登记选集见 H-A-445/H-A-446。Harness all、生产装配、Morale checkpoint + tail 待验证，由合并执行者推进共同基线。
+
+### H-A-448 | Morale 定向联测与持久检查点尾放 | 2026-12-04
+
+- 远端共同基线为 `cd79102589670d64ac8d8b342dd91673c4d710e3`。Organization qualification authority 与事件注册已在该基线。R-B-003 单独取 `9761ce2f836c134dd838a60f94ba70a301b10d4b` 即可；合并执行者若采用 Morale 依赖闭包 `cd791025..5872b12b`，其中已有等价的 `6836bf64`。R-B-002 Pool 底座可单独取 `9b7999289b4474f81d5802e134efd62f1803842a`，完整 Morale reader 还需要后续闭包。远端交付 tip 为 `5872b12b29d2c005e571fa4acaf9ccdf28c718f0`，由合并执行者处理。
+- 在交付 tip 隔离应用 B 本机 reader `e2e79a32b46fef5b5c1932be63a56ba4fec889c9`，组合 SHA `844e72b13cc707d8d5462e12e812fa96921a1ca6`。定向 `72 passed, 2 warnings`。探针通过严格 Stormnight EventSchema 提交真实 Pool 初始化、名单与资格，在 SQLite 中保存 11 事件检查点，再提交死亡、士气调减和撤销三条尾部事件。重开后，14 事件全量回放与检查点尾放的状态、revision vector、应用事件 ID、末序号及投影哈希一致。历史读取在 tick 41/42 为 100/75，tick 50 撤销后无结果，其他阵营无结果，读操作零写入。
+- 隔离夹具仅替换 B 测试对生产守城装配的导入，使用真实规则包与等价 Resolver。B reader 的 `projection_at` 当前从事件流读历史。证据覆盖持久检查点尾放等价与重开后的历史读，生产入口的 session/clock、完整 U7、Presence 来源及时间合同仍待各自验收。验证记录见 [组合证据](../verification/m2-2-morale-checkpoint-tail-20261204.md)，远端共同基线仍待合并执行者推进。
