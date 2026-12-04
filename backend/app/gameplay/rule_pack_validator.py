@@ -632,6 +632,7 @@ def load_pack(
                 owner_declarations=REGISTERED_OWNER_DECLARATIONS,
                 active_owner_ids=active_owner_ids,
                 command_catalog=sections["command_catalog"],
+                require_identity=True,
                 locations={target: location for (section, target), location in locations.items()
                            if section in ("manifest", "fact_types", "machine_defs", "models")})
         except RegistrationRejected as error:

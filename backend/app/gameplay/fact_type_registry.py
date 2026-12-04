@@ -256,7 +256,8 @@ class FactTypeRegistry:
                 pool_defs: Mapping[str, Any] | None = None,
                 owner_declarations: Mapping[str, OwnerDeclaration] | None = None,
                 active_owner_ids: Sequence[str] = (),
-                command_catalog: Mapping[str, Any] | None = None) -> FactTypeRegistry:
+                command_catalog: Mapping[str, Any] | None = None,
+                require_identity: bool = False) -> FactTypeRegistry:
         issues: list[Violation] = []
         def reject(code: str, target: str, hint: str) -> None:
             file, line = (locations or {}).get(target, ("<declaration>", 1))
@@ -424,6 +425,8 @@ class FactTypeRegistry:
             else:
                 identity = spec.get("identity")
                 scope = parts[2]
+                if identity is None and not require_identity:
+                    continue
                 if identity is None:
                     reject("facttype_identity_missing", target, "declare one of the registered FactType identities")
                 elif identity not in ("singleton", "entity_ref", "collection_ref", "region_ref"):
@@ -510,7 +513,7 @@ class FactTypeRegistry:
             raise RegistrationRejected(sorted(unique.values(), key=lambda v: (v.file, v.line, v.code, v.target)))
         compiled = {name: FactType(name, facts[name]["owner_ref"], facts[name]["primitive"],
             freeze(facts[name]["visibility"]), facts[name].get("state_set_ref"), index + 10,
-            facts[name].get("event_schema_ref"), facts[name]["identity"])
+            facts[name].get("event_schema_ref"), facts[name].get("identity"))
             for index, name in enumerate(ordered)}
         valid_declarations = {
             owner_id: declaration for owner_id, declaration in declarations.items()
