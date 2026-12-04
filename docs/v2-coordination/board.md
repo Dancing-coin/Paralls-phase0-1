@@ -1454,3 +1454,5 @@
 - Morale 子片更新至 4cd88e52，Stormnight 严格 registry 的名单写入与重开已验证，待门禁。见 H-A-440。
 
 - M2-2 Information runtime 子片 22d86cd4 待门禁。FactType 事件映射、规则包加载与 GameplayReadAs 共同交付仍进行中。见 H-A-441。
+
+- Information 共享读取入口子片 1263ac17 待门禁，Morale reader 和规则包接线仍进行中。见 H-A-442。

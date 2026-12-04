@@ -3071,3 +3071,9 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - Information runtime、report/knowledge EventSchema 和 Social Delivery schema 已随 `22d86cd49df8cf32136b73923d5d39c517316a40` 推送到 `origin/thread-a/morale-read-dependencies-20261204`，直接父提交为 Morale 名单 schema 交付 `4cd88e52`。
 - Python 3.12.2、SQLite 3.43.1，核验隔离 worktree 的 app 路径。定向测试 Information、P5 Social Delivery、Morale refold、Organization qualification 和图 FactType 共 102 passed、2 warnings。原始输出在 F:/paralls-verification/thread-a/information-reader-deps-20261204-02/。
 - 本子片验证领域读写与身份隔离。共同基线的 GameplayReadAs、FactType 事件映射和 pack 加载仍需组合验证。原 A 分支的 GameplayReadAs 规则包联测留在后续读取层，Information checkpoint + tail、冻结选集与全量未在本提交运行。共同基线由合并执行者推进。
+
+### H-A-442 | Information 共享读取入口与 FactType 兼容 | 2026-12-04
+
+- Information 的规则包装载、FactType 事件映射与 GameplayReadAs 由 `d948b52887b31b5e00baf2ab8e0c87aaceacfcfe` 交付，应用时需同时取后续兼容修复 `1263ac17aa13e4b1d28d09db65b6344a303cef66`。远端为 `origin/thread-a/morale-read-dependencies-20261204`，直接承接 H-A-441 的 `22d86cd4`。
+- 首次 shared-replay 有四项旧 Credential 回归，直接调用 FactTypeRegistry.compile 时没有 identity 字段。修复保留这些直接调用，规则包仍要求显式 identity。修复后的精确提交在 Python 3.12.2、SQLite 3.43.1 和隔离 worktree 导入下，定向 139 passed、2 warnings。冻结 ownership 24/0/0、shared-replay 990/0/0（selected/problems/improvements）。原始输出在 F:/paralls-verification/thread-a/morale-rule-pack-20261204-02/ 与 F:/paralls-verification/thread-a/morale-rule-pack-20261204-04/。
+- 定向联测使用实际 Information 包和领域运行时，覆盖 report/knowledge FactType 映射、收件人读取和可见性拒绝。Morale 包与 B reader 的共同基线组合、checkpoint + tail、全量和 Harness all 仍待验证。
