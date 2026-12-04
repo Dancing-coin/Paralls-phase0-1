@@ -482,9 +482,16 @@ def test_recipe_production_failure_derives_package_mode_and_replays() -> None:
 
     first = authority.settle_recipe_production_failure(intent=failure)
     duplicate = authority.settle_recipe_production_failure(intent=failure)
+    before_changed_retry = store.export_snapshot()
+    changed_tick = failure.model_copy(update={"tick": failure.tick + 1}, deep=True)
+    changed = authority.settle_recipe_production_failure(intent=changed_tick)
 
     assert first.committed
     assert duplicate.idempotency_status == "duplicate_replayed"
+    assert not changed.committed
+    assert changed.failure is not None
+    assert changed.failure.error_code == "recipe_production_failure_idempotency_reused"
+    assert store.export_snapshot() == before_changed_retry
     event = store.get_event(first.committed_event_ids[0])
     assert event.event_type == "gameplay.construction_production.run_failed@1"
     assert event.payload["failure_mode"] == "rework"

@@ -1,6 +1,6 @@
 {
   "head": "af6b698c",
-  "description": "Independent recipe_production@2 admission and lifecycle, immutable @1 compatibility, committed Process receipt validation at Production projection, durable checkpoint replay, and contract compatibility.",
+  "description": "Independent recipe_production@2 admission and lifecycle, immutable @1 compatibility, failure-retry request identity, committed Process receipt validation, durable checkpoint replay, and contract compatibility.",
   "tests": [
     {
       "test_name": "tests/test_production_process_adapter.py::test_package_start_commits_process_and_step_with_real_source_revision",
@@ -144,6 +144,11 @@
     },
     {
       "test_name": "tests/test_infra_governed_authority_contract_catalog.py::test_catalog_pins_admitted_construction_and_government_descriptors",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_recipe_production_construction.py::test_recipe_production_failure_derives_package_mode_and_replays",
       "outcome": "passed",
       "failures": []
     }

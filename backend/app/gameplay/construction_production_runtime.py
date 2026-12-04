@@ -6624,7 +6624,8 @@ class ConstructionProductionAuthority:
             if not validated.committed:
                 return validated
             prior = self._store.get_event(existing.committed_event_ids[0])
-            if prior.payload.get("failure_reason") != typed.failure_reason:
+            if (prior.payload.get("failure_reason") != typed.failure_reason
+                    or prior.payload.get("failed_tick") != typed.tick):
                 return self._rejected_append(typed.command_id, "recipe_production_failure_idempotency_reused")
             return validated
         if run.status != "started":
