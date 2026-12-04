@@ -3145,3 +3145,9 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 
 - 只需 Pool 与 Presence 时，合并执行者按 `9b7999289b4474f81d5802e134efd62f1803842a` → `ad4cc2cd47451d188c687a9090468c01a5540cc8` 取依赖。若已采用 Morale 交付 `5872b12b29d2c005e571fa4acaf9ccdf28c718f0`，取 `2647362ee1324fea7e484b92228a2a36c54049ea`。均为 A 的独立远端交付，Presence 两枚提交择一。组合版本解决唯一共享 schema factory 冲突，已核对重复 schema 定义相同。
 - 独立、组合分别为定向 37 和 83 项通过、各 2 warnings。登记选集均 15/0/0，覆盖严格 EventSchema、P-3、真实签名输入、破口和评估有效时间、revision、持久重开与尾放。证据在 [独立交付记录](../verification/m2-2-presence-history-delivery-20261204.md)。B 的主体 reader 与生产 session/clock 待验收，冻结五组、全量、Harness all 尚待运行。
+
+### H-A-454 | B 的 Morale 接口阻塞移交 | 2026-12-04
+
+- 远端分支和标签 `integration-2026-12-03` 均核验为 `cd79102589670d64ac8d8b342dd91673c4d710e3`。资格 authority、EventSchema 和注册已由 `f3c59c8a`、`a1e835d9`、`ee5eef2b`、`95b649f7` 合入，可使用 H-A-375 的 `qualification_at` 合同。
+- 两项接口增量可独立于 A 其他迁移提交交付。R-B-002 取 `9b7999289b4474f81d5802e134efd62f1803842a`，支持可选初始化时间、事件持久化和幂等摘要，定向 58 passed，原始日志 `F:/paralls-verification/thread-a/pool-integration-foundation-20261204-02/`。R-B-003 取 `9761ce2f836c134dd838a60f94ba70a301b10d4b`，核验层级组织引用的持久重开、同引用读取和非法格式拒绝，定向 40 passed。两枚提交都直接基于当前 integration，本轮 Git 合并树检查无冲突，独立验证见 下方原始日志及 [接口证据](../verification/m2-2-b-morale-blockers-integration-current-20261204.md)。
+- 若合并执行者需要直接给 B 完整 Morale 联测底座，按 H-A-448 取 `cd791025..5872b12b`。该范围已经包含 Pool 和等价的组织引用修复 `6836bf64`，增量采用一次即可。与 B reader 的隔离联测为 72 passed，含 11+3 事件检查点尾放。完整闭包和两枚接口增量均已推到各自 A 交付分支，仍待合并执行者推进。生产 session/clock 与 B reader 验收待办，接口闭包不含 `main.py`。
