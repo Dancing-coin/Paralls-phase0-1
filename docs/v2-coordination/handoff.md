@@ -3083,3 +3083,9 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - A 交付提交 `57f18e7ca89b7cdd182ac767449fb3c137312a13` 已推至 `origin/thread-a/morale-read-dependencies-20261204`。它增加原版 Morale/Presence 1.0.2 包、Facility 父包和两包所需的 Facility 与 Place EventSchema 注册。此前组合在包加载阶段拒绝 latch 与 passability 的 EventSchema 引用。
 - B 可将自己的 `e2e79a32b46fef5b5c1932be63a56ba4fec889c9` 应用到该提交。隔离组合 SHA `6c59c0daa8d512979cd9583d8545d66cd8f9a89b` 下，109 项定向通过，2 warnings。F 盘探针复用了 A 的 Resolver 函数和真实规则包，通过独立装配代替 B 测试对生产 siege 模块的导入。SQLite 重开后的历史正向读取为 tick 41 的 100 和 tick 42 的 75。未生效、撤销和其他阵营均无事实，读取零写入。默认 Stormnight factory 即可提交名单夹具。
 - Python 3.12.2、SQLite 3.43.1，app 导入来自隔离检出。原始日志和探针位于 `F:/paralls-verification/thread-a/morale-pack-combo-20261204-02/`。B reader、生产 siege/Gateway 装配、checkpoint + tail、最终提交冻结选集和全量仍待各自门禁。
+
+### H-A-444 | Morale 交付基线冻结验证 | 2026-12-04
+
+- 在远端交付 SHA $code，Python 3.12.2、SQLite 3.43.1、app 导入来自隔离 worktree，通过 compare_selection.py 串行验证 ownership、modifier、equipment、inventory、shared-replay。实际 selected 为 24、12、87、56、990，每组 problems=0、improvements=0，退出码均为 0。原始日志 F:/paralls-verification/thread-a/morale-pack-frozen-57f18e7c-20261204-01/。
+- P-3 探针检查 13 个本批使用的 Pool、Information、名单、Facility machine 与 Place 事件。Stormnight factory 均接受版本 1，图 FactType 注册表均能解析事件并得到域。首轮探针误用了 require 的返回值，第二轮把事件字符串直接传给 domain_for。最终探针按实际 API 调用，输出在 p3-verified.log。
+- 基线 cd791025 至交付 tip 的九笔提交可按 git log --reverse cd791025..57f18e7c 核对，共 54 个路径。Organization 层级引用修复 6836bf64 与独立交付 9761ce2f 选其一。109 项组合测试仍对应 H-A-443 的 B 隔离 SHA。全部登记单元选集、全量、Harness all、生产装配及 checkpoint + tail 待验证。
