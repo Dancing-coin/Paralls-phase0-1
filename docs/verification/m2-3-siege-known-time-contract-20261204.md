@@ -62,3 +62,9 @@ HTTP 发布路径已加入长期回归，提交 `6786eb220d4e0faad53beac3f0c644a
 A `c7538000` 使用同一双报告向量。按 Morale 事实流逆序检查查询时点已发生的 revision，再由接收者与候选 `report_ref` 定位报告流，调用现有 Information reader 核对送达。匹配已提交报告的来源 ID、stream、revision 和时间后，返回第一个可见 revision。探针在读取时从事实流推导报告引用，验证了重开后的全部时点、阵营隔离、撤销和零写入，退出 0。脚本与原始输出在 `F:/pv/ta/morale-lookup01/`。
 
 普通发布回执允许签发方自选 `report_ref`。该探针采用测试命名 `report:garrison-east:morale:<revision>`，生产要复用这一查找方式，须由发布与读取两端共用明确的来源到报告引用合同。现有 `InformationReportView.source_revision` 是报告流版本，原 Morale revision 取自经验证的报告来源绑定。当前探针扫描指定 Morale 流并按键读取报告候选，现有 Information reader 仍按事件类型检查撤销。生产发现入口、长历史的读取成本和任意签发引用的兼容性待验收。
+
+## 来源前进后的首次补发与重试
+
+在 A `a07639fb48ba9a00bc4fcb94df19ad07a84b227d` 复跑双报告探针，在 Morale revision 2 提交后以新回执首次发布 revision 1。tick 44 返回 `information_report_source_stale`，持久快照相同。revision 2 在 tick 45 正常发布。已发布的 revision 1 回执仍可在 tick 55 重试并恢复原发布与送达结果，零写入。SQLite 重开及 13+5 事件尾放通过，原始输出 `F:/pv/ta/morale-late01/probe.log`，退出 0。
+
+现有合同因此支持已发布历史报告的读取和重试。首次补发已被替代的 revision 需要单独的发布合同。本轮保留 head 校验，生产签发可以依据该拒绝码选择重新签发当前事实。

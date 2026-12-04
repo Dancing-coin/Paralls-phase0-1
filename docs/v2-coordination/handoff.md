@@ -3170,3 +3170,11 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - 生产签发方可用既有回执提交精确的 Morale source ID/stream/revision 与收件人和有效窗口。部署签发配置、发布触发、收件人选择、B 的历史可见 revision reader 与 Presence direct 观察待验收。见 [M2-3 证据](../verification/m2-3-siege-known-time-contract-20261204.md#morale-来源进入现有-http-发布链)。
 
 - H-A-457 续：`F:/pv/ta/morale-lookup01/` 验证从真实 Morale revision 推导接收者报告候选，在重开后得到预期可见时点。普通回执允许自选引用，探针的命名是候选约定。B 须将 Information 报告流 revision 与原 Morale revision 区分，生产引用合同及长历史读取成本待验收。
+
+- H-A-457 续：真实 Morale revision 2 提交后，首次发布 revision 1 返回 `information_report_source_stale`，零写入。此前已发布的 revision 1 继续可按原回执重试及历史读取。复现见 `F:/pv/ta/morale-late01/probe.log`。
+
+### H-A-458 | M1-5 exact-code full backend result | 2026-12-04
+
+- Exact code commit `35588b4d6ffdd8b318de467af8c6e6c0018daff1` was tested in `F:/pv/w/mr35`. Python 3.12.2, SQLite 3.43.1, and `app.__file__` resolved inside that detached worktree. Focused suite and probe exited 0. Five frozen selections had zero differences; 129 registered selections executed 809 nodes with `problems=0 improvements=0`.
+- Full backend returned `5 failed, 11119 passed, 2 skipped, 2 xfailed, 227 warnings`, exit 1, in 1322.70 seconds. The failures were the repaired-budget calibration test, task45 headless probe, Population cold-ready, recovery measurement, and task8 headless registry probe. This is a failed full run, not a pass. Raw output is `F:/pv/ta/mr35/full.log`; environment and selection details are in `F:/pv/ta/mr35/environment.log`, `F:/pv/ta/mr35/phase.log`, and [verification note](../verification/m1-5-full-35588b4d-20261204.md).
+- Harness `all`, production Gate values, deployment, live Unreal transport, and complete siege flow remain unverified. This does not complete M1-5 or Architecture v2.
