@@ -1486,3 +1486,9 @@
 - Full backend on the verified worktree returned `5 failed, 11127 passed, 2 skipped, 2 xfailed, 227 warnings`, exit 1. The five failed nodes match H-A-458's earlier full-run failure names. This is not a full-suite pass.
 - Full-suite execution preceded a mechanical helper-signature cleanup. The final worktree received focused, registered, and frozen-selection reruns, but not another full backend run.
 - Active @2 Frost and Semantic finish vectors, exact retry, additive historical reconciliation, full replay, checkpoint-plus-tail, and invalid-input zero-write behavior are covered. The terminal-receipt slice is verified at these stated depths. Broader M1-5 remains in progress.
+
+### M1-3 Pool current A-tip selection revalidation | 进行中 | 2026-12-04
+
+- At A tip `848a958c2bef27b589e428b3f6f58d942222773a`, registered Pool selection returned `50/0/0`; frozen Ownership/Modifier/Equipment/Inventory/shared-replay returned `24/12/87/56/990`, all zero differences. Relevant Pool/Morale/Facility/OwnerCommitBuilder code is unchanged since `a526136f`.
+- Evidence `docs/verification/m1-3-pool-current-tip-20261204-848a958c.md`; raw output `F:/paralls-verification/thread-a/m1-3-current-tip-848a958c-20261204-01/`.
+- Full backend, Harness all, M1-3/U7 reader, production temporal scheduling/settlement, migration probe and remaining U1–U11 were not run or remain incomplete. M1-3 remains in progress.
