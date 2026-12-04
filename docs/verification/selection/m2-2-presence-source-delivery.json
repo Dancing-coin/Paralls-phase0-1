@@ -1,0 +1,81 @@
+{
+  "head": "9b7999289b4474f81d5802e134efd62f1803842a",
+  "description": "Presence historical source delivery on timestamped Pool foundation",
+  "tests": [
+    {
+      "test_name": "tests/test_facility_integrity_runtime.py::test_facility_integrity_owner_commits_damage_and_breach_crossing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_facility_integrity_runtime.py::test_facility_integrity_exact_retry_replays_original_commit",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_facility_integrity_runtime.py::test_facility_integrity_rejects_stale_revision_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_facility_integrity_runtime.py::test_facility_integrity_requires_a_breach_threshold",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_place_passability_runtime.py::test_breach_does_not_write_passability_until_presence_commits_its_decision",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_place_passability_runtime.py::test_place_state_rejects_incomplete_durable_receipt",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_place_passability_runtime.py::test_legacy_presence_retry_rejects_incomplete_receipt_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_place_passability_runtime.py::test_place_assessment_rejects_incomplete_breach_transaction_receipt_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_place_passability_runtime.py::test_place_assessment_rejects_incomplete_presence_evidence_receipt_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_place_passability_runtime.py::test_missing_presence_assessment_returns_unknown_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_place_passability_runtime.py::test_breach_without_independent_presence_evidence_returns_unknown",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_place_passability_runtime.py::test_presence_assessment_rejects_stale_integrity_revision_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_place_passability_runtime.py::test_place_passability_event_is_registered_in_factory_and_graph_registry",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_place_passability_runtime.py::test_place_passability_rejects_unowned_breach_source_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_presence_historical_source.py::test_signed_presence_source_preserves_world_time_and_revisions_on_reopen",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
