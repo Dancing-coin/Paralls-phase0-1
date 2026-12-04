@@ -1474,3 +1474,5 @@
 - M1-5 待决子项 | 阻塞 | Production @2 的 legacy/canonical Frost 终态均绕过 Process batch，两个真实调用探针都复现回放拒绝。需裁定领域 writer 接线与可能已持久化的异常终态处置。见 H-A-451；共享 semantic writer 触达范围仅静态。
 
 - M1-5 待决补充 | H-A-452 确认两条 Semantic 结算路径同样能写已迁移运行的单事件终态。Production Owner receipt 与 Semantic receipt principal 边界需一并裁定。
+
+- M2-2 Presence 历史输入 | 待门禁 | Pool 底座独立提交 `ad4cc2cd`，Morale 闭包接续提交 `2647362e`，按共同基线择一。已验证输入，B 的主体 reader 和生产 session/clock 仍待验收。见 H-A-453。

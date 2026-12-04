@@ -3140,3 +3140,8 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 
 - 两条真实 Semantic 结算入口均接受已提交的 @2 运行，并只写 `run_finished`，随后 Process 重建返回 `production_process_receipt_missing`。见 [复现证据](../verification/m1-5-production-frost-terminal-20261204.md)。原始探针 `F:/pv/ta/prod-sem-src02/`。
 - Semantic receipt 使用 `authority:semantic`，Process 终态 receipt 要求 Production principal。建议让 @2 终态经 Production Owner 入口原子提交，Frost 和 Semantic 各自保留来源校验与回执绑定。等待跨边界接线及历史异常回执处置裁定。
+
+### H-A-453 | M2-2 Presence 历史来源独立交付 | 2026-12-04
+
+- 只需 Pool 与 Presence 时，合并执行者按 `9b7999289b4474f81d5802e134efd62f1803842a` → `ad4cc2cd47451d188c687a9090468c01a5540cc8` 取依赖。若已采用 Morale 交付 `5872b12b29d2c005e571fa4acaf9ccdf28c718f0`，取 `2647362ee1324fea7e484b92228a2a36c54049ea`。均为 A 的独立远端交付，Presence 两枚提交择一。组合版本解决唯一共享 schema factory 冲突，已核对重复 schema 定义相同。
+- 独立、组合分别为定向 37 和 83 项通过、各 2 warnings。登记选集均 15/0/0，覆盖严格 EventSchema、P-3、真实签名输入、破口和评估有效时间、revision、持久重开与尾放。证据在 [独立交付记录](../verification/m2-2-presence-history-delivery-20261204.md)。B 的主体 reader 与生产 session/clock 待验收，冻结五组、全量、Harness all 尚待运行。
