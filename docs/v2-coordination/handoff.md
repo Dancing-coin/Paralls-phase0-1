@@ -3129,7 +3129,7 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - RED 三项均复现选中已完成或未获准的 tick。精确提交定向 136 passed、2 warnings，登记 temporal 选集 15/0/0。见 [验证证据](../verification/m1-5-process-committed-next-tick-20261204.md)。
 - U4 局部验证。当前生产代码只有选择器定义，领域 scheduler 和 Pool 正式调用尚未接入。Production 的版本化 @2 writer 已存在；Status 仍需域负责人提供正式 Pool 目标、数量、cadence 和退出条件。Ecology 候选仍需负责人确认登记 Owner，M1-5 保持进行中。
 
-- 冻结五组 24/12/87/56/990 均零差异。代码提交 76a81735 的全量结束，4 failed、11120 passed、2 skipped、2 xfailed、227 warnings，退出 1，源码树一致。四个失败节点与 d81a339c 全量一致，见证据与原始日志 F:/pv/ta/proc76full01/full.log。其余登记选集及 Harness all 待运行。
+- 冻结五组 24/12/87/56/990 均零差异。代码提交 76a81735 的全量结束，4 failed、11120 passed、2 skipped、2 xfailed、227 warnings，退出 1，源码树一致。四个失败节点与 d81a339c 全量一致，见证据与原始日志 F:/pv/ta/proc76full01/full.log。全部 129 份登记选集、809 次节点执行均零差异，F:/pv/ta/proc76-reg01/。Harness all 待运行。
 
 ### H-A-451 | M1-5 Production @2 Frost 终态缺口 | 2026-12-04
 
@@ -3156,3 +3156,5 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 
 - B 联测源 `e2e79a32b46fef5b5c1932be63a56ba4fec889c9` 的 Morale reader 目前使用 `known_time=event_time`，生产守城 FactType 声明报告渠道。H-A-448 的历史回放结果仍成立；传播时间和最新已送达 revision 的选择待验收。
 - [验收合同](../verification/m2-3-siege-known-time-contract-20261204.md) 给 B 提供送达前空结果、伤亡后仍只见旧值、送达后 75、撤销、跨阵营及持久尾放向量。需要 A 核对能绑定来源 revision 与接收主体的生产报告路径。Presence direct 仍须实际观察依据。状态为仅静态，M2-3 待权威输入。
+
+- H-A-455 续：A `4f62ed8d` 独立探针退出 0。真实 Morale Pool 事件 tick 5 经签名 Information 发布，收件人可在 tick 12 获知，原来源 revision 1 保留。直接送达受限 Pool 事实被拒且零写入。SQLite 重开验证时间与主体隔离，日志 `F:/pv/ta/morale-delivery01/probe.log`。现有 writer 可用，仍需生产报告签发、派发触发、收件人选择及 B 的 Morale reader 绑定。

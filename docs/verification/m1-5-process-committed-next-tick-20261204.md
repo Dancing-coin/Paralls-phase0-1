@@ -39,4 +39,10 @@ U4 验证投影恢复后的到期选择和缺失候选，U9 记录当前门禁�
 - `test_population_cold_ready_gate.py::test_cold_ready`，资源界限断言失败。24/40 个体样本的 SQL 行数为 394/458，payload 字节数为 277654/341017，decode 调用为 359/423。
 - `test_role_presentation_adapter_contract.py::test_task8_headless_registry_probe_resolves_profiles_and_blocks_rejected_registration`，Godot 解析错误。
 
-其余登记选集与 Harness all 待运行。Population 原始报告另存为 `F:/pv/ta/proc76full01/population-cold-ready-report.json`。执行环境拒绝了清理本轮独立 `pt` 目录的命令，该目录留在 F 盘。
+Harness all 待运行。Population 原始报告另存为 `F:/pv/ta/proc76full01/population-cold-ready-report.json`。执行环境拒绝了清理本轮独立 `pt` 目录的命令，该目录留在 F 盘。
+
+## 全部登记选集
+
+在 A 文档提交 `043c45da7f5f261ae0c7b05d676fe2b1984aabaf` 启动，退出时 HEAD 为仅新增文档的 `4f62ed8d84b9d75c8c6c5a33fb741a23a26c5c8a`。两次核对的 backend、packs 和 selection Git 树相同，并与代码提交 `76a81735d916cdd4bd789817f6782d8b3fc57d7f` 一致。Python 3.12.2、SQLite 3.43.1，从 A worktree backend 导入。
+
+逐份串行执行：`python docs/verification/absorb-main-3bf3418e/compare_selection.py --repo . --selection <manifest> --output <unique-output>`。全部 129 份，809 次选定节点执行，132 个分批结果文件。原始退出记录为 `manifests=129 failed=0 selected=809 problems=0 improvements=0 same_source_trees=True`，退出 0。原始日志与环境在 `F:/pv/ta/proc76-reg01/`。U9 的冻结与登记选集已验证，后端全量结果仍为退出 1。

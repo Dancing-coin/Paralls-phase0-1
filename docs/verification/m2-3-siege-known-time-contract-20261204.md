@@ -26,3 +26,13 @@
 | Presence 有直接观察证据 | 只有证据能证明观察与被披露事实同一时点时，采用 direct 零延迟。迟到观察按经登记的渠道解释后再开放 |
 
 B 负责主体 reader 的可见时点筛选、最新可见 revision 选择和回放验收。A 负责核对真实传播来源及生产接线。现有送达接口不能直接接 Morale。Pool 以 `authority_only` 写事件（`pool_runtime.py:629`），`p5/social_delivery.py:139–145,365–379` 只接收可见源，另有 Gov 公告专用分支。已核对的生产调用方为 Information 报告与 Gov 公告。可复用现有 Information 接收方私有发布，但需要确定 Morale 报告派发触发、授权主体、来源绑定与收件人选择；保持 Pool 原事件受限。若使用规则包传播模型，须有已批准的输入与参数。Presence 的直接观察权威仍待提供，或由项目负责人确认其他渠道和相应事实合同。当前向量未运行，未新增事件、Owner、延迟默认值或生产 Gate 参数。
+
+## 已验证的发布路径
+
+在 A `4f62ed8d84b9d75c8c6c5a33fb741a23a26c5c8a` 执行独立探针 `F:/pv/ta/morale-delivery01/probe.py`，Python 3.12.2、SQLite 3.43.1，app 从 A worktree 导入。使用严格 Stormnight EventSchema、真实 Morale Pool 初始化、现有签名 Information 发布和 SQLite 重开，使用测试签发方与测试时钟。
+
+- 原始 Pool 事实直接送达返回 `social_delivery_visibility_revoked`，零写入。
+- 签名发布将原始 Pool 的 event ID、stream 和 revision 1 绑定进接收者私有报告，送达指向该报告。原事件 tick 5，报告和送达 tick 12。
+- SQLite 重开后，tick 11 无结果，tick 12 对目标主体可读，对另一个主体为空，读取零写入。原始输出 `F:/pv/ta/morale-delivery01/probe.log`，退出 0。
+
+A 可复用现有签名发布入口。生产授权与收件人选择尚未接入 Morale，B 还需把该来源绑定用在 Morale 的主体历史读取。此探针只验证首条报告经正常 writer 发布及重开。表中的第二条延迟报告、资格撤销、尾放、Presence 直接观察及生产时钟仍待验证。
