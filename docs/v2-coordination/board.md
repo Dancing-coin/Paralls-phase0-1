@@ -27,7 +27,7 @@ M0 盘点 + M1-1 分片提交。两者都是准备性质：**尚未迁移任何�
 | M1-4 Place 原语 | A | 待开工 | 同上 | 第 3 波后 | 3 |
 | M1-5 Process 归并 | A | 待开工 | 同上 | S-5 已定：排在域迁移之后 | 3 |
 | M2-1 读取边界清单更新 | A | 待开工 | 更新的清单 | 随各域迁移 | 4 |
-| M2-2 `read_as` | A | 进行中 | Information reader foundation；Morale 历史资格与 Pool 输入交接；`docs/verification/m2-2-read-as-boundary-20261205.md` | A 的输入提交 `9b799928`、`9761ce2f`；当前 GameplayReadAs 无生产调用方，Organization qualification 无对应 FactType，U7/一般生产读取尚未验证 | 4 |
+| M2-2 `read_as` | A | 进行中 | Information recipient-private reader 与 Morale 可用的 Organization 历史资格输入合同；`docs/verification/m2-2-read-as-boundary-20261205.md`；`selection/m2-2-read-as-inputs.json` | A 输入选择集 19 项零差异；当前 GameplayReadAs 无生产调用方，Morale 目标 FactType/reader 与 session/clock 生产接线未交付，U7 未验证 | 4 |
 | M2-3 known_time 推广 | A | 待开工 | 同上 | 随 M2-2 | 4 |
 | M2-4 投影增量推进 | A | 待开工 | cursor + 区间校验 | — | 7 |
 | M2-5 B4 前置设计 | A | 待开工 | 设计文档 | 实现须负责人确认 | 4 |

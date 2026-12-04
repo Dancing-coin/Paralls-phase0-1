@@ -122,3 +122,10 @@
 - 上述 Pool、Organization 两组回归与 Holdings 定向测试最终合计 `73 passed, 2 warnings`。最新原始全量与选集证据见 `F:/paralls-verification/thread-a/m1-2-holdings-20261205-04/`。
 - M1-2 通用 Holdings 原语已本地提交 `30f6731e`，待门禁。新事件的 P-3 注册/图投影已测。该单元没有领域 Owner FactType、规则包、主体读取器或 checkpoint participant；R3 与领域端到端探针未做，不申报领域 Owner 的 v2 迁移完成。完整 U1–U11 状态在 `docs/verification/m1-2-holdings-20261205.md`。
 - 最终修正后再次完成定向 `73 passed`、八组选集全部零差异以及 backend 全量。全量收集 10,552 项，`10524 passed, 24 failed, 2 skipped, 2 xfailed`，退出码 1；24 个失败签名与前次工作区及父提交选择对照一致，无新增失败。证据目录 `F:\paralls-verification\thread-a\m1-2-holdings-20261205-04\`。拆分测试明确核对来源余额保留；投影器拒绝缺失 `step_ref` 的转移事件。规格的 `quality` 事件字段与“质量是独立 Pool FactType”表述有语义张力，当前不复制质量值，未定义 `quality_ref`；需在领域迁移合同确定引用方式。
+
+### H-A-009 | M2-2 输入合同交付 B | 已整理，等待 B 提供目标 FactType 与读取接线 | 2026-12-05
+- 可直接采用的当前读路径只有 `fact:information:siege:report` 与 `fact:information:siege:report_knowledge`，均为 Information Owner、recipient-private，通过已提交 delivery 链验证接收人和时间窗。scope、selector、EventSchema、读取者和测试向量见 `docs/verification/m2-2-read-as-boundary-20261205.md`。
+- Morale 可把 `OrganizationQualificationAuthority.qualification_at(store, organization_ref, subject_ref, selector, as_of_tick, authoritative_tick)` 作为可信 selector 输入。事件为 `gameplay.organization.membership_qualification_recorded@1`，保留 granted/revoked/unknown 历史语义及半开有效区间。`project` 可见性仅供持久回放，不是主体读取授权。qualification 的详细合同和跨角色/阵营、过期、未知、持久重开、checkpoint-tail 向量见证据文件。
+- 更正证据文件中的分类表述：项目负责人此前确认的是 Morale 的 Native 分类，不是 Organization。当前 registry 没有 Organization OwnerDeclaration，因此本交接不新增或裁定 Organization 分类。
+- 验证：A 输入定向 `19 passed, 2 warnings`；输入选择集 `selected=19 problems=0 improvements=0`。原始输出位于 `F:/paralls-verification/thread-a/m2-2-read-as-20261205-01/`。这是 A 输入机制的验证，不等于 Morale read_as writer 或 U7 通过。
+- B 的待交付：Morale 目标 FactType 的 Owner/scope/visibility/selector/EventSchema、可信输出映射、目标 reader、session-bound principal 与 authoritative clock 接线，以及 Morale 结果的 checkpoint + tail replay 组合测试。当前 `GameplayReadAs` 在 `backend/app` 无生产调用方，故这些仍未验证。A 不在本合同中虚构 Morale FactType 或将 Organization qualification 伪装成可见 FactType。

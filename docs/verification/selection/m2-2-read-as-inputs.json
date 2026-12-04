@@ -1,0 +1,25 @@
+{
+  "head": "9020d08cea652bb669b863b3f0bd8a4256fc4b57",
+  "description": "M2-2 A inputs: Information recipient-private reader and Organization historical qualification used as a trusted selector input",
+  "tests": [
+    {"test_name": "tests/test_siege_information_runtime.py::test_information_report_read_requires_report_and_delivery_known_by_as_of_tick", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_siege_information_runtime.py::test_information_knowledge_read_requires_committed_private_chain_and_as_of_time", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_siege_information_runtime.py::test_gameplay_read_as_projects_registered_information_fact_types", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_siege_information_runtime.py::test_information_report_read_is_recipient_private_and_respects_delivery_window", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_siege_information_runtime.py::test_information_report_read_hides_a_revoked_report", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_organization_qualification_runtime.py::test_half_open_grant_and_expiry[10-allowed]", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_organization_qualification_runtime.py::test_half_open_grant_and_expiry[29-allowed]", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_organization_qualification_runtime.py::test_half_open_grant_and_expiry[30-denied]", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_organization_qualification_runtime.py::test_as_of_tick_cannot_exceed_authoritative_tick", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_organization_qualification_runtime.py::test_revoke_preserves_historical_grant_and_exact_retry_after_clock_advance", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_organization_qualification_runtime.py::test_scope_and_selector_isolation[selector-role:other@1]", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_organization_qualification_runtime.py::test_scope_and_selector_isolation[selector-faction:county@1]", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_organization_qualification_runtime.py::test_explicit_unknown_state_and_faction_grant", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_organization_qualification_runtime.py::test_durable_reopen_replays_grant_then_revoke", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_organization_qualification_runtime.py::test_garrison_organization_qualification_reopens_with_same_reference", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_organization_qualification_runtime.py::test_malformed_organization_ref_is_rejected[organization:garrison:east]", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_organization_qualification_runtime.py::test_qualification_checkpoint_tail_replay_preserves_historical_reads_after_reopen", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_organization_qualification_runtime.py::test_historical_result_pins_historical_revision_and_validated_head", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_pool_runtime.py::test_pool_initialize_event_time_persists_and_participates_in_idempotency", "outcome": "passed", "failures": []}
+  ]
+}
