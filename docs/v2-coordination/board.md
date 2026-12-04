@@ -1516,3 +1516,9 @@
 
 - Project-owner approval reconfirmed the existing `gate-03` values. At A HEAD `b96e5f3e26b223171bc11c914e03cbf1fc04c9e4`, the focused Facility, M6-5, Information wiring, Owner declaration, package validator, and package migration suite returned `265 passed, 6 warnings`. Python 3.12.2, SQLite 3.43.1, and A-worktree `app.__file__` were verified.
 - Evidence is recorded in `docs/verification/m6-5-versioned-gate-content-20261204.md`; raw output is under `F:/paralls-verification/thread-a/gate-content-current-tip-b96e5f3e-20261205-01/`. Full backend, all registered selections, Harness `all`, deployment, live Unreal transport, and complete siege were not run in this revalidation.
+
+### M1-3 Pool window integration event time | 待门禁 | 2026-12-05
+
+- Code/test/selection commit `4659e28966bd2104ee0f5f79b94ed7295437d829` adds optional `event_time` propagation through `PoolAuthorityService.integrate` to the existing adjustment, digest, and persisted event-envelope path.
+- Pool focused tests returned `23 passed, 2 warnings`. M1-3 registered selection returned `51/0/0`; frozen five selections returned `24/12/87/56/990`, all zero differences. Evidence `docs/verification/m1-3-pool-integration-event-time-20261205.md`; raw logs under `F:/paralls-verification/thread-a/pool-integrate-event-time-final-20261205-01/` and `pool-integrate-event-time-selections-20261205-01/`.
+- Production scheduler caller and domain-authoritative rate/window inputs remain absent. M1-3/M1-5 remain in progress. Full backend and Harness `all` were not run.
