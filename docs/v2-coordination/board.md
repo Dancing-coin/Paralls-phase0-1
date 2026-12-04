@@ -23,11 +23,11 @@ M0 盘点 + M1-1 分片提交。两者都是准备性质：**尚未迁移任何�
 | **M0.5 Owner 登记名单扩展** | A | 已合并 | 规范短名名单 + validator 测试 + `docs/verification/m0.5-owner-registry-20261122.md` | 合入 SHA：`9e0ff06c`；标签：`integration-2026-11-22-8`；允许名单不表示 Owner 已实现 v2 声明 | 1、2 |
 | M1-1 Bond 分片提交 | A | 待门禁 | 三个本地提交 + `docs/verification/m1-1-bond-slices-20261122.md` | 按 AUTONOMY §二、§三 自判；不推送 | 3 |
 | M1-2 Holdings 原语 | A | 待开工 | 原语实现 + 固定向量 | 由波次表决定是否需要 | 3 |
-| M1-3 Pool 原语 | A | 待开工 | 同上 | 同上 | 3 |
+| M1-3 Pool 原语 | A | 待门禁 | PoolAuthorityService 与可选初始化 event_time | `9b799928`；单提交定向测试 25 passed，冻结回归选集/全量未跑 | 3 |
 | M1-4 Place 原语 | A | 待开工 | 同上 | 第 3 波后 | 3 |
 | M1-5 Process 归并 | A | 待开工 | 同上 | S-5 已定：排在域迁移之后 | 3 |
 | M2-1 读取边界清单更新 | A | 待开工 | 更新的清单 | 随各域迁移 | 4 |
-| M2-2 `read_as` | A | 待开工 | 读取层入口 + 拒绝码 | 无具体依赖时优先做 | 4 |
+| M2-2 `read_as` | A | 进行中 | Information reader foundation；Morale 历史资格与 Pool 输入交接 | A 基线有 `d948b528`；B 的 Morale reader 需合入 `9b799928` 与 `9761ce2f`，不需 A 分支 tip；精确依赖验证见 `docs/v2-coordination/daily/2026-12-05.md` | 4 |
 | M2-3 known_time 推广 | A | 待开工 | 同上 | 随 M2-2 | 4 |
 | M2-4 投影增量推进 | A | 待开工 | cursor + 区间校验 | — | 7 |
 | M2-5 B4 前置设计 | A | 待开工 | 设计文档 | 实现须负责人确认 | 4 |

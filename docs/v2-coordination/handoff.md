@@ -93,3 +93,11 @@
 - 规范 `owner_id` 使用 Architecture v2 的短名单词。22 个 Architecture v2 Owner 作为规范名称登记；`Credential` 仅为旧规则包兼容条目，不构成新 Owner；`Combat` 暂不登记，等待 S-1；`Economy / Market` 被拒绝，规范名称为 `Economy`。
 - 申报代码与测试 SHA：`4b876f3d4dd92deba72aa2b49685fa4c39920ce2`；M0.5 本轮按路径提取，排除 Bond/Credential runtime 与 M1-1 内容。定向 validator 测试：37 passed，2 warnings；不是 Owner 迁移完成声明。
 - M0.5 合入 SHA：`9e0ff06c`；最终 integration tip 与标签记录在 `daily/2026-11-22.md`。
+
+### H-A-005 | 回应 B 的 R-B-002 / R-B-003 | 已实现，等待合并执行者 | 2026-12-05
+- 当前共同基线：`integration-2026-12-03`，SHA `cd79102589670d64ac8d8b342dd91673c4d710e3`。Organization historical qualification authority、事件 schema 和 P-3 接线已在该基线。
+- R-B-002 的 Pool 输入提交：`9b7999289b4474f81d5802e134efd62f1803842a`，父提交为当前 integration。`PoolAuthorityService.initialize` 增加向后兼容的可选 `event_time`，验证非负整数，将其纳入幂等摘要并写入持久事件。该提交包含 Pool 原语、EventSchema、OwnerCommitBuilder 相关实现与测试，作为一个完整提交单独合入。
+- R-B-003 的 Organization 引用提交：`9761ce2f836c134dd838a60f94ba70a301b10d4b`，父提交同为当前 integration。允许 `organization:garrison:east@1` 形式，并保留对格式错误引用的拒绝；测试覆盖同一引用的持久重开与 checkpoint + tail 历史读取。该提交可独立于 Pool 提交合入。
+- 建议最小合并集合为上述两个提交，各自可从当前 integration 独立应用；若需要处理线性序列，先合入 `9b799928` 再合入其后代 `6836bf64a104ad14379d7649640973be2f56f891` 也经 62 项定向测试验证。不要用 A 分支 tip 替代该范围。
+- 独立验证：`9b799928` 临时 worktree 运行 `test_pool_runtime.py` 与 `test_owner_commit_builder.py`，25 passed；`9761ce2f` 临时 worktree 运行 `test_organization_qualification_runtime.py`，40 passed。均使用 Python 3.12.2、SQLite 3.43.1，`app.__file__` 位于对应 F 盘临时 worktree。原始输出见 `F:/paralls-verification/thread-a/morale-inputs-20261205-independent/raw-output.txt`。临时 worktree 已移除。
+- 本轮没有修改或推送 `integration` / `main`，没有运行冻结选择集、全量后端测试或 Unreal 守城流程。交给 B 前仍由合并执行者将最小提交集合纳入共同基线并记录最终 integration SHA。
