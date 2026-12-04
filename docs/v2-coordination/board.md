@@ -1421,3 +1421,9 @@
 - At A code tip `1c0d2d5e`, `test_pool_runtime.py`, `test_morale_refold_runtime.py`, and `test_organization_qualification_runtime.py` returned `68 passed, 2 warnings`. Python 3.12.2, SQLite 3.43.1, and A-worktree import were verified. Raw output: `F:/paralls-verification/thread-a/m2-2-b-blocker-current-tip-20261204-03/`.
 - R-B-002 is covered by `d2db862f` and Morale forwarding `4b2caed1`/`7a191ebd`. R-B-003 is covered by `7fa0ea22`, including durable reopen/read and malformed-reference rejection in its exact-commit suite. `7fa0ea22` is independently transferable against the observed integration tree. Pool/Morale runtime foundations are absent from that tree, so timestamp code alone is not a complete integration dependency closure.
 - The current-tip run verifies A code only. B's latest remote tip was not fetched in this recheck. No integration/main ref was changed. B's positive Morale GameplayReadAs and checkpoint + tail reader validation remain open; M2-2/U7 is incomplete.
+
+### M1-5 Process checkpoint schedule consistency follow-up | 待门禁 | 2026-12-04
+
+- Code commit `0c865a2934862510cd6002ef38a6ca933075d281` rejects invalid checkpoint schedule metadata. Test/selection commit `ebaedfd4` adds a separate legacy-steps-plus-`next_tick` regression and isolates mixed temporal/legacy history. Exact RED reproduced acceptance on `ee9a2453`; current A focused tests returned `117 passed, 2 warnings`; Process selection `12/0/0`.
+- Evidence `docs/verification/m1-5-checkpoint-schedule-consistency-20261204.md`; raw RED/GREEN and selection logs are under `F:/paralls-verification/thread-a/`. Frozen five selections remain zero-difference at the code SHA. Full backend returned `5 failed, 11114 passed, 2 skipped, 2 xfailed`, exit 1, with known environment/probe failures plus inherited Git configuration affecting one recovery test.
+- M1-5 remains incomplete. Status temporal inputs, production scheduler/tick authority and domain Process adoption remain open.
