@@ -1575,3 +1575,9 @@
 - 冻结五组选集 `24/12/87/56/990` 全部 `problems=0 improvements=0`。本单元选集 `24/0/0`。全部已登记选集串行执行，唯一新增差异是既有 `m1-5-production-run-receipts` 的 durable reopen start 节点，在当前工作区独立复现，未归因于本单元。完整结果和原始日志位于 `F:/paralls-verification/thread-a/presence-read-as-selections-20261205-06/summary.log`。
 - 提交 `8b2a854339019ac0c0a49a38b2dcc05430b6644f` 的 detached 定向测试 `145 passed, 5 warnings`，本单元选择集 `24/0/0`。原始输出 `F:/paralls-verification/thread-a/presence-read-as-detached-8b2a8543-20261205-10/`。
 - 生产 Presence session route、full backend、Harness `all`、部署、实时 Unreal 与完整 siege 仍未验证。M2-2/U7、M6-5 和 Architecture v2 未完成。
+
+### M3-1 OwnerCommitBuilder current A-tip revalidation | 待门禁 | 2026-12-05
+
+- Revalidated A tip `b45d37a4730df36c5bc31dee87bdd383e42fdc4f`. Focused OwnerCommitBuilder/Ownership/Credential/Holdings/Pool suite returned `67 passed, 2 warnings`; frozen five selections returned `24/12/87/56/990`, all zero differences.
+- All 132 registered selection manifests ran, covering 852 node executions. One existing `m1-5-production-run-receipts` durable-reopen start node failed at the current tip and passed at checkpoint `a6aaee54aa540334673af4cedb66069364da07ea`. The exact causal change is unresolved and the failure is not attributed to M3-1.
+- Evidence: `docs/verification/m3-1-owner-commit-builder-current-tip-20261205-b45d37a4.md`; raw outputs under `F:/paralls-verification/thread-a/m31-current-b45d37a4-20261205-01/` and `...-02/`. M3-1 remains `待门禁`; full backend and Harness `all` were not run.
