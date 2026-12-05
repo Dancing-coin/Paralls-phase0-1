@@ -1667,3 +1667,14 @@
 - A HEAD `b82f74ee768c2cf4fd3dd916ddd672303113bb5b` re-ran the two reported interface suites with `63 passed, 1 warning`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import were verified.
 - `origin/integration` is `cd79102589670d64ac8d8b342dd91673c4d710e3`. The independent candidate commits remain `9b7999289b4474f81d5802e134efd62f1803842a` and `9761ce2f836c134dd838a60f94ba70a301b10d4b`, assembled at `81776b2b95aa6e8c970fe001b3efb7c7e489450d`. None is currently included in integration.
 - Evidence `docs/verification/m2-2-rb002-rb003-current-a-tip-b82f74ee.md`; raw output `F:/paralls-verification/thread-a/morale-blockers-current-b82f74ee-20261205-01/`. This confirms A-side inputs only. B reader acceptance and broad gates remain open.
+
+### M2-2 R-B-002 / R-B-003 current A-tip revalidation | 待合并执行者审查 | 2026-12-06
+
+- **已验证：** A HEAD `4408f33a084f6d0db87828f028c737d67d64fea3` reran Pool, Organization qualification and Morale reader tests with `68 passed, 2 warnings`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified.
+- **证据：** `docs/verification/m2-2-rb002-rb003-current-a-tip-20261206-4408f33a.md`; raw output `F:/paralls-verification/thread-a/current-morale-blockers-4408f33a-20261206-8f0cf59a7d5a471fa326b422e18e9f3c/`.
+- **待合并执行者：** review the minimum input dependency commits `9b7999289b4474f81d5802e134efd62f1803842a` and `9761ce2f836c134dd838a60f94ba70a301b10d4b`. No integration/main ref changed. B's complete reader acceptance and broad runtime gates remain open.
+
+### M3-1 durable-reopen registered-selection regression | 已解决，待门禁 | 2026-12-06
+
+- The stale M3-1 entry above records a durable-reopen start divergence from before the fix. The retry payload normalization is in A ancestor `50d65c275bcc95b5fe22a85f15ca449c0d9da5ec`; A tip contains no later backend diff relative to that fix.
+- Post-fix evidence `docs/verification/m3-1-production-reopen-regression-20261205.md` records all 132 registered manifests (852 node occurrences) and frozen five selections `24/12/87/56/990`, all with zero problems/improvements. This corrects the historical regression status only. M3-1 and Architecture v2 remain incomplete pending their other gates and acceptance criteria.
