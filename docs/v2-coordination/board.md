@@ -1594,3 +1594,10 @@
 - **已验证：** Current A HEAD `f6bcb191b2c70d73779d0fa7130a3e627e437f3c`; `tests/test_pool_runtime.py` plus `tests/test_organization_qualification_runtime.py` returned `63 passed, 2 warnings in 0.70s`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import were verified.
 - **证据和原始输出：** `docs/verification/m2-2-rb002-rb003-current-a-tip-20261205.md`; `F:/paralls-verification/thread-a/rb002-rb003-current-f6bcb191-rerun-20261205-01/`.
 - **边界：** verification used F: for interpreter venv, pytest temp and output, with `PYTHONDONTWRITEBYTECODE=1`; base interpreter path is `D:\python`. No integration/main changes. B reader acceptance remains unverified.
+
+### M2-2 Morale input dependency closure for B | 待合并执行者审查 | 2026-12-05
+
+- Revalidated current A branch `69c576045f4d4b3578850df2d6e3db573bf633cd`: Pool plus Organization qualification tests returned `63 passed, 2 warnings`. Detached direct-base candidates `9b7999289b4474f81d5802e134efd62f1803842a` (Pool runtime/schema and OwnerCommitBuilder foundation) and `9761ce2f836c134dd838a60f94ba70a301b10d4b` (hierarchical Organization reference) returned `22 passed, 2 warnings` and `40 passed, 2 warnings`. Python 3.12.2, SQLite 3.43.1, and checkout-local `app.__file__` were verified.
+- The candidate pair is independently based on `cd79102589670d64ac8d8b342dd91673c4d710e3`, the current integration tip, and addresses B's R-B-002/R-B-003 input issues. It is not a complete Morale reader delivery.
+- Static inspection of B `8e83b7c63a135cf274e00d0220a9f05a802b39ed` confirms Pool initialize lacks `event_time`, Organization qualification runtime is absent, and `read_as.py` lacks a positive Morale reader. B has not consumed an A reader implementation.
+- Evidence: `docs/verification/m2-2-morale-input-dependency-closure-20261205.md`. No `integration` or `main` ref changed. B reader matrix, session/clock integration, checkpoint-tail acceptance, full backend, Harness `all`, deployment, Unreal transport, and complete siege remain unverified.
