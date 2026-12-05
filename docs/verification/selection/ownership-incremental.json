@@ -1,0 +1,76 @@
+{
+  "head": "207ca6f095fa0b02a755c0cdb2aa087ba3a98d4a",
+  "description": "M2-4 Ownership global cursor interval validation, atomic installation, normal command tail reads, durable reopen, retries and concurrency",
+  "tests": [
+    {
+      "test_name": "tests/test_ownership_incremental_projection.py::test_incremental_matches_full_and_checkpoint_tail_with_interleaved_domain",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_incremental_projection.py::test_incremental_rejects_incomplete_interval_without_mutating_previous[gap]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_incremental_projection.py::test_incremental_rejects_incomplete_interval_without_mutating_previous[duplicate]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_incremental_projection.py::test_incremental_rejects_incomplete_interval_without_mutating_previous[truncated]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_incremental_projection.py::test_incremental_rejects_incomplete_interval_without_mutating_previous[beyond_cut]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_incremental_projection.py::test_incremental_rejects_incomplete_interval_without_mutating_previous[rewind]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_incremental_projection.py::test_incremental_orders_tail_and_preserves_legacy_digest",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_incremental_projection.py::test_failed_reducer_keeps_installed_projection_and_receipts",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_incremental_projection.py::test_missing_tail_rejects_command_with_zero_writes",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_incremental_projection.py::test_stale_candidate_cannot_commit_over_concurrent_writer",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_incremental_projection.py::test_normal_commands_use_bounded_tail_reads_and_exact_retries",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_incremental_projection.py::test_cut_excludes_concurrently_appended_events_until_next_advance",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_incremental_projection.py::test_concurrent_projection_reads_install_monotonic_cursor",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_incremental_projection.py::test_durable_reopen_and_discarded_cache_rebuild_same_digest",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

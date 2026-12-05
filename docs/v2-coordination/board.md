@@ -29,7 +29,7 @@ M0 盘点 + M1-1 分片提交。两者都是准备性质：**尚未迁移任何�
 | M2-1 读取边界清单更新 | A | 待开工 | 更新的清单 | 随各域迁移 | 4 |
 | M2-2 `read_as` | A | 进行中 | Information 生产 session/clock adapter `6da75d8f` 待门禁；Organization 历史资格、Morale 精确输入合同；`docs/verification/m2-2-read-as-boundary-20261205.md` | Information 接线定向 60 项通过，十一组选集共 1,290 选择项零差异；backend 全量 10545 passed / 24 failed，失败签名与前次一致。B 实现 Morale reader，A 后续接共享 dispatch；Morale 组合 checkpoint-tail 与一般 U7 未验证 | 4 |
 | M2-3 known_time 推广 | A | 阻塞 | Information 时间合同审计与可执行探针；`docs/verification/m2-3-information-time-contract-20261205.md` | 真实链复现 knowledge event_time=16 / known_time=15，违反正式时间顺序；现有三项合同测试通过但保留该冲突。H-A-015 请求 B 修正域 view 合同；其他域推广未做 | 4 |
-| M2-4 投影增量推进 | A | 待开工 | cursor + 区间校验 | — | 7 |
+| M2-4 投影增量推进 | A | 待门禁 | Ownership 首个生产采用，cursor + 区间校验；`docs/verification/m2-4-ownership-incremental-20261205.md` | 本单元定向 23 项通过，十二组选集 1304 选择项零差异；全量 10559 passed / 24 failed，签名无新增；harness 缺 Godot 阻塞。其他域采用、持久投影 checkpoint 尚未做；SHA 随后登记 | 7 |
 | M2-5 B4 前置设计 | A | 待开工 | 设计文档 | 实现须负责人确认 | 4 |
 | M2-6 首条生产流受 epoch 保护 | A | 待开工 | 实现 + 证据 | 依赖 M2-5、负责人选流 | 4 |
 | M3-1 `OwnerCommitBuilder` | A | 待门禁 | `3a064f4f9ba0fc719602548f0695291b9ec5277c`；Ownership/Credential 接入 + 采用测试；`docs/verification/m3-1-owner-commit-builder-20261205.md` | 七组选集零差异；backend 全量 10,532 passed、5 个父提交同样失败、2 skipped、2 xfailed，故全量不记通过；证据提交 SHA 见 `daily/2026-12-05.md` | 3 |

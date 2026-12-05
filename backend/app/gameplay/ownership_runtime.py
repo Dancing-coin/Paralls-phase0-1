@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from hashlib import sha256
 import json
+from threading import RLock
 from types import MappingProxyType
 from typing import Mapping, Sequence
 
@@ -54,6 +55,7 @@ class OwnershipProjection:
     active_right_by_asset_and_type: Mapping[str, Mapping[str, tuple[str, ...]]]
     source_revision_vector: Mapping[str, int]
     projection_revision: str
+    cursor_global_sequence: int = 0
 
 
 class OwnershipProjector:
@@ -79,6 +81,36 @@ class OwnershipProjector:
                 for asset_ref, bond_types in prefix.active_right_by_asset_and_type.items()
             },
             revisions=dict(prefix.source_revision_vector),
+            cursor_global_sequence=prefix.cursor_global_sequence,
+        )
+
+    def advance(
+        self,
+        previous: OwnershipProjection,
+        events: Sequence[GameplayEvent],
+        *,
+        cut: int,
+    ) -> OwnershipProjection:
+        ordered = sorted(events, key=lambda event: (event.global_sequence, event.event_id))
+        cursor = previous.cursor_global_sequence
+        if (
+            cut < cursor
+            or len(ordered) != cut - cursor
+            or any(event.global_sequence != cursor + index for index, event in enumerate(ordered, 1))
+        ):
+            raise OwnershipRuntimeError("ownership_projection_interval_invalid")
+        if not ordered:
+            return previous
+        return self._reduce(
+            ordered,
+            rights=dict(previous.rights),
+            by_asset=dict(previous.active_right_by_asset),
+            by_asset_and_type={
+                asset_ref: {bond_type: list(right_ids) for bond_type, right_ids in bond_types.items()}
+                for asset_ref, bond_types in previous.active_right_by_asset_and_type.items()
+            },
+            revisions=dict(previous.source_revision_vector),
+            cursor_global_sequence=cursor,
         )
 
     def _reduce(
@@ -89,6 +121,7 @@ class OwnershipProjector:
         by_asset: dict[str, str] | None = None,
         by_asset_and_type: dict[str, dict[str, list[str]]] | None = None,
         revisions: dict[str, int] | None = None,
+        cursor_global_sequence: int = 0,
     ) -> OwnershipProjection:
         rights = dict(rights or {})
         by_asset = dict(by_asset or {})
@@ -159,6 +192,7 @@ class OwnershipProjector:
             frozen_asset_bond_types,
             frozen_revisions,
             f"ownership:{_digest([frozen_rights, frozen_assets, frozen_asset_bond_types, frozen_revisions])[:16]}",
+            max((event.global_sequence for event in events), default=cursor_global_sequence),
         )
 
 
@@ -173,6 +207,19 @@ class OwnershipAuthorityService:
     def __init__(self, *, store: GameplayEventStore) -> None:
         self._store = store
         self._projector = OwnershipProjector()
+        self._projection = self._projector.rebuild([])
+        self._projection_lock = RLock()
+
+    def projection(self) -> OwnershipProjection:
+        with self._projection_lock:
+            cut = self._store.get_last_global_sequence()
+            cursor = self._projection.cursor_global_sequence
+            if cut == cursor:
+                return self._projection
+            events = self._store.read_events(global_sequence_after=cursor, limit=max(0, cut - cursor))
+            candidate = self._projector.advance(self._projection, events, cut=cut)
+            self._projection = candidate
+            return candidate
 
     def grant_initial_title(self, *, command_id: str, asset_ref: str, holder_ref: str, right_id: str, idempotency_key: str, causation_id: str, correlation_id: str) -> AppendBatchResult:
         if (
@@ -185,7 +232,7 @@ class OwnershipAuthorityService:
         duplicate = self._duplicate(idempotency_key, digest)
         if duplicate is not None:
             return duplicate
-        projection = self._projector.rebuild(self._store.read_events())
+        projection = self.projection()
         if not asset_ref or not holder_ref or not right_id or right_id in projection.rights or asset_ref in projection.active_right_by_asset:
             raise OwnershipRuntimeError("ownership_title_conflict")
         return self._append(command_id, idempotency_key, digest, "gameplay.ownership.right_granted", {"right_id": right_id, "asset_ref": asset_ref, "holder_ref": holder_ref}, causation_id, correlation_id, projection)
@@ -201,7 +248,7 @@ class OwnershipAuthorityService:
         duplicate = self._duplicate(idempotency_key, digest)
         if duplicate is not None:
             return duplicate
-        projection = self._projector.rebuild(self._store.read_events())
+        projection = self.projection()
         right = projection.rights.get(right_id)
         if right is None or right.asset_ref != asset_ref:
             raise OwnershipRuntimeError("ownership_right_missing")
@@ -242,7 +289,7 @@ class OwnershipAuthorityService:
         duplicate = self._duplicate(idempotency_key, digest)
         if duplicate is not None:
             return duplicate
-        projection = self._projector.rebuild(self._store.read_events())
+        projection = self.projection()
         active_by_type = projection.active_right_by_asset_and_type.get(asset_ref, {})
         active_right_ids = active_by_type.get(bond_type, ())
         if (
@@ -298,7 +345,7 @@ class OwnershipAuthorityService:
         duplicate = self._duplicate(idempotency_key, digest)
         if duplicate is not None:
             return duplicate
-        projection = self._projector.rebuild(self._store.read_events())
+        projection = self.projection()
         right = projection.rights.get(right_id)
         if right is None or right.asset_ref != asset_ref:
             raise OwnershipRuntimeError("ownership_right_missing")
@@ -376,7 +423,7 @@ class OwnershipAuthorityService:
             return self._rejected_append(intent.command_id, "revision_conflict")
         asset_ref = f"asset:municipal-drought-assessment-certificate:{contract_id}"
         right_id = f"right:municipal-drought-assessment-certificate:{contract_id}"
-        projection = self._projector.rebuild(self._store.read_events())
+        projection = self.projection()
         if right_id in projection.rights or asset_ref in projection.active_right_by_asset:
             return self._rejected_append(intent.command_id, "municipal_certificate_already_granted")
         canonical_key = f"ownership:municipal-drought-assessment-certificate:{contract_id}:{intent.expected_contract_revision}:{intent.expected_ownership_revision}:v1"
@@ -449,7 +496,7 @@ class OwnershipAuthorityService:
             raise OwnershipRuntimeError("ownership_package_exchange_invalid")
         if asset_ref.startswith(self._MUNICIPAL_CERTIFICATE_ASSET_PREFIX):
             raise OwnershipRuntimeError("municipal_certificate_title_transfer_forbidden")
-        projection = self._projector.rebuild(self._store.read_events())
+        projection = self.projection()
         stream_id = "gameplay:ownership"
         if projection.source_revision_vector.get(stream_id, 0) != expected_revision:
             raise OwnershipRuntimeError("revision_conflict")

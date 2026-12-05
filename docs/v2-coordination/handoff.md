@@ -167,3 +167,12 @@ A will modify main.py to assemble GameplayReadAs over the production EventStore 
 - 请求 B 在其 Information runtime/view 边界修正并先登记 P-2 合同变动。建议 knowledge 投影使用 `max(knowledge.event_time, delivery.known_at_world_tick)` 作为 known_time，按它计算 freshness，原始送达时间保留为持久 provenance。该建议尚未实施，需 B 验证历史读取、幂等重试、持久重开与 checkpoint-tail。A 收到后验证共享 projection/session 的透传。
 - 仅静态，rg/AST 定位域 view → shared reader → session adapter → main 输出链；实际外部 transport 未运行。runtime、事件、既有测试断言和 integration 均无本单元改动。此次无新增负责人决策请求。M2-3 本子项阻塞，其他 A 单元可继续。
 - 审计提交 `733c4942c35ca37880a25b5a0d4a8286bbe42537` 的首版探针误用了旧测试的合成来源。后续修正已用正常 Pool initialize（tick 10）重跑同一链，`real-source-probe.json` 仍为 `violations=1 zero_writes=true`，退出 1；引用该修正版输出作为真实来源证据。签发密钥为既有测试 fixture，未使用生产密钥。
+
+
+## H-A-016 — M2-4 Ownership 首个增量投影采用（2026-12-05）
+
+- 基线 `207ca6f095fa0b02a755c0cdb2aa087ba3a98d4a`。新增全局 cursor 与完整区间校验、锁内捕获 cut/有界 tail、候选成功后安装。六个 Ownership 生产方法采用；事件、存储 schema 和 projection_revision 输入沿用既有合同。
+- 已验证定向 23 passed，十二组选集 1,304 选择项各组 problems=0 improvements=0。未提交组合全量 10559 passed、24 failed、2 skipped、2 xfailed；与前次全量失败签名 added=0/removed=0，source_unchanged=true、collection errors=0。harness all 五项通过后缺 Godot 阻塞，其余项未执行，退出 1。
+- 证据 `docs/verification/m2-4-ownership-incremental-20261205.md`；原始输出 `F:/paralls-verification/thread-a/m2-4-ownership-20261205-01/`。U1–U11 逐项状态见证据，rg/AST 为仅静态。新选择集 ownership-incremental.json 含 14 节点。
+- 未做其他域采用、持久投影 checkpoint、跨域 resolution_order、性能基准和主体 visibility。新增 cursor 进入 dataclass facade 序列化，跨版本 facade hash 可能改变。harness 曾使用 D 盘临时目录，cleanup passed 且 Test-Path=False；导出在 F 盘。
+- M2-4 首个采用单元待门禁，完整 M2-4 仍有未做项。准确提交身份随后登记。
