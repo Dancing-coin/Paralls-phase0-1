@@ -178,3 +178,11 @@ A will modify main.py to assemble GameplayReadAs over the production EventStore 
 - M2-4 首个采用单元待门禁，完整 M2-4 仍有未做项。准确提交身份随后登记。
 
 - M2-4 实现提交 `afad3f29`；该提交上新选择集复跑 `selected=14 problems=0 improvements=0`，退出 0。G6 四类规则覆盖七个文件零命中。全量仍为提交前组合证据。临时路径根因已定位，Python 优先采用继承的 TMPDIR=D:/codex-temp/user-temp，TEMP/TMP 覆盖不足；后续同时设置 TMPDIR 并核验子进程实际路径。
+
+## H-A-017 — M2-5 在线 epoch 交接设计与存储核心授权请求（2026-12-05）
+
+- 基线 `39cd563c68b3c0657b6337ad3bf0cb07a5eb799a`。设计在 `docs/verification/m2-5-epoch-handoff-design-20261205.md`，含当前代码证据、架构/时序/数据流图、pending/reconcile/activate 与 crash/retry 验证矩阵。
+- 已验证现有 Store epoch/snapshot 合同 `28 passed, 2 warnings`，退出 0。原始输出 `F:/paralls-verification/thread-a/m2-4-ownership-20261205-01/epoch-existing-contracts.txt`。在线交接代码未做，生产 cadence append 缺 authority context 为静态结论。
+- 依 AUTONOMY §二和上位计划 M2-5 登记实施阻塞。建议批准 `event_store.py` 内控制面 journal、持久冻结检查、原子激活与成功提交的 authority 审计及必要 durable schema 迁移。models.py 新持久模型若需要则在实施计划另列。部署方还需提供可信单调 control head 来源，以识别整库陈旧备份。
+- 旧 epoch-design.md 已记录首流 population-cadence:<world_ref> 及离线升级决定，board 的“未选流”与其有记录差异。沿用该流为在线建议，等待在线实施确认；revoke_cadence 另一物理流另议。原有拒绝码与正式 stale_epoch 差异显式记录，当前合同沿用 authority_context_invalid。
+- M2-5 状态阻塞，设计待审阅。此阻塞限定于上述核心扩展，A 其他已授权范围可独立推进。全文新能力均为拟议。全量/选集本设计单元未运行。
