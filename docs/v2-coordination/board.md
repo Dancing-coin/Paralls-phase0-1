@@ -1704,3 +1704,10 @@
 - 七个嵌套 Population 证据节点只受长临时路径影响。剩余五项是 `tokenizers` 缺失、Task45/Task8 Godot 类型解析、`cold_ready` 资源边界和 recovery 测量。
 - 证据：`docs/verification/full-backend-04e2b574-20261206.md`，原始输出位于 `F:/paralls-verification/thread-a/full-backend-04e2b574-20261206-01/` 与 `F:/paralls-verification/thread-a/full-backend-failure-recheck-04e2b574-20261206-01/`。
 - 该全量结果不归属于单个切片。M2-2/U7、M3-1、Harness `all`、部署、实时 Unreal 和完整 siege 仍未闭合。
+
+### M2-2 R-B-002 / R-B-003 current A-tip verification | 待合并执行者审查 | 2026-12-06
+
+- **已验证：** At A HEAD `2c12c9a64b32b7fb0cd4dd2a3bc88e5f7652e63e`, Pool, Organization qualification, and Morale read tests returned `68 passed, 2 warnings in 1.14s`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were confirmed.
+- **证据：** `docs/verification/m2-2-rb002-rb003-current-tip-20261206-2c12c9a6.md`; fresh raw output `F:/paralls-verification/thread-a/rb002-rb003-current-2c12c9a6-20261206-01/`.
+- **待合并执行者：** Apply the bounded dependency closure `9b7999289b4474f81d5802e134efd62f1803842a` and `9761ce2f836c134dd838a60f94ba70a301b10d4b`, assembled at `81776b2b95aa6e8c970fe001b3efb7c7e489450d`. No integration/main ref changed. B's shared-baseline reader matrix remains unverified.
+- **未覆盖：** Full backend, Harness `all`, deployment, live Unreal, complete siege, and B's full M2-2/U7 acceptance.
