@@ -2081,9 +2081,58 @@ def _reset_runtime_state(*, restore_gameplay: bool = False) -> None:
         handlers={}, owner_domains={"Information": "information"},
         command_fact_outputs={"information.update_knowledge": {"fact:information:siege:report_knowledge"}},
     )
+    from decimal import Decimal
+
+    from app.gameplay.fact_type_registry import FactTypeRegistry
+    from app.gameplay.m6_5_siege_runtime import (
+        FACILITY_PACK,
+        M6_5_PACK,
+        M6_5_RESOLVER_HANDLERS,
+        MORALE_OWNER_DOMAINS,
+    )
+    from app.gameplay.morale_refold_runtime import MoraleRefoldAuthority
+    from app.gameplay.pool_runtime import PoolDefinition
+
+    siege_pack = load_pack(
+        M6_5_PACK,
+        handlers=M6_5_RESOLVER_HANDLERS,
+        parent_packs={("county_siege_facility", "1.0.0"): FACILITY_PACK},
+        owner_domains=MORALE_OWNER_DOMAINS,
+        command_fact_outputs={
+            "morale.refold": {"fact:unit:garrison-east:morale"},
+            "presence.reevaluate": {"place:gate-03:passability"},
+        },
+    )
+    pool_spec = siege_pack.pool_defs["fact:unit:garrison-east:morale"]
+    morale_model = siege_pack.registry.models["morale_refold@1"]
+    morale_params = morale_model.params
+    morale = MoraleRefoldAuthority(
+        store=gameplay_event_store,
+        definitions={(
+            morale_params["organization_ref"], morale_params["role_ref"]
+        ): PoolDefinition(
+            fact_type="fact:unit:garrison-east:morale",
+            lower=Decimal(pool_spec["bound_lower"]),
+            upper=Decimal(pool_spec["bound_upper"]),
+            initial=Decimal(pool_spec["initial"]),
+            aggregation_mode="distribution",
+            refold_model_ref="morale_refold@1",
+        )},
+    )
+    combined_registry = FactTypeRegistry(
+        facts={**information_pack.registry.facts, **siege_pack.registry.facts},
+        models={**information_pack.registry.models, **siege_pack.registry.models},
+        machines={**information_pack.registry.machines, **siege_pack.registry.machines},
+        owner_declarations={
+            **information_pack.registry.owner_declarations,
+            **siege_pack.registry.owner_declarations,
+        },
+    )
     gameplay_read_as_session_service = GameplayReadAsSessionService(
         reader=GameplayReadAs(
-            authority=InformationAuthority(store=gameplay_event_store), registry=information_pack.registry,
+            authority=InformationAuthority(store=gameplay_event_store),
+            registry=combined_registry,
+            morale=morale,
         ),
         binding_resolver=lambda session_ref: websocket_session_auth_service.resolve_binding(session_ref),
         world_tick_provider=lambda: _session_world_clock_tick(),

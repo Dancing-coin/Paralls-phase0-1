@@ -253,3 +253,8 @@ G6 已验证，P-1 四类规则扫描本单元九个文件，零命中；原始 
 - 提交 `fe58984db31e2d48b1da1d2049ba8c1e34cb01cb` 新增 Morale Pool 持久事件流的通用 checkpoint + tail replay 等价测试，并登记 `docs/verification/selection/m2-2-morale-replay.json`。无 production code、无共享存储改动。
 - 定向 `test_morale_refold_runtime.py` 为 `7 passed, 2 warnings`；冻结五组及所有 11 份登记选择集均 `problems=0 improvements=0`。证据 `docs/verification/m2-2-morale-checkpoint-tail-20261205.md`，原始输出 `F:/paralls-verification/thread-a/morale-checkpoint-tail-20261205-01/`。
 - 结论只覆盖通用 Morale event-stream replay 的 state、revision vector、sequence、applied IDs 和 hash 等价。Pool 领域 durable reopen 由既有测试覆盖但没有领域投影 checkpoint；GameplayReadAs Morale 端到端 checkpoint-tail、U7、Presence、Gateway/L5、生产 Gate、backend 全量及 Unreal runtime 未验证。M2-2 继续进行中，不修改 integration/main。
+
+### H-A-025 — M2-2 Morale production read_as assembly (2026-12-05)
+
+- A 将修改交叉文件 `backend/app/main.py`，只扩展现有 `GameplayReadAsSessionService` 的 production reader 装配。装配将加载已登记的 `county_siege_morale_presence@1.0.2` 与 pinned Facility parent，合并 Morale FactType registry 到现有 Information registry，并注入基于该 pack 的 `MoraleRefoldAuthority`。
+- 现有 websocket/session binding 与 authoritative clock 校验保持为读取入口。该接线不新增 Owner、事件类型、生产写入路由或 Gate impact 来源。Morale organization/role/faction 绑定直接来自版本化 M6-5 pack。代码完成后以装配测试与 Morale session 路径验证，不据此宣称 U7 完成。
