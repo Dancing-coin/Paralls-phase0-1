@@ -93,7 +93,9 @@ $env:PYTHONDONTWRITEBYTECODE = '1'
 & F:\codex-temp\paralls-g0-py312\Scripts\python.exe -m pytest backend/tests/test_siege_information_runtime.py::test_information_report_read_requires_report_and_delivery_known_by_as_of_tick backend/tests/test_siege_information_runtime.py::test_information_knowledge_read_requires_committed_private_chain_and_as_of_time backend/tests/test_siege_information_runtime.py::test_gameplay_read_as_projects_registered_information_fact_types -q -p no:cacheprovider
 ```
 
-Raw files are `environment.txt`, `commits.txt`, `probe.json`, `probe-exit.txt`, `existing-contract-tests.txt`, `pytest-exit.txt`, `time-readers.txt`, `production-readers.txt` and `reader-ast.json`. The probe's nonzero exit is the expected diagnostic finding and remains a failed architecture invariant.
+Raw files are `environment.txt`, `commits.txt`, `real-source-probe.json`, `real-source-probe-exit.txt`, `existing-contract-tests.txt`, `pytest-exit.txt`, `time-readers.txt`, `production-readers.txt` and `reader-ast.json`. The probe's nonzero exit is the expected diagnostic finding and remains a failed architecture invariant.
+
+The first audit commit `733c4942c35ca37880a25b5a0d4a8286bbe42537` mistakenly reused `_report_source`, which appends a synthetic `gameplay.social.knowledge_observed` fixture. Its initial output is retained as `probe.json` and `probe-exit.txt`. The follow-up correction replaces that source with `PoolAuthorityService.initialize`, producing `gameplay.pool.initialized` at tick 10, then repeats report/delivery publication at 15 and knowledge update at 16. `real-source-probe.json` verifies the same single violation and zero writes with this real source. The three existing contract tests still use their original fixture and establish current assertions. The corrected probe supplies the production-writer evidence. Signing fixtures remain test-controlled. No live production environment was used.
 
 ## DoD and gaps
 

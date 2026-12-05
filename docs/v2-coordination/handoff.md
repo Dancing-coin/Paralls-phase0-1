@@ -158,6 +158,7 @@ A will modify main.py to assemble GameplayReadAs over the production EventStore 
 - 合同及 U1–U11 状态在 `docs/verification/m2-2-read-as-boundary-20261205.md`，原始输出在 `F:/paralls-verification/thread-a/m2-2-session-20261205-01/`。提交身份随后登记到 daily/handoff。
 - B 可复用此 session 请求合同，仍需交付 Morale 域 reader 与组合 qualification/Pool checkpoint-tail；A 后续装配 Morale shared dispatch。H-A-005 的最小 Organization/Pool 输入集合继续适用。未做 Morale reader/dispatch，未覆盖 live clock/外部部署/可见场景；Harness all 未运行。M2-2 仍进行中。
 - 实现与证据提交 `6da75d8fdd53b449a15e7bdd482729c0ae7c7e8c`；提交后新 session 选择集再次 `21/0/0`。这是 A 当前 Information 基线上的接线单元，未宣称可从 integration 独立应用；Organization/Pool 的最小输入提交集合仍按 H-A-005 交付。
+
 ## H-A-015 — Information knowledge 时间合同冲突（2026-12-05）
 
 - A 基线 `cf8848070fab1f3fd7ce30630df446ebbed93f8f`；本轮 fetch 后 B reader 分支仍为 `8e83b7c63a135cf274e00d0220a9f05a802b39ed`。
@@ -165,3 +166,4 @@ A will modify main.py to assemble GameplayReadAs over the production EventStore 
 - 合同和复跑命令见 `docs/verification/m2-3-information-time-contract-20261205.md`；探针 `m2-3-information-time-probe-20261205.py`；原始证据 `F:/paralls-verification/thread-a/m2-3-information-time-20261205-01/`。
 - 请求 B 在其 Information runtime/view 边界修正并先登记 P-2 合同变动。建议 knowledge 投影使用 `max(knowledge.event_time, delivery.known_at_world_tick)` 作为 known_time，按它计算 freshness，原始送达时间保留为持久 provenance。该建议尚未实施，需 B 验证历史读取、幂等重试、持久重开与 checkpoint-tail。A 收到后验证共享 projection/session 的透传。
 - 仅静态，rg/AST 定位域 view → shared reader → session adapter → main 输出链；实际外部 transport 未运行。runtime、事件、既有测试断言和 integration 均无本单元改动。此次无新增负责人决策请求。M2-3 本子项阻塞，其他 A 单元可继续。
+- 审计提交 `733c4942c35ca37880a25b5a0d4a8286bbe42537` 的首版探针误用了旧测试的合成来源。后续修正已用正常 Pool initialize（tick 10）重跑同一链，`real-source-probe.json` 仍为 `violations=1 zero_writes=true`，退出 1；引用该修正版输出作为真实来源证据。签发密钥为既有测试 fixture，未使用生产密钥。
