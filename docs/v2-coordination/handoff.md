@@ -240,3 +240,4 @@ G6 已验证，P-1 四类规则扫描本单元九个文件，零命中；原始 
 - `backend/tests/test_morale_read_as.py` 当前不能收集，准确错误为 `ModuleNotFoundError: No module named 'app.gameplay.m6_5_siege_runtime'`。该模块及其 M6-5 设施/规则包依赖不在当前 A 分支。临时恢复已清理，未提交额外依赖。
 - 因此 Morale reader 标记为“已接入、未验证”，不把 session 21 项结果转写为 Morale/U7 通过。Morale checkpoint + tail、Presence 来源与时间合同、生产 Gate/守城流程仍未覆盖。
 - 本项未修改 integration/main。当前 A 分支可继续处理不依赖 M6-5 的文档和共享接线；要完成 Morale 可执行验证，需要合并执行者提供该模块的最小 M6-5 依赖闭包，或由负责人明确其归属后再接入。该缺口属于未登记依赖，不在本提交中猜测补齐。
+- H-A-022（2026-12-05）：为解除 Morale 测试收集阻塞，A 新增 `backend/app/gameplay/m6_5_siege_runtime.py`，提供 pinned M6-5 1.0.2 content binding、Owner domain 映射和 `facility_gate_impact@1`、`presence_assessment@1`、`morale_refold@1` resolver handlers。该提交不包含生产 Gateway/L5 dispatcher、Presence writer 或 Gate 守城流程。`test_morale_read_as.py` 4 passed，Organization qualification + Pool 62 passed，证据 `docs/verification/m2-2-morale-collection-unblock-20261205.md`。Morale U7、checkpoint-tail、Presence 生产输入和全量仍未验证。未修改 integration/main。
