@@ -168,7 +168,16 @@ class CredentialPresentationValidator:
         self._ownership_projector = OwnershipProjector()
 
     def verify_right_holder_presentation(self, *, credential_id: str, presenter_ref: str) -> CredentialPresentationDecision:
-        events = self._read_snapshot.read_events()
+        return self.verify_right_holder_presentation_from_events(
+            events=self._read_snapshot.read_events(),
+            credential_id=credential_id,
+            presenter_ref=presenter_ref,
+        )
+
+    def verify_right_holder_presentation_from_events(
+        self, *, events: Sequence[GameplayEvent], credential_id: str, presenter_ref: str,
+    ) -> CredentialPresentationDecision:
+        """Evaluate a trusted internal caller's read-only event prefix."""
         links = self._credential_projector.rebuild(events).links
         link = links.get(credential_id)
         if link is None or link.status != "active":

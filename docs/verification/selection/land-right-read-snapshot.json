@@ -1,0 +1,91 @@
+{
+  "head": "30733c9fdec5697c79f728f229a579b1d4c63561",
+  "description": "M3-2 LandRight shared event prefix, revoke/CAS zero writes, duplicate, durable reopen, legacy v1 batch and mixed credential read vectors",
+  "tests": [
+    {
+      "test_name": "tests/test_land_right_read_snapshot.py::test_transfer_uses_one_event_prefix_for_every_projector[memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_read_snapshot.py::test_transfer_uses_one_event_prefix_for_every_projector[durable]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_read_snapshot.py::test_revocation_after_capture_rejects_transfer_without_transfer_writes[memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_read_snapshot.py::test_revocation_after_capture_rejects_transfer_without_transfer_writes[durable]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_read_snapshot.py::test_same_service_refreshes_after_revocation[memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_read_snapshot.py::test_same_service_refreshes_after_revocation[durable]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_read_snapshot.py::test_duplicate_transfer_does_not_read_snapshot[memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_read_snapshot.py::test_duplicate_transfer_does_not_read_snapshot[durable]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_read_snapshot.py::test_presentation_can_evaluate_supplied_prefix_after_revocation[memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_read_snapshot.py::test_presentation_can_evaluate_supplied_prefix_after_revocation[durable]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_read_snapshot.py::test_transfer_and_duplicate_survive_durable_reopen",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_credential_v2_land_right_revision_vector.py::test_fenced_v1_read_pin_does_not_reject_land_right_transfer",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_credential_v2_land_right_revision_vector.py::test_mixed_ledger_stale_credential_revision_is_rejected[v1]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_credential_v2_land_right_revision_vector.py::test_mixed_ledger_stale_credential_revision_is_rejected[v2-link]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_credential_v2_land_right_revision_vector.py::test_mixed_ledger_stale_credential_revision_is_rejected[v2-holder]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_credential_v2_land_right_revision_vector.py::test_v1_only_land_right_batch_matches_the_pre_migration_payload",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_credential_v2_land_right_revision_vector.py::test_land_right_commits_against_the_complete_v2_credential_read_vector",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

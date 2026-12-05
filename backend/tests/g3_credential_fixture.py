@@ -10,8 +10,9 @@ from app.gameplay.ownership_runtime import OwnershipAuthorityService
 PACK = Path(__file__).resolve().parents[2] / "packs" / "credential_reference"
 
 
-def setup_reference(*, pack=None):
-    store = GameplayEventStore()
+def setup_reference(*, pack=None, store=None):
+    if store is None:
+        store = GameplayEventStore()
     OwnershipAuthorityService(store=store).grant_initial_title(command_id="cmd:g3:title",
         asset_ref="land:g3", holder_ref="actor:g3", right_id="right:g3",
         idempotency_key="g3:title", causation_id="cause:g3", correlation_id="corr:g3")

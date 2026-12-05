@@ -11,7 +11,7 @@ from app.gameplay.credential_runtime import CredentialProjector, CredentialPrese
 from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.inventory_runtime import InventoryDefinitionRegistry, InventoryProjector
 from app.gameplay.models import AppendBatchResult
-from app.gameplay.owner_runtime_base import replay_duplicate
+from app.gameplay.owner_runtime_base import StoreReadSnapshot, replay_duplicate
 from app.gameplay.ownership_runtime import OwnershipProjector
 
 
@@ -42,6 +42,7 @@ class LandRightTransferAuthority:
         policies: tuple[LandRightTransferPolicy, ...],
     ) -> None:
         self._store = store
+        self._read_snapshot = StoreReadSnapshot(store=store)
         self._inventory_projector = InventoryProjector(inventory_registry)
         self._ownership_projector = OwnershipProjector()
         self._credential_projector = CredentialProjector()
@@ -95,11 +96,14 @@ class LandRightTransferAuthority:
             raise LandRightRuntimeError("land_right_policy_unknown")
         if not to_holder_ref or to_holder_ref == from_holder_ref:
             raise LandRightRuntimeError("land_right_recipient_invalid")
-        ownership_revision = self._store.get_stream_head(self._OWNERSHIP_STREAM)
+        events = self._read_snapshot.read_events()
+        ownership_revision = max(
+            (event.stream_revision for event in events if event.stream_id == self._OWNERSHIP_STREAM),
+            default=0,
+        )
         if expected_ownership_revision != ownership_revision:
             raise LandRightRuntimeError("land_right_revision_conflict")
 
-        events = self._store.read_events()
         ownership = self._ownership_projector.rebuild(events)
         right = ownership.rights.get(right_id)
         if right is None or right.asset_ref != asset_ref or right.holder_ref != from_holder_ref:
@@ -113,7 +117,8 @@ class LandRightTransferAuthority:
             or credential.proves != policy.credential_proves
         ):
             raise LandRightRuntimeError("land_right_credential_required")
-        presentation = self._credential_validator.verify_right_holder_presentation(
+        presentation = self._credential_validator.verify_right_holder_presentation_from_events(
+            events=events,
             credential_id=credential_id,
             presenter_ref=from_holder_ref,
         )
