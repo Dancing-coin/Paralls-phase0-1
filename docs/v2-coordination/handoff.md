@@ -176,3 +176,5 @@ A will modify main.py to assemble GameplayReadAs over the production EventStore 
 - 证据 `docs/verification/m2-4-ownership-incremental-20261205.md`；原始输出 `F:/paralls-verification/thread-a/m2-4-ownership-20261205-01/`。U1–U11 逐项状态见证据，rg/AST 为仅静态。新选择集 ownership-incremental.json 含 14 节点。
 - 未做其他域采用、持久投影 checkpoint、跨域 resolution_order、性能基准和主体 visibility。新增 cursor 进入 dataclass facade 序列化，跨版本 facade hash 可能改变。harness 曾使用 D 盘临时目录，cleanup passed 且 Test-Path=False；导出在 F 盘。
 - M2-4 首个采用单元待门禁，完整 M2-4 仍有未做项。准确提交身份随后登记。
+
+- M2-4 实现提交 `afad3f29`；该提交上新选择集复跑 `selected=14 problems=0 improvements=0`，退出 0。G6 四类规则覆盖七个文件零命中。全量仍为提交前组合证据。临时路径根因已定位，Python 优先采用继承的 TMPDIR=D:/codex-temp/user-temp，TEMP/TMP 覆盖不足；后续同时设置 TMPDIR 并核验子进程实际路径。

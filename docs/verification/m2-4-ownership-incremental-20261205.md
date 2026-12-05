@@ -117,7 +117,7 @@ rg 原文在 `ownership-readers.txt`，AST 调用清单在 `ownership-reader-ast
 
 harness 命令 `python scripts/verification/harness.py --profile all --python-exe F:/codex-temp/paralls-g0-py312/Scripts/python.exe --export-evidence <原始证据根>/harness-all`。退出 1，overall_harness_passed=false。docs、boundaries、drift、backend-contract、godot-project 五项通过；character-agent-execution 因 Godot executable not found 标记 environment blocked，后续 74 项未执行。确切清单在 `harness-all/harness-run-report.json`。角色执行环境归其他工作线，本单元仅记录阻塞。
 
-临时目录偏差已核实。虽然外部 runner 设置 TEMP/TMP 到 F 盘，harness 实际使用 `D:/codex-temp/user-temp/paralls-harness-2d32c6df9f0d4b6eb7b542e349a14a7a`。这违反本线程 F 盘放置约定。其 run_scope 报告 cleanup_status=passed，随后 Test-Path 返回 False，已确认该目录清理。根因尚未核实；下轮 runner 启动前应直接核验子进程 tempfile.gettempdir()。原始导出证据保留在 F 盘。
+临时目录偏差已核实。虽然外部 runner 设置 TEMP/TMP 到 F 盘，harness 实际使用 `D:/codex-temp/user-temp/paralls-harness-2d32c6df9f0d4b6eb7b542e349a14a7a`。这违反本线程 F 盘放置约定。其 run_scope 报告 cleanup_status=passed，随后 Test-Path 返回 False，已确认该目录清理。根因已定位为继承 TMPDIR 优先于 TEMP/TMP，候选目录列表首项为 D:/codex-temp/user-temp；后续同时设置 TMPDIR 并核验子进程 tempfile.gettempdir()。原始导出证据保留在 F 盘。
 
 ## U1–U11 与门禁状态
 
@@ -144,3 +144,5 @@ G1 仅 Ownership runtime、对应测试、选择集和本线程协作文档。G2
 本片可在其父提交基础上单独 revert，恢复全量 rebuild 路径并移除新增选择集。尚未实跑 revert。直接应用到 integration 的依赖闭包未核实，合并执行者应审查父提交中的 Ownership 采用和其他 A 工作。M2-4 仅交付 Ownership 首个采用单元，其他域采用、持久投影 checkpoint、resolution_order 和性能基准均未做。未覆盖生产外部进程及可见场景。
 
 G6 已验证，P-1 扫描覆盖本单元七个文件，private_key/github_token/api_key/secret_assignment 四类规则零命中。扫描结果含“是否已公开”列定义，原文 `secret-scan.json`。源码 SHA-256 与全量 environment.json 记录一致；git diff --check 退出 0。`.harness` 状态无改动，目录实际内容未发现本轮生成证据。
+
+实现提交 `afad3f29`，提交后新选择集再次 `selected=14 problems=0 improvements=0`，退出 0，原始结果在 `committed-incremental/`。未单独重跑该提交全量。该提交可用 `git revert afad3f29` 回退，本轮未执行回退演练。
