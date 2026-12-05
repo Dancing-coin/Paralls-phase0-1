@@ -6,6 +6,13 @@
 - Pending decision is versioned Process-enabled contract/descriptor plus admission/migration scope. AUTONOMY §二 escalation registered because the immutable family matrix/test are outside the notified scope. Adapter source/tests/selection remain uncommitted; only documentation evidence is being delivered. M1-5 and M2-2/U7 remain incomplete.
 # 迁移任务账本
 
+### A current-tip full backend verification | 未通过 | 2026-12-06
+
+- Tested A commit `49a900dd506fc4857161ba6ecc2d17ea9c6cdf58`. Full backend returned `5 failed, 11164 passed, 2 skipped, 2 xfailed, 227 warnings` in `1599.49s`, exit `1`.
+- Evidence: `docs/verification/full-backend-current-tip-20261206-49a900dd.md`; raw output `F:/paralls-verification/thread-a/full-backend-current-49a900dd-20261206-01/`.
+- Four failures match known optional-tokenizer, Godot Task45/Task8, and Population cold-ready failures. The recovery measurement node failed because inherited `GIT_CONFIG_VALUE_0` is empty. Its isolated rerun with inherited `GIT_CONFIG_*` removed returned `1 passed, 2 warnings`, exit `0`; raw output `F:/paralls-verification/thread-a/full-current-49a900dd-recovery-clean-env-20261206-01/`.
+- `backend/` and `packs/` are unchanged relative to the prior full-run commit `8aab4ee1`. This is combined worktree evidence, not per-slice evidence. Harness `all`, deployment, live Unreal, complete siege, and B's M2-2/U7 acceptance remain unverified. No integration/main ref changed.
+
 ### M1-5 Production Process adapter current A-tip revalidation | 待门禁 | 2026-12-06
 
 - At A HEAD `09eb8e783680a660c999115aaf9b3043e719542c`, focused Process adapter tests returned `183 passed, 2 warnings`, exit `0`. The registered Process selection actually collected 39 nodes and returned `selected=39 problems=0 improvements=0`, exit `0`.

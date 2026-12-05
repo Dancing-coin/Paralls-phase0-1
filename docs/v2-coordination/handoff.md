@@ -23,6 +23,15 @@
 
 ## 条目
 
+### H-A-506 | A current-tip full backend result | 2026-12-06
+
+- 被测提交：`49a900dd506fc4857161ba6ecc2d17ea9c6cdf58`。
+- 全量 backend：`5 failed, 11164 passed, 2 skipped, 2 xfailed, 227 warnings in 1599.49s`，退出码 `1`。本结果证明全量门禁未通过，不计作任何单片通过。
+- 五个失败为可选 `tokenizers` 依赖缺失、Godot Task45 的 `CharacterMotor` 类型解析、Population cold-ready 报告缺少 `resource_bounds`、继承的空 `GIT_CONFIG_VALUE_0` 导致 recovery 子进程失败、Godot Task8 的 `CharacterEmbodimentAssetRegistry` 类型解析。
+- 清除继承的 `GIT_CONFIG_*` 后单独复跑 recovery 测试为 `1 passed, 2 warnings`，exit `0`。其余四项与已有全量/父提交诊断一致。相对上一全量提交 `8aab4ee1`，`backend/` 与 `packs/` 无差异。
+- 证据：`docs/verification/full-backend-current-tip-20261206-49a900dd.md`；原始日志：`F:/paralls-verification/thread-a/full-backend-current-49a900dd-20261206-01/`；环境清洁复跑：`F:/paralls-verification/thread-a/full-current-49a900dd-recovery-clean-env-20261206-01/`。
+- Harness `all`、部署激活、实时 Unreal、完整 siege、B 的完整 M2-2/U7 验收仍未覆盖。未修改 `integration` 或 `main`。
+
 ### H-A-341 | M3-3 municipal certificate replay boundary | 2026-12-02
 
 - 提交：85d54c10f18c953379b77718f4f18a4f7a2df8fd
