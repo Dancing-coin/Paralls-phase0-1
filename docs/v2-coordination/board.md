@@ -1635,3 +1635,10 @@
 
 - Current A HEAD `7d9f7f8e26fbb144f3b6a7305906c7ba9ea7d482`: focused Pool, Organization qualification, Morale refold and Morale read tests `74 passed, 2 warnings`; frozen ownership/shared-replay selections `24/0/0` and `990/0/0`. Evidence `docs/verification/m2-2-rb002-rb003-current-a-tip-20261205-7d9f7f8e.md`; raw output `F:/paralls-verification/thread-a/rb002-rb003-current-7d9f7f8e-20261205-01/`.
 - This records A-side interface verification only. Independently based review candidates `9b799928` and `9761ce2f` remain for merge-executor review. Integration inclusion and B complete Morale reader acceptance are unverified.
+
+### M2-2 R-B-002 / R-B-003 current A-tip verification | 待合并执行者审查 | 2026-12-05
+
+- At A HEAD `3f85333d338c1a66be81a0442b7f37c7b48224b9`, Pool initialization timestamp and hierarchical Organization qualification tests returned `63 passed, 1 warning`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import were verified.
+- Evidence `docs/verification/m2-2-rb002-rb003-current-a-tip-20261205-3f85333d.md`; raw output `F:/paralls-verification/thread-a/rb002-rb003-current-3f85333d-20261205-01/focused.log`.
+- The existing narrow candidates remain `9b7999289b4474f81d5802e134efd62f1803842a` and `9761ce2f836c134dd838a60f94ba70a301b10d4b`. Their parent/base relationship was documented against integration `cd79102589670d64ac8d8b342dd91673c4d710e3` by earlier evidence, not refreshed in this run. No integration or main ref changed.
+- B branch consumption and complete Morale reader acceptance remain unverified. Full backend, Harness `all`, deployment, live Unreal, and complete siege were not run.
