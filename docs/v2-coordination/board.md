@@ -27,7 +27,7 @@ M0 盘点 + M1-1 分片提交。两者都是准备性质：**尚未迁移任何�
 | M1-4 Place 原语 | A | 待开工 | 同上 | 第 3 波后 | 3 |
 | M1-5 Process 归并 | A | 待开工 | 同上 | S-5 已定：排在域迁移之后 | 3 |
 | M2-1 读取边界清单更新 | A | 待门禁 | 首批 `docs/verification/m2-1-read-boundaries-20261205.md` | 13 文件 / 97 条 AST 名称匹配，仅静态；Information session 生产路由已定位；全仓库边界与动态调用未做，文档 harness 退出 0 | 4 |
-| M2-2 `read_as` | A | 进行中 | Information 生产 session/clock adapter `6da75d8f` 待门禁；Organization 历史资格、Morale 精确输入合同；`docs/verification/m2-2-read-as-boundary-20261205.md` | Information 接线定向 60 项通过，十一组选集共 1,290 选择项零差异；backend 全量 10545 passed / 24 failed，失败签名与前次一致。B 实现 Morale reader，A 后续接共享 dispatch；Morale 组合 checkpoint-tail 与一般 U7 未验证 | 4 |
+| M2-2 `read_as` | A | 进行中 | Information session/clock `6da75d8f`; Morale integration `7aab1005`; trusted clock forwarding `3b09c019`; `docs/verification/m2-2-read-as-boundary-20261205.md` | Session route 21 passed, session selection 21/0/0. Morale test collection blocked by missing `app.gameplay.m6_5_siege_runtime`; Morale reader is wired but unverified. Checkpoint-tail, complete U7, Presence and production Gate remain uncovered | 4 |
 | M2-3 known_time 推广 | A | 阻塞 | Information 时间合同审计与可执行探针；`docs/verification/m2-3-information-time-contract-20261205.md` | 真实链复现 knowledge event_time=16 / known_time=15，违反正式时间顺序；现有三项合同测试通过但保留该冲突。H-A-015 请求 B 修正域 view 合同；其他域推广未做 | 4 |
 | M2-4 投影增量推进 | A | 待门禁 | Ownership 首个生产采用，cursor + 区间校验；`docs/verification/m2-4-ownership-incremental-20261205.md` | 本单元定向 23 项通过，十二组选集 1304 选择项零差异；全量 10559 passed / 24 failed，签名无新增；harness 缺 Godot 阻塞。其他域采用、持久投影 checkpoint 尚未做；实现 `afad3f29`，提交后新增选集 14/0/0 | 7 |
 | M2-5 B4 前置设计 | A | 阻塞 | 当前 Store 栅栏与在线交接设计；`docs/verification/m2-5-epoch-handoff-design-20261205.md` | 设计待审阅，H-A-017 请求 Store journal/冻结/激活/审计核心授权；现有栅栏 28 项通过，在线交接未做 | 4 |

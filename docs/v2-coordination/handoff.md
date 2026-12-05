@@ -233,3 +233,10 @@ G6 已验证，P-1 四类规则扫描本单元九个文件，零命中；原始 
 - backend 全量在本次记录时仍运行中，未将其记为通过。此前全量 failures.jsonl 已显示既有 Godot CharacterMotor、profile/resource_bounds 等环境/基线失败，最终汇总待进程完成。
 - 静态审查未发现有证据的 correctness/security finding。未修改 integration/main。该单元不代表 Architecture v2 完成。
 - M3-3 行为提交 `90593814` 已完成，提交后单元选择集 `27/0/0`。文档和账本提交待完成。该 SHA 可整体 revert，未运行实际 revert 演练。
+
+## H-A-021 — M2-2 trusted clock forwarding and Morale collection blocker (2026-12-05)
+
+- A 接入 B 的 Morale reader 后，`3b09c019` 修复 `GameplayReadAsSessionService` 向 reader 透传可信 `authoritative_tick`。session route 定向测试 `21 passed, 6 warnings`，冻结选择集 `m2-2-read-as-session.json` 为 `selected=21 problems=0 improvements=0`。原始输出 `F:\paralls-verification\thread-a\m2-2-session-20261205-02\`。
+- `backend/tests/test_morale_read_as.py` 当前不能收集，准确错误为 `ModuleNotFoundError: No module named 'app.gameplay.m6_5_siege_runtime'`。该模块及其 M6-5 设施/规则包依赖不在当前 A 分支。临时恢复已清理，未提交额外依赖。
+- 因此 Morale reader 标记为“已接入、未验证”，不把 session 21 项结果转写为 Morale/U7 通过。Morale checkpoint + tail、Presence 来源与时间合同、生产 Gate/守城流程仍未覆盖。
+- 本项未修改 integration/main。当前 A 分支可继续处理不依赖 M6-5 的文档和共享接线；要完成 Morale 可执行验证，需要合并执行者提供该模块的最小 M6-5 依赖闭包，或由负责人明确其归属后再接入。该缺口属于未登记依赖，不在本提交中猜测补齐。

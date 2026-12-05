@@ -367,3 +367,29 @@ Comparing the two full-run application source-hash maps identifies only main.py 
 Implementation and evidence commit is `6da75d8fdd53b449a15e7bdd482729c0ae7c7e8c`. Its session selection was rerun after commit and returned `selected=21 problems=0 improvements=0`, with the same interpreter/import assertions. Raw evidence is `committed-session-console.txt` and `committed-session/`. The full result above remains the precommit working-tree run.
 
 The current unit's temporary root `F:/ptrda1` was checked before cleanup. Automatic tool policy rejected the PowerShell recursive removal with `blocked by policy`; cleanup was not performed. The directory remains. No alternate deletion mechanism was attempted. Exported evidence remains at the evidence root above.
+
+## 2026-12-05 continuation: trusted session clock and Morale reader boundary
+
+- Current A commits are `7aab1005` (Morale reader integration) and `3b09c019` (session service forwards trusted `authoritative_tick` to the reader). The latter is a focused compatibility fix and does not change persistent event schemas.
+- Environment verified with `F:\codex-temp\paralls-g0-py312\Scripts\python.exe`: Python `3.12.2`, SQLite `3.43.1`, and `app.__file__ = F:\codex-temp\a-pool-foundation-20261204\backend\app\__init__.py`.
+- Focused session route test: `python -m pytest backend/tests/test_gameplay_read_as_session_service.py -q` returned `21 passed, 6 warnings`.
+- Registered frozen selection `docs/verification/selection/m2-2-read-as-session.json` returned `selected=21 problems=0 improvements=0`. Raw output is `F:\paralls-verification\thread-a\m2-2-session-20261205-02\selection-m2-2-read-as-session`.
+- Morale reader collection remains blocked by an absent A-branch dependency. `python -m pytest backend/tests/test_morale_read_as.py -q` fails during collection with `ModuleNotFoundError: No module named 'app.gameplay.m6_5_siege_runtime'`. The missing module is part of the M6-5 siege/facility dependency closure. No temporary restoration was committed.
+- This evidence therefore distinguishes the session trusted-clock forwarding as **已验证**, Morale reader wiring as **已接入但未验证**, and the Morale executable test as **阻塞**. It does not establish U7 completion, Morale checkpoint + tail replay, Presence, production Gate values, or the full siege flow.
+- No full backend run was performed in this continuation. Existing full-suite evidence remains `10545 passed, 24 failed, 2 skipped, 2 xfailed` with unchanged baseline signatures. This is not reported as a pass.
+
+### Current U1-U11 status for this continuation
+
+| Item | Status |
+|---|---|
+| U1 Owner | Static, existing Morale declaration reused |
+| U2 FactType / visibility | Static mapping previously recorded, reader collection blocked |
+| U3 EventSchema / P-3 | Static, no new persistent schema in `3b09c019` |
+| U4 shared mechanisms | Session binding and trusted clock forwarding verified by 21 focused tests |
+| U5 replay | Not verified for Morale |
+| U6 reader inventory | Static rg/AST evidence already recorded |
+| U7 subject reads | Information path verified, Morale path blocked at collection |
+| U8 content / Resolver | Static existing mapping, full M6-5 pack load not verified |
+| U9 probe / regression | Session selection verified, Morale selection not executable |
+| U10 evidence | This continuation and raw paths recorded |
+| U11 selection | `m2-2-read-as-session.json` verified 21/0/0 |
