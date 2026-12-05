@@ -187,3 +187,16 @@ A will modify main.py to assemble GameplayReadAs over the production EventStore 
 - 旧 epoch-design.md 已记录首流 population-cadence:<world_ref> 及离线升级决定，board 的“未选流”与其有记录差异。沿用该流为在线建议，等待在线实施确认；revoke_cadence 另一物理流另议。原有拒绝码与正式 stale_epoch 差异显式记录，当前合同沿用 authority_context_invalid。
 - M2-5 状态阻塞，设计待审阅。此阻塞限定于上述核心扩展，A 其他已授权范围可独立推进。全文新能力均为拟议。全量/选集本设计单元未运行。
 - 设计提交 `56c0e2e73a4245c78345c004839b22e70a11c6fe` 已推送 A 分支。文档 harness 退出 0、cleanup_status=passed，原始结果 `F:/paralls-verification/thread-a/m2-5-design-20261205-02/`。存储核心实施授权待答复。F:/ptoi1 至 F:/ptoi5 与 F:/ptaepoch1 清理被自动策略拒绝，目录保留。
+
+
+## H-A-018 — M3-2 StoreReadSnapshot 首个采用（2026-12-05）
+
+- 基线 `c930ae1b65463f54650ed03723ae31470dc6b388`。共享 head 缓存和 Credential presentation 三投影器同一 cut 已实现。group_commit 内沿用 read-your-writes 并跳过缓存，复用 Store `_lock` 防止锁序反转，依赖 Durable `_group_connection`；借用元组元素及 payload 可变，限可信只读投影器使用。存储核心无改动。
+- 已验证定向 `36 passed, 2 warnings`，最终代码十三组选集共 1,315 选择项，各组 problems=0 improvements=0。未提交组合全量 `10562 passed, 32 failed, 2 skipped, 2 xfailed`，退出 1，source_unchanged=true，collection errors=0。相较前次新增八个失败，七项为长临时路径写入报错，一项为文件访问 PermissionError；改用 F 盘短路径后八项复测通过，权限错误根因未核实。保留原始全量失败结果。
+- harness all 五项通过后因缺 Godot 阻塞，后续 74 项未执行，cleanup_status=passed。证据 `docs/verification/m3-2-store-read-snapshot-20261205.md`，原文 `F:/paralls-verification/thread-a/m3-2-snapshot-20261205-01/`，最终选集及八项复测 `F:/paralls-verification/thread-a/m3-2-snapshot-20261205-final-selections/`。
+- U1–U11 状态、rg/AST 43 条静态调用证据及三张图见证据文件。其他域采用、writer 采用、完整 land-right 跨域单 cut、性能基准和持久投影 checkpoint 未做，外部进程/可见场景未覆盖。首个采用单元待门禁，integration 独立依赖闭包与 revert 演练未核实。准确 SHA 与提交后选集随后登记。
+
+
+G6 已验证，P-1 四类扫描覆盖本单元九个文件，零命中；原始 secret-scan.json 含“是否已公开”列。git diff --check 退出 0；.harness 无改动，实际目录未见本轮运行产物。
+
+清理失败单列。自动工具策略拒绝本轮临时目录的递归删除，原因为 `blocked by policy`。仍存在 F:/ptsnapshot3、F:/ptsnapshot5、F:/ptsnapshot6、F:/ptsnapshot7、F:/ptsnap8、F:/ptsnap9，以及 F:/paralls-verification/thread-a/m3-2-snapshot-20261205-01/tmp。目录保留。harness 自有 run 临时目录已由 harness 清理并报告 passed，导出证据保留在 F 盘。

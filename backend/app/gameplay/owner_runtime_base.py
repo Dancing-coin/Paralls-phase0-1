@@ -2,8 +2,29 @@
 
 from collections.abc import Mapping, Sequence
 
-from app.gameplay.event_store import GameplayEventStore
-from app.gameplay.models import AppendBatchResult, GameplayFailure
+from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
+from app.gameplay.models import AppendBatchResult, GameplayEvent, GameplayFailure
+
+
+class StoreReadSnapshot:
+    """Reuse Store prefixes for trusted projectors that never mutate events."""
+
+    def __init__(self, *, store: GameplayEventStore) -> None:
+        self._store = store
+        self._head = -1
+        self._events: tuple[GameplayEvent, ...] = ()
+
+    def read_events(self) -> tuple[GameplayEvent, ...]:
+        # Share lock order with group_commit and exclude rollbackable reads from cache.
+        with self._store._lock:
+            head = self._store.get_last_global_sequence()
+            if isinstance(self._store, DurableGameplayEventStore) and self._store._group_connection is not None:
+                return tuple(self._store.read_events(limit=head))
+            if head != self._head:
+                events = tuple(self._store.read_events(limit=head))
+                self._events = events
+                self._head = head
+            return self._events
 
 
 class OwnerCommitBuilder:

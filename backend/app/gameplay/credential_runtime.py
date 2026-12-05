@@ -11,7 +11,7 @@ from typing import Mapping, Sequence
 from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.inventory_runtime import InventoryDefinitionRegistry, InventoryProjector
 from app.gameplay.models import AppendBatchResult, GameplayEvent
-from app.gameplay.owner_runtime_base import OwnerCommitBuilder, replay_duplicate
+from app.gameplay.owner_runtime_base import OwnerCommitBuilder, StoreReadSnapshot, replay_duplicate
 from app.gameplay.ownership_runtime import OwnershipProjector
 from app.gameplay.credential_v2_event_schema import (
     CredentialV2EventSchemaError,
@@ -162,19 +162,20 @@ class CredentialPresentationValidator:
     def __init__(self, *, store: GameplayEventStore, inventory_registry: InventoryDefinitionRegistry,
                  credential_kinds: Sequence[str] | None = None,
                  proves: Sequence[str] | None = None) -> None:
-        self._store = store
+        self._read_snapshot = StoreReadSnapshot(store=store)
         self._credential_projector = CredentialProjector(credential_kinds=credential_kinds, proves=proves)
         self._inventory_projector = InventoryProjector(inventory_registry)
         self._ownership_projector = OwnershipProjector()
 
     def verify_right_holder_presentation(self, *, credential_id: str, presenter_ref: str) -> CredentialPresentationDecision:
-        links = self._credential_projector.rebuild(self._store.read_events()).links
+        events = self._read_snapshot.read_events()
+        links = self._credential_projector.rebuild(events).links
         link = links.get(credential_id)
         if link is None or link.status != "active":
             return CredentialPresentationDecision(credential_id, None if link is None else link.right_id, False, False, False, "credential_not_active")
-        inventory = self._inventory_projector.rebuild(presenter_ref, self._store.read_events())
+        inventory = self._inventory_projector.rebuild(presenter_ref, events)
         credential_present = link.credential_item_ref in inventory.items and link.credential_item_ref in inventory.locations
-        right = self._ownership_projector.rebuild(self._store.read_events()).rights.get(link.right_id)
+        right = self._ownership_projector.rebuild(events).rights.get(link.right_id)
         presenter_is_right_holder = right is not None and right.holder_ref == presenter_ref
         if not credential_present:
             error_code = "credential_not_present"

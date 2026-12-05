@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from app.gameplay.credential_runtime import CredentialAuthorityService, CredentialPresentationValidator, CredentialProjector, CredentialRuntimeError
-from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
 from app.gameplay.inventory_runtime import ContainerSpec, InventoryAuthorityService, InventoryDefinitionRegistry, ItemDefinition
 from app.gameplay.owner_runtime_base import OwnerCommitBuilder
 from app.gameplay.ownership_runtime import OwnershipAuthorityService, OwnershipProjector
@@ -34,8 +34,9 @@ def test_credential_commit_uses_shared_owner_builder(monkeypatch: pytest.MonkeyP
     assert calls[0]["pinned_revisions"] == calls[0]["expected_stream_revisions"]
 
 
-def _setup() -> tuple[GameplayEventStore, InventoryDefinitionRegistry, CredentialAuthorityService]:
-    store = GameplayEventStore()
+def _setup(store=None) -> tuple[GameplayEventStore, InventoryDefinitionRegistry, CredentialAuthorityService]:
+    if store is None:
+        store = GameplayEventStore()
     OwnershipAuthorityService(store=store).grant_initial_title(command_id="cmd:title", asset_ref=ASSET, holder_ref="actor:alice", right_id=RIGHT, idempotency_key="title", causation_id="cause", correlation_id="corr")
     registry = InventoryDefinitionRegistry()
     registry.register_item(ItemDefinition("item:land-deed", "1", 0, 0))
@@ -154,6 +155,151 @@ def test_credential_presentation_requires_item_presence_and_right_holder() -> No
     assert not absent.credential_present
     assert not absent.authorized
     assert absent.error_code == "credential_not_present"
+
+
+def test_presentation_reuses_one_snapshot_for_all_projectors(monkeypatch):
+    store, registry, service = _setup()
+    _issue(service)
+    validator = CredentialPresentationValidator(store=store, inventory_registry=registry)
+    before = store.read_events()
+    read = store.read_events
+    calls = []
+    inputs = []
+
+    def capture_read(**kwargs):
+        calls.append(kwargs)
+        return read(**kwargs)
+
+    def capture_projector(projector):
+        rebuild = projector.rebuild
+
+        def capture(*args):
+            inputs.append(args[-1])
+            return rebuild(*args)
+
+        monkeypatch.setattr(projector, "rebuild", capture)
+
+    for projector in (validator._credential_projector, validator._inventory_projector,
+                      validator._ownership_projector):
+        capture_projector(projector)
+    monkeypatch.setattr(store, "read_events", capture_read)
+    for _ in range(2):
+        assert validator.verify_right_holder_presentation(
+            credential_id="credential:deed:1", presenter_ref="actor:alice",
+        ).authorized
+    assert calls == [{"limit": len(before)}]
+    assert len(inputs) == 6
+    assert all(events is inputs[0] for events in inputs)
+    assert list(inputs[0]) == before == read()
+
+
+def test_presentation_uses_captured_cut_then_refreshes_after_transfer(monkeypatch):
+    store, registry, service = _setup()
+    _issue(service)
+    validator = CredentialPresentationValidator(store=store, inventory_registry=registry)
+    rebuild = validator._credential_projector.rebuild
+    transferred = False
+
+    def rebuild_then_transfer(events):
+        nonlocal transferred
+        result = rebuild(events)
+        if not transferred:
+            transferred = True
+            assert OwnershipAuthorityService(store=store).transfer_title(
+                command_id="cmd:cut-transfer", asset_ref=ASSET, right_id=RIGHT,
+                from_holder_ref="actor:alice", to_holder_ref="actor:bob",
+                idempotency_key="cut-transfer", causation_id="cause", correlation_id="corr",
+            ).committed
+        return result
+
+    monkeypatch.setattr(validator._credential_projector, "rebuild", rebuild_then_transfer)
+    assert validator.verify_right_holder_presentation(
+        credential_id="credential:deed:1", presenter_ref="actor:alice",
+    ).authorized
+    decision = validator.verify_right_holder_presentation(
+        credential_id="credential:deed:1", presenter_ref="actor:alice",
+    )
+    assert not decision.authorized
+    assert decision.error_code == "ownership_right_holder_mismatch"
+
+
+def test_presentation_refreshes_after_credential_revocation():
+    store, registry, service = _setup()
+    _issue(service)
+    validator = CredentialPresentationValidator(store=store, inventory_registry=registry)
+    assert validator.verify_right_holder_presentation(
+        credential_id="credential:deed:1", presenter_ref="actor:alice",
+    ).authorized
+    assert service.revoke_credential(
+        command_id="cmd:revoke-cache", credential_id="credential:deed:1",
+        issuer_ref="authority:land-registry", reason="lost", idempotency_key="revoke-cache",
+        causation_id="cause", correlation_id="corr",
+    ).committed
+    before = store.read_events()
+    decision = validator.verify_right_holder_presentation(
+        credential_id="credential:deed:1", presenter_ref="actor:alice",
+    )
+    assert not decision.authorized
+    assert decision.error_code == "credential_not_active"
+    assert store.read_events() == before
+
+
+def test_presentation_refreshes_inventory_location(monkeypatch):
+    store, registry, service = _setup()
+    _issue(service)
+    inventory = InventoryAuthorityService(store=store, registry=registry)
+    assert inventory.create_container(
+        command_id="cmd:other-bag", actor_ref="actor:alice",
+        spec=ContainerSpec("container:other-bag", 1, 1, 2), idempotency_key="other-bag",
+        causation_id="cause", correlation_id="corr",
+    ).committed
+    validator = CredentialPresentationValidator(store=store, inventory_registry=registry)
+    rebuild = validator._inventory_projector.rebuild
+    locations = []
+
+    def capture(actor_ref, events):
+        result = rebuild(actor_ref, events)
+        locations.append(result.locations["item:deed:1"])
+        return result
+
+    monkeypatch.setattr(validator._inventory_projector, "rebuild", capture)
+    assert validator.verify_right_holder_presentation(
+        credential_id="credential:deed:1", presenter_ref="actor:alice",
+    ).authorized
+    assert inventory.move(
+        command_id="cmd:move-deed", actor_ref="actor:alice", item_id="item:deed:1",
+        from_container_id="container:alice-bag", to_container_id="container:other-bag",
+        idempotency_key="move-deed", causation_id="cause", correlation_id="corr",
+    ).committed
+    assert validator.verify_right_holder_presentation(
+        credential_id="credential:deed:1", presenter_ref="actor:alice",
+    ).authorized
+    assert locations == ["container:alice-bag", "container:other-bag"]
+
+
+def test_presentation_rebuilds_after_durable_reopen(tmp_path):
+    path = tmp_path / "presentation.sqlite"
+    store = DurableGameplayEventStore(path)
+    try:
+        _, registry, service = _setup(store)
+        assert _issue(service).committed
+        validator = CredentialPresentationValidator(store=store, inventory_registry=registry)
+        first = validator.verify_right_holder_presentation(
+            credential_id="credential:deed:1", presenter_ref="actor:alice",
+        )
+        assert first.authorized
+        before = store.read_events()
+    finally:
+        store.close()
+    reopened = DurableGameplayEventStore(path)
+    try:
+        validator = CredentialPresentationValidator(store=reopened, inventory_registry=registry)
+        assert validator.verify_right_holder_presentation(
+            credential_id="credential:deed:1", presenter_ref="actor:alice",
+        ) == first
+        assert reopened.read_events() == before
+    finally:
+        reopened.close()
 
 
 def test_issuance_rejects_item_not_currently_held_without_link_event() -> None:

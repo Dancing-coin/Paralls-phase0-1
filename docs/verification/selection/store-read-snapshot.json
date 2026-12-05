@@ -1,0 +1,61 @@
+{
+  "head": "c930ae1b65463f54650ed03723ae31470dc6b388",
+  "description": "M3-2 committed cut, cache invalidation, failure recovery, concurrent readers, durable writers/reopen and Credential presentation",
+  "tests": [
+    {
+      "test_name": "tests/test_store_read_snapshot.py::test_snapshot_reuses_empty_and_populated_head",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_store_read_snapshot.py::test_snapshot_keeps_captured_cut_when_append_races",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_store_read_snapshot.py::test_failed_read_does_not_install_new_head",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_store_read_snapshot.py::test_snapshot_concurrent_readers_share_one_history_read",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_store_read_snapshot.py::test_snapshot_detached_from_store_and_rebuilt_after_reopen",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_credential_runtime.py::test_presentation_reuses_one_snapshot_for_all_projectors",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_credential_runtime.py::test_presentation_uses_captured_cut_then_refreshes_after_transfer",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_credential_runtime.py::test_presentation_refreshes_after_credential_revocation",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_credential_runtime.py::test_presentation_refreshes_inventory_location",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_credential_runtime.py::test_presentation_rebuilds_after_durable_reopen",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_store_read_snapshot.py::test_snapshot_does_not_cache_rolled_back_group_events",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
