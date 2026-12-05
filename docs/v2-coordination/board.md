@@ -1543,3 +1543,10 @@
 - 提交 `fd7fbdae32ee3891fd56b648a7a500799b16b92f`：本轮只增加 A 侧测试覆盖，未改生产 runtime。	est_morale_read_as.py 与 Organization qualification 联测返回 `45 passed, 1 warning`。
 - 证据 `docs/verification/m2-2-morale-reader-reopen-checkpoint-tail-20261205.md`，原始输出 `F:/paralls-verification/thread-a/morale-reader-reopen-checkpoint-tail-20261205-04/`。
 - 该向量验证 durable reopen、撤销后历史读取和 checkpoint + tail 与 full replay 等价。B 的完整 reader 选择集、Gateway/session 接线、全量 backend、Harness all 和完整 siege 仍待验证。M2-2/U7 未完成。
+
+### H-A-473 | Approved versioned Facility Gate current-tip revalidation
+
+- Tested A HEAD `3cb4b0f0ea9e41fbbfb5faa69d1a1de82ba4d176` with the existing versioned Gate packages. The approved values are Pool bounds `0–100`, initial `100`, breach hysteresis `40/45`, and battering-ram impact `-20`.
+- **已验证：** focused package/Facility/M6-5/Information/Owner/validator/migration suite returned `265 passed, 6 warnings in 11.08s`, exit `0`, with Python `3.12.2`, SQLite `3.43.1`, and `app.__file__` in the A worktree.
+- Evidence: `docs/verification/m6-5-versioned-gate-content-current-tip-20261205.md`; raw output `F:/paralls-verification/thread-a/gate-content-current-tip-3cb4b0f0-20261205-03/`.
+- **未验证：** values on `integration` or deployment, full backend, Harness `all`, live Unreal transport and complete siege. Historical board entries saying Gate values were unconfigured refer to the pre-package state and are superseded by the approved package evidence. This does not complete M6-5 or Architecture v2.

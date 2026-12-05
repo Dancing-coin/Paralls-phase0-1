@@ -3276,3 +3276,9 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - **仍未覆盖：** B 的完整 selector/session、跨角色/跨阵营 reader 选择集、生产 Gateway、全量 backend、Harness `all`、部署、实时 Unreal transport 和完整 siege。M2-2/U7 与 Architecture v2 仍未完成。
 
 - 本项已提交：`fd7fbdae32ee3891fd56b648a7a500799b16b92f`。该提交只包含 Morale reopen/checkpoint-tail 测试、证据与本项 board/daily/handoff 记录，可单独 revert。推送 A 分支后供 B 按门禁评估；不代表 M2-2/U7 完成。
+
+### H-A-473 | Approved versioned Facility Gate current-tip revalidation
+
+The approved `gate-03` values are now verified on A HEAD `3cb4b0f0ea9e41fbbfb5faa69d1a1de82ba4d176` through the versioned Facility packages. The focused suite returned `265 passed, 6 warnings` under Python 3.12.2 and SQLite 3.43.1. Evidence is `docs/verification/m6-5-versioned-gate-content-current-tip-20261205.md`, with raw output under `F:/paralls-verification/thread-a/gate-content-current-tip-3cb4b0f0-20261205-03/`.
+
+This confirms A-branch content only. `integration`, deployment, full backend, Harness `all`, live Unreal transport and complete siege remain unverified. Earlier entries that said Gate values were unconfigured describe the pre-package state.
