@@ -3420,3 +3420,10 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - Evidence: `docs/verification/m2-2-rb002-rb003-current-a-tip-20261205-3f85333d.md`; raw output `F:/paralls-verification/thread-a/rb002-rb003-current-3f85333d-20261205-01/focused.log`.
 - Earlier independent integration candidates remain `9b7999289b4474f81d5802e134efd62f1803842a` and `9761ce2f836c134dd838a60f94ba70a301b10d4b`. Earlier evidence identifies their base as `cd79102589670d64ac8d8b342dd91673c4d710e3`; this turn did not fetch or revalidate those refs. B must consume the transferred dependency closure and run its reader matrix before these two interface fixes can be considered accepted on B.
 - No integration or main ref changed. Full backend, Harness `all`, deployment, live Unreal, and complete siege were not run.
+
+### H-A-493 | M3-1 current A-tip focused revalidation | 2026-12-05
+
+- At A HEAD `f636e1b85c70fdf313b8fa405316cbdda4d01f08`, the focused OwnerCommitBuilder, Ownership, Credential, Holdings, Pool, Organization qualification and Production Process receipt suite returned `105 passed, 1 warning` with Python `3.12.2`, SQLite `3.43.1`, and `app.__file__` under the A worktree.
+- Evidence is `docs/verification/m3-1-owner-commit-builder-current-tip-20261205-f636e1b8.md`; raw output is `F:/paralls-verification/thread-a/m31-current-f636e1b8-20261205-01/`.
+- The previous post-fix exact-code selection record at `50d65c27` covers all 132 registered manifests (852 occurrences) and frozen selections `24/12/87/56/990`, all zero differences. This turn did not rerun those selections at the documentation-only tip. Full backend, Harness `all`, U1-U10 reassessment, deployment, live Unreal and complete siege remain unverified. M3-1 remains `待门禁`.
+- R-B-002/R-B-003 remain implemented and revalidated. No integration or main ref changed.

@@ -6,6 +6,12 @@
 - Pending decision is versioned Process-enabled contract/descriptor plus admission/migration scope. AUTONOMY §二 escalation registered because the immutable family matrix/test are outside the notified scope. Adapter source/tests/selection remain uncommitted; only documentation evidence is being delivered. M1-5 and M2-2/U7 remain incomplete.
 # 迁移任务账本
 
+### M3-1 OwnerCommitBuilder current A-tip revalidation | 待门禁 | 2026-12-05
+
+- Current A HEAD `f636e1b85c70fdf313b8fa405316cbdda4d01f08` focused OwnerCommitBuilder, Ownership, Credential, Holdings, Pool, Organization qualification and Production Process receipt tests returned `105 passed, 1 warning`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` verified.
+- Evidence: `docs/verification/m3-1-owner-commit-builder-current-tip-20261205-f636e1b8.md`; raw output `F:/paralls-verification/thread-a/m31-current-f636e1b8-20261205-01/`.
+- The exact backend source was previously checked at `50d65c27` across 132 registered selection manifests (852 node occurrences) and frozen selections `24/12/87/56/990`, all with zero differences. This current-tip entry does not claim those selections were rerun. Full backend, Harness `all`, U1-U10 reassessment, deployment, live Unreal and complete siege remain unverified. M3-1 remains `待门禁`; no integration/main ref changed.
+
 ### M1-5 Process checkpoint unit | 待门禁 | 2026-12-02
 
 - Following `c7b1d69f`, A implemented lifecycle checkpoint encoding/decoding and tail replay through the existing EventStore checkpoint API in `7191eb4415fcd3b16e109d93d48d3d317ebb6cb1`, pushed to A. Evidence is `docs/verification/m1-5-process-checkpoint-20261202.md`.
