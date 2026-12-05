@@ -1540,6 +1540,6 @@
 
 ### M2-2 Morale durable reopen/checkpoint-tail 补充 | 待门禁 | 2026-12-05
 
-- 本轮只增加 A 侧测试覆盖，未改生产 runtime。`test_morale_read_as.py` 与 Organization qualification 联测返回 `45 passed, 1 warning`。
+- 提交 `fd7fbdae32ee3891fd56b648a7a500799b16b92f`：本轮只增加 A 侧测试覆盖，未改生产 runtime。	est_morale_read_as.py 与 Organization qualification 联测返回 `45 passed, 1 warning`。
 - 证据 `docs/verification/m2-2-morale-reader-reopen-checkpoint-tail-20261205.md`，原始输出 `F:/paralls-verification/thread-a/morale-reader-reopen-checkpoint-tail-20261205-04/`。
 - 该向量验证 durable reopen、撤销后历史读取和 checkpoint + tail 与 full replay 等价。B 的完整 reader 选择集、Gateway/session 接线、全量 backend、Harness all 和完整 siege 仍待验证。M2-2/U7 未完成。

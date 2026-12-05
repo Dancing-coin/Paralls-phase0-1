@@ -7,7 +7,7 @@ This test-only increment exercises the already-wired Morale `GameplayReadAs` rea
 ## Baseline and environment
 
 - A branch: `thread-a/ownership-bond-followup-20261121`
-- Tested code baseline: `021b428d183abe3457132a49cebc69c246b53198` plus the scoped test change described here
+- Tested code commit: `fd7fbdae32ee3891fd56b648a7a500799b16b92f`
 - Python: `3.12.2`, `D:\python\python.exe`
 - SQLite: `3.43.1`
 - `app.__file__`: `F:\codex-temp\paralls-v2-thread-a-bond-20261121\backend\app\__init__.py`
@@ -41,3 +41,4 @@ The named test vector is verified at the focused pytest depth. Broader M2-2/U7 a
 ## Push scan
 
 - P-1 scanned 167 staged additions across five credential-pattern families: credential_pattern_hits=0. Raw output: F:/paralls-verification/thread-a/morale-reader-reopen-checkpoint-tail-20261205-04/p1-scan.log.
+- Final branch P-1 push scan output is stored at F:/paralls-verification/thread-a/morale-reader-reopen-checkpoint-tail-20261205-04/p1-branch-final.log.

@@ -3274,3 +3274,5 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - **已验证：** `D:\python\python.exe -m pytest backend/tests/test_morale_read_as.py backend/tests/test_organization_qualification_runtime.py -q -p no:cacheprovider --basetemp F:\paralls-verification\thread-a\morale-reader-reopen-checkpoint-tail-20261205-04\pytest-tmp` 返回 `45 passed, 1 warning`，exit 0。Python `3.12.2`、SQLite `3.43.1`、A-worktree import 已核验。证据 `docs/verification/m2-2-morale-reader-reopen-checkpoint-tail-20261205.md`，原始输出 `F:/paralls-verification/thread-a/morale-reader-reopen-checkpoint-tail-20261205-04/`。
 - **提交范围：** 仅测试文件和本证据、daily、board、handoff 记录。生产代码没有变化，`integration` 和 `main` 没有修改。
 - **仍未覆盖：** B 的完整 selector/session、跨角色/跨阵营 reader 选择集、生产 Gateway、全量 backend、Harness `all`、部署、实时 Unreal transport 和完整 siege。M2-2/U7 与 Architecture v2 仍未完成。
+
+- 本项已提交：`fd7fbdae32ee3891fd56b648a7a500799b16b92f`。该提交只包含 Morale reopen/checkpoint-tail 测试、证据与本项 board/daily/handoff 记录，可单独 revert。推送 A 分支后供 B 按门禁评估；不代表 M2-2/U7 完成。
