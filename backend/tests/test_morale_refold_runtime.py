@@ -8,6 +8,7 @@ from app.gameplay.morale_refold_runtime import (
     calculate_morale_percentage,
 )
 from app.gameplay.pool_runtime import PoolDefinition
+from app.gameplay.replay import GameplayProjectionReplay
 from app.gameplay.settlement_plan import build_atomic_event_batch
 
 
@@ -216,6 +217,47 @@ def test_morale_pool_rebuild_digest_matches_after_durable_reopen_without_checkpo
         assert after.value == Decimal("75")
     finally:
         reopened.close()
+
+
+def test_morale_event_replay_checkpoint_plus_tail_matches_full_replay():
+    store = GameplayEventStore()
+    member = "character:checkpoint-defender"
+    _seed_garrison(store, members=(member,))
+    death = _append(
+        store,
+        principal="authority:character:life-state",
+        stream_id=f"gameplay:character:life:{member}",
+        event_type="gameplay.character.life_state_changed",
+        payload={"actor_ref": member, "from_state": "alive", "to_state": "dead"},
+        command_id="life-death:checkpoint-morale",
+        event_time=42,
+    )
+    result = _authority(store).refold_after_casualty(death_event_id=death.event_id)
+    assert result.committed
+
+    morale_events = store.read_stream(MORALE_FACT)
+    assert [event.event_type for event in morale_events] == [
+        "gameplay.pool.initialized",
+        "gameplay.pool.adjusted",
+    ]
+    replay = GameplayProjectionReplay(
+        projector_id="morale-pool",
+        projector_version="1",
+    )
+    full = replay.full_replay(morale_events)
+    checkpoint = replay.create_checkpoint(morale_events[:1])
+    checkpoint_tail = replay.checkpoint_plus_tail_replay(
+        checkpoint,
+        morale_events[1:],
+    )
+
+    assert full.succeeded
+    assert checkpoint_tail.succeeded
+    assert checkpoint_tail.state == full.state
+    assert checkpoint_tail.source_revision_vector == full.source_revision_vector
+    assert checkpoint_tail.last_global_sequence == full.last_global_sequence
+    assert checkpoint_tail.applied_event_ids == full.applied_event_ids
+    assert checkpoint_tail.projection_hash == full.projection_hash
 
 
 def test_morale_refold_with_missing_member_life_state_writes_nothing():
