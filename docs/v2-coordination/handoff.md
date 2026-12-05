@@ -3557,3 +3557,10 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - **B 可用交付：** `aed65fda7f47e7d6ae6e97b184da7b2602838c6e` 直接基于 B `5252b2cf9f7ad17dc299fa82dc55d485fc07fab4`，可单独 cherry-pick。它没有进入 integration/main。
 - **未覆盖：** B 共享基线上的正向 Morale reader、完整 selector/session 与跨角色/阵营矩阵、checkpoint + tail reader 验收、部署、实时 Unreal、完整 siege。此前 `9b799928` + `9761ce2f` 的 A 依赖闭包仍待合并执行者解决重叠冲突并复验。
 - **独立交付复验：** 在 B 基线子提交 `aed65fda7f47e7d6ae6e97b184da7b2602838c6e` 重新运行 Pool 与 Organization qualification 两个完整测试文件，结果 `60 passed, 2 warnings`，exit `0`。原始输出 `F:/paralls-verification/thread-a/morale-b-compat-final-20261206-02/pytest.log`。首次尝试因 pytest 临时目录父目录未建立而出现 fixture setup errors，修正后重跑结果如上。
+
+### H-A-512 | M3-1 OwnerCommitBuilder U1–U10 applicability audit | 2026-12-06
+
+- Added `docs/verification/m3-1-owner-commit-builder-u1-u10-audit-20261206.md` to classify U1–U10 against the shared batch-construction mechanism. It records direct builder callers from `rg`, distinguishes builder evidence from domain acceptance, and leaves U5/U6 partial and U9 with the full-backend failure visible.
+- Verification reuses exact-code evidence: focused builder/consumer tests `202 passed, 2 warnings`; dedicated selection `7/0/0`; all 132 registered manifests (852 occurrences) `problems=0 improvements=0`; frozen selections `24/12/87/56/990` with zero differences. The raw records are referenced in the audit.
+- Full backend at the same implementation tree remains failed: `5 failed, 11164 passed, 2 skipped, 2 xfailed`, exit `1`. This is combined worktree evidence, not an individual M3-1 slice pass. Harness `all`, deployment, live Unreal and complete siege remain unrun.
+- M3-1 remains `待门禁`; the audit closes the missing applicability review only. No runtime, integration, or main branch changed.
