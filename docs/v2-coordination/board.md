@@ -1661,3 +1661,9 @@
 - Narrow candidate branch `thread-a/morale-input-dependencies-20261205` is based on `cd79102589670d64ac8d8b342dd91673c4d710e3` and contains only the Pool timestamp and hierarchical Organization-reference dependency closure. Implementation SHAs: `9b7999289b4474f81d5802e134efd62f1803842a`, `9761ce2f836c134dd838a60f94ba70a301b10d4b`; candidate tip `81776b2b95aa6e8c970fe001b3efb7c7e489450d`.
 - Candidate focused tests returned `62 passed, 1 warning`, exit `0`, with Python `3.12.2`, SQLite `3.43.1`, and candidate-worktree `app.__file__` verified. Evidence `docs/verification/m2-2-morale-input-transfer-candidate-20261205.md`; raw output `F:/paralls-verification/thread-a/morale-input-transfer-81776b2b-20261205-01/`.
 - Candidate branch is pushed for merge-executor review and B consumption. Integration application and B's complete reader acceptance remain unverified. The current A-tip full backend result remains `4 failed, 11165 passed, 2 skipped, 2 xfailed`, exit `1`. Harness `all`, deployment, Unreal transport, and complete siege remain unverified.
+
+### M2-2 R-B-002 / R-B-003 current A-tip revalidation after B blocker report | 待合并执行者审查 | 2026-12-05
+
+- A HEAD `b82f74ee768c2cf4fd3dd916ddd672303113bb5b` re-ran the two reported interface suites with `63 passed, 1 warning`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import were verified.
+- `origin/integration` is `cd79102589670d64ac8d8b342dd91673c4d710e3`. The independent candidate commits remain `9b7999289b4474f81d5802e134efd62f1803842a` and `9761ce2f836c134dd838a60f94ba70a301b10d4b`, assembled at `81776b2b95aa6e8c970fe001b3efb7c7e489450d`. None is currently included in integration.
+- Evidence `docs/verification/m2-2-rb002-rb003-current-a-tip-b82f74ee.md`; raw output `F:/paralls-verification/thread-a/morale-blockers-current-b82f74ee-20261205-01/`. This confirms A-side inputs only. B reader acceptance and broad gates remain open.
