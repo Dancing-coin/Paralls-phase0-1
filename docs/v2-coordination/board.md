@@ -1567,4 +1567,5 @@
 - 工作区变更接入 `fact:place:gate-03:passability` 的历史 `GameplayReadAs` reader。它复用 Organization `qualification_at`、Presence `state_at`、已登记 `place@v1` schema 和 faction selector。M6-5 builder 同时装配 checked siege 与 Information registry，并注入 Presence，真实 builder 回归覆盖 Morale/Presence。
 - 定向联测返回 `145 passed, 5 warnings`，exit 0。最新复跑证据 `docs/verification/m2-2-presence-read-as-20261205.md`，原始输出 `F:/paralls-verification/thread-a/presence-read-as-final-current-20261205-09/`。
 - 冻结五组选集 `24/12/87/56/990` 全部 `problems=0 improvements=0`。本单元选集 `24/0/0`。全部已登记选集串行执行，唯一新增差异是既有 `m1-5-production-run-receipts` 的 durable reopen start 节点，在当前工作区独立复现，未归因于本单元。完整结果和原始日志位于 `F:/paralls-verification/thread-a/presence-read-as-selections-20261205-06/summary.log`。
-- 生产 Presence session route、detached commit 验证、full backend、Harness `all`、部署、实时 Unreal 与完整 siege 仍未验证。M2-2/U7、M6-5 和 Architecture v2 未完成。
+- 提交 `8b2a854339019ac0c0a49a38b2dcc05430b6644f` 的 detached 定向测试 `145 passed, 5 warnings`，本单元选择集 `24/0/0`。原始输出 `F:/paralls-verification/thread-a/presence-read-as-detached-8b2a8543-20261205-10/`。
+- 生产 Presence session route、full backend、Harness `all`、部署、实时 Unreal 与完整 siege 仍未验证。M2-2/U7、M6-5 和 Architecture v2 未完成。

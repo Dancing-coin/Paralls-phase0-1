@@ -148,4 +148,5 @@ The code/doc delivery is intended as one independently revertible slice after co
 
 - **已验证:** refreshed focused 145-test regression, frozen five selections, Presence registered selection, all other registered selections except the listed unrelated baseline divergence.
 - **仅静态:** consumer inventory, source/event mapping, architecture diagrams and the claim that the slice is independently revertible before the commit exists.
-- **未核实:** detached commit verification, full backend, Harness `all`, production Presence session route, deployment, live Unreal transport, complete siege and B shared-baseline acceptance.
+- **已验证:** detached commit `8b2a854339019ac0c0a49a38b2dcc05430b6644f` focused regression returned `145 passed, 5 warnings in 11.33s`, exit 0; Presence selection returned `selected=24 problems=0 improvements=0`, exit 0. Raw output and environment: `F:/paralls-verification/thread-a/presence-read-as-detached-8b2a8543-20261205-10/`.
+- **未核实:** full backend, Harness `all`, production Presence session route, deployment, live Unreal transport, complete siege and B shared-baseline acceptance.

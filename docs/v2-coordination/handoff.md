@@ -3311,3 +3311,9 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - Current source rerun returned `145 passed, 5 warnings`, exit 0, with Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__`. Raw output: `F:/paralls-verification/thread-a/presence-read-as-doc-review-20261205-07/`.
 - Frozen five selections returned ownership/modifier/equipment/inventory/shared-replay `24/12/87/56/990`, each with zero problems and improvements. Presence selection returned `24/0/0`. All 131 registered selections ran; one unrelated Production durable-reopen start node is a reproduced baseline divergence on A. Exact results are in the verification evidence and selection summary.
 - Evidence and code remain uncommitted. No integration/main ref was changed. Presence session routing and broad deployment/runtime acceptance remain pending.
+
+### H-A-478 | M2-2 Presence historical GameplayReadAs detached commit verification | 2026-12-05
+
+- Commit `8b2a854339019ac0c0a49a38b2dcc05430b6644f` was checked in a detached worktree. Focused regression returned `145 passed, 5 warnings in 11.33s`; Presence selection returned `selected=24 problems=0 improvements=0`. Python 3.12.2, SQLite 3.43.1 and detached-worktree `app.__file__` were verified.
+- Raw logs and environment are in `F:/paralls-verification/thread-a/presence-read-as-detached-8b2a8543-20261205-10/`. Verification record: `docs/verification/m2-2-presence-read-as-20261205.md`.
+- Full backend, Harness `all`, production Presence session route, deployment, live Unreal, complete siege and B shared-baseline acceptance remain unverified. `integration` and `main` were not changed.
