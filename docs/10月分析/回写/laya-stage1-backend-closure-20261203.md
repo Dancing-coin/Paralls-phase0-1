@@ -81,3 +81,11 @@ L2 owner commit 现在把 Noul typed proposal 作为现有 `knowledge_belief_eve
 - 当前 HEAD 的 `backend-contract` Harness profile 通过，四项检查均为 `proved`，清理通过。未运行完整 Harness、Godot 或 live-combat profile。
 
 本轮完整结果没有改变 Task 5 的验收结论。模型质量、稳定性、公平性、资源预算、TTL 和 provider 实际 effort 的批准门槛仍为 `unknown`；Task 5 保持 `in progress`。`abort_conditions` 判定合同仍未获批准。本轮未改运行时代码、未运行 Godot/live combat，也未打开 UE 项目。
+
+### Task 5 当前代码 owner probe（attempt-06）
+
+S4/N1 落地后，c3d4b450 修改了 cognition coordinator 与知识记忆 owner。因此在产品 HEAD `9594c6aa391e20d199f4c48be7446ee8d01f01c3` 上另建独立 `attempt-06`，未改写 attempt-03 至 attempt-05。样本目录为 `F:\cl-laya-evidence\task5-current-head-9594c6aa-20261205\attempt-06\`。
+
+- 当前 owner probe 终态为 `completed`，收到 `deepseek-flash` ordinary 一次和 `deepseek-v4-pro` deep 两次响应，三次 transport 均成功。deep 输出分别为 547 与 8,000 tokens，usage 中记录 reasoning tokens 330 与 6,629。
+- 独立只读 SQLite 核验确认 terminal receipt、proposal receipt 和三条 owner event 均与数据库一致；probe 自身的 SQLite reopen exact 断言也为真。细项和 artifact SHA-256 保存在同目录父级的 `attempt-06-sqlite-audit.json`。
+- 请求配置记录的 effort 为 ordinary `low`、deep `high`；响应证据没有可独立核实的 actual effort，保持 `unknown`。这一次 completed 样本只扩充 owner 路径当前代码与持久化证据，不代表质量、稳定性、公平性、TTL、预算或正式资源验收。Task 5 继续保持 `in progress`。
