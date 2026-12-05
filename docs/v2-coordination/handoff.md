@@ -3427,3 +3427,18 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - Evidence is `docs/verification/m3-1-owner-commit-builder-current-tip-20261205-f636e1b8.md`; raw output is `F:/paralls-verification/thread-a/m31-current-f636e1b8-20261205-01/`.
 - The previous post-fix exact-code selection record at `50d65c27` covers all 132 registered manifests (852 occurrences) and frozen selections `24/12/87/56/990`, all zero differences. This turn did not rerun those selections at the documentation-only tip. Full backend, Harness `all`, U1-U10 reassessment, deployment, live Unreal and complete siege remain unverified. M3-1 remains `待门禁`.
 - R-B-002/R-B-003 remain implemented and revalidated. No integration or main ref changed.
+
+### H-A-494 | Current A-tip full backend result | 2026-12-05
+
+- Full backend ran on A HEAD `8aab4ee18bcafcec202498dd764e7011fa2742c5` with Python `3.12.2`, SQLite `3.43.1`, and `app.__file__` under the A worktree. Result: `4 failed, 11165 passed, 2 skipped, 2 xfailed, 226 warnings`, exit `1`, duration `1780.45s`.
+- The failures were the optional-tokenizer calibration test, Godot `CharacterMotor` and `CharacterEmbodimentAssetRegistry` type-resolution probes, and the Population cold-ready resource-bound assertion. This run did not compare a parent, so it does not prove the failures are pre-existing or related to Architecture v2.
+- Evidence `docs/verification/full-backend-current-tip-20261205-8aab4ee1.md`; raw log and environment `F:/paralls-verification/thread-a/a-full-backend-8aab4ee1-20261205-01/`.
+- This combined-worktree result is not per-slice evidence. Frozen selections, Harness `all`, deployment, live Unreal, and complete siege were not run. No integration/main ref changed.
+
+### H-A-495 | Morale input dependency candidate for R-B-002 / R-B-003 | 2026-12-05
+
+- The minimal implementation SHA set is `9b7999289b4474f81d5802e134efd62f1803842a` (timestamped Pool initialization) plus `9761ce2f836c134dd838a60f94ba70a301b10d4b` (hierarchical Organization references). Both are direct children of `cd79102589670d64ac8d8b342dd91673c4d710e3`. Candidate branch `thread-a/morale-input-dependencies-20261205` assembles only those commits, with tip `81776b2b95aa6e8c970fe001b3efb7c7e489450d`. Its diff from the baseline is limited to Pool/Organization qualification runtime, schema registry and their tests, including the shared Owner commit-builder dependency required by Pool.
+- Candidate focused verification: `62 passed, 1 warning`, exit `0`, Python `3.12.2`, SQLite `3.43.1`, candidate-worktree `app.__file__`. Evidence `docs/verification/m2-2-morale-input-transfer-candidate-20261205.md`; raw output `F:/paralls-verification/thread-a/morale-input-transfer-81776b2b-20261205-01/`.
+- The candidate branch has been pushed to the A remote namespace for merge-executor review. It can be reviewed and applied independently of the A branch tip. No integration or main ref was changed.
+- B can use the shared-baseline candidate to proceed with Morale reader verification after the merge executor accepts it. B still owns positive `GameplayReadAs`, selector/session, historical/expired qualification, durable reopen and checkpoint + tail acceptance. A-side input tests do not establish those results.
+- The current A-tip full backend run at `8aab4ee18bcafcec202498dd764e7011fa2742c5` returned `4 failed, 11165 passed, 2 skipped, 2 xfailed, 226 warnings`, exit `1`. The run did not compare the parent, so failure baseline status is unknown. Full backend is not reported as passing. Harness `all`, deployment, live Unreal and complete siege remain unverified.

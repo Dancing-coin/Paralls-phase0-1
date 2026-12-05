@@ -6,6 +6,13 @@
 - Pending decision is versioned Process-enabled contract/descriptor plus admission/migration scope. AUTONOMY §二 escalation registered because the immutable family matrix/test are outside the notified scope. Adapter source/tests/selection remain uncommitted; only documentation evidence is being delivered. M1-5 and M2-2/U7 remain incomplete.
 # 迁移任务账本
 
+### A current-tip full backend verification | 2026-12-05
+
+- Tested A commit `8aab4ee18bcafcec202498dd764e7011fa2742c5`. The full backend suite returned `4 failed, 11165 passed, 2 skipped, 2 xfailed, 226 warnings`, exit `1`, in `1780.45s`.
+- Failures were the optional tokenizer-backed calibration test, two Godot type-resolution probes (`CharacterMotor` and `CharacterEmbodimentAssetRegistry`), and the Population cold-ready resource-bound assertion. This run did not compare the failures against a parent, so it does not establish their baseline status or attribute them to Architecture v2.
+- Evidence: `docs/verification/full-backend-current-tip-20261205-8aab4ee1.md`; raw output and environment under `F:/paralls-verification/thread-a/a-full-backend-8aab4ee1-20261205-01/`.
+- The run did not execute frozen selections or Harness `all`. It is full-suite failure evidence for the combined A worktree, not per-slice evidence. No integration/main ref changed.
+
 ### M3-1 OwnerCommitBuilder current A-tip revalidation | 待门禁 | 2026-12-05
 
 - Current A HEAD `f636e1b85c70fdf313b8fa405316cbdda4d01f08` focused OwnerCommitBuilder, Ownership, Credential, Holdings, Pool, Organization qualification and Production Process receipt tests returned `105 passed, 1 warning`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` verified.
@@ -1648,3 +1655,9 @@
 - Evidence `docs/verification/m2-2-rb002-rb003-current-a-tip-20261205-3f85333d.md`; raw output `F:/paralls-verification/thread-a/rb002-rb003-current-3f85333d-20261205-01/focused.log`.
 - The existing narrow candidates remain `9b7999289b4474f81d5802e134efd62f1803842a` and `9761ce2f836c134dd838a60f94ba70a301b10d4b`. Their parent/base relationship was documented against integration `cd79102589670d64ac8d8b342dd91673c4d710e3` by earlier evidence, not refreshed in this run. No integration or main ref changed.
 - B branch consumption and complete Morale reader acceptance remain unverified. Full backend, Harness `all`, deployment, live Unreal, and complete siege were not run.
+
+### M2-2 Morale R-B-002 / R-B-003 input dependency transfer | 待合并执行者审查 | 2026-12-05
+
+- Narrow candidate branch `thread-a/morale-input-dependencies-20261205` is based on `cd79102589670d64ac8d8b342dd91673c4d710e3` and contains only the Pool timestamp and hierarchical Organization-reference dependency closure. Implementation SHAs: `9b7999289b4474f81d5802e134efd62f1803842a`, `9761ce2f836c134dd838a60f94ba70a301b10d4b`; candidate tip `81776b2b95aa6e8c970fe001b3efb7c7e489450d`.
+- Candidate focused tests returned `62 passed, 1 warning`, exit `0`, with Python `3.12.2`, SQLite `3.43.1`, and candidate-worktree `app.__file__` verified. Evidence `docs/verification/m2-2-morale-input-transfer-candidate-20261205.md`; raw output `F:/paralls-verification/thread-a/morale-input-transfer-81776b2b-20261205-01/`.
+- Candidate branch is pushed for merge-executor review and B consumption. Integration application and B's complete reader acceptance remain unverified. The current A-tip full backend result remains `4 failed, 11165 passed, 2 skipped, 2 xfailed`, exit `1`. Harness `all`, deployment, Unreal transport, and complete siege remain unverified.
