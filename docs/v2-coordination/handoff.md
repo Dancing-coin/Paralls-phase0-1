@@ -3339,3 +3339,10 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - The exact command used F-drive Python `3.12.2` with this worktree's `PYTHONPATH` and returned `63 passed, 2 warnings`, exit `0`. Evidence is `docs/verification/m2-2-rb002-rb003-current-a-tip-20261205.md`; raw output is `F:/paralls-verification/thread-a/current-rb002-rb003-check-20261205-02/`.
 - The minimal independent candidate commits previously recorded for integration review are `9b7999289b4474f81d5802e134efd62f1803842a` and `9761ce2f836c134dd838a60f94ba70a301b10d4b`, both based on `cd79102589670d64ac8d8b342dd91673c4d710e3`; combined candidate `b8a5a781` had already passed its scoped verification. They are not ancestors of the current A tip. Current A equivalent implementation commits are `d2db862f` and `7fa0ea22`.
 - No integration or main ref changed. B still needs to consume a selected dependency closure and verify the positive Morale reader, selector/session behavior and checkpoint-plus-tail reader. Full backend, Harness `all`, deployment, live Unreal transport and complete siege remain unverified.
+
+### H-A-482 | R-B-002 / R-B-003 current branch-tip rerun | 2026-12-05
+
+- A reran B's two reported Morale input blockers at current branch HEAD `f6bcb191b2c70d73779d0fa7130a3e627e437f3c`. Pool initialization `event_time` and hierarchical Organization reference behavior returned `63 passed, 2 warnings in 0.70s`, exit `0`.
+- Python `3.12.2`, SQLite `3.43.1`, and `app.__file__` under the A worktree were verified. `PYTHONDONTWRITEBYTECODE=1`; pytest temp/output are on F:. The F: venv records base interpreter `D:\python`, but this run wrote no verification or pytest artifacts there.
+- Evidence `docs/verification/m2-2-rb002-rb003-current-a-tip-20261205.md`; raw output `F:/paralls-verification/thread-a/rb002-rb003-current-f6bcb191-rerun-20261205-01/`.
+- This closes only A's interface implementation and test revalidation. B's positive Morale reader acceptance and the shared integration dependency closure remain unverified. No integration/main ref was changed.

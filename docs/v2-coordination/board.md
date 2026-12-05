@@ -1588,3 +1588,9 @@
 - Evidence: `docs/verification/m2-2-rb002-rb003-current-a-tip-20261205.md`; raw output `F:/paralls-verification/thread-a/current-rb002-rb003-check-20261205-02/`.
 - Independent integration candidate closure remains `9b799928` plus `9761ce2f`, based on `cd791025`; combined candidate `b8a5a781` was previously verified. These topic commits are not ancestors of the current A tip, whose equivalent implementation commits are `d2db862f` and `7fa0ea22`.
 - No integration/main ref changed. B consumption, positive Morale reader acceptance, full backend, Harness `all`, deployment, live Unreal transport and complete siege remain unverified.
+
+### M2-2 R-B-002 / R-B-003 current branch-tip rerun | 待门禁 | 2026-12-05
+
+- **已验证：** Current A HEAD `f6bcb191b2c70d73779d0fa7130a3e627e437f3c`; `tests/test_pool_runtime.py` plus `tests/test_organization_qualification_runtime.py` returned `63 passed, 2 warnings in 0.70s`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import were verified.
+- **证据和原始输出：** `docs/verification/m2-2-rb002-rb003-current-a-tip-20261205.md`; `F:/paralls-verification/thread-a/rb002-rb003-current-f6bcb191-rerun-20261205-01/`.
+- **边界：** verification used F: for interpreter venv, pytest temp and output, with `PYTHONDONTWRITEBYTECODE=1`; base interpreter path is `D:\python`. No integration/main changes. B reader acceptance remains unverified.
