@@ -1618,3 +1618,9 @@
 
 - A read-only check of B worktree `F:/codex-temp/paralls-v2-thread-b-information-replay-20261127` found Morale reader code at `e2e79a3241a233e3cf7f9e9b92255c71e62f6316` and its first-slice selection. Older entries saying B had no positive reader describe the earlier `8e83b7c6` baseline and are historical.
 - B's current reader slice is not an integration baseline. Its own evidence records positive production assembly, full selector/session acceptance, checkpoint + tail acceptance, and full-suite regression as outstanding. A's R-B-002/R-B-003 interface evidence remains available for the merge executor through `9b799928` and `9761ce2f`.
+
+### M2-2 R-B-002 / R-B-003 current A-tip rerun | 待合并执行者审查 | 2026-12-05
+
+- At A HEAD `76f8f0c52beebf5a301cfb6a9ebd77e7aa6d9f59`, `backend/tests/test_pool_runtime.py` plus `backend/tests/test_organization_qualification_runtime.py` returned `63 passed, 2 warnings`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified.
+- Evidence `docs/verification/m2-2-rb002-rb003-current-a-tip-20261205-76f8f0c5.md`; raw output `F:/paralls-verification/thread-a/rb002-rb003-current-20261205-76f8f0c5-rerun-01/`.
+- The minimal integration review candidates remain `9b7999289b4474f81d5802e134efd62f1803842a` and `9761ce2f836c134dd838a60f94ba70a301b10d4b`. No integration or main ref changed. B reader acceptance and end-to-end M2-2/U7 remain open.

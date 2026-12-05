@@ -3387,3 +3387,10 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - A read-only inspection found B Morale reader implementation at `e2e79a3241a233e3cf7f9e9b92255c71e62f6316` in `F:/codex-temp/paralls-v2-thread-b-information-replay-20261127`. This supersedes only the historical statement that B had no reader at `8e83b7c6`.
 - A's R-B-002/R-B-003 current-tip verification remains `63 passed, 1 warning` at `50d65c275bcc95b5fe22a85f15ca449c0d9da5ec`, with evidence `docs/verification/m2-2-rb002-rb003-current-a-tip-20261205-50d65c27.md` and raw output under `F:/paralls-verification/thread-a/rb002-rb003-current-50d65c27-20261205-01/`.
 - The B reader slice still has open integration and acceptance work. Positive production assembly, full selector/session and cross-role/faction checks, checkpoint + tail reader acceptance, full backend, Harness `all`, deployment, live Unreal and complete siege remain unverified. No integration or main ref changed.
+
+### H-A-483 | R-B-002 / R-B-003 current A-tip rerun | 2026-12-05
+
+- Re-ran the A-side interface tests at `76f8f0c52beebf5a301cfb6a9ebd77e7aa6d9f59` with Python `3.12.2`, SQLite `3.43.1`, and A-worktree import. Result: `63 passed, 2 warnings`, exit `0`.
+- Evidence: `docs/verification/m2-2-rb002-rb003-current-a-tip-20261205-76f8f0c5.md`; raw output: `F:/paralls-verification/thread-a/rb002-rb003-current-20261205-76f8f0c5-rerun-01/`.
+- Merge executor should review only `9b7999289b4474f81d5802e134efd62f1803842a` and `9761ce2f836c134dd838a60f94ba70a301b10d4b` for the minimal integration closure. This rerun does not authorize changing `integration` or `main`.
+- B still needs positive Morale/Presence reader acceptance, complete selector/session and replay validation. Full backend, Harness `all`, deployment, live Unreal transport, and complete siege remain unverified.
