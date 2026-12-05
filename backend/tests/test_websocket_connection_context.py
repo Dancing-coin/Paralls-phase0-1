@@ -639,6 +639,108 @@ def test_morale_read_uses_bound_actor_scope_and_authoritative_world_clock(monkey
     assert read_as_calls[0]["authoritative_tick"] == 10
 
 
+def test_presence_read_uses_bound_actor_scope_and_authoritative_world_clock(monkeypatch) -> None:
+    import app.main as main
+    from app.gameplay.read_as import ScopedFact, ScopedProjection
+
+    reset_runtime_state()
+    actor_ref = "character:garrison-reader"
+    credential = main.websocket_session_auth_service.create_trusted_local_launch_credential(
+        principal_ref="principal:player:1",
+        allowed_actor_refs=(actor_ref,),
+        issued_at=10,
+        expires_at=100,
+    )
+    context = WebSocketConnectionContext(remote_host="127.0.0.1", observed_at=11)
+    _handle_envelope(
+        Envelope(
+            message_type="websocket_session_bind",
+            payload={"credential_kind": "trusted_local_launch", "credential": credential,
+                     "protocol_version": 1},
+        ),
+        connection_context=context,
+    )
+    fact = ScopedFact(
+        fact_type_ref="fact:place:gate-03:passability",
+        value={"place_ref": "gate-03", "state": "blocked"},
+        source_owner_ref="Presence",
+        source_revision=3,
+        event_time=8,
+        known_time=8,
+        freshness=2,
+        confidence="full",
+    )
+    projection = ScopedProjection(principal_ref=actor_ref, as_of_tick=10, facts=(fact,))
+    read_as_calls = []
+
+    def read_as(**kwargs):
+        read_as_calls.append(kwargs)
+        return projection
+
+    main.m6_5_siege_runtime = type("SiegeRuntimeStub", (), {
+        "read_as": type("ReadAsStub", (), {"read_as": staticmethod(read_as)})(),
+    })()
+    monkeypatch.setattr(main, "_session_world_clock_tick", lambda: 12)
+    before = main.gameplay_event_store.export_snapshot()
+    payload = {
+        "actor_ref": actor_ref,
+        "organization_ref": "organization:garrison:east@1",
+        "place_ref": "gate-03",
+        "as_of_tick": 10,
+    }
+
+    allowed = _handle_envelope(
+        Envelope(message_type="presence_read", payload=payload),
+        connection_context=context,
+    )
+    unauthorized = _handle_envelope(
+        Envelope(message_type="presence_read", payload={**payload, "actor_ref": "character:other"}),
+        connection_context=context,
+    )
+    future = _handle_envelope(
+        Envelope(message_type="presence_read", payload={**payload, "as_of_tick": 13}),
+        connection_context=context,
+    )
+    invalid = _handle_envelope(
+        Envelope(message_type="presence_read", payload={**payload, "extra": "rejected"}),
+        connection_context=context,
+    )
+
+    assert allowed[0]["payload"] == {
+        "accepted": True,
+        "facts": [{
+            "fact_type_ref": "fact:place:gate-03:passability",
+            "value": {"place_ref": "gate-03", "state": "blocked"},
+            "source_owner_ref": "Presence",
+            "source_revision": 3,
+            "event_time": 8,
+            "known_time": 8,
+            "freshness": 2,
+            "confidence": "full",
+        }],
+    }
+    assert unauthorized[0]["payload"] == {
+        "accepted": False,
+        "error_code": "presence_read_unavailable",
+    }
+    assert future[0]["payload"] == unauthorized[0]["payload"]
+    assert invalid[0]["payload"] == {
+        "accepted": False,
+        "error_code": "presence_read_input_invalid",
+    }
+    assert main.gameplay_event_store.export_snapshot() == before
+    assert read_as_calls == [{
+        "principal": actor_ref,
+        "scope": {
+            "organization_ref": "organization:garrison:east@1",
+            "place_ref": "gate-03",
+        },
+        "as_of_tick": 10,
+        "authoritative_tick": 12,
+        "fact_types": ("fact:place:gate-03:passability",),
+    }]
+
+
 def test_gameplay_mirror_subscription_fails_closed_without_backend_projection() -> None:
     import app.main as main
 

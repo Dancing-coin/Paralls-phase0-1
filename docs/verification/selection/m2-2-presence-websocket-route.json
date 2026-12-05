@@ -1,0 +1,10 @@
+{
+  "description": "Presence WebSocket read route uses the active bound actor, historical scope and authoritative world clock, rejects invalid requests, and performs no writes",
+  "tests": [
+    {
+      "test_name": "tests/test_websocket_connection_context.py::test_presence_read_uses_bound_actor_scope_and_authoritative_world_clock",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

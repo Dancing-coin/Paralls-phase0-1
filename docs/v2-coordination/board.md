@@ -1556,6 +1556,12 @@
 - A added the shared-boundary `morale_read` envelope route. It validates the exact payload, active session binding, actor scope, authoritative world tick and registered Morale definition, then delegates historical qualification and Pool projection to `GameplayReadAs`. Unauthorized, future-tick and unavailable history fail closed without writes.
 - Focused regression returned `63 passed, 5 warnings` with Python 3.12.2, SQLite 3.43.1 and A-worktree import verified. Evidence `docs/verification/m2-2-morale-websocket-route-20261205.md`; raw output `F:/paralls-verification/thread-a/morale-route-regression-20261205-02/`.
 - B still needs broader selector/session acceptance on the shared baseline. Cross-role/faction matrix, production Gateway deployment, full backend, Harness `all`, live Unreal and complete siege remain unverified. M2-2/U7 remains open.
+
+### M2-2 Presence WebSocket session route | 待门禁 | 2026-12-05
+
+- A added the `presence_read` WebSocket route using the bound actor, authoritative world clock and existing historical `GameplayReadAs` reader. Exact scope, invalid input, future tick, unauthorized actor and zero-write behavior have focused coverage.
+- Evidence `docs/verification/m2-2-presence-websocket-route-20261205.md`; focused regression `146 passed, 5 warnings`; route selection `1/0/0`; frozen five selections `24/12/87/56/990`, all with zero differences.
+- Full backend failed with `11163 passed, 6 failed, 2 skipped, 2 xfailed`. All six failures reproduced in isolation and are documented in the evidence. The route has not been detached-worktree validated. M2-2/U7 remains incomplete.
 ### M2-2 Facility initialization event-time propagation | 待门禁 | 2026-12-05
 
 - Added optional `event_time` to both Facility initialization entry points and forwarded it to the existing Pool initialization path. Existing callers remain valid and no persisted event type or payload changed.

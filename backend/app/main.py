@@ -5706,6 +5706,58 @@ def _handle_envelope(
             "accepted": True, "facts": [asdict(fact) for fact in projection.facts],
         })]
 
+    if envelope.message_type == "presence_read":
+        payload = envelope.payload
+        binding = connection_context.binding
+        if (not isinstance(payload, dict)
+                or set(payload) != {"actor_ref", "organization_ref", "place_ref", "as_of_tick"}
+                or any(not isinstance(payload.get(key), str) or not payload[key]
+                       for key in ("actor_ref", "organization_ref", "place_ref"))
+                or type(payload.get("as_of_tick")) is not int
+                or payload["as_of_tick"] < 0):
+            return [_as_envelope("presence_read_result", {
+                "accepted": False, "error_code": "presence_read_input_invalid",
+            })]
+        if binding is None or binding.binding_state != "bound_active":
+            return [_as_envelope("presence_read_result", {
+                "accepted": False, "error_code": "websocket_session_required",
+            })]
+        current = websocket_session_auth_service.resolve_binding(binding.session_ref)
+        if (current is None or current != binding or current.binding_state != "bound_active"
+                or connection_context.observed_at >= min(current.lease_expires_at, binding.lease_expires_at)):
+            return [_as_envelope("presence_read_result", {
+                "accepted": False, "error_code": "websocket_session_renewal_required",
+            })]
+        if payload["actor_ref"] not in binding.allowed_actor_refs:
+            return [_as_envelope("presence_read_result", {
+                "accepted": False, "error_code": "presence_read_unavailable",
+            })]
+        world_now = _session_world_clock_tick()
+        if world_now is None or payload["as_of_tick"] > world_now or m6_5_siege_runtime is None:
+            return [_as_envelope("presence_read_result", {
+                "accepted": False, "error_code": "presence_read_unavailable",
+            })]
+        try:
+            projection = m6_5_siege_runtime.read_as.read_as(
+                principal=payload["actor_ref"],
+                scope={
+                    "organization_ref": payload["organization_ref"],
+                    "place_ref": payload["place_ref"],
+                },
+                as_of_tick=payload["as_of_tick"],
+                authoritative_tick=world_now,
+                fact_types=("fact:place:gate-03:passability",),
+            )
+        except ValueError:
+            projection = None
+        if projection is None or not projection.facts:
+            return [_as_envelope("presence_read_result", {
+                "accepted": False, "error_code": "presence_read_unavailable",
+            })]
+        return [_as_envelope("presence_read_result", {
+            "accepted": True, "facts": [asdict(fact) for fact in projection.facts],
+        })]
+
     if envelope.message_type == "gameplay_government_drought_advisory_subscribe":
         try:
             request = GovernmentDroughtAdvisorySubscriptionRequest.model_validate(envelope.payload)
