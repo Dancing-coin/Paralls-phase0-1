@@ -70,3 +70,14 @@ L2 owner commit 现在把 Noul typed proposal 作为现有 `knowledge_belief_eve
 - Task 5 正式模型质量、稳定性、公平性、生产资源预算、TTL 与 provider 实际 effort 均无批准阈值或充分证据，保持 `unknown`，任务状态仍为 `in progress`。
 
 本轮没有改动运行时代码、没有创建第二 writer，也没有打开或修改 UE 工程。证据复核、计划记录和未决项见文档仓库新增的 `docs/character-agent/plans/laya-non-ue-followup-20261205.md`。
+
+## 810774e2 当前 HEAD 后端全量与 Task 8 失败复核（2026-12-05）
+
+当前 HEAD 为 `810774e2190978e21dfa199c8b755b0218bc9c8f`。该提交只新增本报告记录，没有运行时代码变化。全量执行前从仓库根目录保存 10,961 个完整 node-id；`F:\LayaCompletionEvidence\backend-full-810774e2-20261205\` 保存 node-id、收集日志、JUnit、完整全量日志、退出码、历史失败原始日志/XML、逐项复跑日志/XML 和 SHA-256 清单。
+
+- 当前后端全量结果为 `10,956 passed, 3 skipped, 2 xfailed, 184 warnings`，pytest 退出码 0。JUnit 共 10,961 项，其中 `skipped=5` 包含 pytest 报告的 2 项 xfailed。
+- 历史 Task 8 全量基线对应提交 `b9fc0cdbf782c7b65b91472d41d67e6a50795774`，当前对象库可读。三个旧失败都已按原 node-id 在当前 HEAD 分别复跑并通过，随后当前全量也全部通过。`test_cold_ready` 的底层 generation log 与 `test_recovery_owner_probe...` 的 traceback 都显示 Harness 注入的空 `GIT_CONFIG_VALUE_0` 使 `git rev-parse` 失败；前者因此生成不含 `resource_bounds` 的失败报告。两者清除 `GIT_CONFIG_*` 后当前复跑通过，归为 Windows/Harness 进程环境阻塞。
+- TLS `missing` 参数的旧测试依赖真实 `httpx.create_ssl_context` 对缺失证书的具体行为，未能稳定触发预期异常。后续提交 `0a0e269268dd8a06662b5f9e00fd89916c5e40d7` 为测试加入确定性的 `FileNotFoundError` 注入。当前参数单项通过，TLS 整个 12 项模块在当前虚拟环境和 Anaconda 环境都通过，当前后端全量也通过。归为历史测试假设问题，当前未发现可复现的产品失败。
+- 当前 HEAD 的 `backend-contract` Harness profile 通过，四项检查均为 `proved`，清理通过。未运行完整 Harness、Godot 或 live-combat profile。
+
+本轮完整结果没有改变 Task 5 的验收结论。模型质量、稳定性、公平性、资源预算、TTL 和 provider 实际 effort 的批准门槛仍为 `unknown`；Task 5 保持 `in progress`。`abort_conditions` 判定合同仍未获批准。本轮未改运行时代码、未运行 Godot/live combat，也未打开 UE 项目。
