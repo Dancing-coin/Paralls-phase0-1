@@ -3478,3 +3478,10 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - 短 F 盘临时根复跑同一 12 项为 `7 passed, 5 failed, 2 warnings`。七个嵌套 Population harness-evidence 节点通过，确认长临时路径导致的失败。剩余五项为本机 `tokenizers` 缺失、Task45/Task8 Godot 类型解析、Population `cold_ready` 资源边界和 recovery 测量。
 - 证据：`docs/verification/full-backend-04e2b574-20261206.md`，短路径原始输出：`F:/paralls-verification/thread-a/full-backend-failure-recheck-04e2b574-20261206-01/recheck.log`。
 - 此结果只代表当前合并状态全量，不能计入任何单个切片通过。Harness `all`、部署、实时 Unreal、完整 siege 和 B 的完整 M2-2/U7 验收仍未覆盖。没有修改 `integration` 或 `main`。
+
+### H-A-501 | A current-tip registered selection and Morale input revalidation | 2026-12-06
+
+- At A HEAD `dbb56728e7ab603512d625c00c8ad9be7d101b81`, the focused Pool, Organization qualification and Morale refold/read suite returned `74 passed, 2 warnings`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified.
+- All 132 registered selection manifests (852 selected-node occurrences) ran serially. Every comparer returned exit `0`, `problems=0 improvements=0`. Evidence: `docs/verification/m3-1-current-tip-registered-selections-20261206-dbb56728.md`; raw output: `F:/paralls-verification/thread-a/m31-current-tip-dbb56728-20261206-01/`.
+- R-B-002 and R-B-003 are implemented on A and covered by the focused tests. Their bounded transfer remains `9b7999289b4474f81d5802e134efd62f1803842a` plus `9761ce2f836c134dd838a60f94ba70a301b10d4b`, assembled at `81776b2b95aa6e8c970fe001b3efb7c7e489450d`, for merge-executor review. The candidate is independent of the A branch tip. `integration` remains `cd79102589670d64ac8d8b342dd91673c4d710e3`.
+- The full backend result remains the separate failed run at `04e2b574`: `11157 passed, 12 failed, 2 skipped, 2 xfailed, 227 warnings`, exit `1`. Harness `all`, B's full reader acceptance, integration application, deployment, live Unreal transport, and complete siege remain unverified. No integration or main ref changed.

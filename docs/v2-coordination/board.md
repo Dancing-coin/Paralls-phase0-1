@@ -6,6 +6,12 @@
 - Pending decision is versioned Process-enabled contract/descriptor plus admission/migration scope. AUTONOMY §二 escalation registered because the immutable family matrix/test are outside the notified scope. Adapter source/tests/selection remain uncommitted; only documentation evidence is being delivered. M1-5 and M2-2/U7 remain incomplete.
 # 迁移任务账本
 
+### M3-1 OwnerCommitBuilder current A-tip registered selections | 待门禁 | 2026-12-06
+
+- At A HEAD `dbb56728e7ab603512d625c00c8ad9be7d101b81`, focused Pool, Organization qualification and Morale refold/read tests returned `74 passed, 2 warnings`, exit `0`, under Python `3.12.2` and SQLite `3.43.1`, with `app.__file__` in the A worktree.
+- All 132 registered selection manifests (852 node occurrences) completed with `problems=0 improvements=0`. Evidence `docs/verification/m3-1-current-tip-registered-selections-20261206-dbb56728.md`; raw output `F:/paralls-verification/thread-a/m31-current-tip-dbb56728-20261206-01/`.
+- R-B-002/R-B-003 are present and verified in A. Their bounded candidate closure remains pending merge-executor application to the shared baseline. This does not establish B reader acceptance. Full backend remains failed at tested code `04e2b574` with 12 failures, as separately documented. M3-1, M2-2/U7, Harness `all`, deployment, live Unreal and complete siege remain open.
+
 ### A current-tip full backend verification | 2026-12-05
 
 - Tested A commit `8aab4ee18bcafcec202498dd764e7011fa2742c5`. The full backend suite returned `4 failed, 11165 passed, 2 skipped, 2 xfailed, 226 warnings`, exit `1`, in `1780.45s`.
