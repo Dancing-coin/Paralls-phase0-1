@@ -1550,3 +1550,9 @@
 - **已验证：** focused package/Facility/M6-5/Information/Owner/validator/migration suite returned `265 passed, 6 warnings in 11.08s`, exit `0`, with Python `3.12.2`, SQLite `3.43.1`, and `app.__file__` in the A worktree.
 - Evidence: `docs/verification/m6-5-versioned-gate-content-current-tip-20261205.md`; raw output `F:/paralls-verification/thread-a/gate-content-current-tip-3cb4b0f0-20261205-03/`.
 - **未验证：** values on `integration` or deployment, full backend, Harness `all`, live Unreal transport and complete siege. Historical board entries saying Gate values were unconfigured refer to the pre-package state and are superseded by the approved package evidence. This does not complete M6-5 or Architecture v2.
+
+### M2-2 Morale WebSocket session route | 待门禁 | 2026-12-05
+
+- A added the shared-boundary `morale_read` envelope route. It validates the exact payload, active session binding, actor scope, authoritative world tick and registered Morale definition, then delegates historical qualification and Pool projection to `GameplayReadAs`. Unauthorized, future-tick and unavailable history fail closed without writes.
+- Focused regression returned `63 passed, 5 warnings` with Python 3.12.2, SQLite 3.43.1 and A-worktree import verified. Evidence `docs/verification/m2-2-morale-websocket-route-20261205.md`; raw output `F:/paralls-verification/thread-a/morale-route-regression-20261205-02/`.
+- B still needs broader selector/session acceptance on the shared baseline. Cross-role/faction matrix, production Gateway deployment, full backend, Harness `all`, live Unreal and complete siege remain unverified. M2-2/U7 remains open.

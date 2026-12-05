@@ -3282,3 +3282,11 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 The approved `gate-03` values are now verified on A HEAD `3cb4b0f0ea9e41fbbfb5faa69d1a1de82ba4d176` through the versioned Facility packages. The focused suite returned `265 passed, 6 warnings` under Python 3.12.2 and SQLite 3.43.1. Evidence is `docs/verification/m6-5-versioned-gate-content-current-tip-20261205.md`, with raw output under `F:/paralls-verification/thread-a/gate-content-current-tip-3cb4b0f0-20261205-03/`.
 
 This confirms A-branch content only. `integration`, deployment, full backend, Harness `all`, live Unreal transport and complete siege remain unverified. Earlier entries that said Gate values were unconfigured describe the pre-package state.
+
+### H-A-474 | M2-2 Morale WebSocket session route | 2026-12-05
+
+- A added `morale_read` handling in `backend/app/main.py`, using the existing bound websocket actor, authoritative session world clock and `M6_5SiegeRuntime.read_as`. It supports `fact:unit:garrison-east:morale` through the existing registered definition and preserves Organization granted/revoked/unknown semantics in the delegated reader.
+- The route returns `morale_read_result`, rejects malformed input, missing/expired binding, unauthorized actor, future `as_of_tick`, unknown definition and unavailable historical projection. The route performs no writes.
+- Verified command returned `63 passed, 5 warnings`, exit 0. Evidence `docs/verification/m2-2-morale-websocket-route-20261205.md`; raw output `F:/paralls-verification/thread-a/morale-route-regression-20261205-02/`.
+- This is an A-side session route slice. B still needs its positive selector/session acceptance and shared-baseline verification. Cross-role/faction, production Gateway, full backend, Harness `all`, live Unreal and complete siege remain uncovered. M2-2/U7 is not complete.
+- Unrelated worktree files were preserved. No integration or main ref was changed.

@@ -313,8 +313,8 @@ def test_information_report_read_uses_bound_actor_scope_and_authoritative_world_
     from app.gameplay.m6_5_siege_runtime import INFORMATION_PACK
     from app.gameplay.read_as import GameplayReadAs
     from app.gameplay.rule_pack_validator import load_pack
-    from app.gameplay.settlement_plan import build_atomic_event_batch
 
+    from app.gameplay.settlement_plan import build_atomic_event_batch
     reset_runtime_state()
     credential = main.websocket_session_auth_service.create_trusted_local_launch_credential(
         principal_ref="principal:player:1",
@@ -496,6 +496,147 @@ def test_information_report_read_uses_bound_actor_scope_and_authoritative_world_
         ("fact:information:siege:report_knowledge",),
         ("fact:information:siege:report",),
     ]
+
+
+def test_morale_read_uses_bound_actor_scope_and_authoritative_world_clock(monkeypatch) -> None:
+    import app.main as main
+    from app.gameplay.event_schema_registry import create_stormnight_event_schema_registry
+    from app.gameplay.event_store import GameplayEventStore
+    from app.gameplay.information_runtime import InformationAuthority
+    from app.gameplay.m6_5_siege_runtime import (
+        DEFAULT_MORALE_DEFINITIONS,
+        FACILITY_V1_0_1_PACK,
+        M6_5_PACK,
+        M6_5_RESOLVER_HANDLERS,
+        MORALE_OWNER_DOMAINS,
+    )
+    from app.gameplay.morale_refold_runtime import MoraleRefoldAuthority
+    from app.gameplay.organization_qualification_runtime import (
+        OrganizationQualificationAuthority,
+        QualificationCommand,
+    )
+    from app.gameplay.read_as import GameplayReadAs
+    from app.gameplay.rule_pack_validator import load_pack
+    from app.gameplay.settlement_plan import build_atomic_event_batch
+
+    reset_runtime_state()
+    organization_ref = "organization:garrison:east@1"
+    role_ref = "role:garrison-defender@1"
+    actor_ref = "character:garrison-reader"
+    fact_type = "fact:unit:garrison-east:morale"
+    binding_credential = main.websocket_session_auth_service.create_trusted_local_launch_credential(
+        principal_ref="principal:player:1",
+        allowed_actor_refs=(actor_ref,),
+        issued_at=10,
+        expires_at=100,
+    )
+    context = WebSocketConnectionContext(remote_host="127.0.0.1", observed_at=11)
+    _handle_envelope(
+        Envelope(
+            message_type="websocket_session_bind",
+            payload={"credential_kind": "trusted_local_launch", "credential": binding_credential,
+                     "protocol_version": 1},
+        ),
+        connection_context=context,
+    )
+
+    store = GameplayEventStore(event_schema_registry=create_stormnight_event_schema_registry())
+    morale_pack = load_pack(
+        M6_5_PACK,
+        handlers=M6_5_RESOLVER_HANDLERS,
+        parent_packs={("county_siege_facility", "1.0.1"): FACILITY_V1_0_1_PACK},
+        owner_domains=MORALE_OWNER_DOMAINS,
+        command_fact_outputs={
+            "morale.refold": {fact_type},
+            "presence.reevaluate": {"place:gate-03:passability"},
+        },
+    )
+    morale = MoraleRefoldAuthority(
+        store=store,
+        definitions=DEFAULT_MORALE_DEFINITIONS,
+    )
+    assert morale.initialize(
+        organization_ref=organization_ref,
+        role_ref=role_ref,
+        command_id="morale:route:init",
+        idempotency_key="morale:route:init",
+        event_time=5,
+    ).committed
+    assert OrganizationQualificationAuthority(store, current_tick=lambda: 5).record(
+        QualificationCommand(
+            command_id="morale:route:qualification",
+            idempotency_key="morale:route:qualification",
+            organization_ref=organization_ref,
+            subject_ref=actor_ref,
+            selector="faction:zhaoling-garrison",
+            qualification_state="granted",
+            effective_from_tick=5,
+            effective_to_tick=None,
+            expected_revision=0,
+        )
+    ).committed
+    read_as = GameplayReadAs(
+        authority=InformationAuthority(store=store),
+        registry=morale_pack.registry,
+        morale=morale,
+    )
+    main.m6_5_siege_runtime = type("SiegeRuntimeStub", (), {"read_as": read_as})()
+    monkeypatch.setattr(main, "_session_world_clock_tick", lambda: 10)
+    read_as_calls = []
+    original_read_as = read_as.read_as
+
+    def track_read_as(**kwargs):
+        read_as_calls.append(kwargs)
+        return original_read_as(**kwargs)
+
+    monkeypatch.setattr(read_as, "read_as", track_read_as)
+    payload = {
+        "actor_ref": actor_ref,
+        "organization_ref": organization_ref,
+        "role_ref": role_ref,
+        "as_of_tick": 8,
+    }
+    before_reads = store.export_snapshot()
+
+    allowed = _handle_envelope(
+        Envelope(message_type="morale_read", payload=payload),
+        connection_context=context,
+    )
+    unauthorized = _handle_envelope(
+        Envelope(message_type="morale_read", payload={**payload, "actor_ref": "character:other"}),
+        connection_context=context,
+    )
+    future = _handle_envelope(
+        Envelope(message_type="morale_read", payload={**payload, "as_of_tick": 11}),
+        connection_context=context,
+    )
+
+    assert allowed[0]["payload"] == {
+        "accepted": True,
+        "facts": [{
+            "fact_type_ref": fact_type,
+            "value": {
+                "organization_ref": organization_ref,
+                "role_ref": role_ref,
+                "value": "100",
+                "source_revision_vector": {fact_type: 1},
+            },
+            "source_owner_ref": "Morale",
+            "source_revision": 1,
+            "event_time": 5,
+            "known_time": 5,
+            "freshness": 3,
+            "confidence": "full",
+        }],
+    }
+    assert unauthorized[0]["payload"] == {
+        "accepted": False,
+        "error_code": "morale_read_unavailable",
+    }
+    assert future[0]["payload"] == unauthorized[0]["payload"]
+    assert store.export_snapshot() == before_reads
+    assert len(read_as_calls) == 1
+    assert read_as_calls[0]["authoritative_tick"] == 10
 
 
 def test_gameplay_mirror_subscription_fails_closed_without_backend_projection() -> None:
