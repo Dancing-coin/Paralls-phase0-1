@@ -203,3 +203,10 @@ G6 已验证，P-1 四类扫描覆盖本单元九个文件，零命中；原始 
 
 
 M3-2 实现提交 `d624dc9a322e555b66487b8f4dff7694f2d9fa79`。提交后新选集 `selected=11 problems=0 improvements=0`、退出 0，原始证据 F:/paralls-verification/thread-a/m3-2-snapshot-20261205-committed/，命令输出 committed-console.txt。该提交全量未单独重跑，组合全量结果仍按上文保留。可整体 `git revert d624dc9a322e555b66487b8f4dff7694f2d9fa79`，回退演练未运行。最终文档 harness 退出 0、cleanup_status=passed，导出 F:/paralls-verification/thread-a/m3-2-snapshot-20261205-docs-final/。
+
+## H-A-019 — M2-1 首批读取边界清单（2026-12-05）
+
+- 源码基线 `0a398abdff220dfcef366eb430aa5aa7e7243d4f`。合同文件 `docs/verification/m2-1-read-boundaries-20261205.md`，原始 AST/rg 证据 `F:/paralls-verification/thread-a/m2-1-read-boundaries-20261205-01/`。13 文件匹配 97 条调用，仅静态；动态派发与全仓库调用图未覆盖。
+- Information 当前生产路径为 main → session/clock adapter → GameplayReadAs → recipient report/knowledge reader。Owner 内部投影、Credential presentation、reference chain、closure 与场景 facade 的用途和边界已逐项记录。H-A-009 的旧“无生产调用方”状态由 H-A-014 和本条更新。
+- 已验证文档 harness 退出 0、cleanup_status=passed。pytest、选集、全量本单元未运行。M2-1 首批待门禁，全仓库盘点仍未做。U1–U11 与三张图见证据文件。
+- B 继续沿用 Organization/Pool 最小依赖与 Morale 精确映射合同；A 待域 reader 交付后装配 shared dispatch。H-A-015 时间冲突仍等 B 处理。本次无新增负责人输入请求，未修改运行时代码。
