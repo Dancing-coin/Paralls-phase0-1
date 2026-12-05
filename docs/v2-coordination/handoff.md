@@ -129,3 +129,7 @@
 - 更正证据文件中的分类表述：项目负责人此前确认的是 Morale 的 Native 分类，不是 Organization。当前 registry 没有 Organization OwnerDeclaration，因此本交接不新增或裁定 Organization 分类。
 - 验证：A 输入定向 `19 passed, 2 warnings`；输入选择集 `selected=19 problems=0 improvements=0`。原始输出位于 `F:/paralls-verification/thread-a/m2-2-read-as-20261205-01/`。这是 A 输入机制的验证，不等于 Morale read_as writer 或 U7 通过。
 - B 的待交付：Morale 目标 FactType 的 Owner/scope/visibility/selector/EventSchema、可信输出映射、目标 reader、session-bound principal 与 authoritative clock 接线，以及 Morale 结果的 checkpoint + tail replay 组合测试。当前 `GameplayReadAs` 在 `backend/app` 无生产调用方，故这些仍未验证。A 不在本合同中虚构 Morale FactType 或将 Organization qualification 伪装成可见 FactType。
+
+### H-A-010 | M1-3 Pool 补充验证 | 2026-12-05
+
+- H-A-005 的最小代码提交集合仍适用。Pool 实现提交 `9b799928` 隔离 25 项通过。A 分支组合验证及短 F 盘临时路径诊断见 `docs/verification/m1-3-pool-20261205.md`。全量退出码 1，M1-3 待门禁。

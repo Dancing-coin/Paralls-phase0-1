@@ -23,7 +23,7 @@ M0 盘点 + M1-1 分片提交。两者都是准备性质：**尚未迁移任何�
 | **M0.5 Owner 登记名单扩展** | A | 已合并 | 规范短名名单 + validator 测试 + `docs/verification/m0.5-owner-registry-20261122.md` | 合入 SHA：`9e0ff06c`；标签：`integration-2026-11-22-8`；允许名单不表示 Owner 已实现 v2 声明 | 1、2 |
 | M1-1 Bond 分片提交 | A | 待门禁 | 三个本地提交 + `docs/verification/m1-1-bond-slices-20261122.md` | 按 AUTONOMY §二、§三 自判；不推送 | 3 |
 | M1-2 Holdings 原语 | A | 待门禁 | 通用数量/预留/转移原语 + 固定向量；`docs/verification/m1-2-holdings-20261205.md`、`selection/holdings.json` | 提交 `30f6731e`；本地定向/选集完成，全量存在 24 项已复现失败；本单元不构成 Inventory 等领域 Owner 的 v2 迁移 | 3 |
-| M1-3 Pool 原语 | A | 待门禁 | PoolAuthorityService 与可选初始化 event_time | `9b799928`；单提交定向测试 25 passed，冻结回归选集/全量未跑 | 3 |
+| M1-3 Pool 原语 | A | 待门禁 | PoolAuthorityService 与可选初始化 event_time；`docs/verification/m1-3-pool-20261205.md` | `9b799928` 独立 25 项通过；A 分支十组选集零差异；全量退出 1，24 个既有失败签名及 14 个短临时路径复测通过项 | 3 |
 | M1-4 Place 原语 | A | 待开工 | 同上 | 第 3 波后 | 3 |
 | M1-5 Process 归并 | A | 待开工 | 同上 | S-5 已定：排在域迁移之后 | 3 |
 | M2-1 读取边界清单更新 | A | 待开工 | 更新的清单 | 随各域迁移 | 4 |
