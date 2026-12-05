@@ -6174,7 +6174,7 @@ class ConstructionProductionAuthority:
             "recipe_ref": recipe.recipe_ref,
             "started_tick": tick,
             "finish_tick": tick + recipe.duration_ticks,
-            "reservation_refs": reservation_refs,
+            "reservation_refs": list(reservation_refs),
             "output_item": recipe.output_item,
             "worker_contributions": [
                 contribution.model_dump(mode="json")
