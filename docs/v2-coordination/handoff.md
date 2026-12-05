@@ -3298,3 +3298,16 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - `FacilityIntegrityAuthority.initialize` 与 `FacilityGateLayeredAuthority.initialize` 现在接受可选 `event_time` 并传入现有 Pool 初始化路径。旧调用无需改动，事件类型、payload、Owner 与存储 API 未变化。
 - RED 首先复现两个缺少关键字参数的 TypeError。最终定向测试 `32 passed, 5 warnings`。五组选集 `5/29/8/19/6` 均 `problems=0 improvements=0`。Python 3.12.2、SQLite 3.43.1、A-worktree import 已核验。
 - 该提交为 A-owned Facility 输入合同窄修复，可供 Presence 历史重建使用。全量 backend、Harness all、部署、实时 Unreal 和完整 siege 未运行。M2-2/U7、M6-5 仍未完成。`integration` 与 `main` 未修改。
+
+### H-A-476 | M2-2 Presence historical GameplayReadAs | 2026-12-05
+
+- 本单元新增 `PlacePassabilityAuthority.state_at`，按 `as_of_tick` 验证完整 Place 事件链、event_time 单调性和 durable source receipt，返回历史 state、event_time、stream_revision；缺失或不完整历史保持 unknown/unavailable。
+- `GameplayReadAs` 新增已登记 `fact:place:gate-03:passability` 的 Presence 分支，要求 Organization 历史资格与 faction selector，严格校验 scope、authoritative tick 和 gate-03，成功读取零写入。M6-5 builder 合并 checked siege 与 Information registry，并注入 Presence，修复真实 builder 原先的 `read_as_fact_type_unknown`。
+- 定向联测 `145 passed, 5 warnings`。冻结五组选集 `24/12/87/56/990` 全部零差异，本单元 24 节点选集 `24/0/0`。全部登记选集唯一差异是既有 Production durable-reopen start 节点，在本工作区隔离复现，未归因于本单元。证据 `docs/verification/m2-2-presence-read-as-20261205.md`，原始输出 `F:/paralls-verification/thread-a/presence-read-as-selections-20261205-06/`。
+- 当前仍未覆盖 Presence WebSocket session route、detached commit 复验、full backend、Harness `all`、部署、实时 Unreal 和完整 siege。该单元待提交，M2-2/U7 未完成。
+
+### H-A-477 | M2-2 Presence historical GameplayReadAs current worktree verification | 2026-12-05
+
+- Current source rerun returned `145 passed, 5 warnings`, exit 0, with Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__`. Raw output: `F:/paralls-verification/thread-a/presence-read-as-doc-review-20261205-07/`.
+- Frozen five selections returned ownership/modifier/equipment/inventory/shared-replay `24/12/87/56/990`, each with zero problems and improvements. Presence selection returned `24/0/0`. All 131 registered selections ran; one unrelated Production durable-reopen start node is a reproduced baseline divergence on A. Exact results are in the verification evidence and selection summary.
+- Evidence and code remain uncommitted. No integration/main ref was changed. Presence session routing and broad deployment/runtime acceptance remain pending.

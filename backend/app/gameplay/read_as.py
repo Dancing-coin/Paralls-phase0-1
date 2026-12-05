@@ -14,6 +14,7 @@ from app.gameplay.information_runtime import (
 from app.gameplay.morale_refold_runtime import MoraleRefoldAuthority
 from app.gameplay.organization_qualification_runtime import qualification_at
 from app.gameplay.pool_event_schema import POOL_EVENT_TYPES
+from app.gameplay.place_passability_runtime import PlacePassabilityAuthority
 
 
 _RECIPIENT_SELECTOR = "recipient_of(subject)"
@@ -23,6 +24,8 @@ _INFORMATION_READS = {
 }
 _MORALE_FACT_TYPE = "fact:unit:garrison-east:morale"
 _MORALE_SELECTOR = "faction:zhaoling-garrison"
+_PRESENCE_FACT_TYPE = "fact:place:gate-03:passability"
+_PRESENCE_EVENT = "gameplay.presence.place_passability_changed"
 
 
 class GameplayReadAsError(ValueError):
@@ -57,10 +60,12 @@ class GameplayReadAs:
         authority: InformationAuthority,
         registry: FactTypeRegistry,
         morale: MoraleRefoldAuthority | None = None,
+        presence: PlacePassabilityAuthority | None = None,
     ) -> None:
         self._authority = authority
         self._registry = registry
         self._morale = morale
+        self._presence = presence
 
     def read_as(
         self,
@@ -83,6 +88,7 @@ class GameplayReadAs:
         facts = []
         information_reads = set()
         morale_reads = set()
+        presence_reads = set()
         for fact_type_ref in fact_types:
             declaration = self._registry.facts.get(fact_type_ref)
             if declaration is None:
@@ -106,6 +112,19 @@ class GameplayReadAs:
                 required_scope.add(scope_key)
                 continue
 
+            if fact_type_ref == _PRESENCE_FACT_TYPE and self._presence is not None:
+                if (declaration.owner_ref != "Presence"
+                        or declaration.primitive != "place"
+                        or declaration.event_schema_ref != "place@v1"
+                        or declaration.visibility.get("class") != "faction"
+                        or tuple(declaration.visibility.get("learnable_by", ())) != (_MORALE_SELECTOR,)):
+                    raise GameplayReadAsError("read_as_qualification_unavailable")
+                if declaration not in self._registry.fact_types_for_event(_PRESENCE_EVENT, 1):
+                    raise GameplayReadAsError("read_as_fact_type_mapping_invalid")
+                presence_reads.add(fact_type_ref)
+                required_scope.update({"organization_ref", "place_ref"})
+                continue
+
             if fact_type_ref != _MORALE_FACT_TYPE or self._morale is None:
                 raise GameplayReadAsError("read_as_fact_type_reader_unavailable")
             if (declaration.owner_ref != "Morale"
@@ -125,7 +144,9 @@ class GameplayReadAs:
         if (set(scope) != required_scope
                 or any(not isinstance(value, str) or not value for value in scope.values())):
             raise GameplayReadAsError("read_as_scope_invalid")
-        if morale_reads and (
+        if presence_reads and scope["place_ref"] != "gate-03":
+            raise GameplayReadAsError("read_as_scope_invalid")
+        if (morale_reads or presence_reads) and (
             type(authoritative_tick) is not int
             or authoritative_tick < 0
             or as_of_tick > authoritative_tick
@@ -176,6 +197,32 @@ class GameplayReadAs:
                     value=value,
                     source_owner_ref="Morale",
                     source_revision=projection.source_revision,
+                    event_time=event_time,
+                    known_time=event_time,
+                    freshness=max(0, as_of_tick - event_time),
+                    confidence="full",
+                ))
+                continue
+            elif fact_type_ref in presence_reads:
+                qualification = qualification_at(
+                    self._presence.store,
+                    organization_ref=scope["organization_ref"],
+                    subject_ref=principal,
+                    selector=_MORALE_SELECTOR,
+                    as_of_tick=as_of_tick,
+                    authoritative_tick=authoritative_tick,
+                )
+                if qualification.status != "allowed":
+                    continue
+                historical = self._presence.state_at(scope["place_ref"], as_of_tick)
+                if historical is None or historical[0] == "unknown" or historical[2] == 0:
+                    continue
+                state, event_time, source_revision = historical
+                facts.append(ScopedFact(
+                    fact_type_ref=fact_type_ref,
+                    value={"place_ref": scope["place_ref"], "state": state},
+                    source_owner_ref="Presence",
+                    source_revision=source_revision,
                     event_time=event_time,
                     known_time=event_time,
                     freshness=max(0, as_of_tick - event_time),

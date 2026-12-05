@@ -628,8 +628,17 @@ def build_m6_5_siege_runtime(
         information=information,
         read_as=GameplayReadAs(
             authority=information,
-            registry=information_pack.registry,
+            registry=FactTypeRegistry(
+                facts={**pack.registry.facts, **information_pack.registry.facts},
+                models={**pack.registry.models, **information_pack.registry.models},
+                machines={**pack.registry.machines, **information_pack.registry.machines},
+                owner_declarations={
+                    **pack.registry.owner_declarations,
+                    **information_pack.registry.owner_declarations,
+                },
+            ),
             morale=morale,
+            presence=presence,
         ),
         impact_pipeline=impact_pipeline,
         impact_registry=pack.registry,

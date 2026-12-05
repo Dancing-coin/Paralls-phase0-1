@@ -1561,3 +1561,10 @@
 - Added optional `event_time` to both Facility initialization entry points and forwarded it to the existing Pool initialization path. Existing callers remain valid and no persisted event type or payload changed.
 - Focused Facility tests returned `32 passed, 5 warnings`. Five applicable M6-5 selections returned `5/29/8/19/6` selected with zero problems and improvements. Evidence: `docs/verification/m2-2-facility-initialize-event-time-20261205.md`; raw outputs under `F:/paralls-verification/thread-a/facility-init-event-time-focused-final-20261205-01/` and `F:/paralls-verification/thread-a/facility-init-event-time-selections-20261205-01/`.
 - This supplies historical initialization ticks for Presence replay. Full backend, Harness all, deployment, live Unreal transport and complete siege were not run. M2-2/U7 and M6-5 remain incomplete.
+
+### M2-2 Presence historical GameplayReadAs | 待门禁 | 2026-12-05
+
+- 工作区变更接入 `fact:place:gate-03:passability` 的历史 `GameplayReadAs` reader。它复用 Organization `qualification_at`、Presence `state_at`、已登记 `place@v1` schema 和 faction selector。M6-5 builder 同时装配 checked siege 与 Information registry，并注入 Presence，真实 builder 回归覆盖 Morale/Presence。
+- 定向联测返回 `145 passed, 5 warnings`，exit 0。最新复跑证据 `docs/verification/m2-2-presence-read-as-20261205.md`，原始输出 `F:/paralls-verification/thread-a/presence-read-as-final-current-20261205-09/`。
+- 冻结五组选集 `24/12/87/56/990` 全部 `problems=0 improvements=0`。本单元选集 `24/0/0`。全部已登记选集串行执行，唯一新增差异是既有 `m1-5-production-run-receipts` 的 durable reopen start 节点，在当前工作区独立复现，未归因于本单元。完整结果和原始日志位于 `F:/paralls-verification/thread-a/presence-read-as-selections-20261205-06/summary.log`。
+- 生产 Presence session route、detached commit 验证、full backend、Harness `all`、部署、实时 Unreal 与完整 siege 仍未验证。M2-2/U7、M6-5 和 Architecture v2 未完成。

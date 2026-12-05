@@ -376,6 +376,34 @@ class PlacePassabilityAuthority:
             state = event.payload["to_state"]
         return state
 
+    def state_at(self, gate_ref: str, as_of_tick: int) -> tuple[str, int, int] | None:
+        if type(as_of_tick) is not int or as_of_tick < 0:
+            return None
+        events = self.store.read_stream(self.stream_id(gate_ref))
+        state = "unknown"
+        selected: tuple[str, int, int] | None = None
+        previous_event_time = -1
+        for event in events:
+            event_time = event.event_time
+            if (
+                event.event_type != _PASSABILITY_EVENT
+                or event.schema_version != 1
+                or event.visibility_policy != "project"
+                or event.payload.get("place_ref") != gate_ref
+                or event.payload.get("from_state") != state
+                or event.payload.get("to_state") not in {"blocked", "passable"}
+                or type(event_time) is not int
+                or event_time < 0
+                or event_time < previous_event_time
+                or not self._valid_source_receipt(event, _PRESENCE_PRINCIPAL)
+            ):
+                return None
+            state = event.payload["to_state"]
+            if event_time <= as_of_tick:
+                selected = (state, event_time, event.stream_revision)
+            previous_event_time = event_time
+        return selected or ("unknown", 0, 0)
+
     def _valid_breach(self, event: GameplayEvent, gate_ref: str) -> bool:
         return (
             event.event_type == "gameplay.pool.threshold_crossed"
