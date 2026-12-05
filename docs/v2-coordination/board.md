@@ -16,7 +16,8 @@
 
 - At A HEAD `09eb8e783680a660c999115aaf9b3043e719542c`, the focused Facility/Gate/Information/package suite returned `267 passed, 6 warnings`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import were verified.
 - Evidence: `docs/verification/m6-5-versioned-gate-content-current-tip-20261206.md`; raw logs: `F:/paralls-verification/thread-a/m6-5-gate-current-tip-20261206-01/`.
-- This verifies A-branch versioned content at focused depth. Registered selections, full backend, Harness `all`, deployment, live Unreal, and complete siege were not run. M6-5 remains in progress.
+- Current A-tip registered selections subsequently returned `5/19/29/26/3/3/8/6` for the eight M6-5 manifests and `24/12/87/56/990` for the frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections. Every comparer exited `0` with `problems=0 improvements=0`. Evidence: `docs/verification/m6-5-versioned-gate-content-current-tip-selections-20261206.md`; raw logs: `F:/paralls-verification/thread-a/m6-5-current-tip-selections-20261206-01/`.
+- This verifies A-branch versioned content at focused and registered-selection depth. Full backend, Harness `all`, deployment, live Unreal, and complete siege were not run. M6-5 remains in progress.
 
 ### M3-1 OwnerCommitBuilder current A-tip registered selections | 待门禁 | 2026-12-06
 

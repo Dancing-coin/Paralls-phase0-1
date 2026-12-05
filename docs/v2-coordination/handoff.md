@@ -3504,3 +3504,10 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - At A HEAD `09eb8e783680a660c999115aaf9b3043e719542c`, focused Facility integrity/layered Gate, siege, Information wiring, Owner declaration, rule-pack and package migration tests returned `267 passed, 6 warnings in 12.81s`, exit `0`.
 - The approved values remain Pool bounds `0–100`, initial `100`, breach enter/exit `40/45`, and battering-ram delta `-20`, packaged as Facility `1.0.1` with Morale/Presence `1.0.3`.
 - Evidence: `docs/verification/m6-5-versioned-gate-content-current-tip-20261206.md`; raw output `F:/paralls-verification/thread-a/m6-5-gate-current-tip-20261206-01/`. This was a focused A-branch check. Registered selections, full backend, Harness `all`, deployment, live Unreal transport and complete siege were not run. M6-5 and Architecture v2 remain incomplete.
+
+### H-A-505 | M6-5 approved versioned Gate content registered selections | 2026-12-06
+
+- Tested A tip `d6f4c81d9a4cf4d72ca29565d07966e2697660a9`; Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` verified. Backend and packs source are unchanged from `09eb8e78`.
+- Eight M6-5 selections returned `selected=5/19/29/26/3/3/8/6`; frozen Ownership/Modifier/Equipment/Inventory/shared-replay returned `24/12/87/56/990`. All 13 comparers exited `0` with `problems=0 improvements=0`.
+- Evidence: `docs/verification/m6-5-versioned-gate-content-current-tip-selections-20261206.md`; raw logs `F:/paralls-verification/thread-a/m6-5-current-tip-selections-20261206-01/`.
+- This is A-branch registered-selection evidence. Full backend, Harness `all`, deployment, live Unreal, complete siege, integration activation and M6-5/Architecture v2 completion remain unverified. No integration/main ref changed.
