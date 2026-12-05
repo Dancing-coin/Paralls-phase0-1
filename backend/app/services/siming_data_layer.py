@@ -19,11 +19,13 @@ import sqlite3
 import time
 from hashlib import sha256
 from pathlib import Path
+from threading import RLock
 from typing import Any, Iterable
 
 from app.contracts.owner_fact_query import FactTypeValue, OwnerFactQuery
 from app.models.authority_event import AuthorityEvent
 from app.models.fact_type import FactType
+from app.models.siming_influence_contract import InfluenceKind, InfluenceReceipt, InfluenceRequest, InfluenceVerdict
 from app.models.siming_narrative import NarrativeRoomState, NarrativeStateSnapshot
 from app.models.siming_runtime_state import StateTreeSnapshot
 from app.models.state_tree_checkpoint import StateTreeCheckpoint
@@ -72,6 +74,18 @@ _SCHEMA: tuple[str, ...] = tuple(
     f"CREATE INDEX IF NOT EXISTS {table}_room_tick "
     f"ON {table}(room_id, sim_tick_ts DESC, world_ts DESC)"
     for table in TABLE_NAMES
+) + (
+    "CREATE TABLE IF NOT EXISTS siming_influence_receipts ("
+    "sequence INTEGER PRIMARY KEY, request_id TEXT NOT NULL UNIQUE, "
+    "kind TEXT NOT NULL, room_id TEXT NOT NULL, source_system TEXT NOT NULL, "
+    "initiator_id TEXT NOT NULL, verdict TEXT NOT NULL, reason TEXT, "
+    "issued_at INTEGER NOT NULL, executed_at INTEGER NOT NULL, "
+    "target_refs TEXT NOT NULL, accepted_target_refs TEXT NOT NULL, "
+    "rejected_target_refs TEXT NOT NULL, authority_claim TEXT, payload TEXT)",
+    "CREATE INDEX IF NOT EXISTS siming_influence_receipts_room_time "
+    "ON siming_influence_receipts(room_id, executed_at DESC)",
+    "CREATE INDEX IF NOT EXISTS siming_influence_receipts_kind_verdict "
+    "ON siming_influence_receipts(kind, verdict, executed_at DESC)",
 )
 
 # The five hot key families the spec freezes.
@@ -128,6 +142,7 @@ class SimingDataLayer:
             snapshot_store if snapshot_store is not None else SimingSnapshotStore()
         )
         self._owner_fact_query = owner_fact_query
+        self._influence_lock = RLock()
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         self._connection = sqlite3.connect(path, check_same_thread=False)
@@ -143,6 +158,57 @@ class SimingDataLayer:
 
     def close(self) -> None:
         self._connection.close()
+
+    def record_influence_receipt(self, request: InfluenceRequest, receipt: InfluenceReceipt) -> None:
+        if request.request_id != receipt.request_id:
+            raise ValueError("influence_receipt_request_id_mismatch")
+        # 完整快照保留 expires_at、关联标识及未来可选字段，索引列只服务查询。
+        payload = json.dumps({"request": request.model_dump(mode="json"), "receipt": receipt.model_dump(mode="json")})
+        with self._influence_lock, self._connection:
+            self._connection.execute(
+                "INSERT OR IGNORE INTO siming_influence_receipts "
+                "(request_id, kind, room_id, source_system, initiator_id, verdict, reason, "
+                "issued_at, executed_at, target_refs, accepted_target_refs, rejected_target_refs, authority_claim, payload) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (request.request_id, request.kind.value, request.room_id, request.source_system, request.initiator_id,
+                 receipt.verdict.value, receipt.reason, request.issued_at,
+                 receipt.executed_at if receipt.executed_at is not None else request.issued_at,
+                 json.dumps(request.target_refs), json.dumps(receipt.accepted_target_refs),
+                 json.dumps(receipt.rejected_target_refs), request.authority_claim, payload),
+            )
+
+    def get_influence_receipt(self, request_id: str) -> InfluenceReceipt | None:
+        with self._influence_lock:
+            row = self._connection.execute(
+                "SELECT payload FROM siming_influence_receipts WHERE request_id=?", (request_id,),
+            ).fetchone()
+        return InfluenceReceipt.model_validate(json.loads(row[0])["receipt"]) if row else None
+
+    def query_influence_receipts(
+        self, *, room_id: str | None = None, kind: InfluenceKind | None = None,
+        verdict: InfluenceVerdict | None = None, after_ts: int | None = None,
+        before_ts: int | None = None, limit: int = 100,
+    ) -> list[tuple[InfluenceRequest, InfluenceReceipt]]:
+        if type(limit) is not int or limit < 0:
+            raise ValueError("influence_receipt_limit_invalid")
+        conditions = []
+        parameters = []
+        for clause, value in (("room_id=?", room_id), ("kind=?", kind), ("verdict=?", verdict),
+                              ("executed_at>=?", after_ts), ("executed_at<=?", before_ts)):
+            if value is not None:
+                conditions.append(clause)
+                parameters.append(value)
+        where = " WHERE " + " AND ".join(conditions) if conditions else ""
+        with self._influence_lock:
+            rows = self._connection.execute(
+                "SELECT payload FROM siming_influence_receipts" + where +
+                " ORDER BY executed_at DESC, sequence DESC LIMIT ?", (*parameters, limit),
+            ).fetchall()
+        result = []
+        for row in rows:
+            saved = json.loads(row[0])
+            result.append((InfluenceRequest.model_validate(saved["request"]), InfluenceReceipt.model_validate(saved["receipt"])))
+        return result
 
     def _put(
         self,

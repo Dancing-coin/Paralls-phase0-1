@@ -183,7 +183,7 @@ class SimingRuntime:
         self._target_registry = target_registry or TargetRegistry()
         self._feature_registry = feature_registry or SimingFeatureRegistry()
         from app.services.siming_influence_gate import InfluenceGate
-        self._influence_gate = InfluenceGate(target_registry=target_registry)
+        self._influence_gate = InfluenceGate(target_registry=target_registry, data_layer=data_layer)
         self.proposal_tracker = SimingProposalTracker()
         self._environment_constraint_states = OrderedDict()
         self._llm_provider = llm_provider or DisabledSimingLlmCandidateProvider()
