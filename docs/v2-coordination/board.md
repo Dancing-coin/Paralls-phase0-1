@@ -1752,3 +1752,12 @@
 - Fresh run at A HEAD `04ad9e7235992e2283ed292b4f83e42d8984a65e`: focused `202 passed, 2 warnings`; dedicated selection `selected=7 problems=0 improvements=0`。
 - Evidence `docs/verification/m3-1-owner-commit-builder-current-tip-20261206-04ad9e72.md`; raw output `F:/paralls-verification/thread-a/m31-final-20261206-7b57d9be/`。
 - R-B-002/R-B-003 independent B-baseline delivery remains `aed65fda7f47e7d6ae6e97b184da7b2602838c6e`; integration/main unchanged。
+
+### M2-2 R-B-002 / R-B-003 A-tip revalidation | 待合并执行者审查 | 2026-12-06
+
+- A HEAD `3ab4ff5264810058481fceaadefdc4a74b894796` revalidated the two B-reported Morale input blockers. `tests/test_pool_runtime.py` and `tests/test_organization_qualification_runtime.py` returned `63 passed, 2 warnings`, exit `0`, with Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` verified.
+- Evidence: `docs/verification/m2-2-rb002-rb003-a-tip-20261206-3ab4ff52.md`; raw output `F:/paralls-verification/thread-a/rb002-rb003-current-a-3ab4ff52-20261206-01/`.
+- B can consume the independent B-baseline child `aed65fda7f47e7d6ae6e97b184da7b2602838c6e` on parent `5252b2cf9f7ad17dc299fa82dc55d485fc07fab4`. No integration/main ref changed.
+- B's positive reader acceptance and the earlier bounded A closure `9b799928` + `9761ce2f` remain subject to merge-executor reconciliation. M2-2/U7 and Architecture v2 remain incomplete.
+
+- Fresh isolated recheck of B compatibility commit `aed65fda7f47e7d6ae6e97b184da7b2602838c6e` returned `60 passed, 2 warnings`, exit `0`, on its exact B-baseline child. Raw output: `F:/paralls-verification/thread-a/morale-b-compat-final-20261206-02/pytest.log`. The first run's missing `--basetemp` parent was corrected before the recorded run.

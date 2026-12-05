@@ -3550,3 +3550,10 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - The B-reported R-B-002/R-B-003 fixes remain available as the independent B-baseline child `aed65fda7f47e7d6ae6e97b184da7b2602838c6e`, with `60 passed, 2 warnings` on B baseline `5252b2cf9f7ad17dc299fa82dc55d485fc07fab4`. It is pushed at `origin/thread-a/morale-b-compat-20261206` and does not modify integration/main.
 - The first comparer attempt hit an existing output-directory collision and was rerun in a unique directory. No product failure is attributed to that setup issue.
 - Full backend, Harness `all`, integration application, deployment, live Unreal, complete siege, and full M2-2/U7 acceptance remain unverified. Architecture v2 is not complete.
+
+### H-A-511 | R-B-002/R-B-003 A-tip revalidation | 2026-12-06
+- **证据：** `docs/verification/m2-2-rb002-rb003-a-tip-20261206-3ab4ff52.md`；原始输出 `F:/paralls-verification/thread-a/rb002-rb003-current-a-3ab4ff52-20261206-01/`。
+- **已验证：** A HEAD `3ab4ff5264810058481fceaadefdc4a74b894796` 的 Pool 初始化事件时间与 Organization 层级引用测试 `63 passed, 2 warnings`。`organization:garrison:east@1` 可接受，非法格式继续拒绝，历史资格可重开读取。
+- **B 可用交付：** `aed65fda7f47e7d6ae6e97b184da7b2602838c6e` 直接基于 B `5252b2cf9f7ad17dc299fa82dc55d485fc07fab4`，可单独 cherry-pick。它没有进入 integration/main。
+- **未覆盖：** B 共享基线上的正向 Morale reader、完整 selector/session 与跨角色/阵营矩阵、checkpoint + tail reader 验收、部署、实时 Unreal、完整 siege。此前 `9b799928` + `9761ce2f` 的 A 依赖闭包仍待合并执行者解决重叠冲突并复验。
+- **独立交付复验：** 在 B 基线子提交 `aed65fda7f47e7d6ae6e97b184da7b2602838c6e` 重新运行 Pool 与 Organization qualification 两个完整测试文件，结果 `60 passed, 2 warnings`，exit `0`。原始输出 `F:/paralls-verification/thread-a/morale-b-compat-final-20261206-02/pytest.log`。首次尝试因 pytest 临时目录父目录未建立而出现 fixture setup errors，修正后重跑结果如上。
