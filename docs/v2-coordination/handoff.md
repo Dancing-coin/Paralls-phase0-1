@@ -186,3 +186,4 @@ A will modify main.py to assemble GameplayReadAs over the production EventStore 
 - 依 AUTONOMY §二和上位计划 M2-5 登记实施阻塞。建议批准 `event_store.py` 内控制面 journal、持久冻结检查、原子激活与成功提交的 authority 审计及必要 durable schema 迁移。models.py 新持久模型若需要则在实施计划另列。部署方还需提供可信单调 control head 来源，以识别整库陈旧备份。
 - 旧 epoch-design.md 已记录首流 population-cadence:<world_ref> 及离线升级决定，board 的“未选流”与其有记录差异。沿用该流为在线建议，等待在线实施确认；revoke_cadence 另一物理流另议。原有拒绝码与正式 stale_epoch 差异显式记录，当前合同沿用 authority_context_invalid。
 - M2-5 状态阻塞，设计待审阅。此阻塞限定于上述核心扩展，A 其他已授权范围可独立推进。全文新能力均为拟议。全量/选集本设计单元未运行。
+- 设计提交 `56c0e2e73a4245c78345c004839b22e70a11c6fe` 已推送 A 分支。文档 harness 退出 0、cleanup_status=passed，原始结果 `F:/paralls-verification/thread-a/m2-5-design-20261205-02/`。存储核心实施授权待答复。F:/ptoi1 至 F:/ptoi5 与 F:/ptaepoch1 清理被自动策略拒绝，目录保留。
