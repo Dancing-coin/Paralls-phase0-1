@@ -25,6 +25,7 @@ from typing import Any, Iterable
 from app.contracts.owner_fact_query import FactTypeValue, OwnerFactQuery
 from app.models.authority_event import AuthorityEvent
 from app.models.fact_type import FactType
+from app.models.recovery_strategy import RecoveryStrategy
 from app.models.siming_influence_contract import InfluenceKind, InfluenceReceipt, InfluenceRequest, InfluenceVerdict
 from app.models.siming_narrative import NarrativeRoomState, NarrativeStateSnapshot
 from app.models.siming_runtime_state import StateTreeSnapshot
@@ -369,6 +370,53 @@ class SimingDataLayer:
             (room_id,),
         ).fetchall()
         return [InterventionDecision.model_validate_json(row[0]) for row in rows]
+
+    def restore(
+        self,
+        actor_ref: str,
+        strategy: RecoveryStrategy,
+        *,
+        from_revision: int | None = None,
+        to_revision: int | None = None,
+        snapshot_id: str | None = None,
+        incremental_events: list[AuthorityEvent] | None = None,
+        scene_id: str | None = None,
+        checkpoint_id: str | None = None,
+        fact_types: Iterable[FactTypeValue] | None = None,
+    ) -> dict[str, Any]:
+        """按指定策略恢复事实投影，不安装运行时状态。"""
+        checkpoint_options = (scene_id, checkpoint_id, incremental_events)
+        if strategy == RecoveryStrategy.replay:
+            if from_revision is None or to_revision is None:
+                raise ValueError("replay_requires_from_to_revision")
+            if any(value is not None for value in (snapshot_id, *checkpoint_options)):
+                raise ValueError("replay_unexpected_parameters")
+            return self.replay_from_events(actor_ref, from_revision, to_revision, fact_types)
+
+        if strategy == RecoveryStrategy.snapshot:
+            if snapshot_id is None:
+                raise ValueError("snapshot_requires_snapshot_id")
+            if any(value is not None for value in (from_revision, to_revision, fact_types, *checkpoint_options)):
+                raise ValueError("snapshot_unexpected_parameters")
+            return self.load_from_snapshot(actor_ref, snapshot_id)
+
+        if strategy != RecoveryStrategy.catch_up:
+            raise ValueError(f"unknown_strategy:{strategy}")
+        if snapshot_id is not None:
+            if to_revision is None:
+                raise ValueError("catch_up_requires_to_revision")
+            if any(value is not None for value in (from_revision, fact_types, *checkpoint_options)):
+                raise ValueError("snapshot_catch_up_unexpected_parameters")
+            return self.catch_up_from_snapshot(actor_ref, snapshot_id, to_revision)
+
+        if scene_id is None and checkpoint_id is None:
+            raise ValueError("catch_up_requires_snapshot_id_or_checkpoint")
+        if scene_id is None:
+            raise ValueError("checkpoint_catch_up_requires_scene_id")
+        if any(value is not None for value in (from_revision, to_revision, fact_types)):
+            raise ValueError("checkpoint_catch_up_unexpected_parameters")
+        checkpoint = self.catch_up_from_checkpoint(actor_ref, scene_id, checkpoint_id, incremental_events)
+        return checkpoint.scoped_state.get("fact_projections", {})
 
     def replay_from_events(
         self,
