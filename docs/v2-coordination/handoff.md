@@ -146,3 +146,14 @@
 - 可执行输入探针 `docs/verification/m2-2-morale-input-probe-20261205.py` 使用正常 Morale 初始化和 Organization 签发路径，验证精确阵营 selector 的七个向量、输入持久重开与读取零写入。输出 `schema_keys=7 qualification_vectors=7 durable_reopen=verified read_only=verified`；既有 A 输入选择集 `selected=19 problems=0 improvements=0`。原始证据 `F:/paralls-verification/thread-a/m2-2-morale-mapping-20261205-01/`。
 - 责任更正：H-A-009 中生产 session/clock 归给 B 的表述由本条取代。B 负责域 reader 和组合资格/Morale replay；A 负责共享 GameplayReadAs dispatch 与生产 session/clock 装配。输入探针不验证这些尚未完成的路径。Presence 仍独立等待其来源与时间合同。
 - 本交付只改验证源与文档，无 runtime 或持久 schema 改动。最小 runtime 依赖仍见 H-A-005，不能用本次 A tip 替代。提交 SHA 登记在本日 daily，未操作 integration/main。
+
+## H-A-013 M2-2 session/clock production read route intent
+
+A will modify main.py to assemble GameplayReadAs over the production EventStore and the registered county_siege_information pack, then expose gameplay_read_as_request through the existing envelope dispatcher. The request selects actor_ref only from backend-issued session grants. Both presented and current bindings must be active, share session/principal/epoch, and remain unexpired at the server-observed request time. Client principal/clock fields are forbidden. World time comes from _session_world_clock_tick; unavailable or future time rejects with zero writes. This unit adds no persisted events or domain writer. B's Morale reader and combined qualification replay remain separate.
+
+### H-A-014 | Information session/clock 接线交付 | 2026-12-05
+
+- H-A-013 已实现。新增 session adapter 与 main.py 的 `gameplay_read_as_request` / `gameplay_read_as_projection` 路由，复用 backend session grants、现有 world clock provider、生产 EventStore 与已登记 Information pack。请求 payload 禁止 principal/authoritative_tick 字段；当前和呈示绑定的身份、epoch、租约及角色 grants 均校验。生产调用 rg/AST 证据已归档。
+- 定向 `60 passed, 6 warnings`，含 21 个新 session 节点；实际 ASGI `/ws` 使用 backend-issued enrollment、受控可信时钟验证私有读取和拒绝零写入。十一组选集共 1,290 选择项全部 `problems=0 improvements=0`。工作区组合 backend 全量 `10545 passed, 24 failed, 2 skipped, 2 xfailed`，退出 1，24 个失败签名与前次 Holdings 全量一致，源码摘要未变。
+- 合同及 U1–U11 状态在 `docs/verification/m2-2-read-as-boundary-20261205.md`，原始输出在 `F:/paralls-verification/thread-a/m2-2-session-20261205-01/`。提交身份随后登记到 daily/handoff。
+- B 可复用此 session 请求合同，仍需交付 Morale 域 reader 与组合 qualification/Pool checkpoint-tail；A 后续装配 Morale shared dispatch。H-A-005 的最小 Organization/Pool 输入集合继续适用。未做 Morale reader/dispatch，未覆盖 live clock/外部部署/可见场景；Harness all 未运行。M2-2 仍进行中。

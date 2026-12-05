@@ -6,7 +6,9 @@
 
 The Information reader test is in `backend/tests/test_siege_information_runtime.py`. The final A input selection contains 19 tests and is registered at `docs/verification/selection/m2-2-read-as-inputs.json`; its result is `selected=19 problems=0 improvements=0`. This verifies A's Information and Organization inputs, not a Morale reader implementation.
 
-## Static call-site findings
+## Input-only baseline static call-site findings
+
+These findings describe the input-only baseline before the session adapter unit. The implemented production caller and its current rg/AST evidence are recorded under Information production session adapter below.
 
 Commands and exact source locations:
 
@@ -87,7 +89,7 @@ The last vector proves the Organization event stream can be rebuilt and queried 
 
 - `GameplayReadAs` accepts `principal`, `scope`, `as_of_tick`, `fact_types`, an `InformationAuthority`, and a loaded `FactTypeRegistry`. It validates each requested declaration against the registry and `fact_types_for_event(event_type, 1)` before invoking a reader.
 - Load the Information pack through `load_pack` with `owner_domains={"Information": "information"}`. Organization qualification's event schema is registered in `event_schema_registry.py` by `create_stormnight_event_schema_registry()`; that registration does not create an Organization qualification FactType.
-- No production call to `GameplayReadAs` or `.read_as(...)` was found in `backend/app` by the recorded `rg` and AST scan. No GameplayReadAs construction is wired to the authenticated session principal or authoritative clock. The `principal` must come from session binding, never the request payload. The same authoritative driver tick must bound `as_of_tick` and be passed as `authoritative_tick` to `qualification_at`.
+- At the input-only baseline before the session adapter unit, no production call to `GameplayReadAs` or `.read_as(...)` was found in `backend/app` by the recorded `rg` and AST scan. That baseline had no GameplayReadAs construction wired to the authenticated session or authoritative clock. The session adapter unit below supersedes this baseline finding for Information. The `principal` must come from session binding, never the request payload. The same authoritative driver tick must bound `as_of_tick` and be passed as `authoritative_tick` to `qualification_at`.
 - A's versioned pack declares `fact:unit:garrison-east:morale` in `packs/county_siege_morale_presence_1_0_2/fact_types/morale.yaml`. It identifies Morale as Owner, uses a distribution Pool and `entity_ref` identity, declares faction visibility with `faction:zhaoling-garrison`, and names `gameplay.pool@1` as the EventSchema reference. This is static declaration evidence. The B reader still needs an explicit query scope, a trusted mapping from the target to the Organization reference and faction selector, and a verified mapping to the concrete persisted Pool event types and revisions. `GameplayReadAs` currently dispatches only the two Information FactTypes.
 
 ## Verification and evidence levels
@@ -108,15 +110,15 @@ Result: `selected=19 problems=0 improvements=0`. Direct focused run: `19 passed,
 | Information FactType and recipient-private behavior | Verified by the 5 Information nodes in the input selection |
 | Organization qualification grant/revoke/expiry, selector isolation, durable reopen, checkpoint-tail, and revision behavior | Verified by the 13 Organization nodes in the input selection |
 | Pool initialization event time and idempotency input | Verified by the selected Pool node |
-| Production GameplayReadAs caller and session/clock wiring | Static-only; AST/rg found no production caller |
+| Production GameplayReadAs caller and session/clock wiring | Input-only baseline found no caller; superseded by the session adapter unit below |
 | Morale target declaration and input mapping | Source declaration checked and executable input probe verified below |
-| Morale reader, production session route, and combined Morale checkpoint-tail | Not implemented or verified by this delivery; B owns the domain reader, A owns production assembly |
+| Morale reader, Morale production dispatch, and combined Morale checkpoint-tail | Not implemented by the input delivery; B owns the domain reader, A owns production assembly |
 
 ## Decision and remaining work
 
 Do not route Organization qualification through the current Information-only `GameplayReadAs`, and do not infer a visibility or audience policy from the event's `project` visibility. Morale's owner writer can consume `qualification_at(store, organization_ref, subject_ref, selector, as_of_tick, authoritative_tick)` as a trusted domain input once the required commits are on the shared baseline.
 
-M2-2 remains **in progress**. The Information reader foundation exists and is focused-tested. Organization qualification supplies the authorization input for the existing Morale FactType. Its own events need no subject-facing FactType declaration for this use. No session-bound production route or authoritative-clock assembly for `GameplayReadAs` was found. B implements the Morale domain reader against the mapping below. A remains responsible for the shared reader boundary and production session/clock assembly.
+M2-2 remains **in progress**. The Information reader foundation exists and is focused-tested. Organization qualification supplies the authorization input for the existing Morale FactType. Its own events need no subject-facing FactType declaration for this use. The input-only baseline lacked a session-bound production route and authoritative-clock assembly. The session adapter unit below adds Information assembly. B implements the Morale domain reader against the mapping below. A remains responsible for the shared reader boundary and production session/clock assembly.
 
 The A input contract and its source tests are delivered, while general production `read_as` remains in progress. This does not establish U7 or complete M2-2.
 
@@ -171,13 +173,13 @@ flowchart LR
   M[Morale authority - implemented] --> P[Pool stream - implemented]
   Q --> R[Morale reader - planned B]
   P --> R
-  S[Session and clock assembly - planned A] --> R
+  S[Session and clock - Information implemented A; Morale pending] --> R
   R --> G[GameplayReadAs shared dispatch - extension planned A/B]
 ```
 
 ```mermaid
 sequenceDiagram
-  participant A as A session assembly - planned
+  participant A as A session assembly - Morale integration planned
   participant B as B Morale reader - planned
   participant Q as qualification_at - implemented
   participant P as Pool reconstruction - implemented
@@ -220,3 +222,142 @@ flowchart TD
 | U9 probe / baseline | Input probe and 19-node selection verified; full domain probe and full regression not run in this delivery |
 | U10 evidence scope | Changed verification source and documents listed in daily; evidence levels and raw paths recorded here |
 | U11 selection | Existing 19-node A input selection rerun with zero differences; probe command supplied separately |
+
+## A session and clock adapter implementation plan
+
+Authorized under the continuing A task. Add a strict request model and session service, validating granted actor, current binding and server world clock before invoking the existing reader. Assemble the registered Information pack and production EventStore in main.py and add one request/result envelope route. Test successful recipient reads, cross-actor denial, binding revocation/expiry/epoch changes, unavailable/future clock, untrusted principal fields, private nonrecipient results and zero writes. Register the selection, run focused tests and regression selections, then the shared-runtime full suite. No persisted payload changes. The diagrams above describe the authority boundaries; the session adapter is the A-owned session/clock step in that flow. Morale dispatch awaits B's domain reader.
+
+## Information production session adapter
+
+Implemented against working-tree baseline `40511436ada4fb1cd74b2c3f2095ac0dce1ebbc4`. The unit adds `backend/app/services/gameplay_read_as_session_service.py`, its focused tests and registered selection, and assembles the service in `backend/app/main.py`.
+
+The existing `/ws` envelope dispatcher accepts `gameplay_read_as_request`. Payload fields are `actor_ref`, `scope`, `as_of_tick` and nonempty `fact_types`. The request model forbids extra fields and requires an integer tick greater than or equal to zero. Both the presented binding and current server binding must be active, agree on session/principal/epoch, have unexpired leases at server-observed request time, and grant the requested character. The selected character becomes the reader principal. `_session_world_clock_tick` supplies the authoritative clock. The existing Information reader retains recipient filtering and historical report/delivery checks.
+
+| Condition | Response |
+|---|---|
+| Missing session binding | Rejected ack, `websocket_session_required` |
+| Missing current binding, inactive binding, identity/epoch mismatch or expired lease | Rejected ack, `websocket_session_renewal_required` |
+| Character absent from either grant | Rejected ack, `read_as_actor_unauthorized` |
+| Authoritative clock unavailable | Rejected ack, `read_as_clock_unavailable` |
+| Requested tick exceeds authoritative tick | Rejected ack, `read_as_future_tick` |
+| Invalid request or authority fields supplied by client | Rejected ack, existing `invalid_payload:<validation-type>` convention |
+| Valid recipient read | Accepted ack followed by `gameplay_read_as_projection` |
+| Granted character without recipient entitlement | Existing Information reader returns an empty facts tuple |
+
+All tested accepted and rejected reads preserve the EventStore snapshot. This unit changes no persistent event or schema. Current production dispatch supports `fact:information:siege:report` and `fact:information:siege:report_knowledge`. Morale reader extension and combined qualification replay remain pending B delivery.
+
+### Implemented architecture
+
+```mermaid
+flowchart LR
+  WS[Existing WebSocket dispatcher - implemented] --> S[GameplayReadAsSessionService - implemented A]
+  B[Backend session authority - implemented] --> S
+  C[Server world clock - existing provider] --> S
+  S --> R[GameplayReadAs Information reader - implemented]
+  P[Registered Information pack - implemented] --> R
+  E[Production EventStore - existing authority] --> R
+  R --> O[Recipient-private projection - implemented]
+  M[Morale reader - pending B] -.-> R
+```
+
+### Implemented interaction
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant WS as Existing /ws dispatcher
+  participant Service as Session adapter
+  participant Authority as Session authority and world clock
+  participant Reader as Information reader
+  Client->>WS: gameplay_read_as_request
+  WS->>Service: Validated request and server-observed context
+  Service->>Authority: Resolve current binding and authoritative tick
+  Authority-->>Service: Binding and tick or unavailable
+  alt Authorized session, granted actor and admitted tick
+    Service->>Reader: Granted character, scope, historical tick, FactTypes
+    Reader-->>Service: Recipient-filtered scoped projection
+    Service-->>WS: Projection
+    WS-->>Client: Accepted ack and gameplay_read_as_projection
+  else Rejected admission
+    Service-->>WS: Explicit error
+    WS-->>Client: Rejected ack
+  end
+```
+
+### Implemented data flow
+
+```mermaid
+flowchart TD
+  I[Untrusted actor / scope / tick / FactTypes] --> V[Strict request validation]
+  V --> G[Both backend grants and current binding checked]
+  A[Trusted session identity / epoch / leases] --> G
+  G --> T[Historical tick admission]
+  C[Trusted server clock] --> T
+  T --> R[Recipient and committed-history filtering]
+  E[Committed Information / delivery history] --> R
+  R --> O[Read-only scoped projection]
+  X[Morale qualification + Pool reconstruction - pending B] -.-> R
+```
+
+### Focused evidence and coverage
+
+Raw evidence root is `F:/paralls-verification/thread-a/m2-2-session-20261205-01/`. Python is 3.12.2, SQLite is 3.43.1, and `app.__file__` is in this A worktree. TEMP/TMP/TMPDIR use `F:/ptrda1`.
+
+The focused command below returned `60 passed, 6 warnings` in 3.98 seconds, recorded in `focused.txt`. The new session module contains 21 nodes, captured independently in `session-baseline/` and registered in `selection/m2-2-read-as-session.json`.
+
+```powershell
+$env:PYTHONPATH = 'F:\codex-temp\a-pool-foundation-20261204\backend'
+$env:TEMP = 'F:\ptrda1'
+$env:TMP = $env:TEMP
+$env:TMPDIR = $env:TEMP
+& F:\codex-temp\paralls-g0-py312\Scripts\python.exe -c "import app; print(app.__file__)"
+& F:\codex-temp\paralls-g0-py312\Scripts\python.exe -m pytest backend/tests/test_gameplay_read_as_session_service.py backend/tests/test_siege_information_runtime.py backend/tests/test_websocket_connection_context.py backend/tests/test_gameplay_mirror_session_access_service.py -q
+```
+
+The TestClient test exercises the actual ASGI `/ws` route with backend-issued enrollment, private read and rejected cross-character/future requests. It supplies a controlled trusted clock. A running external backend, real live clock progression and visible Unreal/Godot scene were not exercised. Production assembly is source-wired and covered by in-process transport tests.
+
+Static reader inventory is recorded in `read-call-sites.txt`, `reader-boundaries.txt` and `reader-ast.json`. AST finds production construction in main.py and the adapter's `self._reader.read_as` call. A separate read-only review found no actionable issue in the main route, service and tests. That review ran no tests.
+
+### Session adapter unit DoD
+
+| Item | Evidence level and remaining work |
+|---|---|
+| U1 Owner | Static, existing Information Owner reused; this unit declares no Owner |
+| U2 FactTypes | Existing two private FactTypes loaded through the real pack loader; focused integration verified |
+| U3 EventSchema / P-3 | No new persistent events; existing registry mappings exercised by report publication and reader tests |
+| U4 shared mechanisms | Session binding, existing clock provider and existing reader reused; adapter integration verified |
+| U5 R1/R2/R3 | This unit writes no events; domain recovery guarantees remain with existing domain tests, no new adapter checkpoint participant |
+| U6 reader inventory | Static rg/AST evidence plus exercised production dispatcher and `/ws` call path |
+| U7 subject reads | Information private read and session admission verified with controlled clock; general U7 and Morale reader unfinished |
+| U8 content / Resolver | Existing Information pack loaded; no new pack or Resolver |
+| U9 probe / regression | Focused 60 tests and eleven selections verified; full result recorded separately below |
+| U10 evidence | Working-tree baseline, commands, raw paths, source scope and gaps recorded |
+| U11 selection | 21-node session selection registered and independently rerun |
+
+The eleven selections contain 1,290 selection entries with overlap. Every group returned `problems=0 improvements=0`.
+
+| Selection | selected |
+|---|---|
+| equipment | 87 |
+| inventory | 56 |
+| modifier | 12 |
+| ownership | 24 |
+| shared-replay | 990 |
+| holdings | 11 |
+| life_state | 12 |
+| m2-2-organization-qualification | 33 |
+| m2-2-read-as-inputs | 19 |
+| m2-2-read-as-session | 21 |
+| pool | 25 |
+
+Each invocation uses `F:/codex-temp/paralls-g0-py312/Scripts/python.exe docs/verification/absorb-main-3bf3418e/compare_selection.py --repo . --selection <selection.json> --output <evidence-root>/selection-<name>`. Frozen selections come from `absorb-main-3bf3418e/`, all registered unit selections from `selection/`. Raw console output is in `<name>-console.txt` and per-batch runner evidence is in the corresponding selection directory.
+
+Uncovered paths include the real external transport/deployment, live server clock progression, visible scene, Morale dispatch, combined Morale checkpoint-tail, Presence historical reader and full FactType-wide visibility. Harness `--profile all` has not been run for this scoped unit. The backend full result below is separate from harness acceptance.
+
+### Combined working-tree backend full result
+
+The serial full command was `F:/codex-temp/paralls-g0-py312/Scripts/python.exe docs/verification/g0-939c6746/run_baseline.py --repo . --output F:/paralls-verification/thread-a/m2-2-session-20261205-01/full --freeze`, with the same PYTHONPATH/import check and F-drive temporary environment as above. It collected 10,573 nodes and returned `24 failed, 10545 passed, 2 skipped, 2 xfailed, 239 warnings in 1347.45s`, exit 1. Collection errors were zero and `source_unchanged=true`. This is combined working-tree evidence at parent `40511436`; the resulting commit identity is recorded in daily/handoff after commit.
+
+The 24 `(test_name, phase, error_type)` signatures exactly match the earlier Holdings full result at `F:/paralls-verification/thread-a/m1-2-holdings-20261205-04/backend-full/results.json`. Both new and removed signature sets are empty. Raw comparison is `failure-comparison.json`; the complete current result, environment/source hashes and raw output are in `full/` and `full-console.txt`. The full suite remains failed. No failure contract was changed in this unit.
+
+Comparing the two full-run application source-hash maps identifies only main.py and the new session service as different. The scoped eight-file secret scan found zero matches, with the P-1 hash/public-status columns retained in `secret-scan.json`. `git diff --check` and `.harness` status checks were clean apart from Git line-ending notices for Markdown.

@@ -1,0 +1,111 @@
+{
+  "head": "40511436ada4fb1cd74b2c3f2095ac0dce1ebbc4",
+  "description": "M2-2 authenticated session and authoritative clock read boundary, including WebSocket recipient privacy and zero writes",
+  "tests": [
+    {
+      "test_name": "tests/test_gameplay_read_as_session_service.py::test_session_reader_uses_granted_character_and_performs_zero_writes",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_read_as_session_service.py::test_session_reader_rejects_changed_or_expired_binding[changes0]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_read_as_session_service.py::test_session_reader_rejects_changed_or_expired_binding[changes1]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_read_as_session_service.py::test_session_reader_rejects_changed_or_expired_binding[changes2]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_read_as_session_service.py::test_session_reader_rejects_changed_or_expired_binding[changes3]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_read_as_session_service.py::test_session_reader_rejects_changed_or_expired_binding[changes4]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_read_as_session_service.py::test_session_reader_rejects_changed_or_expired_binding[changes5]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_read_as_session_service.py::test_session_reader_rejects_changed_or_expired_binding[changes6]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_read_as_session_service.py::test_session_reader_requires_actor_in_both_grants[presented]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_read_as_session_service.py::test_session_reader_requires_actor_in_both_grants[current]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_read_as_session_service.py::test_session_reader_rejects_missing_clock_or_future_read[None-read_as_clock_unavailable]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_read_as_session_service.py::test_session_reader_rejects_missing_clock_or_future_read[15-read_as_future_tick]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_read_as_session_service.py::test_session_reader_request_forbids_client_authority_fields[principal-character:other]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_read_as_session_service.py::test_session_reader_request_forbids_client_authority_fields[authoritative_tick-999]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_read_as_session_service.py::test_session_reader_request_forbids_client_authority_fields[as_of_tick-True]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_read_as_session_service.py::test_session_reader_request_forbids_client_authority_fields[as_of_tick-16]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_read_as_session_service.py::test_session_reader_does_not_leak_report_to_other_granted_actor",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_read_as_session_service.py::test_production_read_as_route_uses_session_and_clock",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_read_as_session_service.py::test_session_reader_rejects_missing_session_or_removed_binding[False]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_read_as_session_service.py::test_session_reader_rejects_missing_session_or_removed_binding[True]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_read_as_session_service.py::test_read_as_websocket_enrollment_private_read_and_rejections",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

@@ -24,6 +24,10 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.websockets import WebSocketDisconnect
 
 from app.config import Settings, settings
+from app.gameplay.information_runtime import InformationAuthority
+from app.gameplay.read_as import GameplayReadAs
+from app.gameplay.rule_pack_validator import load_pack
+from app.services.gameplay_read_as_session_service import GameplayReadAsRequest, GameplayReadAsSessionService
 from app.character_agent.storage.session_store import CharacterAgentSessionStore
 from app.character_agent.execution.object_execution import CharacterObjectExecution
 from app.character_agent.execution.combat_target_catalog import CharacterCombatTargetCatalog
@@ -1856,6 +1860,7 @@ def _reset_runtime_state(*, restore_gameplay: bool = False) -> None:
     global gameplay_godot_projection_repository
     global gameplay_mirror_subscription_registry
     global gameplay_mirror_session_access_service
+    global gameplay_read_as_session_service
     global gameplay_mirror_connection_registry
     global gameplay_mirror_outbox_refresh_consumer
     global gameplay_mirror_after_commit_delivery
@@ -2071,6 +2076,18 @@ def _reset_runtime_state(*, restore_gameplay: bool = False) -> None:
             ),
         )
     websocket_session_auth_service = WebSocketSessionAuthService()
+    information_pack = load_pack(
+        Path(WORKTREE_ROOT) / "packs/county_siege_information",
+        handlers={}, owner_domains={"Information": "information"},
+        command_fact_outputs={"information.update_knowledge": {"fact:information:siege:report_knowledge"}},
+    )
+    gameplay_read_as_session_service = GameplayReadAsSessionService(
+        reader=GameplayReadAs(
+            authority=InformationAuthority(store=gameplay_event_store), registry=information_pack.registry,
+        ),
+        binding_resolver=lambda session_ref: websocket_session_auth_service.resolve_binding(session_ref),
+        world_tick_provider=lambda: _session_world_clock_tick(),
+    )
     gameplay_mirror_launcher_bootstrap_secret = settings.gameplay_mirror_launcher_bootstrap_secret
     gameplay_mirror_trusted_local_enrollment_issuer = None
     if gameplay_mirror_launcher_bootstrap_secret and settings.gameplay_mirror_trusted_local_launch_profiles:
@@ -5341,6 +5358,22 @@ def _handle_envelope(
                 {"accepted": True, "source_type": envelope.message_type, "route": "websocket_session_renewal"},
             ),
             _as_envelope("websocket_session_renewal_enrollment", replacement.model_dump(mode="json", exclude_none=True)),
+        ]
+
+    if envelope.message_type == "gameplay_read_as_request":
+        try:
+            request = GameplayReadAsRequest.model_validate(envelope.payload)
+            projection = gameplay_read_as_session_service.read(context=connection_context, request=request)
+        except ValueError as exc:
+            return [_as_envelope("ack", {
+                "accepted": False, "source_type": envelope.message_type,
+                "route": "gameplay_read_as", "error_code": _error_code(exc),
+            })]
+        return [
+            _as_envelope("ack", {
+                "accepted": True, "source_type": envelope.message_type, "route": "gameplay_read_as",
+            }),
+            _as_envelope("gameplay_read_as_projection", asdict(projection)),
         ]
 
     if envelope.message_type == "gameplay_mirror_subscribe":
