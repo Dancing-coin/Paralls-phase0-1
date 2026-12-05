@@ -11,6 +11,9 @@ from app.gameplay.information_runtime import (
     INFORMATION_REPORT_FACT_TYPE,
     InformationAuthority,
 )
+from app.gameplay.morale_refold_runtime import MoraleRefoldAuthority
+from app.gameplay.organization_qualification_runtime import qualification_at
+from app.gameplay.pool_event_schema import POOL_EVENT_TYPES
 
 
 _RECIPIENT_SELECTOR = "recipient_of(subject)"
@@ -18,6 +21,8 @@ _INFORMATION_READS = {
     INFORMATION_REPORT_FACT_TYPE: (INFORMATION_REPORT_EVENT, "report_ref"),
     INFORMATION_KNOWLEDGE_FACT_TYPE: (INFORMATION_KNOWLEDGE_EVENT_TYPE, "report_event_id"),
 }
+_MORALE_FACT_TYPE = "fact:unit:garrison-east:morale"
+_MORALE_SELECTOR = "faction:zhaoling-garrison"
 
 
 class GameplayReadAsError(ValueError):
@@ -46,9 +51,16 @@ class ScopedProjection:
 class GameplayReadAs:
     """Principal-facing gameplay reads for FactTypes with verified readers."""
 
-    def __init__(self, *, authority: InformationAuthority, registry: FactTypeRegistry) -> None:
+    def __init__(
+        self,
+        *,
+        authority: InformationAuthority,
+        registry: FactTypeRegistry,
+        morale: MoraleRefoldAuthority | None = None,
+    ) -> None:
         self._authority = authority
         self._registry = registry
+        self._morale = morale
 
     def read_as(
         self,
@@ -57,6 +69,7 @@ class GameplayReadAs:
         scope: Mapping[str, str],
         as_of_tick: int,
         fact_types: Sequence[str],
+        authoritative_tick: int | None = None,
     ) -> ScopedProjection:
         if (not isinstance(principal, str) or not principal.startswith("character:")
                 or len(principal) > 160 or type(as_of_tick) is not int or as_of_tick < 0
@@ -68,6 +81,8 @@ class GameplayReadAs:
 
         required_scope = set()
         facts = []
+        information_reads = set()
+        morale_reads = set()
         for fact_type_ref in fact_types:
             declaration = self._registry.facts.get(fact_type_ref)
             if declaration is None:
@@ -78,34 +93,95 @@ class GameplayReadAs:
                 raise GameplayReadAsError("read_as_visibility_model_unavailable")
             if declaration.visibility.get("class") in {"secret", "debug_only"}:
                 raise GameplayReadAsError("read_as_visibility_forbidden")
-            event_type, scope_key = _INFORMATION_READS.get(fact_type_ref, (None, None))
-            if event_type is None:
+            information_read = _INFORMATION_READS.get(fact_type_ref)
+            if information_read is not None:
+                event_type, scope_key = information_read
+                if (declaration.owner_ref != "Information"
+                        or declaration.visibility.get("class") != "private"
+                        or tuple(declaration.visibility.get("learnable_by", ())) != (_RECIPIENT_SELECTOR,)):
+                    raise GameplayReadAsError("read_as_qualification_unavailable")
+                if declaration not in self._registry.fact_types_for_event(event_type, 1):
+                    raise GameplayReadAsError("read_as_fact_type_mapping_invalid")
+                information_reads.add(fact_type_ref)
+                required_scope.add(scope_key)
+                continue
+
+            if fact_type_ref != _MORALE_FACT_TYPE or self._morale is None:
                 raise GameplayReadAsError("read_as_fact_type_reader_unavailable")
-            if (declaration.owner_ref != "Information"
-                    or declaration.visibility.get("class") != "private"
-                    or tuple(declaration.visibility.get("learnable_by", ())) != (_RECIPIENT_SELECTOR,)):
+            if (declaration.owner_ref != "Morale"
+                    or declaration.primitive != "pool"
+                    or declaration.event_schema_ref != "gameplay.pool@1"
+                    or declaration.visibility.get("class") != "faction"
+                    or tuple(declaration.visibility.get("learnable_by", ())) != (_MORALE_SELECTOR,)):
                 raise GameplayReadAsError("read_as_qualification_unavailable")
-            if declaration not in self._registry.fact_types_for_event(event_type, 1):
+            if any(
+                declaration not in self._registry.fact_types_for_event(event_type, 1)
+                for event_type in POOL_EVENT_TYPES
+            ):
                 raise GameplayReadAsError("read_as_fact_type_mapping_invalid")
-            required_scope.add(scope_key)
+            morale_reads.add(fact_type_ref)
+            required_scope.update({"organization_ref", "role_ref"})
 
         if (set(scope) != required_scope
                 or any(not isinstance(value, str) or not value for value in scope.values())):
             raise GameplayReadAsError("read_as_scope_invalid")
+        if morale_reads and (
+            type(authoritative_tick) is not int
+            or authoritative_tick < 0
+            or as_of_tick > authoritative_tick
+        ):
+            raise GameplayReadAsError("read_as_scope_invalid")
 
         for fact_type_ref in fact_types:
-            if fact_type_ref == INFORMATION_REPORT_FACT_TYPE:
+            if fact_type_ref in information_reads and fact_type_ref == INFORMATION_REPORT_FACT_TYPE:
                 view = self._authority.read_report_for_recipient(
                     recipient_ref=principal,
                     report_ref=scope["report_ref"],
                     as_of_tick=as_of_tick,
                 )
-            else:
+            elif fact_type_ref in information_reads:
                 view = self._authority.read_knowledge_for_recipient(
                     recipient_ref=principal,
                     report_event_id=scope["report_event_id"],
                     as_of_tick=as_of_tick,
                 )
+            elif fact_type_ref in morale_reads:
+                qualification = qualification_at(
+                    self._morale.store,
+                    organization_ref=scope["organization_ref"],
+                    subject_ref=principal,
+                    selector=_MORALE_SELECTOR,
+                    as_of_tick=as_of_tick,
+                    authoritative_tick=authoritative_tick,
+                )
+                if qualification.status != "allowed":
+                    continue
+                historical = self._morale.projection_at(
+                    fact_type_ref,
+                    organization_ref=scope["organization_ref"],
+                    role_ref=scope["role_ref"],
+                    as_of_tick=as_of_tick,
+                )
+                if historical is None:
+                    continue
+                projection, event_time, source_revision_vector = historical
+                value = {
+                    "organization_ref": scope["organization_ref"],
+                    "role_ref": scope["role_ref"],
+                    "value": format(projection.value, "f"),
+                    "source_revision_vector": source_revision_vector,
+                }
+                facts.append(ScopedFact(
+                    fact_type_ref=fact_type_ref,
+                    value=value,
+                    source_owner_ref="Morale",
+                    source_revision=projection.source_revision,
+                    event_time=event_time,
+                    known_time=event_time,
+                    freshness=max(0, as_of_tick - event_time),
+                    confidence="full",
+                ))
+                continue
             if view is not None:
                 facts.append(ScopedFact(
                     fact_type_ref=fact_type_ref,

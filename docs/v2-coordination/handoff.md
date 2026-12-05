@@ -3258,3 +3258,12 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - A detached-parent RED at `19e7ffc8f4ff0a2ba171dc1febe65807584b5aba` showed a changed recipe duration returning `duplicate_replayed`. The fix shares one `run_started` payload constructor between initial commit and duplicate validation, then requires complete payload equality. It covers finish tick, recipe snapshot, reservation refs/evidence, worker contributions, due-policy revision, and package provenance. Changed inputs return `idempotency_key_reused` with zero writes. The original three-event Process receipt and exact retry remain valid.
 - Focused tests returned `107 passed, 2 warnings`; registered M1-5 Production Process selection returned `39/0/0`; frozen Ownership/Modifier/Equipment/Inventory/Shared Replay returned `24/12/87/56/990`, all zero differences. Python `3.12.2`, SQLite `3.43.1`, and current A-worktree import verified. Evidence is `docs/verification/m1-5-production-start-input-replay-20261205.md`; raw output paths are listed there.
 - Full backend and Harness `all` were not run. M1-5 remains incomplete. `integration` and `main` were not modified.
+
+### H-A-471 | Morale GameplayReadAs 接线交付 | 2026-12-05
+
+- 当前 A 工作区新增 Morale reader 接线，支持已登记 `fact:unit:garrison-east:morale`。`GameplayReadAs` 要求 `organization_ref`、`role_ref` 和 `authoritative_tick`，通过 Organization `qualification_at` 保留 granted/revoked/unknown 历史语义。资格非 allowed 时返回空事实且零写入。
+- `MoraleRefoldAuthority.projection_at` 按 `event_time <= as_of_tick` 重建，并校验 Pool EventSchema 类型、authority-only 可见性、Morale receipt、`morale_refold@1`、输入 revision vector 和持久事务一致性。缺失或乱序 event_time 返回 unknown 读结果。
+- `m6_5_siege_runtime.py` 的生产装配已传入 `morale` authority。Information reader 路径保持兼容。未新增 Owner、生产命令或 `main.py` 路由。
+- 已验证：`test_morale_read_as.py` 为 `4 passed, 2 warnings`；Morale/Organization/Information 联测为 `72 passed, 2 warnings`。证据 `docs/verification/m2-2-morale-read-as-20261205.md`。
+- 仅静态：生产装配位置、FactType registry/schema 映射和资格调用方已核对。未覆盖 B 的正向 selector/session、跨角色/跨阵营完整历史矩阵、持久重开及 checkpoint + tail reader 选择集。全量 backend、Harness all、实时 Unreal、完整 siege 未运行。
+- 该变更尚未提交或推送。工作区含无关用户改动和未跟踪目录，提交时需只暂存本项三个 runtime 文件、测试和证据。

@@ -626,7 +626,11 @@ def build_m6_5_siege_runtime(
         facility=facility,
         layered_facility=layered_facility,
         information=information,
-        read_as=GameplayReadAs(authority=information, registry=information_pack.registry),
+        read_as=GameplayReadAs(
+            authority=information,
+            registry=information_pack.registry,
+            morale=morale,
+        ),
         impact_pipeline=impact_pipeline,
         impact_registry=pack.registry,
         world_ref=world_ref,

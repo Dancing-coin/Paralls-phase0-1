@@ -1530,3 +1530,10 @@
 - Focused Production/Process regression: `71 passed, 2 warnings`. Production adapter selection `33/0/0`; all 130 registered selections executed 821 nodes with zero problems/improvements; frozen five `24/12/87/56/990`, all zero differences.
 - Full backend returned `5 failed, 11135 passed, 2 skipped, 2 xfailed, 227 warnings`, exit 1. Recovery failure from inherited `GIT_CONFIG_VALUE_0` passed isolated clean-environment rerun. Other four nodes match the previously recorded failure names. This is not a full-suite pass.
 - Evidence: `docs/verification/m3-3-production-finish-output-replay-20261205.md`; raw logs `F:/paralls-verification/thread-a/production-finish-replay-*20261205-*` and `F:/pv/ta/production-finish-replay-full-20261205-01/`. The Construction runtime remains unassigned in BOUNDARIES; scope was notified in `comms/2026-12-05-thread-a.md`. M1-5 and Architecture v2 remain incomplete.
+
+### M2-2 Morale GameplayReadAs 接线 | 待门禁 | 2026-12-05
+
+- 当前工作区已接入 `fact:unit:garrison-east:morale` 的 `GameplayReadAs` reader，使用 Organization `qualification_at(organization_ref, subject_ref, selector, as_of_tick, authoritative_tick)` 和 Pool `projection_at`。
+- 生产 `M6_5SiegeRuntime` 已把已构造的 `morale` authority 传入 reader。未新增生产 WebSocket 命令或 Owner。
+- 定向 Morale reader `4 passed, 2 warnings`，Morale/Organization/Information 联测 `72 passed, 2 warnings`。证据 `docs/verification/m2-2-morale-read-as-20261205.md`。
+- B 仍需在其分支完成跨角色/跨阵营、session binding、持久重开与 checkpoint + tail reader 选择集。全量 backend、Harness all、实时 Unreal 与完整 siege 未运行。M2-2/U7 未完成。
