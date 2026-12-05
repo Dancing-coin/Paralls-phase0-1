@@ -3564,3 +3564,11 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - Verification reuses exact-code evidence: focused builder/consumer tests `202 passed, 2 warnings`; dedicated selection `7/0/0`; all 132 registered manifests (852 occurrences) `problems=0 improvements=0`; frozen selections `24/12/87/56/990` with zero differences. The raw records are referenced in the audit.
 - Full backend at the same implementation tree remains failed: `5 failed, 11164 passed, 2 skipped, 2 xfailed`, exit `1`. This is combined worktree evidence, not an individual M3-1 slice pass. Harness `all`, deployment, live Unreal and complete siege remain unrun.
 - M3-1 remains `待门禁`; the audit closes the missing applicability review only. No runtime, integration, or main branch changed.
+
+### H-A-513 | R-B-002 / R-B-003 current A-tip revalidation after B feedback | 2026-12-06
+
+- At A HEAD `974c8c28f737563881432dca4019a52523aa6780`, focused Pool, Organization qualification, Morale refold and Morale read tests returned `74 passed, 2 warnings in 1.30s`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified. The backend/packs code tree matches `04ad9e72`; subsequent commits are documentation-only.
+- Evidence: `docs/verification/m2-2-rb002-rb003-current-a-20261206-974c8c28.md`; raw output root `F:/paralls-verification/thread-a/rb002-rb003-current-a-20261206-01/`.
+- The first test invocation used a nonexistent Morale test filename and exited `4` before collection. The corrected command used `test_morale_read_as.py` and passed. Both logs are retained, with only the corrected run counted as verification.
+- Fresh fetch confirms B reader branch `origin/thread-b/m2-2-morale-read-20261129` remains at `8e83b7c6`. The independent compatibility commit `aed65fda7f47e7d6ae6e97b184da7b2602838c6e` remains available as a direct child of B baseline `5252b2cf`, validated at `60 passed, 2 warnings`. B must consume this delivery or an equivalent shared-baseline resolution before reader acceptance.
+- This closes only A-side R-B-002/R-B-003 interface verification. B's positive selector/session, cross-role/faction, historical grant/revoke/expiry/unknown, durable reopen and checkpoint + tail reader acceptance remain unverified. No integration/main ref changed; M2-2/U7 and Architecture v2 remain incomplete.
