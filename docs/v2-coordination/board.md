@@ -1561,7 +1561,7 @@
 
 - A added the `presence_read` WebSocket route using the bound actor, authoritative world clock and existing historical `GameplayReadAs` reader. Exact scope, invalid input, future tick, unauthorized actor and zero-write behavior have focused coverage.
 - Evidence `docs/verification/m2-2-presence-websocket-route-20261205.md`; focused regression `146 passed, 5 warnings`; route selection `1/0/0`; frozen five selections `24/12/87/56/990`, all with zero differences.
-- Full backend failed with `11163 passed, 6 failed, 2 skipped, 2 xfailed`. All six failures reproduced in isolation and are documented in the evidence. The route has not been detached-worktree validated. M2-2/U7 remains incomplete.
+- Detached commit `cfa4911f` focused route/historical reader test returned `25 passed, 5 warnings`. Full backend failed with `11163 passed, 6 failed, 2 skipped, 2 xfailed`. All six failures reproduced in isolation and are documented in the evidence. M2-2/U7 remains incomplete.
 ### M2-2 Facility initialization event-time propagation | 待门禁 | 2026-12-05
 
 - Added optional `event_time` to both Facility initialization entry points and forwarded it to the existing Pool initialization path. Existing callers remain valid and no persisted event type or payload changed.
