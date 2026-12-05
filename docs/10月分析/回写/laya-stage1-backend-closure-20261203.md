@@ -93,3 +93,15 @@ S4/N1 落地后，c3d4b450 修改了 cognition coordinator 与知识记忆 owner
 - 当前 owner probe 终态为 `completed`，收到 `deepseek-flash` ordinary 一次和 `deepseek-v4-pro` deep 两次响应，三次 transport 均成功。deep 输出分别为 547 与 8,000 tokens，usage 中记录 reasoning tokens 330 与 6,629。
 - 独立只读 SQLite 核验确认 terminal receipt、proposal receipt 和三条 owner event 均与数据库一致；probe 自身的 SQLite reopen exact 断言也为真。细项和 artifact SHA-256 保存在同目录父级的 `attempt-06-sqlite-audit.json`。
 - 请求配置记录的 effort 为 ordinary `low`、deep `high`；响应证据没有可独立核实的 actual effort，保持 `unknown`。这一次 completed 样本只扩充 owner 路径当前代码与持久化证据，不代表质量、稳定性、公平性、TTL、预算或正式资源验收。Task 5 继续保持 `in progress`。
+
+## 8528aab3 当前 HEAD 非 UE 续行复核（2026-12-05）
+
+产品仓库当前 HEAD 为 `8528aab35ea3762169700c17a7516f7a1967191c`，分支为 `character-line/laya-completion`。从 Task 5 owner probe 代码基线 `9594c6aa` 到当前 HEAD 的唯一提交差异仍是本阶段报告文档，运行时代码没有变化。继承的 `backend/uv.lock`、资源 `.png.import` 和 `.gd.uid` 未归属文件均未修改。
+
+- 现行 `docs/角色/11-跨玩法动作承诺协议设计.md`、规格 07 与计划 02 Task 5 的共同要求是消费已登记的 `abort_conditions`、检查原承诺有效窗口，并由原 owner 接受 cancel/revise 后才改变承诺。它们没有给出条件表达语法、可读取的受信状态和版本绑定、条件至动作映射或终态 owner receipt 接口。`CharacterExecutionContract` 也没有对应字段或 evaluator。该消费者保持开放合同决策，本轮不增加推断规则、阈值、测试或实现。
+- Task 5 样本复核及新鲜定向回归证据位于 `F:\LayaCompletionEvidence\laya-non-ue-followup-8528aab3-20261205\`。attempt-03 的 stale terminal receipt 与 SQLite 一致，未产生 proposal receipt 或 owner event；attempt-04、attempt-05 的 completed terminal receipt、proposal receipt、owner event 与 SQLite 一致。attempt-03 至 attempt-05 运行于旧产品 HEAD `4649cb3e`，仅作为历史持久化样本。attempt-06 在 `9594c6aa` 运行，terminal/proposal receipt、三条 owner event、SQLite reopen exact 均再次只读核对一致，且其代码与当前运行时代码一致。attempt-02 在 provider 调用前因缺少 `roster.json` 失败；attempt-01 原始目录缺失，无法独立复核旧分类。所有原始样本未覆盖或重跑。
+- 从当前 HEAD 复跑定向集合，先收集到与保存基线完全一致的 458 个 node-id，再运行 16 个测试文件，结果 `458 passed, 0 skipped, 11 warnings`，退出码 0。完整 node-id、collection、日志和 JUnit 均保存在上述证据目录。
+- 既有后端全量证据 `F:\LayaCompletionEvidence\backend-full-810774e2-20261205\` 的完整 10,961 node-id、JUnit、报告计数及 SHA-256 清单只读核验匹配，原结果为 `10,956 passed, 3 skipped, 2 xfailed, 0 failed`。本轮未重新运行或登记为新全量结果。既有 `backend-contract` Harness 结果也沿用该目录内已记录结果，没有新跑 Harness。
+- Task 5 正式模型质量、稳定性、公平性、资源预算、TTL 和 provider actual effort 仍为 `unknown`，无新增 provider 请求或正式验收声明。阶段一已有 S4/N1 后续消费成果按先前记录，不重复登记为本轮实现。
+
+本轮没有生产代码变更，没有新增 writer，没有打开或修改 UE 工程，也没有运行 Godot/live-combat 检查。
