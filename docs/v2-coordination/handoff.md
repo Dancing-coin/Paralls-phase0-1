@@ -3267,3 +3267,10 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - 已验证：`test_morale_read_as.py` 为 `4 passed, 2 warnings`；Morale/Organization/Information 联测为 `72 passed, 2 warnings`。证据 `docs/verification/m2-2-morale-read-as-20261205.md`。
 - 仅静态：生产装配位置、FactType registry/schema 映射和资格调用方已核对。未覆盖 B 的正向 selector/session、跨角色/跨阵营完整历史矩阵、持久重开及 checkpoint + tail reader 选择集。全量 backend、Harness all、实时 Unreal、完整 siege 未运行。
 - 该变更尚未提交或推送。工作区含无关用户改动和未跟踪目录，提交时需只暂存本项三个 runtime 文件、测试和证据。
+
+### H-A-472 | Morale durable reopen/checkpoint-tail 测试补充 | 2026-12-05
+
+- A 在现有 Morale reader 接线基础上补充了一个综合测试向量，覆盖 Morale 初始化、Organization qualification grant、durable SQLite reopen、qualification revoke、历史 tick 读取，以及 checkpoint + tail replay 与 full replay 的状态、revision vector、event id 等价。
+- **已验证：** `D:\python\python.exe -m pytest backend/tests/test_morale_read_as.py backend/tests/test_organization_qualification_runtime.py -q -p no:cacheprovider --basetemp F:\paralls-verification\thread-a\morale-reader-reopen-checkpoint-tail-20261205-04\pytest-tmp` 返回 `45 passed, 1 warning`，exit 0。Python `3.12.2`、SQLite `3.43.1`、A-worktree import 已核验。证据 `docs/verification/m2-2-morale-reader-reopen-checkpoint-tail-20261205.md`，原始输出 `F:/paralls-verification/thread-a/morale-reader-reopen-checkpoint-tail-20261205-04/`。
+- **提交范围：** 仅测试文件和本证据、daily、board、handoff 记录。生产代码没有变化，`integration` 和 `main` 没有修改。
+- **仍未覆盖：** B 的完整 selector/session、跨角色/跨阵营 reader 选择集、生产 Gateway、全量 backend、Harness `all`、部署、实时 Unreal transport 和完整 siege。M2-2/U7 与 Architecture v2 仍未完成。

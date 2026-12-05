@@ -3,7 +3,7 @@ from decimal import Decimal
 import pytest
 
 from app.gameplay.event_schema_registry import create_stormnight_event_schema_registry
-from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
 from app.gameplay.information_runtime import InformationAuthority
 from app.gameplay.m6_5_siege_runtime import (
     FACILITY_V1_0_1_PACK,
@@ -15,7 +15,13 @@ from app.gameplay.morale_refold_runtime import MoraleRefoldAuthority
 from app.gameplay.pool_runtime import PoolDefinition
 from app.gameplay.pool_runtime import PoolAuthorityService
 from app.gameplay.read_as import GameplayReadAs
+from app.gameplay.organization_qualification_runtime import (
+    OrganizationQualificationAuthority,
+    QualificationCommand,
+    qualification_stream,
+)
 from app.gameplay.rule_pack_validator import load_pack
+from app.gameplay.replay import GameplayProjectionReplay
 from app.gameplay.settlement_plan import build_atomic_event_batch
 
 
@@ -201,3 +207,105 @@ def test_morale_projection_rebuilds_only_events_effective_by_requested_tick():
     assert before_death[1] == 5
     assert after_death[1] == 11
     assert after_death[2] == {MORALE_FACT: 2, source_stream: 1}
+
+
+def test_morale_read_as_reopens_and_preserves_checkpoint_tail_qualification_history(tmp_path):
+    registry = create_stormnight_event_schema_registry()
+    store_path = tmp_path / "morale-read-as.sqlite"
+    store = DurableGameplayEventStore(store_path, event_schema_registry=registry)
+    clock = [5]
+    try:
+        reader, morale = _reader(store)
+        assert morale.initialize(
+            organization_ref=ORGANIZATION,
+            role_ref=ROLE,
+            command_id="morale:init:qualified-reader",
+            idempotency_key="morale:init:qualified-reader",
+            event_time=5,
+        ).committed
+
+        authority = OrganizationQualificationAuthority(store, current_tick=lambda: clock[0])
+        grant = QualificationCommand(
+            command_id="qualification:grant:morale-reader",
+            idempotency_key="qualification:grant:morale-reader",
+            organization_ref=ORGANIZATION,
+            subject_ref=PRINCIPAL,
+            selector=FACTION,
+            qualification_state="granted",
+            effective_from_tick=5,
+            effective_to_tick=None,
+            expected_revision=0,
+        )
+        assert authority.record(grant).committed
+
+        replay = GameplayProjectionReplay(
+            projector_id="test.morale-read-as-qualification",
+            projector_version="1",
+        )
+        checkpoint = replay.create_checkpoint(store.read_events())
+        store.save_projection_checkpoint(checkpoint)
+        store.close()
+
+        reopened = DurableGameplayEventStore(store_path, event_schema_registry=registry)
+        try:
+            reader, _morale = _reader(reopened)
+            reopened_checkpoint = reopened.get_projection_checkpoint(checkpoint.checkpoint_id)
+            assert reopened_checkpoint == checkpoint
+            allowed = reader.read_as(
+                principal=PRINCIPAL,
+                scope={"organization_ref": ORGANIZATION, "role_ref": ROLE},
+                as_of_tick=10,
+                authoritative_tick=10,
+                fact_types=(MORALE_FACT,),
+            )
+            assert len(allowed.facts) == 1
+            assert allowed.facts[0].value["value"] == "100"
+
+            clock[0] = 15
+            grant_event_id = reopened.read_stream(
+                qualification_stream(ORGANIZATION, PRINCIPAL, FACTION)
+            )[0].event_id
+            revoke = grant.model_copy(update={
+                "command_id": "qualification:revoke:morale-reader",
+                "idempotency_key": "qualification:revoke:morale-reader",
+                "qualification_state": "revoked",
+                "effective_from_tick": 20,
+                "expected_revision": 1,
+                "supersedes_event_id": grant_event_id,
+            })
+            assert OrganizationQualificationAuthority(
+                reopened, current_tick=lambda: clock[0]
+            ).record(revoke).committed
+
+            tail = [
+                event for event in reopened.read_events()
+                if event.global_sequence > reopened_checkpoint.last_global_sequence
+            ]
+            full = replay.full_replay(reopened.read_events())
+            checkpoint_tail = replay.checkpoint_plus_tail_replay(reopened_checkpoint, tail)
+            assert full.succeeded and checkpoint_tail.succeeded
+            assert checkpoint_tail.state == full.state
+            assert checkpoint_tail.source_revision_vector == full.source_revision_vector
+            assert checkpoint_tail.applied_event_ids == full.applied_event_ids
+
+            historical = reader.read_as(
+                principal=PRINCIPAL,
+                scope={"organization_ref": ORGANIZATION, "role_ref": ROLE},
+                as_of_tick=19,
+                authoritative_tick=20,
+                fact_types=(MORALE_FACT,),
+            )
+            assert len(historical.facts) == 1
+
+            denied = reader.read_as(
+                principal=PRINCIPAL,
+                scope={"organization_ref": ORGANIZATION, "role_ref": ROLE},
+                as_of_tick=20,
+                authoritative_tick=20,
+                fact_types=(MORALE_FACT,),
+            )
+            assert denied.facts == ()
+        finally:
+            reopened.close()
+    finally:
+        store.close()

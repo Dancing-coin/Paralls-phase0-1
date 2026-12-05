@@ -1537,3 +1537,9 @@
 - 生产 `M6_5SiegeRuntime` 已把已构造的 `morale` authority 传入 reader。未新增生产 WebSocket 命令或 Owner。
 - 定向 Morale reader `4 passed, 2 warnings`，Morale/Organization/Information 联测 `72 passed, 2 warnings`。证据 `docs/verification/m2-2-morale-read-as-20261205.md`。
 - B 仍需在其分支完成跨角色/跨阵营、session binding、持久重开与 checkpoint + tail reader 选择集。全量 backend、Harness all、实时 Unreal 与完整 siege 未运行。M2-2/U7 未完成。
+
+### M2-2 Morale durable reopen/checkpoint-tail 补充 | 待门禁 | 2026-12-05
+
+- 本轮只增加 A 侧测试覆盖，未改生产 runtime。`test_morale_read_as.py` 与 Organization qualification 联测返回 `45 passed, 1 warning`。
+- 证据 `docs/verification/m2-2-morale-reader-reopen-checkpoint-tail-20261205.md`，原始输出 `F:/paralls-verification/thread-a/morale-reader-reopen-checkpoint-tail-20261205-04/`。
+- 该向量验证 durable reopen、撤销后历史读取和 checkpoint + tail 与 full replay 等价。B 的完整 reader 选择集、Gateway/session 接线、全量 backend、Harness all 和完整 siege 仍待验证。M2-2/U7 未完成。
