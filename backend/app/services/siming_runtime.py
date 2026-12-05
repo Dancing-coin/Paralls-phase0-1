@@ -2744,6 +2744,7 @@ class SimingRuntime:
     ) -> StateTreeCheckpoint:
         if self._data_layer is None:
             raise ValueError("checkpoint_store not configured")
+        # 数据层重建完整检查点，当前运行时负责安装投影。
         checkpoint = self._data_layer.catch_up_from_checkpoint(
             actor_ref, scene_id, checkpoint_id, incremental_events,
         )

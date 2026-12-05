@@ -15,6 +15,7 @@ durability guarantee we cannot make.
 from __future__ import annotations
 
 import json
+import logging
 import sqlite3
 import time
 from hashlib import sha256
@@ -41,6 +42,7 @@ from app.services.siming_global_situation import SimingGlobalSituationSnapshot
 from app.services.state_tree_checkpoint_store import StateTreeCheckpointStore
 
 CACHE_KEY_PREFIX = "paralls:siming:"
+logger = logging.getLogger(__name__)
 
 # The six persistent tables the spec freezes.  Names are part of the contract.
 TABLE_FAIRNESS_SNAPSHOTS = "siming_fairness_snapshots"
@@ -391,32 +393,52 @@ class SimingDataLayer:
                 raise ValueError("replay_requires_from_to_revision")
             if any(value is not None for value in (snapshot_id, *checkpoint_options)):
                 raise ValueError("replay_unexpected_parameters")
-            return self.replay_from_events(actor_ref, from_revision, to_revision, fact_types)
-
-        if strategy == RecoveryStrategy.snapshot:
+            state = self.replay_from_events(actor_ref, from_revision, to_revision, fact_types)
+        elif strategy == RecoveryStrategy.snapshot:
             if snapshot_id is None:
                 raise ValueError("snapshot_requires_snapshot_id")
             if any(value is not None for value in (from_revision, to_revision, fact_types, *checkpoint_options)):
                 raise ValueError("snapshot_unexpected_parameters")
-            return self.load_from_snapshot(actor_ref, snapshot_id)
-
-        if strategy != RecoveryStrategy.catch_up:
+            state = self.load_from_snapshot(actor_ref, snapshot_id)
+        elif strategy != RecoveryStrategy.catch_up:
             raise ValueError(f"unknown_strategy:{strategy}")
-        if snapshot_id is not None:
+        elif snapshot_id is not None:
             if to_revision is None:
                 raise ValueError("catch_up_requires_to_revision")
             if any(value is not None for value in (from_revision, fact_types, *checkpoint_options)):
                 raise ValueError("snapshot_catch_up_unexpected_parameters")
-            return self.catch_up_from_snapshot(actor_ref, snapshot_id, to_revision)
+            state = self.catch_up_from_snapshot(actor_ref, snapshot_id, to_revision)
+        else:
+            if scene_id is None and checkpoint_id is None:
+                raise ValueError("catch_up_requires_snapshot_id_or_checkpoint")
+            if scene_id is None:
+                raise ValueError("checkpoint_catch_up_requires_scene_id")
+            if any(value is not None for value in (from_revision, to_revision, fact_types)):
+                raise ValueError("checkpoint_catch_up_unexpected_parameters")
+            checkpoint = self.catch_up_from_checkpoint(actor_ref, scene_id, checkpoint_id, incremental_events)
+            state = checkpoint.scoped_state.get("fact_projections", {})
 
-        if scene_id is None and checkpoint_id is None:
-            raise ValueError("catch_up_requires_snapshot_id_or_checkpoint")
-        if scene_id is None:
-            raise ValueError("checkpoint_catch_up_requires_scene_id")
-        if any(value is not None for value in (from_revision, to_revision, fact_types)):
-            raise ValueError("checkpoint_catch_up_unexpected_parameters")
-        checkpoint = self.catch_up_from_checkpoint(actor_ref, scene_id, checkpoint_id, incremental_events)
-        return checkpoint.scoped_state.get("fact_projections", {})
+        valid, errors = self.validate_recovery(actor_ref, state)
+        if not valid:
+            logger.warning("siming_recovery_incomplete actor=%s strategy=%s errors=%s", actor_ref, strategy, errors)
+        return state
+
+    def validate_recovery(
+        self,
+        actor_ref: str,
+        recovered_state: dict[str, Any],
+        *,
+        required_fact_types: list[FactTypeValue | str] | None = None,
+    ) -> tuple[bool, list[str]]:
+        """校验指定角色的恢复结果形状与必需事实类型。"""
+        if not isinstance(recovered_state, dict):
+            return False, ["recovered_state_not_dict"]
+        errors = [] if recovered_state else ["recovered_state_empty"]
+        keys = (fact if isinstance(fact, str) else fact.value for fact in required_fact_types or ())
+        missing = [key for key in keys if key not in recovered_state]
+        if missing:
+            errors.append(f"missing_fact_types:{','.join(missing)}")
+        return not errors, errors
 
     def replay_from_events(
         self,

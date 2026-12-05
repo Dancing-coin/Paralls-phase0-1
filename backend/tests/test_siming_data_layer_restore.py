@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 import pytest
 
-from app.models.fact_type import FactType
+from app.models.fact_type import FactType, FactTypeRef
 from app.models.recovery_strategy import RecoveryStrategy
 from app.services.siming_data_layer import SimingDataLayer
 
@@ -73,3 +73,34 @@ def test_restore_propagates_original_error(layer):
         with pytest.raises(RuntimeError) as caught:
             layer.restore(ACTOR, RecoveryStrategy.snapshot, snapshot_id="snap:1")
     assert caught.value is failure
+
+
+def test_validate_recovery_accepts_required_fact_type_keys(layer):
+    fact_type = FactType.DAILY_RHYTHM_FATIGUE_STATE
+    assert layer.validate_recovery(ACTOR, STATE, required_fact_types=[fact_type, fact_type.value]) == (True, [])
+
+
+def test_validate_recovery_reports_missing_types_in_given_order(layer):
+    reference = FactTypeRef("gameplay.example", "gameplay")
+    assert layer.validate_recovery(ACTOR, STATE, required_fact_types=[reference, "other"]) == (
+        False, ["missing_fact_types:gameplay.example,other"],
+    )
+
+
+def test_validate_recovery_reports_empty_state_and_missing_types(layer):
+    assert layer.validate_recovery(ACTOR, {}, required_fact_types=["required"]) == (
+        False, ["recovered_state_empty", "missing_fact_types:required"],
+    )
+
+
+def test_validate_recovery_stops_at_invalid_state_type(layer):
+    assert layer.validate_recovery(ACTOR, [], required_fact_types=["required"]) == (
+        False, ["recovered_state_not_dict"],
+    )
+
+
+def test_restore_warns_about_empty_state_without_raising(layer, caplog):
+    with patch.object(layer, "load_from_snapshot", return_value={}):
+        assert layer.restore(ACTOR, RecoveryStrategy.snapshot, snapshot_id="snap:1") == {}
+    assert "recovered_state_empty" in caplog.text
+    assert ACTOR in caplog.text
