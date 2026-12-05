@@ -6,6 +6,13 @@
 - Pending decision is versioned Process-enabled contract/descriptor plus admission/migration scope. AUTONOMY §二 escalation registered because the immutable family matrix/test are outside the notified scope. Adapter source/tests/selection remain uncommitted; only documentation evidence is being delivered. M1-5 and M2-2/U7 remain incomplete.
 # 迁移任务账本
 
+### M1-3 Pool current A-tip verification | 待门禁 | 2026-12-06
+
+- At A HEAD `d88e1770ef9f9b1c9c9facf7562a73d561dee06f`, focused Pool, Organization qualification and Morale tests returned `74 passed, 2 warnings` under Python `3.12.2`, SQLite `3.43.1`, with `app.__file__` in the A worktree.
+- M1-3 selections returned Pool `51/0/0` and Pool domain-owner `1/0/0`. Frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections returned `24/12/87/56/990`, all with zero problems and improvements.
+- Evidence: `docs/verification/m1-3-current-tip-20261206-d88e1770.md`; raw logs `F:/paralls-verification/thread-a/rb002-rb003-current-A-d88e1770-20261206-01/`, `F:/paralls-verification/thread-a/m1-3-current-tip-d88e1770-20261206-02/`, and `F:/paralls-verification/thread-a/m1-3-current-tip-d88e1770-20261206-03/`.
+- R-B-002/R-B-003 commit `aed65fda` is independently valid on B base `5252b2cf`, while the reported reader tip `8e83b7c6` is divergent and lacks the Organization qualification module. The complete commit is not directly applicable to that reader tip. It needs a shared-baseline resolution or a bounded port. This A-side verification does not establish B reader acceptance. Full backend, Harness `all`, B positive reader acceptance, deployment, live Unreal and complete siege remain unverified. M1-3, M2-2/U7 and Architecture v2 remain incomplete.
+
 ### A current-tip full backend verification | 未通过 | 2026-12-06
 
 - Tested A commit `49a900dd506fc4857161ba6ecc2d17ea9c6cdf58`. Full backend returned `5 failed, 11164 passed, 2 skipped, 2 xfailed, 227 warnings` in `1599.49s`, exit `1`.
