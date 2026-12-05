@@ -3489,6 +3489,6 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 ### H-A-502 | R-B-002 / R-B-003 current A-tip verification | 2026-12-06
 
 - A HEAD `2c12c9a64b32b7fb0cd4dd2a3bc88e5f7652e63e` freshly passed Pool initialization, Organization qualification, and Morale reader regression tests: `68 passed, 2 warnings in 1.14s`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were checked.
-- Evidence: `docs/verification/m2-2-rb002-rb003-current-tip-20261206-2c12c9a6.md`; raw output: `F:/paralls-verification/thread-a/rb002-rb003-current-2c12c9a6-20261206-01/`.
+- Evidence: `docs/verification/m2-2-rb002-rb003-current-tip-20261206-2c12c9a6.md`; raw output: `F:/paralls-verification/thread-a/rb002-rb003-current-2c12c9a6-20261206-02/`.
 - Minimal shared-baseline dependency closure remains `9b7999289b4474f81d5802e134efd62f1803842a` plus `9761ce2f836c134dd838a60f94ba70a301b10d4b`, assembled at `81776b2b95aa6e8c970fe001b3efb7c7e489450d`. It awaits merge-executor review. No integration/main ref changed.
 - B still needs to consume the closure and complete positive reader acceptance, including selector/session, cross-role/faction, historical qualification, durable reopen, and checkpoint + tail. Full backend, Harness `all`, deployment, live Unreal, and complete siege remain unverified.
