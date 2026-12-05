@@ -200,3 +200,6 @@ A will modify main.py to assemble GameplayReadAs over the production EventStore 
 G6 已验证，P-1 四类扫描覆盖本单元九个文件，零命中；原始 secret-scan.json 含“是否已公开”列。git diff --check 退出 0；.harness 无改动，实际目录未见本轮运行产物。
 
 清理失败单列。自动工具策略拒绝本轮临时目录的递归删除，原因为 `blocked by policy`。仍存在 F:/ptsnapshot3、F:/ptsnapshot5、F:/ptsnapshot6、F:/ptsnapshot7、F:/ptsnap8、F:/ptsnap9，以及 F:/paralls-verification/thread-a/m3-2-snapshot-20261205-01/tmp。目录保留。harness 自有 run 临时目录已由 harness 清理并报告 passed，导出证据保留在 F 盘。
+
+
+M3-2 实现提交 `d624dc9a322e555b66487b8f4dff7694f2d9fa79`。提交后新选集 `selected=11 problems=0 improvements=0`、退出 0，原始证据 F:/paralls-verification/thread-a/m3-2-snapshot-20261205-committed/，命令输出 committed-console.txt。该提交全量未单独重跑，组合全量结果仍按上文保留。可整体 `git revert d624dc9a322e555b66487b8f4dff7694f2d9fa79`，回退演练未运行。最终文档 harness 退出 0、cleanup_status=passed，导出 F:/paralls-verification/thread-a/m3-2-snapshot-20261205-docs-final/。

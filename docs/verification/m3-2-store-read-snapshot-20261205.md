@@ -72,7 +72,7 @@ flowchart TD
 - [x] 实现锁内 head 缓存，presentation 一次捕获并共享三个投影器的事件元组。
 - [x] 定向验证上述边界，登记 StoreReadSnapshot 选择集。
 - [x] 串行执行冻结五组选集、全部登记选集及 backend 全量，尝试 harness all，记录真实失败与未执行项。
-- [ ] 独立审查、更新 U1–U11 和 board/handoff/daily，检查暂存路径，提交并推送 A 分支。
+- [x] 独立审查、更新 U1–U11 和 board/handoff/daily，检查暂存路径并提交；推送状态由远端核对记录。
 
 ## 验证状态
 
@@ -159,3 +159,6 @@ G1 涉及 A 的 owner_runtime_base、Credential runtime/测试、新 snapshot �
 G6 已验证，P-1 四类扫描覆盖本单元九个文件，零命中；原始 secret-scan.json 含“是否已公开”列。git diff --check 退出 0；.harness 无改动，实际目录未见本轮运行产物。
 
 清理失败单列。自动工具策略拒绝本轮临时目录的递归删除，原因为 `blocked by policy`。仍存在 F:/ptsnapshot3、F:/ptsnapshot5、F:/ptsnapshot6、F:/ptsnapshot7、F:/ptsnap8、F:/ptsnap9，以及 F:/paralls-verification/thread-a/m3-2-snapshot-20261205-01/tmp。目录保留。harness 自有 run 临时目录已由 harness 清理并报告 passed，导出证据保留在 F 盘。
+
+
+M3-2 实现提交 `d624dc9a322e555b66487b8f4dff7694f2d9fa79`。提交后新选集 `selected=11 problems=0 improvements=0`、退出 0，原始证据 F:/paralls-verification/thread-a/m3-2-snapshot-20261205-committed/，命令输出 committed-console.txt。该提交全量未单独重跑，组合全量结果仍按上文保留。可整体 `git revert d624dc9a322e555b66487b8f4dff7694f2d9fa79`，回退演练未运行。最终文档 harness 退出 0、cleanup_status=passed，导出 F:/paralls-verification/thread-a/m3-2-snapshot-20261205-docs-final/。
