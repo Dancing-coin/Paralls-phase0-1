@@ -1581,3 +1581,10 @@
 - Revalidated A tip `b45d37a4730df36c5bc31dee87bdd383e42fdc4f`. Focused OwnerCommitBuilder/Ownership/Credential/Holdings/Pool suite returned `67 passed, 2 warnings`; frozen five selections returned `24/12/87/56/990`, all zero differences.
 - All 132 registered selection manifests ran, covering 852 node executions. One existing `m1-5-production-run-receipts` durable-reopen start node failed at the current tip and passed at checkpoint `a6aaee54aa540334673af4cedb66069364da07ea`. The exact causal change is unresolved and the failure is not attributed to M3-1.
 - Evidence: `docs/verification/m3-1-owner-commit-builder-current-tip-20261205-b45d37a4.md`; raw outputs under `F:/paralls-verification/thread-a/m31-current-b45d37a4-20261205-01/` and `...-02/`. M3-1 remains `待门禁`; full backend and Harness `all` were not run.
+
+### M2-2 R-B-002 / R-B-003 current A-tip revalidation | 待门禁 | 2026-12-05
+
+- Current A HEAD `e369013a271e722561fd4f84ffb86585bdf59473` revalidated the Pool initialization `event_time` contract and hierarchical Organization reference acceptance with `63 passed, 2 warnings`, Python `3.12.2`, SQLite `3.43.1`, and A-worktree import.
+- Evidence: `docs/verification/m2-2-rb002-rb003-current-a-tip-20261205.md`; raw output `F:/paralls-verification/thread-a/current-rb002-rb003-check-20261205-02/`.
+- Independent integration candidate closure remains `9b799928` plus `9761ce2f`, based on `cd791025`; combined candidate `b8a5a781` was previously verified. These topic commits are not ancestors of the current A tip, whose equivalent implementation commits are `d2db862f` and `7fa0ea22`.
+- No integration/main ref changed. B consumption, positive Morale reader acceptance, full backend, Harness `all`, deployment, live Unreal transport and complete siege remain unverified.
