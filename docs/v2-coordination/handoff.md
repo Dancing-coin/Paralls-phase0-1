@@ -25,7 +25,7 @@
 
 ### H-A-341 | M3-3 municipal certificate replay boundary | 2026-12-02
 
-- 提交：9f690639a01dae21be1ce24318de7464e4370aeb
+- 提交：85d54c10f18c953379b77718f4f18a4f7a2df8fd
 - 证据：`docs/verification/m3-3-municipal-certificate-replay-20261202.md`；原始输出：`F:/paralls-verification/thread-a/m3-3-municipal-certificate-replay-20261202-1/`。
 - `grant_municipal_drought_assessment_certificate` 在 advisory 缺失或无效且已有幂等记录时，原先可能先返回 `idempotency_key_reused`，绕过持久 receipt 校验。新增回归先复现该行为，再要求经过 `replay_duplicate` 验证。修复后损坏 receipt 返回 `ownership_replay_event_count_mismatch`，事务和事件数保持不变。
 - 定向测试 `12 passed, 2 warnings`，Python `3.12.2`、SQLite `3.43.1`，`app.__file__` 位于 A worktree。
