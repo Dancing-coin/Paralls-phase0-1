@@ -78,6 +78,7 @@ class FacilityIntegrityAuthority:
         idempotency_key: str,
         causation_id: str,
         correlation_id: str,
+        event_time: int | None = None,
     ) -> AppendBatchResult:
         definition = self._definition(gate_ref)
         return self._pool.initialize(
@@ -86,6 +87,7 @@ class FacilityIntegrityAuthority:
             idempotency_key=idempotency_key,
             causation_id=causation_id,
             correlation_id=correlation_id,
+            event_time=event_time,
         )
 
     def apply_delta(

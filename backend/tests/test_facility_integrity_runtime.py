@@ -57,6 +57,20 @@ def test_facility_integrity_owner_commits_damage_and_breach_crossing() -> None:
     assert projection.active_thresholds == frozenset({"breach"})
 
 
+def test_facility_integrity_initialize_persists_event_time() -> None:
+    store = GameplayEventStore()
+    authority = FacilityIntegrityAuthority(store=store, definitions={"gate-03": _definition()})
+
+    result = authority.initialize(
+        gate_ref="gate-03", command_id="gate:init:historical", idempotency_key="gate:init:historical",
+        causation_id="cause:init", correlation_id="corr:gate", event_time=120,
+    )
+
+    assert result.committed
+    event = store.read_stream("fact:facility:gate-03:integrity")[0]
+    assert event.event_time == 120
+
+
 def test_facility_integrity_exact_retry_replays_original_commit() -> None:
     store = GameplayEventStore()
     authority = FacilityIntegrityAuthority(store=store, definitions={"gate-03": _definition()})

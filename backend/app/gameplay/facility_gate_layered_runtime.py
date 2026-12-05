@@ -100,6 +100,7 @@ class FacilityGateLayeredAuthority:
         command_prefix: str,
         causation_id: str,
         correlation_id: str,
+        event_time: int | None = None,
     ) -> tuple[AppendBatchResult, ...]:
         pools = self._definitions.get(gate_ref)
         if pools is None:
@@ -130,6 +131,7 @@ class FacilityGateLayeredAuthority:
                 idempotency_key=f"{command_prefix}:{layer}",
                 causation_id=causation_id,
                 correlation_id=correlation_id,
+                event_time=event_time,
             ))
         return tuple(results)
 

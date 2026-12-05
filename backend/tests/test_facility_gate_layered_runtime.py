@@ -111,6 +111,33 @@ def _authorities(
     return store, inputs, authority
 
 
+def test_layered_initialize_persists_event_time_on_each_pool() -> None:
+    store = GameplayEventStore(event_schema_registry=create_stormnight_event_schema_registry())
+    definitions = {
+        FacilityGateLayeredAuthority.fact_type_for(GATE, layer): _pool(layer, "100")
+        for layer in LAYERS
+    }
+    authority = FacilityGateLayeredAuthority(
+        store=store,
+        definitions={GATE: definitions},
+        impact_magnitudes={GATE: {"impact_kind:battering-ram@1": Decimal("20")}},
+    )
+    results = authority.initialize(
+        gate_ref=GATE,
+        command_prefix="facility:init:historical",
+        causation_id="siege:setup",
+        correlation_id="siege:east",
+        event_time=120,
+    )
+
+    assert all(result.committed for result in results)
+    assert {
+        event.event_time
+        for layer in LAYERS
+        for event in store.read_stream(FacilityGateLayeredAuthority.fact_type_for(GATE, layer))
+    } == {120}
+
+
 def test_layered_impact_applies_to_first_available_durability_layer():
     store, inputs, authority = _authorities(("100", "75", "100"))
     receipt = _receipt("impact:layered-1")

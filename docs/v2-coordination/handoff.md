@@ -25,7 +25,7 @@
 
 ### H-A-341 | M3-3 municipal certificate replay boundary | 2026-12-02
 
-- 提交：待提交
+- 提交：85d54c10f18c953379b77718f4f18a4f7a2df8fd
 - 证据：`docs/verification/m3-3-municipal-certificate-replay-20261202.md`；原始输出：`F:/paralls-verification/thread-a/m3-3-municipal-certificate-replay-20261202-1/`。
 - `grant_municipal_drought_assessment_certificate` 在 advisory 缺失或无效且已有幂等记录时，原先可能先返回 `idempotency_key_reused`，绕过持久 receipt 校验。新增回归先复现该行为，再要求经过 `replay_duplicate` 验证。修复后损坏 receipt 返回 `ownership_replay_event_count_mismatch`，事务和事件数保持不变。
 - 定向测试 `12 passed, 2 warnings`，Python `3.12.2`、SQLite `3.43.1`，`app.__file__` 位于 A worktree。
@@ -3290,3 +3290,11 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - Verified command returned `63 passed, 5 warnings`, exit 0. Evidence `docs/verification/m2-2-morale-websocket-route-20261205.md`; raw output `F:/paralls-verification/thread-a/morale-route-regression-20261205-02/`.
 - This is an A-side session route slice. B still needs its positive selector/session acceptance and shared-baseline verification. Cross-role/faction, production Gateway, full backend, Harness `all`, live Unreal and complete siege remain uncovered. M2-2/U7 is not complete.
 - Unrelated worktree files were preserved. No integration or main ref was changed.
+
+### H-A-475 | M2-2 Facility 初始化历史时间传播 | 2026-12-05
+
+- 提交：85d54c10f18c953379b77718f4f18a4f7a2df8fd
+- 证据：`docs/verification/m2-2-facility-initialize-event-time-20261205.md`；原始输出：`F:/paralls-verification/thread-a/facility-init-event-time-focused-final-20261205-01/` 与 `F:/paralls-verification/thread-a/facility-init-event-time-selections-20261205-01/`。
+- `FacilityIntegrityAuthority.initialize` 与 `FacilityGateLayeredAuthority.initialize` 现在接受可选 `event_time` 并传入现有 Pool 初始化路径。旧调用无需改动，事件类型、payload、Owner 与存储 API 未变化。
+- RED 首先复现两个缺少关键字参数的 TypeError。最终定向测试 `32 passed, 5 warnings`。五组选集 `5/29/8/19/6` 均 `problems=0 improvements=0`。Python 3.12.2、SQLite 3.43.1、A-worktree import 已核验。
+- 该提交为 A-owned Facility 输入合同窄修复，可供 Presence 历史重建使用。全量 backend、Harness all、部署、实时 Unreal 和完整 siege 未运行。M2-2/U7、M6-5 仍未完成。`integration` 与 `main` 未修改。
