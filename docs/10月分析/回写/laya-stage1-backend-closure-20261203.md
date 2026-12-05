@@ -82,6 +82,10 @@ L2 owner commit 现在把 Noul typed proposal 作为现有 `knowledge_belief_eve
 
 本轮完整结果没有改变 Task 5 的验收结论。模型质量、稳定性、公平性、资源预算、TTL 和 provider 实际 effort 的批准门槛仍为 `unknown`；Task 5 保持 `in progress`。`abort_conditions` 判定合同仍未获批准。本轮未改运行时代码、未运行 Godot/live combat，也未打开 UE 项目。
 
+### 线 2 schema/fixture 交接包
+
+`F:\LayaCompletionEvidence\line2-interface-v1-handoff-20261205\manifest.json` 对冻结 contract、四份 v1 fixture 与 admission 测试记录了 SHA-256。manifest 的 SHA-256 为 `821E1D25F33761DD0AAAA0F7B97163C77CBC50A93FA0E57BCFE4396F3D939B30`，schema/fixture 来源提交为 `b5af62ae11e02c20a6ce18c1683ffc09f9bb7dd0`。本环境没有可用的 Codex 线程发送工具，交接包未外发，已将可转发提示词交给用户。UE 暂停期间不启动线上联调。
+
 ### Task 5 当前代码 owner probe（attempt-06）
 
 S4/N1 落地后，c3d4b450 修改了 cognition coordinator 与知识记忆 owner。因此在产品 HEAD `9594c6aa391e20d199f4c48be7446ee8d01f01c3` 上另建独立 `attempt-06`，未改写 attempt-03 至 attempt-05。样本目录为 `F:\cl-laya-evidence\task5-current-head-9594c6aa-20261205\attempt-06\`。
