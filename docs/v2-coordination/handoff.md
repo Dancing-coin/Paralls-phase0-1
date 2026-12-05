@@ -138,3 +138,11 @@
 
 - H-A-009 所述待交付范围以本条为准。A 的版本化规则包已有 `fact:unit:garrison-east:morale` 声明，Owner 为 Morale，`entity_ref` 标识，faction selector 为 `faction:zhaoling-garrison`，EventSchema 引用为 `gameplay.pool@1`。以上为源码静态核对。
 - B 仍需明确查询 scope、目标与 Organization 资格键的可信映射、实际 Pool 持久事件与 revision 映射，并交付 Morale reader 和组合回放验证。生产 session/clock 仍缺接线。最小代码输入见 H-A-005，当前已查到的远端 integration 为 `cd79102589670d64ac8d8b342dd91673c4d710e3`。
+
+### H-A-012 | Morale reader 精确输入映射交付 | 2026-12-05
+
+- 补齐 H-A-011 的映射缺口。scope 合同为 `{"fact_type_ref":"fact:unit:garrison-east:morale"}`，Organization 从已存在的 `morale_refold@1.params.organization_ref` 取得 `organization:garrison:east@1`，读取资格 selector 使用 FactType 原值 `faction:zhaoling-garrison`。计算 roster 的 `role:garrison-defender@1` 不隐含阵营读取许可。主体来自已认证 session。
+- `gameplay.pool@1` 已由生产 schema resolver 映射到七种具体 Pool v1 事件。Pool `stream_revision` 与 Organization 资格历史 revision 分别保留。具体流、生产者、错误码和 B 验收向量见 `docs/verification/m2-2-read-as-boundary-20261205.md`。
+- 可执行输入探针 `docs/verification/m2-2-morale-input-probe-20261205.py` 使用正常 Morale 初始化和 Organization 签发路径，验证精确阵营 selector 的七个向量、输入持久重开与读取零写入。输出 `schema_keys=7 qualification_vectors=7 durable_reopen=verified read_only=verified`；既有 A 输入选择集 `selected=19 problems=0 improvements=0`。原始证据 `F:/paralls-verification/thread-a/m2-2-morale-mapping-20261205-01/`。
+- 责任更正：H-A-009 中生产 session/clock 归给 B 的表述由本条取代。B 负责域 reader 和组合资格/Morale replay；A 负责共享 GameplayReadAs dispatch 与生产 session/clock 装配。输入探针不验证这些尚未完成的路径。Presence 仍独立等待其来源与时间合同。
+- 本交付只改验证源与文档，无 runtime 或持久 schema 改动。最小 runtime 依赖仍见 H-A-005，不能用本次 A tip 替代。提交 SHA 登记在本日 daily，未操作 integration/main。

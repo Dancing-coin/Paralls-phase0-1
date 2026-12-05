@@ -109,12 +109,114 @@ Result: `selected=19 problems=0 improvements=0`. Direct focused run: `19 passed,
 | Organization qualification grant/revoke/expiry, selector isolation, durable reopen, checkpoint-tail, and revision behavior | Verified by the 13 Organization nodes in the input selection |
 | Pool initialization event time and idempotency input | Verified by the selected Pool node |
 | Production GameplayReadAs caller and session/clock wiring | Static-only; AST/rg found no production caller |
-| Morale target FactType, reader, production session route, and combined Morale checkpoint-tail | Not verified; requires B's target FactType/reader and production integration |
+| Morale target declaration and input mapping | Source declaration checked and executable input probe verified below |
+| Morale reader, production session route, and combined Morale checkpoint-tail | Not implemented or verified by this delivery; B owns the domain reader, A owns production assembly |
 
 ## Decision and remaining work
 
 Do not route Organization qualification through the current Information-only `GameplayReadAs`, and do not infer a visibility or audience policy from the event's `project` visibility. Morale's owner writer can consume `qualification_at(store, organization_ref, subject_ref, selector, as_of_tick, authoritative_tick)` as a trusted domain input once the required commits are on the shared baseline.
 
-M2-2 remains **in progress**. The Information reader foundation exists and is focused-tested. General production `read_as` remains unverified because there is no migrated domain consumer wired to it, and the Organization qualification input has no corresponding FactType declaration. Adding a reader contract requires that domain's authoritative FactType and audience policy from its owner. No session-bound production route or authoritative-clock assembly for `GameplayReadAs` was found.
+M2-2 remains **in progress**. The Information reader foundation exists and is focused-tested. Organization qualification supplies the authorization input for the existing Morale FactType. Its own events need no subject-facing FactType declaration for this use. No session-bound production route or authoritative-clock assembly for `GameplayReadAs` was found. B implements the Morale domain reader against the mapping below. A remains responsible for the shared reader boundary and production session/clock assembly.
 
 The A input contract and its source tests are delivered, while general production `read_as` remains in progress. This does not establish U7 or complete M2-2.
+
+## Concrete Morale mapping delivered to B
+
+The next candidate is `fact:unit:garrison-east:morale`. Use the following exact binding for this versioned content. Query scope is a new reader contract in this delivery, with `{"fact_type_ref": "fact:unit:garrison-east:morale"}` as its complete key set. The caller selects a target fact. Organization and selector come from the trusted content binding. The subject is the authenticated character. The role used to compute the garrison roster does not grant permission to read the faction-visible result.
+
+| Binding | Source and required value |
+|---|---|
+| FactType / Owner | `fact_types/morale.yaml`, `fact:unit:garrison-east:morale` / `Morale` |
+| Organization | `models/morale_resolvers.yaml`, `morale_refold@1.params.organization_ref`, `organization:garrison:east@1` |
+| Writer roster role | Same model, `role_ref=role:garrison-defender@1` |
+| Reader selector | Fact visibility `learnable_by[0]=faction:zhaoling-garrison`; pass the exact string to `qualification_at` |
+| Subject | Session-bound character identity, supplied by A production assembly; request payload cannot override it |
+| Event stream | Exact FactType ref `fact:unit:garrison-east:morale`; payload `fact_type` must agree |
+| Source revision | Persisted Pool event `stream_revision`, never the Organization qualification revision |
+| Qualification revision | Preserve `source_stream_revision` and `validated_stream_revision` separately from the Pool revision |
+| EventSchema | `gameplay.pool@1` resolves through `resolve_event_schema_ref` to initialized, adjusted, reserved, released, consumed, bound_changed, threshold_crossed under `gameplay.pool.*`, all `schema_version=1` |
+| Writer | `MoraleRefoldAuthority.initialize` / `refold_after_casualty`, principal `actor_gameplay.morale_domain` |
+
+The input probe is [m2-2-morale-input-probe-20261205.py](m2-2-morale-input-probe-20261205.py). It reads the real declaration and resolver, requires all seven schemas from the production factory, initializes through `MoraleRefoldAuthority` with `event_time=10`, and grants the exact faction selector through `OrganizationQualificationAuthority`. After durable reopen it checks seven qualification vectors, the unchanged store snapshot during reads, and the Morale Pool value/revision. It uses a temporary database, removed at exit.
+
+```powershell
+$env:PYTHONPATH = 'F:\codex-temp\a-pool-foundation-20261204\backend'
+$env:TEMP = 'F:\ptm2map1'
+$env:TMP = $env:TEMP
+$env:TMPDIR = $env:TEMP
+& F:\codex-temp\paralls-g0-py312\Scripts\python.exe docs/verification/m2-2-morale-input-probe-20261205.py
+```
+
+Observed output at parent `900b6b01d6a093fcbf37b8e03891a93f3e2af6b3` with this verification script added, runtime unchanged, Python 3.12.2 / SQLite 3.43.1, import from this A worktree:
+
+```text
+schema_keys=7 qualification_vectors=7 durable_reopen=verified read_only=verified
+morale_reader=not_run session_clock=not_run combined_checkpoint_tail=not_run
+selected=19 problems=0 improvements=0
+```
+
+Raw evidence is `F:/paralls-verification/thread-a/m2-2-morale-mapping-20261205-01/{environment.txt,input-probe.txt,selection-console.txt,selection/}`. The selection command is the earlier `compare_selection.py` command with this run's `selection` output directory. The probe verifies writer inputs and source declarations. It does not load the complete inherited rule pack or exercise the subject-facing reader.
+
+### Reader acceptance vectors for B
+
+Use grant `[10,30)` for `character:guard-1` and the exact faction selector above. A query at 9 is unknown, at 10 and 29 allowed, at 30 denied. Another character, another faction, and the roster role without a separate faction grant remain unknown. All seven input vectors are executed by the probe. Existing selection tests cover explicit revocation, unknown state and Organization checkpoint-tail replay.
+
+B's reader must additionally verify the Pool event and committed writer receipt at the requested historical position, replay the complete applicable Pool prefix, and retain its source revision. Missing event time or unavailable source/receipt history yields unknown, with no partial projection. An authorization denial or unknown state uses the wrapper error codes specified above. The generic Pool projector is a trusted reconstruction input and does not authorize a subject. B must test historical Pool changes, mixed-fact rejection without partial output, revoked/expired qualification, durable reopen, and combined qualification + Morale checkpoint-tail. These reader behaviors remain unverified here. A must bind the same authoritative tick and authenticated subject when assembling the production reader call.
+
+### Current and planned boundaries
+
+```mermaid
+flowchart LR
+  O[Organization authority - implemented] --> Q[Qualification stream - implemented]
+  M[Morale authority - implemented] --> P[Pool stream - implemented]
+  Q --> R[Morale reader - planned B]
+  P --> R
+  S[Session and clock assembly - planned A] --> R
+  R --> G[GameplayReadAs shared dispatch - extension planned A/B]
+```
+
+```mermaid
+sequenceDiagram
+  participant A as A session assembly - planned
+  participant B as B Morale reader - planned
+  participant Q as qualification_at - implemented
+  participant P as Pool reconstruction - implemented
+  A->>B: Bound subject, exact scope, as_of_tick, authoritative_tick
+  B->>Q: Trusted organization and faction selector
+  Q-->>B: allowed / denied / unknown with revisions
+  alt allowed
+    B->>P: Validated committed historical prefix
+    P-->>B: Value and Pool source revision
+    B-->>A: Scoped fact
+  else denied or unknown
+    B-->>A: Explicit error with no partial projection
+  end
+```
+
+```mermaid
+flowchart TD
+  C[Versioned content - implemented] --> T[Trusted target to organization / selector binding]
+  U[Untrusted request scope] --> V[Exact target validation - reader planned]
+  T --> V
+  V --> H[Historical qualification gate - reader integration planned]
+  E[Committed Organization history - implemented] --> H
+  H --> F[Historical Pool prefix - reconstruction implemented]
+  W[Committed Morale events - implemented] --> F
+  F --> X[Subject-visible scoped result - planned]
+```
+
+### Unit DoD status for this input delivery
+
+| Item | Status |
+|---|---|
+| U1 Owner declaration | Static; existing Morale Native declaration, no classification change |
+| U2 FactTypes and visibility | Static declaration checked; exact faction input exercised |
+| U3 schema / P-3 | Seven production schema keys required successfully; no new events; graph assertion not rerun by the probe |
+| U4 shared mechanisms | Static existing Pool and authority call paths; no runtime change in this delivery |
+| U5 R1/R2/R3 | Not evaluated as a domain migration; input durable reopen verified separately |
+| U6 reader inventory | Source inventory above and input-specific probe supplied; domain reader and uncovered production caller remain explicit |
+| U7 subject reads | Domain reader and production assembly not implemented by this delivery |
+| U8 content / Resolver | Declaration and resolver parameters checked; full inherited pack load unverified in this probe |
+| U9 probe / baseline | Input probe and 19-node selection verified; full domain probe and full regression not run in this delivery |
+| U10 evidence scope | Changed verification source and documents listed in daily; evidence levels and raw paths recorded here |
+| U11 selection | Existing 19-node A input selection rerun with zero differences; probe command supplied separately |

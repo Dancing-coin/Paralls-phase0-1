@@ -27,7 +27,7 @@ M0 盘点 + M1-1 分片提交。两者都是准备性质：**尚未迁移任何�
 | M1-4 Place 原语 | A | 待开工 | 同上 | 第 3 波后 | 3 |
 | M1-5 Process 归并 | A | 待开工 | 同上 | S-5 已定：排在域迁移之后 | 3 |
 | M2-1 读取边界清单更新 | A | 待开工 | 更新的清单 | 随各域迁移 | 4 |
-| M2-2 `read_as` | A | 进行中 | Information recipient-private reader、Organization 历史资格和 Morale 目标声明；`docs/verification/m2-2-read-as-boundary-20261205.md`；`selection/m2-2-read-as-inputs.json` | A 输入选择集 19 项零差异；Morale 仍缺查询 scope、资格与具体事件映射及 reader。GameplayReadAs 生产 session/clock 接线与 U7 未验证 | 4 |
+| M2-2 `read_as` | A | 进行中 | Information reader、Organization 历史资格、Morale 精确目标/资格/事件映射及可执行输入探针；`docs/verification/m2-2-read-as-boundary-20261205.md` | A 输入选择集 19 项零差异；7 个精确阵营资格向量与持久重开已验证。B 实现 Morale reader，A 负责共享 dispatch 与生产 session/clock；组合 checkpoint-tail 与 U7 未验证 | 4 |
 | M2-3 known_time 推广 | A | 待开工 | 同上 | 随 M2-2 | 4 |
 | M2-4 投影增量推进 | A | 待开工 | cursor + 区间校验 | — | 7 |
 | M2-5 B4 前置设计 | A | 待开工 | 设计文档 | 实现须负责人确认 | 4 |
