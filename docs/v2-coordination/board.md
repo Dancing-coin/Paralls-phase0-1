@@ -1678,3 +1678,8 @@
 
 - The stale M3-1 entry above records a durable-reopen start divergence from before the fix. The retry payload normalization is in A ancestor `50d65c275bcc95b5fe22a85f15ca449c0d9da5ec`; A tip contains no later backend diff relative to that fix.
 - Post-fix evidence `docs/verification/m3-1-production-reopen-regression-20261205.md` records all 132 registered manifests (852 node occurrences) and frozen five selections `24/12/87/56/990`, all with zero problems/improvements. This corrects the historical regression status only. M3-1 and Architecture v2 remain incomplete pending their other gates and acceptance criteria.
+### M2-2 R-B-002 / R-B-003 and M3-1 current A-tip revalidation | 待门禁 | 2026-12-06
+
+- At A HEAD `ae1218a3b62657f92eadd5d1730ca39e36b2846a`, the Pool, Organization qualification and Morale reader focused suite returned `74 passed, 2 warnings` using Python `3.12.2`, SQLite `3.43.1`, and A-worktree import.
+- Frozen selections returned ownership/modifier/equipment/inventory/shared-replay `24/12/87/56/990`, each `problems=0 improvements=0`. An initial shared-replay run was interrupted without a summary and is excluded. The completed rerun returned `selected=990 problems=0 improvements=0`.
+- Evidence: `docs/verification/m2-2-rb002-rb003-and-m3-1-current-tip-20261206.md`; raw output roots are recorded there. This revalidates A interfaces and frozen selections only. B's consumption, Integration application, all 132 registered manifests, full backend, Harness `all`, deployment, live Unreal, complete siege and full M2-2/U7/M3-1 acceptance remain unverified.
