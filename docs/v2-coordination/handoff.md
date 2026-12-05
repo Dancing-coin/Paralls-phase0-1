@@ -3394,3 +3394,10 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - Evidence: `docs/verification/m2-2-rb002-rb003-current-a-tip-20261205-76f8f0c5.md`; raw output: `F:/paralls-verification/thread-a/rb002-rb003-current-20261205-76f8f0c5-rerun-01/`.
 - Merge executor should review only `9b7999289b4474f81d5802e134efd62f1803842a` and `9761ce2f836c134dd838a60f94ba70a301b10d4b` for the minimal integration closure. This rerun does not authorize changing `integration` or `main`.
 - B still needs positive Morale/Presence reader acceptance, complete selector/session and replay validation. Full backend, Harness `all`, deployment, live Unreal transport, and complete siege remain unverified.
+
+### H-A-489 | R-B-002 / R-B-003 current A-tip revalidation at 0660c885 | 2026-12-05
+
+- At A HEAD `0660c885f2c64ddf937b5870694caa63e6f9d698`, the Pool initialization event-time path, Organization hierarchical reference path, and Morale initialization/read consumers returned `74 passed, 2 warnings` under Python `3.12.2` and SQLite `3.43.1`; `app.__file__` resolved under the A worktree.
+- Frozen ownership and shared-replay selections returned `selected=24 problems=0 improvements=0` and `selected=990 problems=0 improvements=0`.
+- Relevant A implementation commits are `d2db862ff11fe26b3cada65048e2e96d7dfc30d6` and `7fa0ea2269a33225d8f6c65d6e67eb9f1f5f894b`. Both are ancestors of the current A tip. Integration inclusion is not asserted. Evidence: `docs/verification/m2-2-rb002-rb003-current-a-tip-20261205-0660c885.md`; raw output: `F:/paralls-verification/thread-a/rb002-rb003-current-0660c885-20261205-02/` and `F:/paralls-verification/thread-a/rb002-rb003-selections-0660c885-20261205-01/`.
+- This addresses the two named input interface reports on A. B's complete Morale reader/session/selector/checkpoint-tail acceptance, full backend, Harness `all`, deployment, live Unreal and complete siege remain open. No integration or main ref changed.

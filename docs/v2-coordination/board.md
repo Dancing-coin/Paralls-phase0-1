@@ -1624,3 +1624,9 @@
 - At A HEAD `76f8f0c52beebf5a301cfb6a9ebd77e7aa6d9f59`, `backend/tests/test_pool_runtime.py` plus `backend/tests/test_organization_qualification_runtime.py` returned `63 passed, 2 warnings`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified.
 - Evidence `docs/verification/m2-2-rb002-rb003-current-a-tip-20261205-76f8f0c5.md`; raw output `F:/paralls-verification/thread-a/rb002-rb003-current-20261205-76f8f0c5-rerun-01/`.
 - The minimal integration review candidates remain `9b7999289b4474f81d5802e134efd62f1803842a` and `9761ce2f836c134dd838a60f94ba70a301b10d4b`. No integration or main ref changed. B reader acceptance and end-to-end M2-2/U7 remain open.
+
+### M2-2 R-B-002 / R-B-003 current A-tip revalidation at 0660c885 | 待合并执行者审查 | 2026-12-05
+
+- Current A HEAD `0660c885f2c64ddf937b5870694caa63e6f9d698` revalidated Pool initialization `event_time`, hierarchical Organization qualification references, and Morale initialization/read consumers: `74 passed, 2 warnings`.
+- Frozen selections: ownership `24/0/0`; shared-replay `990/0/0`. Evidence `docs/verification/m2-2-rb002-rb003-current-a-tip-20261205-0660c885.md`; raw output under `F:/paralls-verification/thread-a/rb002-rb003-current-0660c885-20261205-02/` and `.../rb002-rb003-selections-0660c885-20261205-01/`.
+- Existing implementation commits `d2db862ff11fe26b3cada65048e2e96d7dfc30d6` and `7fa0ea2269a33225d8f6c65d6e67eb9f1f5f894b` are ancestors of A HEAD. This does not establish integration inclusion or B's complete M2-2/U7 acceptance. Full backend and Harness `all` were not run. No integration/main ref changed.
