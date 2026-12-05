@@ -1,0 +1,41 @@
+{
+  "head": "fe58984d",
+  "description": "M2-2 Morale durable event replay and checkpoint plus tail equivalence",
+  "tests": [
+    {
+      "test_name": "tests/test_morale_refold_runtime.py::test_morale_percentage_without_package_precision_preserves_decimal_division",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_refold_runtime.py::test_morale_refold_uses_historical_roster_and_life_states_at_death",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_refold_runtime.py::test_morale_pool_rebuild_digest_matches_after_durable_reopen_without_checkpoint",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_refold_runtime.py::test_morale_event_replay_checkpoint_plus_tail_matches_full_replay",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_refold_runtime.py::test_morale_refold_with_missing_member_life_state_writes_nothing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_refold_runtime.py::test_first_valid_casualty_initializes_and_refolds_morale_from_the_configured_baseline",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_refold_runtime.py::test_morale_duplicate_rejects_incomplete_committed_event_receipt",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
