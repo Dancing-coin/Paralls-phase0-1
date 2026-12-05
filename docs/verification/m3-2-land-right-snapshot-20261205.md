@@ -50,12 +50,12 @@ flowchart TD
 
 使用 executing-plans 与 test-driven-development。本任务同时消费既有 snapshot 和 presentation 机制，无跨任务新接口。文件范围为 credential_runtime.py、land_right_runtime.py、g3_credential_fixture.py、本域新增测试、本证据、选择集与协调文档。
 
-- [ ] 新增 `test_land_right_read_snapshot.py`，以真实内存/持久 Store 验证一次事件读取、所有投影输入元组身份一致、捕获后凭证撤销导致 CAS 拒绝、重复命令不再读取，以及重开后可转移并可全量重建。
-- [ ] 运行新增测试，记录旧实现的失败。原始目录使用全新 F 盘路径，所有 temp 变量核验在 F 盘。
-- [ ] 在 Credential validator 增加可信 from_events 入口；LandRight 采用一次 snapshot 并从该前缀计算 Ownership head。保持现有错误码、batch payload、幂等摘要和旧事件兼容合同。
-- [ ] 定向运行本单元、Credential、LandRight revision vector、declared replay 与 closure 测试。精确 v1 batch 字节合同继续由已有测试验证。
-- [ ] 登记新增选择集，执行五组冻结选集与全部单元选集、backend 全量及 harness all。如有失败，保留原始结果并与父基线对照。
-- [ ] 独立 review、G6、准确路径暂存并核对，提交推送 A 分支，登记 SHA 与未做项。
+- [x] 新增 `test_land_right_read_snapshot.py`，以真实内存/持久 Store 验证一次事件读取、所有投影输入元组身份一致、捕获后凭证撤销导致 CAS 拒绝、重复命令不再读取，以及重开后可转移并可全量重建。
+- [x] 运行新增测试，记录旧实现的失败。原始目录使用全新 F 盘路径，所有 temp 变量核验在 F 盘。
+- [x] 在 Credential validator 增加可信 from_events 入口；LandRight 采用一次 snapshot 并从该前缀计算 Ownership head。保持现有错误码、batch payload、幂等摘要和旧事件兼容合同。
+- [x] 定向运行本单元、Credential、LandRight revision vector、declared replay 与 closure 测试。精确 v1 batch 字节合同继续由已有测试验证。
+- [x] 登记新增选择集，执行五组冻结选集与全部单元选集、backend 全量及 harness all。如有失败，保留原始结果并与父基线对照。
+- [x] 独立 review、G6、准确路径暂存并核对，提交推送 A 分支，登记 SHA 与未做项。
 
 Review 重点为撤销发生在 cut 之后的拒绝零写入、相同服务对象跨 head 刷新、重复命令先于 snapshot、durable 重开无进程缓存依赖，以及旧 v1/v2/v3 的读向量兼容。全量/门禁结果和 U1–U11 状态在执行后追加。
 
@@ -141,3 +141,5 @@ G1 仅涉及 A 自有 Credential/LandRight、对应 fixture/测试、选择集�
 G6 已验证，P-1 四类规则扫描本单元九个文件，零命中；原始 secret-scan.json 含“是否已公开”列。git diff --check 与 .harness 状态在提交前再次核验。
 
 清理失败单列。自动工具策略拒绝递归删除本轮拥有的 F:/ptlr1、F:/ptlr2、F:/ptlr3、F:/ptlrh1，理由 blocked by policy。目录保留，harness 自有运行根已经由 harness 回收并报告 cleanup_status=passed，导出证据保留在 F 盘。
+
+实现与证据提交 `d3bdf1c1d4cddb4b73b34cc52fd9bfb5e806e892`。提交后新选择集复跑 `selected=17 problems=0 improvements=0`，退出 0，原始 `F:/paralls-verification/thread-a/m3-2-land-right-20261205-01/committed-console.txt`。全量仍按前述未提交组合证据记录，该提交全量未单独重跑。可整体 `git revert d3bdf1c1d4cddb4b73b34cc52fd9bfb5e806e892`，回退演练未运行。提交前文档 harness 退出 0、cleanup_status=passed，原始 docs-precommit-console.txt；.harness 无改动，实际目录未见本轮产物。分支交付包含既有 snapshot 前置，脱离 A 历史的 integration 最小闭包本单元未核实。
