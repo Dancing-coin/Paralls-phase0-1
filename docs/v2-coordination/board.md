@@ -1731,3 +1731,11 @@
 - **证据：** `docs/verification/m2-2-rb002-rb003-current-tip-20261206-2c12c9a6.md`; fresh raw output `F:/paralls-verification/thread-a/rb002-rb003-current-2c12c9a6-20261206-01/`.
 - **待合并执行者：** Apply the bounded dependency closure `9b7999289b4474f81d5802e134efd62f1803842a` and `9761ce2f836c134dd838a60f94ba70a301b10d4b`, assembled at `81776b2b95aa6e8c970fe001b3efb7c7e489450d`. No integration/main ref changed. B's shared-baseline reader matrix remains unverified.
 - **未覆盖：** Full backend, Harness `all`, deployment, live Unreal, complete siege, and B's full M2-2/U7 acceptance.
+
+### H-A-508 | R-B-002 / R-B-003 direct B-baseline compatibility delivery | 2026-12-06
+
+- **已验证：** 在 B 当前基线 `5252b2cf9f7ad17dc299fa82dc55d485fc07fab4` 复现了 `PoolAuthorityService.initialize(event_time=...)` 缺失和 `organization:garrison:east@1` 被拒绝。最小修复提交为 `aed65fda7f47e7d6ae6e97b184da7b2602838c6e`，父提交就是该 B 基线，已推送 `origin/thread-a/morale-b-compat-20261206`。
+- **实现：** Pool 初始化新增向后兼容的可选非负整数 `event_time`，持久化并参与幂等摘要。Organization qualification 接受非空分层组织引用并继续拒绝空段、缺失/重复版本分隔符和空白。
+- **验证：** B 基线隔离工作区两个完整测试文件 `60 passed, 2 warnings`，exit `0`。Python `3.12.2`、SQLite `3.43.1`、`app.__file__` 均已核验。原始输出 `F:/paralls-verification/thread-a/rb002-rb003-b-compat-20261206-01/`。初始失败复现日志 `F:/paralls-verification/thread-a/rb002-rb003-b-baseline-20261206-01/pytest.log`。
+- **交付范围：** B 可只 cherry-pick `aed65fda` 到 `5252b2cf`。该提交脱离 A 其他提交独立成立。没有修改 integration/main，也没有改 B 工作区。
+- **未覆盖：** B 正向 Morale reader、selector/session、跨角色/跨阵营、历史/过期/unknown、durable reopen、checkpoint + tail、全量 backend、Harness `all`、部署、实时 Unreal、完整 siege。M2-2/U7 和 Architecture v2 仍未完成。
