@@ -6,6 +6,13 @@
 - Pending decision is versioned Process-enabled contract/descriptor plus admission/migration scope. AUTONOMY §二 escalation registered because the immutable family matrix/test are outside the notified scope. Adapter source/tests/selection remain uncommitted; only documentation evidence is being delivered. M1-5 and M2-2/U7 remain incomplete.
 # 迁移任务账本
 
+### M2-2 R-B-002/R-B-003 current A-head revalidation | 已验证 A 输入，待 B 消费 | 2026-12-06
+
+- At A HEAD `23362ad32fae15b669fb2123eb3af09ab08b82df`, focused Pool, Organization qualification, Morale refold and Morale read tests returned `74 passed, 2 warnings in 1.35s`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import were verified.
+- Evidence: `docs/verification/m2-2-rb002-rb003-current-head-20261206-23362ad3.md`; raw output `F:/paralls-verification/thread-a/rb002-rb003-current-head-23362ad3-20261206-01/`.
+- The interface fixes are present on A. B reader tip `8e83b7c6` diverges from compatibility commit `aed65fda` parented by B baseline `5252b2cf`, so B reader acceptance still requires merge-executor baseline reconciliation or a bounded port. No B-owned path or `integration`/`main` ref changed.
+- Full backend, Harness `all`, B positive reader acceptance, deployment, live Unreal and complete siege remain unverified. M2-2/U7 and Architecture v2 remain incomplete.
+
 ### M1-3 Pool current A-tip verification | 待门禁 | 2026-12-06
 
 - At A HEAD `d88e1770ef9f9b1c9c9facf7562a73d561dee06f`, focused Pool, Organization qualification and Morale tests returned `74 passed, 2 warnings` under Python `3.12.2`, SQLite `3.43.1`, with `app.__file__` in the A worktree.
