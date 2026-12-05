@@ -210,3 +210,5 @@ M3-2 实现提交 `d624dc9a322e555b66487b8f4dff7694f2d9fa79`。提交后新选�
 - Information 当前生产路径为 main → session/clock adapter → GameplayReadAs → recipient report/knowledge reader。Owner 内部投影、Credential presentation、reference chain、closure 与场景 facade 的用途和边界已逐项记录。H-A-009 的旧“无生产调用方”状态由 H-A-014 和本条更新。
 - 已验证文档 harness 退出 0、cleanup_status=passed。pytest、选集、全量本单元未运行。M2-1 首批待门禁，全仓库盘点仍未做。U1–U11 与三张图见证据文件。
 - B 继续沿用 Organization/Pool 最小依赖与 Morale 精确映射合同；A 待域 reader 交付后装配 shared dispatch。H-A-015 时间冲突仍等 B 处理。本次无新增负责人输入请求，未修改运行时代码。
+
+M2-1 首批审计提交 `07905176baaf6d6f471f1d52c0a0c8822f6c322a`。四个文档文件；G6 四类规则零命中，原始 secret-scan.json 带是否已公开列。最终文档 harness 退出 0、cleanup_status=passed，原始 docs-final-console.txt 与导出 m2-1-read-boundaries-20261205-docs-final/。git diff --check 退出 0，.harness 无改动。可整体 revert 该文档提交，演练未做；全量与选集本单元未运行。
