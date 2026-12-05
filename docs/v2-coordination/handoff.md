@@ -157,3 +157,4 @@ A will modify main.py to assemble GameplayReadAs over the production EventStore 
 - 定向 `60 passed, 6 warnings`，含 21 个新 session 节点；实际 ASGI `/ws` 使用 backend-issued enrollment、受控可信时钟验证私有读取和拒绝零写入。十一组选集共 1,290 选择项全部 `problems=0 improvements=0`。工作区组合 backend 全量 `10545 passed, 24 failed, 2 skipped, 2 xfailed`，退出 1，24 个失败签名与前次 Holdings 全量一致，源码摘要未变。
 - 合同及 U1–U11 状态在 `docs/verification/m2-2-read-as-boundary-20261205.md`，原始输出在 `F:/paralls-verification/thread-a/m2-2-session-20261205-01/`。提交身份随后登记到 daily/handoff。
 - B 可复用此 session 请求合同，仍需交付 Morale 域 reader 与组合 qualification/Pool checkpoint-tail；A 后续装配 Morale shared dispatch。H-A-005 的最小 Organization/Pool 输入集合继续适用。未做 Morale reader/dispatch，未覆盖 live clock/外部部署/可见场景；Harness all 未运行。M2-2 仍进行中。
+- 实现与证据提交 `6da75d8fdd53b449a15e7bdd482729c0ae7c7e8c`；提交后新 session 选择集再次 `21/0/0`。这是 A 当前 Information 基线上的接线单元，未宣称可从 integration 独立应用；Organization/Pool 的最小输入提交集合仍按 H-A-005 交付。

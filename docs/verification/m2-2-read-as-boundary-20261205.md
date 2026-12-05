@@ -361,3 +361,9 @@ The serial full command was `F:/codex-temp/paralls-g0-py312/Scripts/python.exe d
 The 24 `(test_name, phase, error_type)` signatures exactly match the earlier Holdings full result at `F:/paralls-verification/thread-a/m1-2-holdings-20261205-04/backend-full/results.json`. Both new and removed signature sets are empty. Raw comparison is `failure-comparison.json`; the complete current result, environment/source hashes and raw output are in `full/` and `full-console.txt`. The full suite remains failed. No failure contract was changed in this unit.
 
 Comparing the two full-run application source-hash maps identifies only main.py and the new session service as different. The scoped eight-file secret scan found zero matches, with the P-1 hash/public-status columns retained in `secret-scan.json`. `git diff --check` and `.harness` status checks were clean apart from Git line-ending notices for Markdown.
+
+### Commit identity and cleanup
+
+Implementation and evidence commit is `6da75d8fdd53b449a15e7bdd482729c0ae7c7e8c`. Its session selection was rerun after commit and returned `selected=21 problems=0 improvements=0`, with the same interpreter/import assertions. Raw evidence is `committed-session-console.txt` and `committed-session/`. The full result above remains the precommit working-tree run.
+
+The current unit's temporary root `F:/ptrda1` was checked before cleanup. Automatic tool policy rejected the PowerShell recursive removal with `blocked by policy`; cleanup was not performed. The directory remains. No alternate deletion mechanism was attempted. Exported evidence remains at the evidence root above.

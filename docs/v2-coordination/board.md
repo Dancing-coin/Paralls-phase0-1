@@ -27,7 +27,7 @@ M0 盘点 + M1-1 分片提交。两者都是准备性质：**尚未迁移任何�
 | M1-4 Place 原语 | A | 待开工 | 同上 | 第 3 波后 | 3 |
 | M1-5 Process 归并 | A | 待开工 | 同上 | S-5 已定：排在域迁移之后 | 3 |
 | M2-1 读取边界清单更新 | A | 待开工 | 更新的清单 | 随各域迁移 | 4 |
-| M2-2 `read_as` | A | 进行中 | Information 生产 session/clock adapter 与 `/ws` 路由；Organization 历史资格、Morale 精确输入合同；`docs/verification/m2-2-read-as-boundary-20261205.md` | Information 接线定向 60 项通过，十一组选集共 1,290 选择项零差异；backend 全量 10545 passed / 24 failed，失败签名与前次一致。B 实现 Morale reader，A 后续接共享 dispatch；Morale 组合 checkpoint-tail 与一般 U7 未验证 | 4 |
+| M2-2 `read_as` | A | 进行中 | Information 生产 session/clock adapter `6da75d8f` 待门禁；Organization 历史资格、Morale 精确输入合同；`docs/verification/m2-2-read-as-boundary-20261205.md` | Information 接线定向 60 项通过，十一组选集共 1,290 选择项零差异；backend 全量 10545 passed / 24 failed，失败签名与前次一致。B 实现 Morale reader，A 后续接共享 dispatch；Morale 组合 checkpoint-tail 与一般 U7 未验证 | 4 |
 | M2-3 known_time 推广 | A | 待开工 | 同上 | 随 M2-2 | 4 |
 | M2-4 投影增量推进 | A | 待开工 | cursor + 区间校验 | — | 7 |
 | M2-5 B4 前置设计 | A | 待开工 | 设计文档 | 实现须负责人确认 | 4 |
