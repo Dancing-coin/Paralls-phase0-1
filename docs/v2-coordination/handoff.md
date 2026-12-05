@@ -3354,3 +3354,11 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - This closes the reported input interfaces only. B SHA `8e83b7c63a135cf274e00d0220a9f05a802b39ed` statically lacks Pool initialization `event_time`, the Organization qualification runtime, and a positive Morale `GameplayReadAs` reader. The two candidates alone do not provide the reader. A's Morale reader and replay tests are broader dependencies and require their own bounded review before establishing a positive-reader shared baseline.
 - Detailed paths, commands, raw results, initial pytest temp setup errors, B static inspection, and uncovered scope are in `docs/verification/m2-2-morale-input-dependency-closure-20261205.md`. Successful raw output is under `F:/paralls-verification/thread-a/rb002-rb003-fresh-20261205-03/`, `rb002-pool-20261205-03/`, and `rb003-org-20261205-03/`.
 - No `integration` or `main` ref changed. No B reader acceptance, full backend, Harness `all`, deployment, live Unreal transport, or complete siege was run.
+
+### H-A-484 | Morale current A-tip revalidation | 2026-12-05
+
+- A revalidated current HEAD `22ad220284ac5dfe4e76a1d3615fdf1ddfb8d560`. Morale reader, Organization qualification, Pool timestamp, and WebSocket route focused suite returned `81 passed, 5 warnings`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import were verified.
+- Evidence `docs/verification/m2-2-morale-a-tip-revalidation-20261205.md`; raw output `F:/paralls-verification/thread-a/morale-a-tip-20261205-03/focused.log`.
+- Fetched B read branch remains `8e83b7c63a135cf274e00d0220a9f05a802b39ed` and has no positive Morale reader. The A reader must be reviewed as a separate dependency closure before B can consume it. Pool and Organization interface candidates remain the independent direct-integration pair recorded in H-A-483.
+- This is focused A-side evidence only. B selector/session acceptance, cross-role/faction matrix, checkpoint-tail reader selection, full backend, Harness `all`, deployment, live Unreal transport, and complete siege remain uncovered. M2-2/U7 is incomplete.
+- The task-card Python venv under `D:\Temp` was unavailable. The existing `D:\python\python.exe` reported Python `3.12.2`; pytest basetemp and raw output were placed on F:. No integration/main refs changed.

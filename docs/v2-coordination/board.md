@@ -1601,3 +1601,9 @@
 - The candidate pair is independently based on `cd79102589670d64ac8d8b342dd91673c4d710e3`, the current integration tip, and addresses B's R-B-002/R-B-003 input issues. It is not a complete Morale reader delivery.
 - Static inspection of B `8e83b7c63a135cf274e00d0220a9f05a802b39ed` confirms Pool initialize lacks `event_time`, Organization qualification runtime is absent, and `read_as.py` lacks a positive Morale reader. B has not consumed an A reader implementation.
 - Evidence: `docs/verification/m2-2-morale-input-dependency-closure-20261205.md`. No `integration` or `main` ref changed. B reader matrix, session/clock integration, checkpoint-tail acceptance, full backend, Harness `all`, deployment, Unreal transport, and complete siege remain unverified.
+
+### M2-2 Morale current A-tip revalidation | 待门禁 | 2026-12-05
+
+- Current A HEAD `22ad220284ac5dfe4e76a1d3615fdf1ddfb8d560` focused Morale reader, Organization qualification, Pool timestamp, and WebSocket route run returned `81 passed, 5 warnings`. Evidence `docs/verification/m2-2-morale-a-tip-revalidation-20261205.md`; raw output `F:/paralls-verification/thread-a/morale-a-tip-20261205-03/focused.log`.
+- Minimal R-B-002/R-B-003 candidates remain `9b7999289b4474f81d5802e134efd62f1803842a` and `9761ce2f836c134dd838a60f94ba70a301b10d4b`, based on integration `cd79102589670d64ac8d8b342dd91673c4d710e3`. A's current Morale reader slice is broader and requires its own dependency-closure review before shared-baseline delivery.
+- B `8e83b7c63a135cf274e00d0220a9f05a802b39ed` still lacks positive Morale `GameplayReadAs` code. B acceptance, complete selector/session and cross-role/faction matrix, checkpoint-tail selection, full backend, Harness `all`, deployment, live Unreal and complete siege remain outstanding. M2-2/U7 remains incomplete.
