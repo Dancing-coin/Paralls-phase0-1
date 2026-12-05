@@ -3471,3 +3471,10 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - A's compatible fixes and Morale consumer regression are verified at A code ancestor `ae1218a3b62657f92eadd5d1730ca39e36b2846a`: focused suite `74 passed, 2 warnings`; frozen selections `24/12/87/56/990`, all `problems=0 improvements=0`. Evidence `docs/verification/m2-2-rb002-rb003-and-m3-1-current-tip-20261206.md`.
 - Minimal shared-baseline transfer remains `9b7999289b4474f81d5802e134efd62f1803842a` plus `9761ce2f836c134dd838a60f94ba70a301b10d4b`, each based directly on integration `cd79102589670d64ac8d8b342dd91673c4d710e3`. They are for merge-executor review only. A did not modify integration or main.
 - Remaining: B must consume the shared-baseline fixes and complete positive reader acceptance, including selector/session, cross-role/faction, durable reopen and checkpoint + tail. Full backend and Harness `all` remain unverified. M2-2/U7 and Architecture v2 remain incomplete.
+
+### H-A-500 | A HEAD 04e2b574 全量 backend 与短路径失败复验 | 2026-12-06
+
+- A HEAD `04e2b574e07005c8d10fe58d955e19268a8e04aa` 的合并状态全量 backend 结果为 `11157 passed, 12 failed, 2 skipped, 2 xfailed, 227 warnings`，退出码 `1`。原始输出：`F:/paralls-verification/thread-a/full-backend-04e2b574-20261206-01/pytest.log`。
+- 短 F 盘临时根复跑同一 12 项为 `7 passed, 5 failed, 2 warnings`。七个嵌套 Population harness-evidence 节点通过，确认长临时路径导致的失败。剩余五项为本机 `tokenizers` 缺失、Task45/Task8 Godot 类型解析、Population `cold_ready` 资源边界和 recovery 测量。
+- 证据：`docs/verification/full-backend-04e2b574-20261206.md`，短路径原始输出：`F:/paralls-verification/thread-a/full-backend-failure-recheck-04e2b574-20261206-01/recheck.log`。
+- 此结果只代表当前合并状态全量，不能计入任何单个切片通过。Harness `all`、部署、实时 Unreal、完整 siege 和 B 的完整 M2-2/U7 验收仍未覆盖。没有修改 `integration` 或 `main`。

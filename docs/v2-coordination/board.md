@@ -1690,3 +1690,11 @@
 - A's fixes are present and verified at code ancestor `ae1218a3b62657f92eadd5d1730ca39e36b2846a`: focused Pool/Organization qualification/Morale reader tests returned `74 passed, 2 warnings`; frozen selections returned `24/12/87/56/990`, all with zero problems and improvements. Current evidence is `docs/verification/m2-2-rb002-rb003-and-m3-1-current-tip-20261206.md`.
 - The narrow candidate commits remain `9b7999289b4474f81d5802e134efd62f1803842a` and `9761ce2f836c134dd838a60f94ba70a301b10d4b`, directly based on integration `cd79102589670d64ac8d8b342dd91673c4d710e3`. A did not update integration. B must rebase or consume the shared-baseline delivery before reader-side verification can exercise these interfaces.
 - This resolves no B-owned reader acceptance. Cross-role/faction matrix, full selector/session acceptance, checkpoint + tail reader selection, full backend and Harness `all` remain outstanding. M2-2/U7 remains incomplete.
+
+### H-A-500 | A HEAD 全量 backend 与短路径失败复验 | 2026-12-06
+
+- 状态：待门禁。
+- A HEAD `04e2b574e07005c8d10fe58d955e19268a8e04aa` 全量为 `11157 passed, 12 failed, 2 skipped, 2 xfailed, 227 warnings`，退出码 `1`。短路径复跑为 `7 passed, 5 failed, 2 warnings`。
+- 七个嵌套 Population 证据节点只受长临时路径影响。剩余五项是 `tokenizers` 缺失、Task45/Task8 Godot 类型解析、`cold_ready` 资源边界和 recovery 测量。
+- 证据：`docs/verification/full-backend-04e2b574-20261206.md`，原始输出位于 `F:/paralls-verification/thread-a/full-backend-04e2b574-20261206-01/` 与 `F:/paralls-verification/thread-a/full-backend-failure-recheck-04e2b574-20261206-01/`。
+- 该全量结果不归属于单个切片。M2-2/U7、M3-1、Harness `all`、部署、实时 Unreal 和完整 siege 仍未闭合。
