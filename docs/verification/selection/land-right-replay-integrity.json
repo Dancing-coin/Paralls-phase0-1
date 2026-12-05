@@ -1,0 +1,141 @@
+{
+  "head": "ed302f5c9900cacf597581d68655770ffb0c4799",
+  "description": "M3-3 LandRight R2 receipt integrity, zero-write corruption rejection, durable reopen after revocation and legacy read vectors",
+  "tests": [
+    {
+      "test_name": "tests/test_land_right_replay_integrity.py::test_replay_rejects_transaction_mismatch_without_writes[uncommitted]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_replay_integrity.py::test_replay_rejects_transaction_mismatch_without_writes[receipt_command]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_replay_integrity.py::test_replay_rejects_transaction_mismatch_without_writes[receipt_transaction]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_replay_integrity.py::test_replay_rejects_transaction_mismatch_without_writes[transaction_missing]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_replay_integrity.py::test_replay_rejects_transaction_mismatch_without_writes[transaction_command]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_replay_integrity.py::test_replay_rejects_transaction_mismatch_without_writes[transaction_principal]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_replay_integrity.py::test_replay_rejects_transaction_mismatch_without_writes[transaction_key]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_replay_integrity.py::test_replay_rejects_transaction_mismatch_without_writes[transaction_digest]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_replay_integrity.py::test_replay_rejects_transaction_mismatch_without_writes[event_changed]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_replay_integrity.py::test_replay_rejects_transaction_mismatch_without_writes[event_type]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_replay_integrity.py::test_replay_rejects_transaction_mismatch_without_writes[sequence]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_replay_integrity.py::test_replay_rejects_transaction_mismatch_without_writes[revisions]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_replay_integrity.py::test_replay_rejects_event_count_mismatch_without_writes[empty]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_replay_integrity.py::test_replay_rejects_event_count_mismatch_without_writes[extra]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_replay_integrity.py::test_replay_rejects_event_count_mismatch_without_writes[duplicate]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_replay_integrity.py::test_replay_rejects_event_count_mismatch_without_writes[transaction_count]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_replay_integrity.py::test_replay_rejects_missing_event_without_writes",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_replay_integrity.py::test_durable_reopen_validates_original_receipt_after_revocation[healthy]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_replay_integrity.py::test_durable_reopen_validates_original_receipt_after_revocation[receipt_command]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_replay_integrity.py::test_durable_reopen_validates_original_receipt_after_revocation[empty]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_land_right_replay_integrity.py::test_durable_reopen_validates_original_receipt_after_revocation[missing_event]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_credential_v2_land_right_revision_vector.py::test_fenced_v1_read_pin_does_not_reject_land_right_transfer",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_credential_v2_land_right_revision_vector.py::test_mixed_ledger_stale_credential_revision_is_rejected[v1]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_credential_v2_land_right_revision_vector.py::test_mixed_ledger_stale_credential_revision_is_rejected[v2-link]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_credential_v2_land_right_revision_vector.py::test_mixed_ledger_stale_credential_revision_is_rejected[v2-holder]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_credential_v2_land_right_revision_vector.py::test_v1_only_land_right_batch_matches_the_pre_migration_payload",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_credential_v2_land_right_revision_vector.py::test_land_right_commits_against_the_complete_v2_credential_read_vector",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

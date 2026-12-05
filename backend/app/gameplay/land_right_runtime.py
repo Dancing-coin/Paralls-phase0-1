@@ -87,7 +87,7 @@ class LandRightTransferAuthority:
             "expected_ownership_revision": expected_ownership_revision,
         }
         digest = _digest(command)
-        duplicate = self._duplicate(idempotency_key, digest)
+        duplicate = self._duplicate(idempotency_key, digest, command_id)
         if duplicate is not None:
             return duplicate
 
@@ -197,11 +197,17 @@ class LandRightTransferAuthority:
             }
         )
 
-    def _duplicate(self, idempotency_key: str, digest: str) -> AppendBatchResult | None:
+    def _duplicate(self, idempotency_key: str, digest: str, command_id: str) -> AppendBatchResult | None:
         return replay_duplicate(
             self._store, principal=self._PRINCIPAL, idempotency_key=idempotency_key,
             payload_digest=digest, error_factory=LandRightRuntimeError,
             missing_result_code="land_right_idempotency_missing_result",
+            transaction_mismatch_code="land_right_replay_transaction_mismatch",
+            event_count_mismatch_code="land_right_replay_event_count_mismatch",
+            event_missing_code="land_right_replay_event_missing",
+            expected_event_types=("gameplay.ownership.right_transferred",),
+            expected_command_id=command_id,
+            expected_transaction_id=f"tx:{command_id}",
         )
 
 
