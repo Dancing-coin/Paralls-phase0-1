@@ -57,3 +57,16 @@ L2 owner commit 现在把 Noul typed proposal 作为现有 `knowledge_belief_eve
 - 本轮没有调用 provider。成功请求显示的 actual reasoning effort 仍未提供。隔离样本中的 TTL、attention capacity、token 上限是试验值，不是获批生产政策。独立/盲评质量、代表性多角色公平性、预算/TTL 稳定性和正式资源门槛继续为 `unknown`，Task 5 仍为 `in progress`。
 
 计划记录见 Paralls-docs 中独立的 `docs/character-agent/plans/task5-and-s4-consumer-audit-20261203.md`。本轮未打开或修改 UE 项目，也未运行旧 Godot/live combat 检查。
+
+## c5fcb6db 当前 HEAD 非 UE 复核（2026-12-05）
+
+产品仓库当前 HEAD 为 `c5fcb6dbdfd1fac7d715514629046b340cfe5fe7`，分支仍为 `character-line/laya-completion`。相对 `c3d4b450` 的产品仓库提交只改动本报告，没有运行时代码变化。继承的 `backend/uv.lock`、`.png.import` 和 `.gd.uid` 未归属文件继续保留且未修改。文档仓库的继承计划差异与其他未归属文件同样保留，本轮只新增独立计划审计记录。
+
+- 当前 HEAD 定向回归收集 458 个 node-id，结果 `458 passed, 11 warnings`，退出码 0。覆盖既有 Task 5/admission/coordinator/recovery 路径、S4 后续 L3 风险消费、N1 未校准 belief 写回与 SQLite 重开，以及 capability、feedback、observer 和 speech playback 共享 ingress。完整 node-id、JUnit 与日志保存在 `F:\LayaCompletionEvidence\c5fcb6db-20261205-non-ue-regression\`。
+- 从 `backend` 子目录发起的一次收集因测试依赖 `scripts` 包而未收集成功。原始日志保留；从仓库根目录重新收集并完整运行通过。这是启动 cwd 问题，不是产品测试失败。
+- `backend-contract` Harness profile 在当前 HEAD 新鲜运行通过，四项检查均为 `proved`，Harness 清理通过。报告与命令日志位于上述证据目录的 `harness/` 子目录。未运行完整 Harness、Godot 或 live-combat profile。
+- Task 5 的 `attempt-03` stale 与 `attempt-04/05` completed 样本通过只读 SQLite 重核。终态 receipt、proposal receipt 和 owner event 行均与持久库一致，原始失败/stale 样本未覆盖。当前运行时代码与这些 attempt 的代码基线没有差异，因此本轮没有新发 provider 请求。
+- `abort_conditions` 仍无获批的条件语法、可信状态源、条件到 cancel/revise 的映射及终态 owner receipt 接口。它继续作为开放合同决策，不实现推断规则。
+- Task 5 正式模型质量、稳定性、公平性、生产资源预算、TTL 与 provider 实际 effort 均无批准阈值或充分证据，保持 `unknown`，任务状态仍为 `in progress`。
+
+本轮没有改动运行时代码、没有创建第二 writer，也没有打开或修改 UE 工程。证据复核、计划记录和未决项见文档仓库新增的 `docs/character-agent/plans/laya-non-ue-followup-20261205.md`。
