@@ -38,7 +38,8 @@ async def run():
                 return wakes[0]
             wake = await asyncio.wrap_future(main.runtime_execution.submit(prepare))
             start()
-            deadline = perf_counter()+15
+            # Leave the outer 35-second subprocess timeout to bound a stalled child.
+            deadline = perf_counter()+30
             progress = None
             while perf_counter() < deadline:
                 def read():

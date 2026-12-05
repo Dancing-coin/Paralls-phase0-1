@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from contextlib import contextmanager
 from contextvars import ContextVar
 import json
+import logging
 import pickle
 from typing import Protocol
 from types import FunctionType, MethodType
@@ -12,6 +13,7 @@ from app.models.authority_event import AuthorityEvent, AuthorityEventRouting, Au
 
 
 EventConsumer = Callable[[AuthorityEvent], None]
+_LOGGER = logging.getLogger(__name__)
 _PREPARED_DELIVERY = ContextVar('authority_prepared_delivery', default=None)
 
 
@@ -217,6 +219,7 @@ class InMemoryAuthorityEventBus:
             *self._subscribers.get(event.event_type, []),
             *self._subscribers.get("*", []),
         ]
+        first_error = None
         for consumer_id, consumer, excluded_event_types in subscribers:
             if stored.event_type not in excluded_event_types and self._matches_route(stored, consumer_id):
                 decoder = pickle.loads
@@ -230,12 +233,20 @@ class InMemoryAuthorityEventBus:
                     if consumer is original), None) if (native_snapshot
                         and decoder is _NATIVE_PICKLE_LOADS and pickle.dumps is _NATIVE_PICKLE_DUMPS
                         and _native_snapshot_models(received)) else None
-                if prepared_consumer is None:
-                    consumer(received)
-                else:
-                    # 仅在实际首发回调内借用字节；其他 forwarder 不能冒充原生接收者。
-                    with _prepared_delivery_scope(received, serialized, prepared_consumer):
-                        prepared_consumer(received, frame)
+                try:
+                    if prepared_consumer is None:
+                        consumer(received)
+                    else:
+                        # 仅在实际首发回调内借用字节；其他 forwarder 不能冒充原生接收者。
+                        with _prepared_delivery_scope(received, serialized, prepared_consumer):
+                            prepared_consumer(received, frame)
+                except Exception as error:
+                    if first_error is None:
+                        first_error = error
+                    else:
+                        _LOGGER.exception("Authority event subscriber failed for %s", event.event_type)
+        if first_error is not None:
+            raise first_error
 
     def subscribe(self, event_type: str, consumer: EventConsumer, *, consumer_id: str = "*",
                   excluded_event_types: frozenset[str] = frozenset()) -> None:

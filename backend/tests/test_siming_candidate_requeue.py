@@ -194,7 +194,10 @@ def test_requeue_holds_room_order_and_cannot_rewrite_rejected_result(tmp_path):
 
 
 @pytest.mark.parametrize('restart', [False, True])
-def test_real_character_tuple_pin_requeues_after_original_session_append(tmp_path, restart):
+def test_real_character_tuple_pin_requeues_after_original_session_append(tmp_path, monkeypatch, restart):
+    from app.gameplay.event_store import GameplayEventStore
+    isolated_gameplay_store = GameplayEventStore()
+    monkeypatch.setattr(main, 'gameplay_event_store', isolated_gameplay_store)
     state, session, owner = open_owner(tmp_path, [1])
     try:
         runtime = state.character_agent_runtime

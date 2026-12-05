@@ -399,3 +399,45 @@ def test_exclusion_preserves_other_routes_isolation_and_failure_retry():
     bus.publish(event)
     assert seen == ['exact', 'light_level_drop', 'exact', 'light_level_drop']
     assert all(value.payload == event.payload for value in bus.list_events())
+
+
+def test_publish_delivers_to_later_subscribers_before_raising_first_failure():
+    bus = InMemoryAuthorityEventBus()
+    deliveries = []
+    error = ValueError("first subscriber failed")
+
+    def fail_first(_event):
+        deliveries.append("first")
+        raise error
+
+    bus.subscribe("visual_fact_event", fail_first)
+    bus.subscribe("visual_fact_event", lambda _event: deliveries.append("second"))
+
+    with pytest.raises(ValueError) as raised:
+        bus.publish(make_authority_event())
+
+    assert raised.value is error
+    assert deliveries == ["first", "second"]
+
+
+def test_publish_raises_first_failure_and_logs_later_failures(caplog):
+    bus = InMemoryAuthorityEventBus()
+    first_error = ValueError("first subscriber failed")
+    later_error = RuntimeError("later subscriber failed")
+
+    def fail(error):
+        def consumer(_event):
+            raise error
+        return consumer
+
+    bus.subscribe("visual_fact_event", fail(first_error))
+    bus.subscribe("visual_fact_event", fail(later_error))
+
+    with pytest.raises(ValueError) as raised:
+        bus.publish(make_authority_event())
+
+    assert raised.value is first_error
+    assert any(
+        record.exc_info is not None and record.exc_info[1] is later_error
+        for record in caplog.records
+    )
