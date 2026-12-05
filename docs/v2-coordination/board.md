@@ -1761,3 +1761,10 @@
 - B's positive reader acceptance and the earlier bounded A closure `9b799928` + `9761ce2f` remain subject to merge-executor reconciliation. M2-2/U7 and Architecture v2 remain incomplete.
 
 - Fresh isolated recheck of B compatibility commit `aed65fda7f47e7d6ae6e97b184da7b2602838c6e` returned `60 passed, 2 warnings`, exit `0`, on its exact B-baseline child. Raw output: `F:/paralls-verification/thread-a/morale-b-compat-final-20261206-02/pytest.log`. The first run's missing `--basetemp` parent was corrected before the recorded run.
+
+### M3-1 / R-B-002 / R-B-003 current A-tip revalidation | 待门禁 | 2026-12-06
+
+- A HEAD `e16e9b8dbef8311219f12c6b3811e5723a5cbe88` focused Pool, Organization qualification, Morale refold/read tests returned `74 passed, 2 warnings`, exit `0`; Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified.
+- Registered selections returned `7/51/5/31/1/1/3/24` for M3-1, Pool, read_as, Organization qualification, hierarchical reference, Morale replay, Information and Presence. Every comparer returned `problems=0 improvements=0`.
+- Evidence `docs/verification/m3-1-rb002-rb003-current-a-tip-20261206-e16e9b8d.md`; raw output `F:/paralls-verification/thread-a/m3-1-current-e16e9b8d-20261206-01/`.
+- B reader tip remains `8e83b7c6` and lacks the A-side Pool timestamp and Organization qualification runtime. The independent `aed65fda` compatibility child targets B `5252b2cf`, so it is not a direct child of the fetched reader tip. Merge-executor reconciliation and B positive reader acceptance remain pending. Full backend, Harness `all`, deployment, live Unreal, complete siege and integration application remain unverified.
