@@ -1630,3 +1630,8 @@
 - Current A HEAD `0660c885f2c64ddf937b5870694caa63e6f9d698` revalidated Pool initialization `event_time`, hierarchical Organization qualification references, and Morale initialization/read consumers: `74 passed, 2 warnings`.
 - Frozen selections: ownership `24/0/0`; shared-replay `990/0/0`. Evidence `docs/verification/m2-2-rb002-rb003-current-a-tip-20261205-0660c885.md`; raw output under `F:/paralls-verification/thread-a/rb002-rb003-current-0660c885-20261205-02/` and `.../rb002-rb003-selections-0660c885-20261205-01/`.
 - Existing implementation commits `d2db862ff11fe26b3cada65048e2e96d7dfc30d6` and `7fa0ea2269a33225d8f6c65d6e67eb9f1f5f894b` are ancestors of A HEAD. This does not establish integration inclusion or B's complete M2-2/U7 acceptance. Full backend and Harness `all` were not run. No integration/main ref changed.
+
+### M2-2 R-B-002 / R-B-003 current A-tip revalidation at 7d9f7f8e | 待合并执行者审查 | 2026-12-05
+
+- Current A HEAD `7d9f7f8e26fbb144f3b6a7305906c7ba9ea7d482`: focused Pool, Organization qualification, Morale refold and Morale read tests `74 passed, 2 warnings`; frozen ownership/shared-replay selections `24/0/0` and `990/0/0`. Evidence `docs/verification/m2-2-rb002-rb003-current-a-tip-20261205-7d9f7f8e.md`; raw output `F:/paralls-verification/thread-a/rb002-rb003-current-7d9f7f8e-20261205-01/`.
+- This records A-side interface verification only. Independently based review candidates `9b799928` and `9761ce2f` remain for merge-executor review. Integration inclusion and B complete Morale reader acceptance are unverified.
