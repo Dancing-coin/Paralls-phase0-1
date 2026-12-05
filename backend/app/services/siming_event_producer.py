@@ -154,6 +154,8 @@ class SimingEventProducer:
             expires_at=event.producer_ts + event.ttl if event.ttl is not None else None,
             payload=dict(payload),
             authority_claim=payload.get("authority_claim", _DEFAULT_AUTHORITY_CLAIMS[kind]),
+            allowed_zones=payload.get("allowed_zones"),
+            max_target_count=payload.get("max_target_count"),
         )
         known_targets = self._known_actor_refs if kind in {
             InfluenceKind.impulse, InfluenceKind.opportunity, InfluenceKind.fact_reveal,

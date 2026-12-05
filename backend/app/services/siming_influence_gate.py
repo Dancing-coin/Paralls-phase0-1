@@ -102,6 +102,14 @@ class InfluenceGate:
             return self._reject(request, f"expired:{request.expires_at}<={current_ts}", current_ts)
         if not request.target_refs:
             return self._reject(request, "target_refs_empty", current_ts)
+        if request.max_target_count is not None and len(request.target_refs) > request.max_target_count:
+            return self._reject(request,
+                f"target_count_exceeded:{len(request.target_refs)}>{request.max_target_count}", current_ts)
+        if request.allowed_zones is not None and self._target_registry is not None:
+            for target_ref in request.target_refs:
+                zone_id = self._target_registry.get_zone_id(target_ref)
+                if zone_id is not None and zone_id not in request.allowed_zones:
+                    return self._reject(request, f"target_zone_not_allowed:{target_ref}:{zone_id}", current_ts)
 
         if known_target_refs is not None:
             accepted = [ref for ref in request.target_refs if ref in known_target_refs]

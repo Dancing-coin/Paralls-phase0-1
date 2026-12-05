@@ -34,6 +34,8 @@ class InfluenceRequest(BaseModel):
     expires_at: int | None = None
     payload: dict[str, Any] = Field(default_factory=dict)
     authority_claim: str | None = None
+    allowed_zones: list[str] | None = None
+    max_target_count: int | None = Field(default=None, ge=0, strict=True)
 
 
 class InfluenceVerdict(str, Enum):

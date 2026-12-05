@@ -24,6 +24,10 @@ class TargetRegistry:
     def get_type(self, target_ref: str) -> TargetType | None:
         return self._targets.get(target_ref)
 
+    def get_zone_id(self, target_ref: str) -> str | None:
+        # shortcut: zone 查询未接入，TargetRegistry 支持 zoned 后升级
+        return None
+
     def list_by_type(self, target_type: TargetType) -> list[str]:
         return [
             target_ref
