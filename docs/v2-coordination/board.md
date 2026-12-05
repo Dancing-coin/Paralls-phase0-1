@@ -13,6 +13,12 @@
 - Evidence: `docs/verification/m1-3-current-tip-20261206-d88e1770.md`; raw logs `F:/paralls-verification/thread-a/rb002-rb003-current-A-d88e1770-20261206-01/`, `F:/paralls-verification/thread-a/m1-3-current-tip-d88e1770-20261206-02/`, and `F:/paralls-verification/thread-a/m1-3-current-tip-d88e1770-20261206-03/`.
 - R-B-002/R-B-003 commit `aed65fda` is independently valid on B base `5252b2cf`, while the reported reader tip `8e83b7c6` is divergent and lacks the Organization qualification module. The complete commit is not directly applicable to that reader tip. It needs a shared-baseline resolution or a bounded port. This A-side verification does not establish B reader acceptance. Full backend, Harness `all`, B positive reader acceptance, deployment, live Unreal and complete siege remain unverified. M1-3, M2-2/U7 and Architecture v2 remain incomplete.
 
+### M2-2 R-B-002/R-B-003 A-tip interface recheck | 已验证 A 输入，待 B 消费 | 2026-12-06
+
+- Current A HEAD `841cb67c7f4554e87bec1f2a7f6cef6cc91134c8` focused Pool and Organization qualification files returned `63 passed, 2 warnings`, exit `0`, using Python `3.12.2`, SQLite `3.43.1`, and an A-worktree import.
+- Evidence: `docs/verification/m2-2-rb002-rb003-current-a-tip-20261206-841cb67c.md`; raw log `F:/paralls-verification/thread-a/morale-input-current-a841-20261206-01/pytest.log`.
+- The implementation addresses B's R-B-002 timestamped Pool initialization and R-B-003 hierarchical Organization reference requirements. The reported B reader tip `8e83b7c6` is divergent from compatibility commit `aed65fda` and still needs a merge-executor resolution or bounded port. B reader acceptance remains unverified. No integration/main or B-owned path changed.
+
 ### A current-tip full backend verification | 未通过 | 2026-12-06
 
 - Tested A commit `49a900dd506fc4857161ba6ecc2d17ea9c6cdf58`. Full backend returned `5 failed, 11164 passed, 2 skipped, 2 xfailed, 227 warnings` in `1599.49s`, exit `1`.
