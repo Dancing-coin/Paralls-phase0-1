@@ -1607,3 +1607,14 @@
 - Current A HEAD `22ad220284ac5dfe4e76a1d3615fdf1ddfb8d560` focused Morale reader, Organization qualification, Pool timestamp, and WebSocket route run returned `81 passed, 5 warnings`. Evidence `docs/verification/m2-2-morale-a-tip-revalidation-20261205.md`; raw output `F:/paralls-verification/thread-a/morale-a-tip-20261205-03/focused.log`.
 - Minimal R-B-002/R-B-003 candidates remain `9b7999289b4474f81d5802e134efd62f1803842a` and `9761ce2f836c134dd838a60f94ba70a301b10d4b`, based on integration `cd79102589670d64ac8d8b342dd91673c4d710e3`. A's current Morale reader slice is broader and requires its own dependency-closure review before shared-baseline delivery.
 - B `8e83b7c63a135cf274e00d0220a9f05a802b39ed` still lacks positive Morale `GameplayReadAs` code. B acceptance, complete selector/session and cross-role/faction matrix, checkpoint-tail selection, full backend, Harness `all`, deployment, live Unreal and complete siege remain outstanding. M2-2/U7 remains incomplete.
+
+### M2-2 R-B-002 / R-B-003 current A-tip verification at 50d65c27 | 待合并执行者审查 | 2026-12-05
+
+- Current A HEAD `50d65c275bcc95b5fe22a85f15ca449c0d9da5ec` returned `63 passed, 1 warning` for the Pool and Organization qualification interface suite. Evidence `docs/verification/m2-2-rb002-rb003-current-a-tip-20261205-50d65c27.md`; raw output `F:/paralls-verification/thread-a/rb002-rb003-current-50d65c27-20261205-01/`.
+- The narrow integration candidates remain `9b7999289b4474f81d5802e134efd62f1803842a` and `9761ce2f836c134dd838a60f94ba70a301b10d4b`, each directly based on `cd79102589670d64ac8d8b342dd91673c4d710e3`. They can be reviewed independently of A's other migration work.
+- B reader acceptance, integration application, full backend, Harness `all`, deployment, live Unreal and complete siege remain unverified. No integration or main ref changed.
+
+### M2-2 B Morale reader status correction | 2026-12-05
+
+- A read-only check of B worktree `F:/codex-temp/paralls-v2-thread-b-information-replay-20261127` found Morale reader code at `e2e79a3241a233e3cf7f9e9b92255c71e62f6316` and its first-slice selection. Older entries saying B had no positive reader describe the earlier `8e83b7c6` baseline and are historical.
+- B's current reader slice is not an integration baseline. Its own evidence records positive production assembly, full selector/session acceptance, checkpoint + tail acceptance, and full-suite regression as outstanding. A's R-B-002/R-B-003 interface evidence remains available for the merge executor through `9b799928` and `9761ce2f`.
