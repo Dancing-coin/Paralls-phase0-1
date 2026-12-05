@@ -3520,3 +3520,33 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - Eight M6-5 selections returned `selected=5/19/29/26/3/3/8/6`; frozen Ownership/Modifier/Equipment/Inventory/shared-replay returned `24/12/87/56/990`. All 13 comparers exited `0` with `problems=0 improvements=0`.
 - Evidence: `docs/verification/m6-5-versioned-gate-content-current-tip-selections-20261206.md`; raw logs `F:/paralls-verification/thread-a/m6-5-current-tip-selections-20261206-01/`.
 - This is A-branch registered-selection evidence. Full backend, Harness `all`, deployment, live Unreal, complete siege, integration activation and M6-5/Architecture v2 completion remain unverified. No integration/main ref changed.
+### H-A-507 | R-B-002/R-B-003 verification and B-branch EventSchema conflict | 2026-12-06
+
+- At A HEAD `04ad9e7235992e2283ed292b4f83e42d8984a65e`, Pool initialization time, hierarchical Organization references and Morale consumers returned `74 passed, 2 warnings in 1.31s`, exit `0`, under Python `3.12.2` and SQLite `3.43.1`; `app.__file__` resolved inside A. `backend/` and `packs/` are unchanged from the 132-selection code state `dbb56728`.
+- Evidence: `docs/verification/m2-2-rb002-rb003-current-tip-20261206-04ad9e72.md`; raw run: `F:/paralls-verification/thread-a/rb002-rb003-recheck-20261206-02/`.
+- The independently based candidate commits remain `9b7999289b4474f81d5802e134efd62f1803842a` and `9761ce2f836c134dd838a60f94ba70a301b10d4b`, each parented by integration `cd79102589670d64ac8d8b342dd91673c4d710e3`. Applying the Pool candidate to B reader tip `8e83b7c6` conflicted in `event_schema_registry.py`, `owner_runtime_base.py`, `pool_runtime.py`, and `test_pool_runtime.py`. These overlap with B's Package lifecycle/EventSchema work, OwnerCommitBuilder/replay changes, and its Pool foundation. Pytest collection at the earlier unresolved candidate exited `4` on a conflict marker. This is an integration conflict, not a product test failure. Raw diagnostic: `F:/paralls-verification/thread-a/b-morale-candidate-check-20261206-01/`.
+- The merge executor must reconcile the overlapping Pool and OwnerCommitBuilder/replay implementations, resolve EventSchema registration and Pool tests, then rerun the combined suite. A did not change B-owned files or modify `integration`/`main`. B's positive Morale reader acceptance and M2-2/U7 remain incomplete.
+
+
+### H-A-508 | R-B-002 / R-B-003 direct B-baseline compatibility delivery | 2026-12-06
+
+- **已验证：** 在 B 当前基线 `5252b2cf9f7ad17dc299fa82dc55d485fc07fab4` 复现了 `PoolAuthorityService.initialize(event_time=...)` 缺失和 `organization:garrison:east@1` 被拒绝。最小修复提交为 `aed65fda7f47e7d6ae6e97b184da7b2602838c6e`，父提交就是该 B 基线，已推送 `origin/thread-a/morale-b-compat-20261206`。
+- **实现：** Pool 初始化新增向后兼容的可选非负整数 `event_time`，持久化并参与幂等摘要。Organization qualification 接受非空分层组织引用并继续拒绝空段、缺失/重复版本分隔符和空白。
+- **验证：** B 基线隔离工作区两个完整测试文件 `60 passed, 2 warnings`，exit `0`。Python `3.12.2`、SQLite `3.43.1`、`app.__file__` 均已核验。原始输出 `F:/paralls-verification/thread-a/rb002-rb003-b-compat-20261206-01/`。初始失败复现日志 `F:/paralls-verification/thread-a/rb002-rb003-b-baseline-20261206-01/pytest.log`。
+- **交付范围：** B 可只 cherry-pick `aed65fda` 到 `5252b2cf`。该提交脱离 A 其他提交独立成立。没有修改 integration/main，也没有改 B 工作区。
+- **未覆盖：** B 正向 Morale reader、selector/session、跨角色/跨阵营、历史/过期/unknown、durable reopen、checkpoint + tail、全量 backend、Harness `all`、部署、实时 Unreal、完整 siege。M2-2/U7 和 Architecture v2 仍未完成。
+
+### H-A-509 | M3-1 OwnerCommitBuilder U11 selection registration and A-tip verification | 2026-12-06
+
+- Added `docs/verification/selection/m3-1-owner-commit-builder.json` with seven nodes covering the builder's output contract, explicit/omitted read revisions, and migrated Owner retry/rejection behavior.
+- At code tip `04ad9e7235992e2283ed292b4f83e42d8984a65e`, the focused OwnerCommitBuilder and migrated-consumer suite returned `202 passed, 2 warnings`, exit `0`. Frozen comparison returned `selected=7 problems=0 improvements=0`, exit `0`.
+- Evidence: `docs/verification/m3-1-owner-commit-builder-current-tip-20261206-04ad9e72.md`; raw outputs `F:/paralls-verification/thread-a/m31-ownerbuilder-current-20261206-01/` and `F:/paralls-verification/thread-a/m31-ownerbuilder-selection-20261206-01/`.
+- The earlier 132-manifest comparison at `dbb56728` covers identical `backend/` and `packs/` trees, but was not rerun in this increment. Full backend remains failed at `49a900dd`; Harness `all`, complete U1-U10 reassessment, deployment, live Unreal and full siege were not run. M3-1 remains pending gate review, and no integration/main ref changed.
+
+### H-A-510 | M3-1 U11 fresh verification and R-B-002/R-B-003 delivery reminder | 2026-12-06
+
+- M3-1 U11 at A HEAD `04ad9e7235992e2283ed292b4f83e42d8984a65e` was freshly verified with `202 passed, 2 warnings` and dedicated selection `selected=7 problems=0 improvements=0`.
+- Evidence: `docs/verification/m3-1-owner-commit-builder-current-tip-20261206-04ad9e72.md`; raw output `F:/paralls-verification/thread-a/m31-final-20261206-7b57d9be/`.
+- The B-reported R-B-002/R-B-003 fixes remain available as the independent B-baseline child `aed65fda7f47e7d6ae6e97b184da7b2602838c6e`, with `60 passed, 2 warnings` on B baseline `5252b2cf9f7ad17dc299fa82dc55d485fc07fab4`. It is pushed at `origin/thread-a/morale-b-compat-20261206` and does not modify integration/main.
+- The first comparer attempt hit an existing output-directory collision and was rerun in a unique directory. No product failure is attributed to that setup issue.
+- Full backend, Harness `all`, integration application, deployment, live Unreal, complete siege, and full M2-2/U7 acceptance remain unverified. Architecture v2 is not complete.
