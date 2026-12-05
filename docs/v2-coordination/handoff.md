@@ -225,3 +225,11 @@ G6 已验证，P-1 四类规则扫描本单元九个文件，零命中；原始 
 清理失败单列。自动工具策略拒绝递归删除本轮拥有的 F:/ptlr1、F:/ptlr2、F:/ptlr3、F:/ptlrh1，理由 blocked by policy。目录保留，harness 自有运行根已经由 harness 回收并报告 cleanup_status=passed，导出证据保留在 F 盘。
 
 实现与证据提交 `d3bdf1c1d4cddb4b73b34cc52fd9bfb5e806e892`。提交后新选择集复跑 `selected=17 problems=0 improvements=0`，退出 0，原始 `F:/paralls-verification/thread-a/m3-2-land-right-20261205-01/committed-console.txt`。全量仍按前述未提交组合证据记录，该提交全量未单独重跑。可整体 `git revert d3bdf1c1d4cddb4b73b34cc52fd9bfb5e806e892`，回退演练未运行。提交前文档 harness 退出 0、cleanup_status=passed，原始 docs-precommit-console.txt；.harness 无改动，实际目录未见本轮产物。分支交付包含既有 snapshot 前置，脱离 A 历史的 integration 最小闭包本单元未核实。
+
+## H-A-021 — M3-3 LandRight R2（2026-12-05）
+
+- 本单元对 `LandRightTransferAuthority` 的重复命令接入共享 `replay_duplicate` 完整回执校验，绑定 command_id、`tx:{command_id}`、单条 `gameplay.ownership.right_transferred` 事件及事件数量。损坏回执拒绝且零写入，正常重复仍先于当前状态校验返回原回执。
+- 定向 `80 passed, 2 warnings`。单元选择集 `27`、ownership `24`、shared-replay `990` 及其他登记选择集均 problems=0 improvements=0。原始证据 `F:/paralls-verification/thread-a/m3-3-land-right-r2-20261205-01/`，文档 `docs/verification/m3-3-land-right-r2-20261205.md`。
+- backend 全量在本次记录时仍运行中，未将其记为通过。此前全量 failures.jsonl 已显示既有 Godot CharacterMotor、profile/resource_bounds 等环境/基线失败，最终汇总待进程完成。
+- 静态审查未发现有证据的 correctness/security finding。未修改 integration/main。该单元不代表 Architecture v2 完成。
+- M3-3 行为提交 `90593814` 已完成，提交后单元选择集 `27/0/0`。文档和账本提交待完成。该 SHA 可整体 revert，未运行实际 revert 演练。

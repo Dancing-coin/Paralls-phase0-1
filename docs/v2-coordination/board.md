@@ -34,7 +34,7 @@ M0 盘点 + M1-1 分片提交。两者都是准备性质：**尚未迁移任何�
 | M2-6 首条生产流受 epoch 保护 | A | 待开工 | 实现 + 证据 | 依赖 M2-5 核心授权与在线装配确认；旧设计已有 cadence 首流记录，见 H-A-017 | 4 |
 | M3-1 `OwnerCommitBuilder` | A | 待门禁 | `3a064f4f9ba0fc719602548f0695291b9ec5277c`；Ownership/Credential 接入 + 采用测试；`docs/verification/m3-1-owner-commit-builder-20261205.md` | 七组选集零差异；backend 全量 10,532 passed、5 个父提交同样失败、2 skipped、2 xfailed，故全量不记通过；证据提交 SHA 见 `daily/2026-12-05.md` | 3 |
 | M3-2 `StoreReadSnapshot` 推广 | A | 待门禁 | LandRight transfer 单前缀采用；`docs/verification/m3-2-land-right-snapshot-20261205.md` | 首个采用 `d624dc9a`；本轮定向 56 项通过，十四组选集 1332 选择项零差异，组合全量 10581 passed / 24 failed，签名与 M2-4 一致；harness 缺 Godot 阻塞。实现 `d3bdf1c1`，提交后新选集 17/0/0；其他域采用未做 | 3 |
-| M3-3 R2 推广 | A/B | 待开工 | 按域并入 | 每域单独提交 | 7 |
+| M3-3 R2 推广 | A/B | 待门禁 | A LandRight 重复回执校验已完成，待本单元提交 SHA；`docs/verification/m3-3-land-right-r2-20261205.md` | 定向 80 passed；单元选择集 27、ownership 24、shared-replay 990，均 problems=0 improvements=0；backend 全量结果待进程完成；其他域未做 | 7 |
 | M3-4 `pinned_revisions` 校验 | A | 阻塞 | — | S-4 未决 | 3 |
 | M4 第 1 波其余域 | 未定 | 待开工 | 每域一份设计与证据 | 待 M0-6 | 1–11 |
 | M4-1 LifeState | B | 已合并 | `docs/verification/life-state-20261122/`；`docs/verification/selection/life_state.json` | 合入 SHA：`94c979998803bf52d24d8a8a8288caebdf1f4db4`；U1/U7/U8 偏离见证据，未作 v2 完成声明 | 1–11 |
@@ -66,3 +66,4 @@ M0 盘点 + M1-1 分片提交。两者都是准备性质：**尚未迁移任何�
 - 合并后：改 `已合并`，填合并 SHA 与标签。
 - 遇到 AUTONOMY §二"必须停"的项：状态改 `阻塞`，并在对应行写清卡在哪，同时在 `handoff.md` 记一条。
 - 本文件由两个线程共同追加/修改；同一行同一时间只有一个线程在改。
+- M3-3 R2 行为提交 `90593814`。待门禁；提交后选择集 `selected=27 problems=0 improvements=0`。全量 `10602 passed, 24 failed, 4 skipped`，退出 1，失败为既有基线/环境签名，未宣称通过。
