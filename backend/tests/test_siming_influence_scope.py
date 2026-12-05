@@ -2,7 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.models.siming_event import SimingOutput
-from app.models.siming_influence_contract import InfluenceRequest, InfluenceVerdict
+from app.models.siming_influence_contract import InfluenceKind, InfluenceRequest, InfluenceVerdict
 from app.services.authority_event_bus import InMemoryAuthorityEventBus
 from app.services.siming_data_layer import SimingDataLayer
 from app.services.siming_event_producer import SimingEventProducer
@@ -88,3 +88,48 @@ def test_producer_forwards_scope_and_persists_rejection(tmp_path):
         assert InfluenceRequest.model_validate_json(request.model_dump_json()) == request
     finally:
         layer.close()
+
+
+def test_custom_acl_rejects_default_claim_and_accepts_configured_claim():
+    gate = InfluenceGate(acl_rules={InfluenceKind.impulse: ['siming.custom']})
+    rejected = gate.check(make_request(), current_ts=10)
+    assert rejected.verdict == InfluenceVerdict.rejected
+    assert rejected.reason == 'unauthorized_authority_claim'
+    accepted = gate.check(make_request(request_id='custom', authority_claim='siming.custom'), current_ts=10)
+    assert accepted.verdict == InfluenceVerdict.accepted
+
+
+@pytest.mark.parametrize('kind, claim', [
+    (InfluenceKind.environment, 'siming.environment'),
+    (InfluenceKind.visual, 'siming.visual'),
+    (InfluenceKind.presentation, 'siming.presentation'),
+    (InfluenceKind.impulse, 'siming.catalyst'),
+    (InfluenceKind.opportunity, 'siming.narrative'),
+    (InfluenceKind.fact_reveal, 'siming.storyline'),
+])
+def test_default_acl_preserves_each_influence_kind(kind, claim):
+    gate = InfluenceGate()
+    assert gate.check(make_request(kind=kind, authority_claim=claim), current_ts=10).verdict == InfluenceVerdict.accepted
+
+
+def test_acl_configuration_is_copied_from_caller():
+    claims = ['siming.custom']
+    rules = {InfluenceKind.impulse: claims}
+    gate = InfluenceGate(acl_rules=rules)
+    claims.append('siming.catalyst')
+    rules.clear()
+    assert gate.check(make_request(), current_ts=10).reason == 'unauthorized_authority_claim'
+
+
+def test_empty_acl_and_empty_kind_rule_keep_distinct_existing_semantics():
+    assert InfluenceGate(acl_rules={}).check(make_request(), current_ts=10).verdict == InfluenceVerdict.accepted
+    denied = InfluenceGate(acl_rules={InfluenceKind.impulse: []}).check(make_request(), current_ts=10)
+    assert denied.reason == 'unauthorized_authority_claim'
+
+
+def test_custom_acl_cannot_bypass_source_or_authority_namespace_checks():
+    gate = InfluenceGate(acl_rules={InfluenceKind.impulse: ['siming.custom', 'external']})
+    source = gate.check(make_request(source_system='external', authority_claim='siming.custom'), current_ts=10)
+    assert source.reason == 'source_not_allowed:external'
+    claim = gate.check(make_request(request_id='external-claim', authority_claim='external'), current_ts=10)
+    assert claim.reason == 'authority_claim_not_allowed:external'
