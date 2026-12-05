@@ -27,3 +27,20 @@ integration commit outside this branch history.
 Production Gate values and siege flow remain uncovered. The approved gate-v1
 values are recorded as content guidance only and are not reported as a passing
 production Gate verification.
+
+## Post-commit selection verification
+
+Commit `d650f363` was verified with the required current-worktree import path
+and Python 3.12.2. Raw outputs are under
+`F:/paralls-verification/thread-a/m2-2-morale-20261205-02/`.
+
+| Selection | Result | Evidence level |
+|---|---:|---|
+| `m2-2-read-as-session.json` | `selected=21 problems=0 improvements=0` | verified |
+| `m2-2-read-as-inputs.json` | `selected=19 problems=0 improvements=0` | verified |
+| `m2-2-organization-qualification.json` | `selected=33 problems=0 improvements=0` | verified |
+
+These runs verify the committed content binding and existing session, input, and
+qualification contracts. They do not establish Morale U7 completion,
+checkpoint-plus-tail replay, Presence production input, M6-5 Gateway/L5 dispatch,
+or production Gate execution.
