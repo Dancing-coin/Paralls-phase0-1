@@ -133,3 +133,8 @@
 ### H-A-010 | M1-3 Pool 补充验证 | 2026-12-05
 
 - H-A-005 的最小代码提交集合仍适用。Pool 实现提交 `9b799928` 隔离 25 项通过。A 分支组合验证及短 F 盘临时路径诊断见 `docs/verification/m1-3-pool-20261205.md`。全量退出码 1，M1-3 待门禁。
+
+### H-A-011 | 更正 Morale 目标声明状态 | 2026-12-05
+
+- H-A-009 所述待交付范围以本条为准。A 的版本化规则包已有 `fact:unit:garrison-east:morale` 声明，Owner 为 Morale，`entity_ref` 标识，faction selector 为 `faction:zhaoling-garrison`，EventSchema 引用为 `gameplay.pool@1`。以上为源码静态核对。
+- B 仍需明确查询 scope、目标与 Organization 资格键的可信映射、实际 Pool 持久事件与 revision 映射，并交付 Morale reader 和组合回放验证。生产 session/clock 仍缺接线。最小代码输入见 H-A-005，当前已查到的远端 integration 为 `cd79102589670d64ac8d8b342dd91673c4d710e3`。
