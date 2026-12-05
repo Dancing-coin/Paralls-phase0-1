@@ -47,4 +47,5 @@ class GameplayReadAsSessionService:
         return self._reader.read_as(
             principal=request.actor_ref, scope=request.scope,
             as_of_tick=request.as_of_tick, fact_types=request.fact_types,
+            authoritative_tick=authoritative_tick,
         )
