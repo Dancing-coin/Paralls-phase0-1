@@ -3492,3 +3492,15 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - Evidence: `docs/verification/m2-2-rb002-rb003-current-tip-20261206-2c12c9a6.md`; raw output: `F:/paralls-verification/thread-a/rb002-rb003-current-2c12c9a6-20261206-02/`.
 - Minimal shared-baseline dependency closure remains `9b7999289b4474f81d5802e134efd62f1803842a` plus `9761ce2f836c134dd838a60f94ba70a301b10d4b`, assembled at `81776b2b95aa6e8c970fe001b3efb7c7e489450d`. It awaits merge-executor review. No integration/main ref changed.
 - B still needs to consume the closure and complete positive reader acceptance, including selector/session, cross-role/faction, historical qualification, durable reopen, and checkpoint + tail. Full backend, Harness `all`, deployment, live Unreal, and complete siege remain unverified.
+
+### H-A-503 | M1-5 Production Process current A-tip revalidation | 2026-12-06
+
+- At A HEAD `09eb8e783680a660c999115aaf9b3043e719542c`, the focused Process adapter suite returned `183 passed, 2 warnings in 3.55s`, exit `0`. The registered Process selection collected 39 nodes and returned `selected=39 problems=0 improvements=0`, exit `0`.
+- Evidence: `docs/verification/m1-5-process-current-tip-20261206-09eb8e78.md`; raw output `F:/paralls-verification/thread-a/m1-5-process-current-tip-20261206-01/`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import were verified.
+- The manifest actually collected 39 nodes despite earlier descriptions of 28. This record uses the raw collected count. M1-5 still needs authoritative tick/exit namespaces, scheduler ownership/dispatch and policies, durable domain instances, package migration, Pool settlement and remaining domain lifecycle adoption. Status still needs an authoritative Pool target, cadence and exit inputs. No full backend or Harness `all` run was performed.
+
+### H-A-504 | M6-5 approved versioned Gate content current A-tip revalidation | 2026-12-06
+
+- At A HEAD `09eb8e783680a660c999115aaf9b3043e719542c`, focused Facility integrity/layered Gate, siege, Information wiring, Owner declaration, rule-pack and package migration tests returned `267 passed, 6 warnings in 12.81s`, exit `0`.
+- The approved values remain Pool bounds `0–100`, initial `100`, breach enter/exit `40/45`, and battering-ram delta `-20`, packaged as Facility `1.0.1` with Morale/Presence `1.0.3`.
+- Evidence: `docs/verification/m6-5-versioned-gate-content-current-tip-20261206.md`; raw output `F:/paralls-verification/thread-a/m6-5-gate-current-tip-20261206-01/`. This was a focused A-branch check. Registered selections, full backend, Harness `all`, deployment, live Unreal transport and complete siege were not run. M6-5 and Architecture v2 remain incomplete.

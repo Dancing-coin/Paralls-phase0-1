@@ -6,6 +6,18 @@
 - Pending decision is versioned Process-enabled contract/descriptor plus admission/migration scope. AUTONOMY §二 escalation registered because the immutable family matrix/test are outside the notified scope. Adapter source/tests/selection remain uncommitted; only documentation evidence is being delivered. M1-5 and M2-2/U7 remain incomplete.
 # 迁移任务账本
 
+### M1-5 Production Process adapter current A-tip revalidation | 待门禁 | 2026-12-06
+
+- At A HEAD `09eb8e783680a660c999115aaf9b3043e719542c`, focused Process adapter tests returned `183 passed, 2 warnings`, exit `0`. The registered Process selection actually collected 39 nodes and returned `selected=39 problems=0 improvements=0`, exit `0`.
+- Evidence: `docs/verification/m1-5-process-current-tip-20261206-09eb8e78.md`; raw logs: `F:/paralls-verification/thread-a/m1-5-process-current-tip-20261206-01/`.
+- M1-5 remains incomplete pending authoritative tick/exit namespaces, scheduler ownership/dispatch and temporal policies, durable domain instances, package migration, Pool settlement, and remaining domain adoption. Status still lacks its approved Pool target, cadence, and exit inputs. No full backend or Harness `all` run was performed.
+
+### M6-5 versioned Facility Gate content current A-tip revalidation | 待门禁 | 2026-12-06
+
+- At A HEAD `09eb8e783680a660c999115aaf9b3043e719542c`, the focused Facility/Gate/Information/package suite returned `267 passed, 6 warnings`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import were verified.
+- Evidence: `docs/verification/m6-5-versioned-gate-content-current-tip-20261206.md`; raw logs: `F:/paralls-verification/thread-a/m6-5-gate-current-tip-20261206-01/`.
+- This verifies A-branch versioned content at focused depth. Registered selections, full backend, Harness `all`, deployment, live Unreal, and complete siege were not run. M6-5 remains in progress.
+
 ### M3-1 OwnerCommitBuilder current A-tip registered selections | 待门禁 | 2026-12-06
 
 - At A HEAD `dbb56728e7ab603512d625c00c8ad9be7d101b81`, focused Pool, Organization qualification and Morale refold/read tests returned `74 passed, 2 warnings`, exit `0`, under Python `3.12.2` and SQLite `3.43.1`, with `app.__file__` in the A worktree.
