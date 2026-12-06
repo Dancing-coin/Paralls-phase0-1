@@ -6,6 +6,13 @@
 - Pending decision is versioned Process-enabled contract/descriptor plus admission/migration scope. AUTONOMY §二 escalation registered because the immutable family matrix/test are outside the notified scope. Adapter source/tests/selection remain uncommitted; only documentation evidence is being delivered. M1-5 and M2-2/U7 remain incomplete.
 # 迁移任务账本
 
+### M3-1 OwnerCommitBuilder current A-tip gate increment | 待门禁 | 2026-12-06
+
+- Current A HEAD `5fbc60411155b5bad02e1e3ec101065b75fe8b71` passed the focused M3-1 suite with `202 passed, 2 warnings` and the dedicated selection with `selected=7 problems=0 improvements=0`, exit `0`.
+- A current-tip full backend returned `6 failed, 11163 passed, 2 skipped, 2 xfailed, 227 warnings`, exit `1`. Failures are calibration tokenizer, Godot CharacterMotor/task probes, population cold/recovery, and role-presentation probes. They are outside the M3-1 focused scope, but no full bisection was performed.
+- Evidence `docs/verification/m3-1-owner-commit-builder-current-a-tip-20261206-5fbc6041.md`; raw roots `F:/paralls-verification/thread-a/m31-full-current-5fbc6041-20261206-01/`, `...-02/`, and `...-03/`.
+- Registered and frozen selections were not rerun at this exact tip. M3-1 remains `待门禁`. No integration or main ref changed.
+
 ### M6-5 casualty → Morale → bound `morale_read` 组合验证 | A 侧已验证，待 B 共享基线验收 | 2026-12-06
 
 - 使用真实 `build_m6_5_siege_runtime` 的 L5 dispatcher 提交四人守军中一人 casualty，再由绑定 session 的生产 `morale_read` 路由在 tick 8 读到 `75.00`，来源事件时间为 tick 7。
