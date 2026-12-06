@@ -1,7 +1,8 @@
-### M2-2 production child historical qualification clock | 进行中 | 2026-12-07
+### M2-2 production child historical qualification clock | 待门禁 | 2026-12-07
 
-- Add Morale production-spawn acceptance across persisted production cadence windows. Exercise granted history, revoke/expiry/unknown boundaries and authoritative-clock recovery over two lifespans. Existing approved Organization qualification and read-as contracts apply. Test-only scope, no new runtime or event semantics.
-- Full backend and Harness failures remain recorded under H-A-552. Shared docs-checker action stays escalated while this independent A unit proceeds.
+- Acceptance `55e38cd46c05648cadcd9013a221e9fbc038aaf5` verifies grant history and revoked/expired/unknown boundaries after durable world cadence advancement, actual production spawn and two lifespans. Test-only increment, focused `98 passed, 6 warnings`, exit 0.
+- All 133 registered selections cover 884 selected-node executions, problems 0/improvements 0. Frozen five `24/12/87/56/990`, all zero differences. Evidence `docs/verification/m2-2-morale-production-history-a-20261207.md`; raw `F:/paralls-verification/thread-a/m22-morale-clock-committed-55e38cd4-20261207-01/`.
+- Fixture/invocation corrections and precommit C-temp fallback retained. Exact-commit run verifies existing F temp directory. U7 partial, earlier full/Harness failures under H-A-552 remain. Current full/Harness, TCP/deployment, production Pool checkpoint consumption, live Unreal and full siege unverified. No new Morale input required from B.
 
 ### M2-2 Presence schema coverage and current full regression | U9 阻塞，定向已验证 | 2026-12-07
 

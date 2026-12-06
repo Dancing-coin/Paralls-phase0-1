@@ -3838,3 +3838,11 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - Evidence `docs/verification/m2-2-presence-schema-full-a-20261207.md`. Raw roots `F:/paralls-verification/thread-a/m22-presence-schema-audit-2fc0e3bf-20261207-01/`, `m22-full-current-2fc0e3bf-20261207-01/` and `m22-harness-all-2fc0e3bf-20261207-01/` under the same thread-a parent.
 - Inherited TMPDIR caused a temporary D Harness root despite F TEMP/TMP. Runner cleanup passed and the D root was explicitly absent afterward. All future commands set TMPDIR/TEMP/TMP to F. Prior review-rejected owned cleanup remains unexecuted.
 - No further Morale input is requested from B. U7 partial, U9 failed. TCP deployment, child writer dispatch, advancing-world child history, live Unreal, complete siege and complete graph projection remain unverified.
+
+
+### H-A-553 | Morale production historical qualification clock | 2026-12-07
+
+- Acceptance `55e38cd46c05648cadcd9013a221e9fbc038aaf5`, parent `34446ff1`, adds three historical qualification cases and registration. Existing A runtime, approved Organization qualification and production world cadence are exercised over two real spawn-child lifespans with HTTP enrollment and WebSocket binding.
+- Exact-commit focused `98 passed, 6 warnings in 37.49s`, exit 0. Registered 133 manifests / 884 selected-node executions, problems 0/improvements 0. Frozen five `24/12/87/56/990`, all zero differences. Python 3.12.2, SQLite 3.43.1, A import and existing F temp directory verified.
+- Evidence `docs/verification/m2-2-morale-production-history-a-20261207.md`; raw `F:/paralls-verification/thread-a/m22-morale-clock-committed-55e38cd4-20261207-01/`. Fixture/invocation failures retained. A precommit attempt fell back to C temp because F temp directory did not exist. Final run verifies F isolation. No unidentified C data deleted.
+- No new Morale input needed from B for this path. Transplanting tests needs A runtime dependencies. Independent runtime closure unverified. U7 partial, prior full/Harness failures retained under H-A-552. Current full/Harness, TCP/deployment, production Pool checkpoint consumption, live Unreal/full siege unverified. Next unit is loopback TCP acceptance.
