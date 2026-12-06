@@ -81,7 +81,7 @@ A 按持续自主授权选择复用 InformationAuthority 的已验证报告 read
 - [x] 新增真实 Morale writer 来源的测试，RED 为 8 failed，均因来源发现接口缺失。
 - [x] 实现来源匹配与已有 reader 的组合。新增 11 个节点，连同 Information 和 Morale 原测试为 39 passed、2 warnings。原始记录在 F:/paralls-verification/thread-a/m23-source-report-de3d67fe-20261207-01/。精确提交验证仍待执行。
 - [ ] 登记选择集，运行聚焦、冻结五组与全部登记选集，按实际结果记录门禁深度。
-- [ ] 提交并推 A，补准确 SHA、证据和 B 可用接口。
+- [x] 实现与修复已提交，精确 SHA 和 B 可用接口见 H-A-559；本单元证据提交后推 A。
 
 ```mermaid
 flowchart LR
@@ -113,3 +113,32 @@ flowchart TD
   T --> O[InformationReportView 或 None]
   O --> Q[待实施 领域资格与来源 revision 选择]
 ```
+
+
+## 2026-12-07 来源发现交付与 reader 接入边界
+
+新增接口由 InformationAuthority 提供，签名为 `read_report_for_source(*, recipient_ref, source_event_id, as_of_tick)`。实现提交为 `ef2ca8bdee28e226845539bce43471ed57d8b0c8`，必须同时包含修复 `a2e7c8c0cf27682d970dfaa9e81d0957d10a0b40`。首次实现的对抗探针复现候选借用合法 report_ref 的来源混淆，两个参数用例均失败。修复要求候选位于规范报告流，且候选 revision 与现有 reader 验证的报告 revision 一致。最终验证记录见 [来源报告发现证据](m2-3-information-source-report-a-20261207.md)。
+
+B 可复用任意合法 report_ref 的发布结果。成功返回 InformationReportView，缺少可证明来源时间、精确来源绑定或目标主体的有效送达时返回 None，非法输入抛出 ValueError，错误码为 information_report_read_input_invalid。该接口只提供报告传播证据。领域资格由 qualification_at 按原接口检查。
+
+字段使用合同
+
+| 字段 | reader 应使用的权威依据 |
+|---|---|
+| 原事实 source_revision、event_time | 传入 source_event_id 所指的原领域事件及其经过验证的投影 |
+| known_time、freshness | 本接口返回的 InformationReportView |
+| InformationReportView.source_revision | 报告流的 revision，来源发现内部据此绑定候选身份 |
+| InformationReportView.event_time | Information 报告的提交 tick |
+| 原 Morale 数值与 source_revision_vector | Morale 的领域投影，必须与已送达的原事件 revision 相符 |
+
+B 的下一项实现按现有 M2-3 向量展开，先检查查询时点的 Organization 资格，再按 Morale 来源 revision 逆序定位已发生事件，向本接口查询该主体在 as_of_tick 的送达依据。第一条具有有效送达依据的来源决定可披露 revision，tick 42–44 应保留已送达的 revision 1。领域投影的 revision 必须与该来源完全一致，获知时间取返回值，领域事件时间取原来源。
+
+当前 MoraleRefoldAuthority.projection_at 仅接受 as_of_tick。同 tick 存在多个 revision 时，按来源 event_time 调用该接口可能取得更晚 revision。精确来源 revision 的投影入口仍需 A 补齐并验证，B 在此之前须核对 revision 一致性。当前来源发现单元没有实施这项领域投影改动，也没有实施 GameplayReadAs 的传播筛选。
+
+### 下一单元的精确 revision 投影计划
+
+沿用当前 Morale Owner 与原 Pool 事件合同，在 projection_at 增加可选 source_revision 参数。省略参数沿用按 tick 的行为。提供参数时要求正整数，非法值抛出 PoolError，错误码 morale_read_revision_invalid。目标 revision 不存在或其事件时间晚于 as_of_tick 时返回 None。既有提交收据、领域主体、事件类型、时间顺序及输入 revision 校验继续适用于选定前缀，返回值保留 projection、领域事件时间和 source_revision_vector。
+
+实施次序为新增同 tick 双 revision 的正常 casualty 写入回归并确认 RED，再添加精确前缀选择，验证旧调用、SQLite 重开、非法 revision、未来来源和读取零写入。用同 tick 的初始化 100 与 casualty 后 75 证明 revision 1 仍可独立读出 100，revision 2 返回 75。新增登记选集，逐提交运行定向和登记/冻结比较，记录原始输出。该计划复用上方架构、时序和数据流图中的 Morale 领域投影边界。GameplayReadAs 的传播筛选仍由 B 按本页合同接入。
+
+源码静态证据位于精确提交验证目录的 rg-source-readers.log 与 ast-source-readers.json。InformationAuthority 的来源发现调用既有收件人 reader，GameplayReadAs 当前 Morale 分支仍将 known_time 赋为 event_time。生产 report-publication-input 仍复用签名发布与服务端时钟。生产签发者配置、发布触发、收件人选择和 Presence direct 观察依据仍为独立待办。此处没有新增生产 Gate 数值决策。
