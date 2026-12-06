@@ -6,24 +6,31 @@ from app.models.mental_catalyst_contract import (
     MentalCatalystResponse,
     intensity_from_label,
 )
+from app.services.catalyst_resistance_calculator import ResistanceCalculator
 
 
 logger = logging.getLogger(__name__)
 
 
 class MentalCatalystProcessor:
-    def __init__(self) -> None:
+    def __init__(self, *, resistance_calculator: ResistanceCalculator | None = None) -> None:
         self._receipts: list[MentalCatalystResponse] = []
         self._effective_history: list[tuple[str, int, float]] = []
+        self._resistance_calculator = resistance_calculator
 
     def process(
         self,
         request: MentalCatalystRequest,
-        resistance: float,
-        current_ts: int,
+        resistance: float | None = None,
+        current_ts: int | None = None,
     ) -> MentalCatalystResponse:
+        if current_ts is None:
+            raise ValueError("current_ts_required")
         final_intensity = (intensity_from_label(request.intensity_label)
             if request.intensity_label is not None else request.intensity)
+        if resistance is None:
+            resistance = (self._resistance_calculator.calculate(request)
+                if self._resistance_calculator is not None else 0.0)
         if isinstance(resistance, bool) or not isinstance(resistance, (int, float)) or not 0.0 <= resistance <= 1.0:
             raise ValueError("resistance_out_of_range")
 
