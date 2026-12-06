@@ -80,7 +80,7 @@ A 按持续自主授权选择复用 InformationAuthority 的已验证报告 read
 
 - [x] 新增真实 Morale writer 来源的测试，RED 为 8 failed，均因来源发现接口缺失。
 - [x] 实现来源匹配与已有 reader 的组合。新增 11 个节点，连同 Information 和 Morale 原测试为 39 passed、2 warnings。原始记录在 F:/paralls-verification/thread-a/m23-source-report-de3d67fe-20261207-01/。精确提交验证仍待执行。
-- [ ] 登记选择集，运行聚焦、冻结五组与全部登记选集，按实际结果记录门禁深度。
+- [x] 来源发现的登记与精确提交比较已记录于 H-A-559，134 份登记集和冻结五组全部零差异。
 - [x] 实现与修复已提交，精确 SHA 和 B 可用接口见 H-A-559；本单元证据提交后推 A。
 
 ```mermaid
@@ -157,3 +157,8 @@ B 的传播 reader 可把 Information 来源发现所匹配的原 Morale 事件 
 本单元只增加既有 API 的恢复验收。使用正常 Morale writer 在同 tick 42 生成 revision 1 与 2，旧版报告在 43 发布，新版在 45 发布。分别在首次送达前、首次送达后保存通用投影 checkpoint，后续 casualty 与新版报告组成非空 tail。SQLite 关闭重开后比较完整重放与 checkpoint 加 tail 的 state、revision vector 和 applied event IDs，再按 tick 42、44、45、60 验证来源报告发现、精确 Morale 数值、获知时间、过期隔离和读取零写入。
 
 选择两个 checkpoint 边界，以覆盖报告完全落在 tail 与报告跨越 checkpoint 的情况。API 继续从持久事件与收据重建，通用投影恢复结果单独比较。Pool 直接消费 checkpoint 的实现和 B 的主体传播 reader 仍为独立工作。复用本页已有三图，不新增运行时合同。新测试先记录实际首次结果，再登记精确节点、运行精确提交定向和全部登记及冻结五组比较，最后登记证据与 H-A-561。
+
+
+## 2026-12-07 来源读取恢复验证结果
+
+验收提交 `7d60bf766dbde51d9590a75c9d13fa5016d705d2`。两个 checkpoint 边界、SQLite 重开、非空尾放、同 tick 精确 revision、送达前/到期无结果、接收者隔离和读取零写入均有断言。精确提交定向为 61 passed、2 warnings in 2.13s。135 份登记集共 917 次选中节点执行，冻结五组 24/12/87/56/990，140 份比较全部退出 0 且 problems=0、improvements=0。证据见 `m2-3-source-recovery-a-20261207.md` 与 H-A-561。来源 API 使用持久事件与收据，通用 checkpoint + tail 等价单独验证。Pool 直接消费 checkpoint 及 B 主体传播筛选仍待实施。完整后端与 Harness all 本单元未运行。
