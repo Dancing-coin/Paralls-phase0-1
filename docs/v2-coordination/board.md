@@ -1,3 +1,8 @@
+### M2-2 production child historical qualification clock | 进行中 | 2026-12-07
+
+- Add Morale production-spawn acceptance across persisted production cadence windows. Exercise granted history, revoke/expiry/unknown boundaries and authoritative-clock recovery over two lifespans. Existing approved Organization qualification and read-as contracts apply. Test-only scope, no new runtime or event semantics.
+- Full backend and Harness failures remain recorded under H-A-552. Shared docs-checker action stays escalated while this independent A unit proceeds.
+
 ### M2-2 Presence schema coverage and current full regression | U9 阻塞，定向已验证 | 2026-12-07
 
 - At exact A `2fc0e3bf6be4f668e09f1abd10acd1232d642ab3`, all seven declared Place/Organization qualification/signed physical-input event versions resolve through the production schema factory, gameplay discovery and graph FactType registry. Four focused files returned `95 passed, 2 warnings`, exit 0.

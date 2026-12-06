@@ -1,5 +1,6 @@
 import os
 
+import pytest
 from fastapi.testclient import TestClient
 
 import app.main as main
@@ -13,6 +14,11 @@ from app.gameplay.organization_qualification_runtime import (
     OrganizationQualificationAuthority,
     QualificationCommand,
 )
+from app.population_continuity.runtime_publication import RuntimeCadencePublisher
+from app.population_continuity.roster import load_population_roster
+from app.population_continuity.world import WorldContinuityRuntime
+from app.services.authority_event_bus import InMemoryAuthorityEventBus
+from app.world_runtime.population_driver import PopulationCadenceDriver
 
 
 ORGANIZATION = "organization:garrison:east@1"
@@ -110,6 +116,115 @@ def test_morale_production_spawn_enrollment_isolation_and_durable_reopen(monkeyp
             reopened.close()
 
 
+@pytest.mark.parametrize("qualification_state", ["revoked", "expired", "unknown"])
+def test_morale_production_spawn_restores_historical_qualification_clock(
+    monkeypatch, tmp_path, qualification_state,
+):
+    graph_path = tmp_path / "graph.sqlite3"
+    store_path = graph_path.with_name(f"{graph_path.name}.gameplay.json")
+    store = DurableGameplayEventStore(store_path)
+    try:
+        world = WorldContinuityRuntime(
+            store=store, mode=main._bakery_population_mode(),
+            roster=load_population_roster(main.settings.population_roster_path),
+        )
+        assert world.resume().committed
+        publisher = RuntimeCadencePublisher(
+            world_runtime=world, event_bus=InMemoryAuthorityEventBus(),
+            room_id="room:bakery", scene_id="scene:bakery", zone_id="zone:bakery",
+        )
+        driver = PopulationCadenceDriver(
+            world_runtime=world, publish_window=publisher,
+            window_size=86400, catch_up_limit=2,
+        )
+        runtime = build_m6_5_siege_runtime(
+            store=store, morale_definitions=DEFAULT_MORALE_DEFINITIONS,
+        )
+        assert runtime.morale.initialize(
+            organization_ref=ORGANIZATION, role_ref=ROLE,
+            command_id="morale:history:init", idempotency_key="morale:history:init",
+            event_time=driver.current_tick,
+        ).committed
+        authority = OrganizationQualificationAuthority(store, current_tick=lambda: driver.current_tick)
+        grant = QualificationCommand(
+            command_id="morale:history:grant", idempotency_key="morale:history:grant",
+            organization_ref=ORGANIZATION, subject_ref=ACTOR,
+            selector="faction:zhaoling-garrison", qualification_state="granted",
+            effective_from_tick=0,
+            effective_to_tick=86400 if qualification_state == "expired" else None,
+            expected_revision=0,
+        )
+        granted = authority.record(grant)
+        assert granted.committed
+        first_window = driver.tick(86400)
+        assert first_window.published_cadence_ids == ("cadence:world:bakery-district:0",)
+        assert first_window.rejected_windows == ()
+        if qualification_state != "expired":
+            assert authority.record(grant.model_copy(update={
+                "command_id": "morale:history:transition",
+                "idempotency_key": "morale:history:transition",
+                "qualification_state": qualification_state,
+                "effective_from_tick": driver.current_tick,
+                "expected_revision": 1,
+                "supersedes_event_id": granted.committed_event_ids[0],
+            })).committed
+        second_window = driver.tick(172800)
+        assert second_window.published_cadence_ids == ("cadence:world:bakery-district:86400",)
+        assert second_window.rejected_windows == ()
+        assert publisher.confirmed_tick == driver.current_tick == 172800
+        assert publisher.confirmed_time_pins["window_start"] == 86400
+        seeded = store.read_events()
+        protected_streams = {
+            event.stream_id for event in seeded
+            if event.event_type.startswith(("gameplay.pool.", "gameplay.organization."))
+        }
+        protected_events = [event for event in seeded if event.stream_id in protected_streams]
+        assert protected_events
+    finally:
+        store.close()
+
+    monkeypatch.setattr(main.settings, "heavenly_graph_path", str(graph_path))
+    monkeypatch.setattr(main.settings, "gameplay_mirror_launcher_bootstrap_secret", "controlled-test-value")
+    monkeypatch.setattr(main.settings, "gameplay_mirror_trusted_local_launch_profiles", [
+        GameplayMirrorTrustedLocalLaunchProfileSettings(
+            profile_ref="historical-morale-reader", principal_ref="principal:historical-morale-reader",
+            allowed_actor_refs=(ACTOR,), credential_ttl_seconds=60,
+        ),
+    ])
+    for lifespan_index in range(2):
+        with TestClient(main.app, client=("127.0.0.1", 47116)) as client:
+            host = main.app.state.runtime_process
+            assert host.process.pid != os.getpid()
+            with client.websocket_connect("/ws") as socket:
+                _bind_from_http_enrollment(client, socket, "historical-morale-reader")
+                _request_read(socket, tick=0)
+                _request_read(socket, tick=86399, freshness=86399)
+                _request_read(socket, tick=86400, error_code="morale_read_unavailable")
+                _request_read(socket, tick=172800, error_code="morale_read_unavailable")
+                _request_read(socket, tick=10**18, error_code="morale_read_unavailable")
+                _request_read(socket, tick=86399, freshness=86399)
+        assert not host.process.is_alive()
+        assert host.process.exitcode == 0
+        assert host.snapshot()["execution_credit"]["current"] == 0
+        reopened = DurableGameplayEventStore(store_path)
+        try:
+            events = reopened.read_events()
+            assert [event for event in events if event.stream_id in protected_streams] == protected_events
+            events_by_id = {event.event_id: event for event in events}
+            assert all(events_by_id[event.event_id] == event for event in seeded)
+            restored_world = WorldContinuityRuntime(
+                store=reopened, mode=main._bakery_population_mode(),
+                roster=load_population_roster(main.settings.population_roster_path),
+            )
+            restored_publisher = RuntimeCadencePublisher(
+                world_runtime=restored_world, event_bus=InMemoryAuthorityEventBus(),
+                room_id="room:bakery", scene_id="scene:bakery", zone_id="zone:bakery",
+            )
+            assert restored_publisher.confirmed_tick >= 259200 + lifespan_index * 86400
+        finally:
+            reopened.close()
+
+
 def _bind_from_http_enrollment(client, socket, profile):
     enrollment = client.post(
         "/internal/trusted-local-gameplay-mirror-enrollment",
@@ -123,7 +238,7 @@ def _bind_from_http_enrollment(client, socket, profile):
     assert socket.receive_json()["message_type"] == "websocket_session_bound"
 
 
-def _request_read(socket, *, actor=ACTOR, role=ROLE, tick=0, error_code=None):
+def _request_read(socket, *, actor=ACTOR, role=ROLE, tick=0, freshness=0, error_code=None):
     socket.send_json({"message_type": "morale_read", "payload": {
         "actor_ref": actor,
         "organization_ref": ORGANIZATION,
@@ -149,7 +264,7 @@ def _request_read(socket, *, actor=ACTOR, role=ROLE, tick=0, error_code=None):
                 "source_revision": 1,
                 "event_time": 0,
                 "known_time": 0,
-                "freshness": 0,
+                "freshness": freshness,
                 "confidence": "full",
             }],
         }

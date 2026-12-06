@@ -1,6 +1,6 @@
 {
   "head": "working-tree",
-  "description": "M2-2 current A-side read_as acceptance: Information recipient-private, Morale and Presence qualified historical readers, durable reopen, checkpoint-tail and session/clock routes. Includes component WebSocket cases and Morale production spawn-child HTTP enrollment, binding, isolation and durable reopen.",
+  "description": "M2-2 current A-side read_as acceptance: Information recipient-private, Morale and Presence qualified historical readers, durable reopen, checkpoint-tail and session/clock routes. Includes component WebSocket cases and Morale production spawn-child HTTP enrollment, binding, isolation and durable reopen. Production child history now spans persisted world cadence windows with revoked, expired and unknown qualification boundaries.",
   "tests": [
     {
       "test_name": "tests/test_presence_production_websocket.py::test_presence_production_spawn_signed_source_isolation_and_durable_reopen",
@@ -129,6 +129,21 @@
     },
     {
       "test_name": "tests/test_morale_websocket_read.py::test_morale_read_over_component_websocket[clock_unknown-8-morale_read_unavailable]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_production_websocket.py::test_morale_production_spawn_restores_historical_qualification_clock[revoked]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_production_websocket.py::test_morale_production_spawn_restores_historical_qualification_clock[expired]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_production_websocket.py::test_morale_production_spawn_restores_historical_qualification_clock[unknown]",
       "outcome": "passed",
       "failures": []
     }
