@@ -170,6 +170,17 @@ class GameplayGrantPipeline:
             if not newly_activated:
                 return activated
 
+    def query_suspended(
+        self, holder_ref: str, *, kind: GrantKind | None = None
+    ) -> list[tuple[GameplayGrantInstance, list[str]]]:
+        return [
+            (grant, self._check_prerequisites(holder_ref, grant.prerequisites))
+            for grant in self._grants.values()
+            if grant.holder_ref == holder_ref
+            and grant.status == GrantStatus.suspended
+            and (kind is None or grant.kind == kind)
+        ]
+
     def revoke(
         self, grant_id: str, revoked_at: int, *, revoked_by: str | None = None,
         reason: str | None = None,

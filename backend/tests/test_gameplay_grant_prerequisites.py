@@ -133,3 +133,26 @@ def test_activate_suspended_updates_time_zero_and_is_idempotent(tmp_path):
     assert pipeline.activate_suspended(activated_at=0) == []
     assert waiting.granted_at == 100
     assert {entry.operation for entry in audit.list_by_grant_id(waiting.grant_id)} == {"grant_suspended", "activate"}
+
+
+def test_query_suspended_returns_each_grant_and_current_unmet_prerequisites():
+    pipeline = GameplayGrantPipeline()
+    first = grant(pipeline, "skill:first", prerequisites=["access:book", "item:missing"], suspend_if_unmet=True)
+    second = grant(pipeline, "recipe:tea", kind=GrantKind.recipe,
+        prerequisites=["ability:skill:fireball"], suspend_if_unmet=True)
+    results = pipeline.query_suspended("actor:a")
+    assert [(instance, unmet) for instance, unmet in results] == [
+        (first, ["access:book", "item:missing"]),
+        (second, ["ability:skill:fireball"]),
+    ]
+    assert pipeline.query_suspended("actor:other") == []
+
+
+def test_query_suspended_filters_by_kind():
+    pipeline = GameplayGrantPipeline()
+    ability = grant(pipeline, "skill:fireball", prerequisites=["access:book"], suspend_if_unmet=True)
+    recipe = grant(pipeline, "recipe:tea", kind=GrantKind.recipe,
+        prerequisites=["access:book"], suspend_if_unmet=True)
+    assert pipeline.query_suspended("actor:a", kind=GrantKind.ability) == [(ability, ["access:book"])]
+    assert pipeline.query_suspended("actor:a", kind=GrantKind.recipe) == [(recipe, ["access:book"])]
+    assert pipeline.query_suspended("actor:a", kind=GrantKind.equipment) == []
