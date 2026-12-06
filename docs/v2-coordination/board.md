@@ -1940,3 +1940,9 @@
 - Evidence `docs/verification/m3-1-failure-attribution-20261206.md` records exact-parent reproduction for the tokenizer and two Godot failures, a fresh passing hard-kill recovery node, and the inherited empty `GIT_CONFIG_VALUE_0` failure for recovery measurement.
 - The recorded full backend remains `6 failed, 11163 passed, 2 skipped, 2 xfailed, 227 warnings`, exit `1`. Five stable failures are outside A's file ownership. One prior hard-kill failure passed on fresh isolated rerun.
 - M3-1 remains `待门禁`. No A runtime fix was made for external calibration, Godot, or harness environment failures. No integration or main ref changed.
+
+### M2-2 B Morale reader acceptance update | 待共享基线验收 | 2026-12-06
+
+- B's reader acceptance report is `docs/verification/m2-2-b-morale-read-as-20261206.md` in its worktree. It records focused `176 passed`, Morale selection `9/0/0`, and frozen `24/12/87/56/990` zero-difference selections on B's checkout.
+- B verified historical qualification, cross-role/faction isolation, expiry/revocation, durable reopen, and generic checkpoint + tail equivalence. Production WebSocket session/actor binding on a shared route + reader composition remains unverified.
+- Next B deliverable is an exact reproducible composite base/reader SHA plus the production-bound Morale route matrix on that same composition. Checkpoint-backed Pool projection is not currently an established requirement. A's route and focused composition evidence are recorded in H-A-543/H-A-544/H-A-546. M2-2/U7 remains open.
