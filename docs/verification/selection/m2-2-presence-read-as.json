@@ -2,6 +2,11 @@
   "description": "Presence historical read_as, qualification isolation, durable reopen and production assembly regression",
   "tests": [
     {
+      "test_name": "tests/test_presence_production_websocket.py::test_presence_production_spawn_signed_source_isolation_and_durable_reopen",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
       "test_name": "tests/test_place_passability_runtime.py::test_presence_read_as_returns_qualified_historical_fact_without_writes",
       "outcome": "passed",
       "failures": []

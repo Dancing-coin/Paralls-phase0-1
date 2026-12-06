@@ -3,6 +3,11 @@
   "description": "M2-2 current A-side read_as acceptance: Information recipient-private, Morale and Presence qualified historical readers, durable reopen, checkpoint-tail and session/clock routes. Includes component WebSocket cases and Morale production spawn-child HTTP enrollment, binding, isolation and durable reopen.",
   "tests": [
     {
+      "test_name": "tests/test_presence_production_websocket.py::test_presence_production_spawn_signed_source_isolation_and_durable_reopen",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
       "test_name": "tests/test_morale_production_websocket.py::test_morale_production_spawn_enrollment_isolation_and_durable_reopen",
       "outcome": "passed",
       "failures": []
