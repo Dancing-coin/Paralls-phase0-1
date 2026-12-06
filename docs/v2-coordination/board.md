@@ -42,9 +42,9 @@
 
 ### M1-5 Production Process adapter current A-tip revalidation | 待门禁 | 2026-12-06
 
-- At A HEAD `09eb8e783680a660c999115aaf9b3043e719542c`, focused Process adapter tests returned `183 passed, 2 warnings`, exit `0`. The registered Process selection actually collected 39 nodes and returned `selected=39 problems=0 improvements=0`, exit `0`.
-- Evidence: `docs/verification/m1-5-process-current-tip-20261206-09eb8e78.md`; raw logs: `F:/paralls-verification/thread-a/m1-5-process-current-tip-20261206-01/`.
-- M1-5 remains incomplete pending authoritative tick/exit namespaces, scheduler ownership/dispatch and temporal policies, durable domain instances, package migration, Pool settlement, and remaining domain adoption. Status still lacks its approved Pool target, cadence, and exit inputs. No full backend or Harness `all` run was performed.
+- At A code HEAD `de976c75bf32f6b3d0cb4fa8a6526e7396cf818b`, focused Process tests returned `160 passed, 2 warnings`; the registered selection ran 39 nodes with `selected=39 problems=0 improvements=0`, both exit `0`.
+- Evidence: `docs/verification/m1-5-process-current-a-tip-20261206-de976c75.md`; focused raw output `F:/paralls-verification/thread-a/m1-5-process-current-head-de976c75-20261206-01/focused.log`; selection raw output `F:/paralls-verification/thread-a/m1-5-process-current-tip-de976c75-20261206-02/`.
+- The manifest uses `head=working-tree`, so the selection is current-tree evidence, not isolated commit verification. M1-5 remains incomplete pending authoritative tick/exit namespaces, scheduler ownership/dispatch and temporal policies, durable domain instances, package migration, Pool settlement, and remaining domain adoption. Status still lacks its domain-authoritative Pool target, cadence, and exit inputs. Frozen five selections, all registered selections, full backend, Harness `all`, deployment, live Unreal, and complete siege were not run in this revalidation.
 
 ### M6-5 versioned Facility Gate content current A-tip revalidation | 待门禁 | 2026-12-06
 

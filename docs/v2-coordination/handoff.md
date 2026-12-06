@@ -3623,3 +3623,11 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - R-B-002 is covered by backward-compatible optional Pool initialization `event_time`, persistence, and idempotency binding. R-B-003 accepts `organization:garrison:east@1`, rejects malformed references, and preserves durable qualification reads. No additional Organization or Pool input is required for these two fixes.
 - B's positive Morale reader acceptance remains unverified. Compatibility commit `aed65fda7f47e7d6ae6e97b184da7b2602838c6e` targets B base `5252b2cf9f7ad17dc299fa82dc55d485fc07fab4`, while the reported reader tip is `8e83b7c63a135cf274e00d0220a9f05a802b39ed`. The merge executor must reconcile the baseline or apply a bounded port. A changed no B-owned paths and did not modify `integration` or `main`.
 - Full backend, Harness `all`, deployment, live Unreal, complete siege, and full M2-2/U7 remain unverified.
+### H-A-521 | M1-5 current A-tip Process selection revalidation | 2026-12-06
+
+- At A code HEAD `de976c75bf32f6b3d0cb4fa8a6526e7396cf818b`, the focused Process suite returned `160 passed, 2 warnings`, exit `0`. The registered M1-5 adapter selection returned `selected=39 problems=0 improvements=0`, exit `0`.
+- Python `3.12.2`, SQLite `3.43.1`, and `app.__file__` under the A worktree were verified. `PYTHONPATH` targeted this worktree's backend.
+- Evidence: `docs/verification/m1-5-process-current-a-tip-20261206-de976c75.md`; focused raw output `F:/paralls-verification/thread-a/m1-5-process-current-head-de976c75-20261206-01/focused.log`; selection logs `F:/paralls-verification/thread-a/m1-5-process-current-tip-de976c75-20261206-02/`.
+- The selection manifest is `head=working-tree`; it is current-tree evidence, not isolated commit verification. No runtime code changed. No integration/main ref changed.
+- M1-5 remains incomplete. Authoritative tick/exit namespace, scheduler ownership and dispatch, temporal policy, durable temporal instances, package migration, Pool settlement, and additional domain adoption remain unfinished. Status still lacks its authoritative Pool target, cadence, and exit inputs.
+- Frozen five selections, all registered selections, full backend, Harness `all`, deployment, live Unreal, and complete siege were not run in this revalidation.
