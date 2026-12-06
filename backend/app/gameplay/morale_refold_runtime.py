@@ -214,9 +214,14 @@ class MoraleRefoldAuthority:
         organization_ref: str,
         role_ref: str,
         as_of_tick: int,
+        source_revision: int | None = None,
     ) -> tuple[object, int, dict[str, int]] | None:
         if type(as_of_tick) is not int or as_of_tick < 0:
             raise PoolError("morale_read_tick_invalid")
+        if source_revision is not None and (
+            type(source_revision) is not int or source_revision < 1
+        ):
+            raise PoolError("morale_read_revision_invalid")
         definition = self._definitions.get((organization_ref, role_ref))
         if definition is None or definition.fact_type != fact_type:
             return None
@@ -228,6 +233,10 @@ class MoraleRefoldAuthority:
                        for event, next_event in zip(events, events[1:]))):
             return None
         eligible = [event for event in events if event.event_time <= as_of_tick]
+        if source_revision is not None:
+            eligible = [event for event in eligible if event.stream_revision <= source_revision]
+            if not eligible or eligible[-1].stream_revision != source_revision:
+                return None
         if not eligible:
             return None
 

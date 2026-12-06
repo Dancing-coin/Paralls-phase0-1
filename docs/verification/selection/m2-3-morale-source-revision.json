@@ -1,0 +1,50 @@
+{
+  "description": "Exact committed Morale source revision at a historical tick, same-tick delivery isolation, SQLite reopen, invalid and absent revisions, committed receipt and zero-write reads",
+  "tests": [
+    {
+      "test_name": "tests/test_morale_source_revision_read.py::test_morale_exact_revision_preserves_same_tick_history_after_reopen[False]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_source_revision_read.py::test_morale_exact_revision_preserves_same_tick_history_after_reopen[True]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_source_revision_read.py::test_morale_exact_revision_rejects_invalid_revision_without_writes[0]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_source_revision_read.py::test_morale_exact_revision_rejects_invalid_revision_without_writes[-1]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_source_revision_read.py::test_morale_exact_revision_rejects_invalid_revision_without_writes[True]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_source_revision_read.py::test_morale_exact_revision_rejects_invalid_revision_without_writes[1.5]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_source_revision_read.py::test_morale_exact_revision_rejects_invalid_revision_without_writes[1]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_source_revision_read.py::test_morale_exact_revision_still_requires_committed_receipt",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_source_revision_read.py::test_delivered_revision_cannot_be_replaced_by_undelivered_same_tick_update",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

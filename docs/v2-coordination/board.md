@@ -2022,6 +2022,10 @@
 
 A is adding InformationAuthority.read_report_for_source using committed source bindings and the existing recipient delivery reader. Morale propagation filtering and Presence observation authority remain separate open work. Plan and authority boundaries are recorded in m2-3-siege-known-time-contract-20261204.md.
 
+### M2-3 exact Morale source revision projection | 进行中 | 2026-12-07
+
+A adds optional source_revision to MoraleRefoldAuthority.projection_at under the existing known-time contract. Same-tick initialization and casualty updates must remain independently readable. Existing tick-only behavior and committed receipt validation are retained. This unit supplies B's projection input for delivery-aware reader selection.
+
 
 ### H-A-559 | M2-3 committed-source report discovery | 待门禁 | 2026-12-07
 

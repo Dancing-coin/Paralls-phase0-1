@@ -142,3 +142,12 @@ B 的下一项实现按现有 M2-3 向量展开，先检查查询时点的 Organ
 实施次序为新增同 tick 双 revision 的正常 casualty 写入回归并确认 RED，再添加精确前缀选择，验证旧调用、SQLite 重开、非法 revision、未来来源和读取零写入。用同 tick 的初始化 100 与 casualty 后 75 证明 revision 1 仍可独立读出 100，revision 2 返回 75。新增登记选集，逐提交运行定向和登记/冻结比较，记录原始输出。该计划复用上方架构、时序和数据流图中的 Morale 领域投影边界。GameplayReadAs 的传播筛选仍由 B 按本页合同接入。
 
 源码静态证据位于精确提交验证目录的 rg-source-readers.log 与 ast-source-readers.json。InformationAuthority 的来源发现调用既有收件人 reader，GameplayReadAs 当前 Morale 分支仍将 known_time 赋为 event_time。生产 report-publication-input 仍复用签名发布与服务端时钟。生产签发者配置、发布触发、收件人选择和 Presence direct 观察依据仍为独立待办。此处没有新增生产 Gate 数值决策。
+
+
+## 2026-12-07 精确 Morale 来源 revision 实施
+
+MoraleRefoldAuthority.projection_at 已新增可选 source_revision。省略参数保持按 tick 的调用合同。传入正整数时，仅重建该 revision 的事件前缀，且该来源必须在 as_of_tick 前生效。目标不存在或晚于查询时点返回 None，非法 revision 抛出 PoolError("morale_read_revision_invalid")。既有领域事务、收据、时间顺序和输入向量校验继续执行。返回的 projection.source_revision 与 source_revision_vector 中本 FactType 的 revision 均为选定来源版本，event_time 为该版本的领域生效 tick。
+
+B 的传播 reader 可把 Information 来源发现所匹配的原 Morale 事件 stream_revision 传入本接口，并将报告 known_time/freshness 与本接口的领域时间、数值和输入向量组合。仍需按 qualification_at 执行主体的历史资格判断。报告视图的 source_revision 属于报告流。
+
+新增 9 节点覆盖同 tick 初始化 100 与 casualty 后 75 的精确读取、旧调用、SQLite 持久重开、非法 revision、目标缺失或未来、提交收据缺失、先送达旧版再产生同 tick 新版，以及读取零写入。首次 GREEN 组合因夹具在新版提交后首次发布旧版而被现有 source_stale 合同拒绝，1 failed/58 passed。调整夹具为先发布旧版、再生成后续来源后，59 passed/2 warnings。既有测试断言未修改。登记集为 selection/m2-3-morale-source-revision.json，精确提交门禁结果另记本单元证据。GameplayReadAs 的传播接线仍由 B 实施。
