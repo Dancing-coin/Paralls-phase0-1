@@ -2026,6 +2026,10 @@ A is adding InformationAuthority.read_report_for_source using committed source b
 
 A adds optional source_revision to MoraleRefoldAuthority.projection_at under the existing known-time contract. Same-tick initialization and casualty updates must remain independently readable. Existing tick-only behavior and committed receipt validation are retained. This unit supplies B's projection input for delivery-aware reader selection.
 
+### M2-3 source APIs recovery acceptance | 进行中 | 2026-12-07
+
+A is adding test-only SQLite checkpoint and nonempty-tail acceptance for source-report discovery plus exact Morale revision projection. Two checkpoint boundaries cover delivery before and after the checkpoint. Generic replay equality and reopened API behavior are separately asserted. Plan is recorded in m2-3-siege-known-time-contract-20261204.md. Pool checkpoint consumption and B principal propagation integration remain open.
+
 
 ### H-A-559 | M2-3 committed-source report discovery | 待门禁 | 2026-12-07
 

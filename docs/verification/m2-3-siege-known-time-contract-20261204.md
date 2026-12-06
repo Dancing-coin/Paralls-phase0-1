@@ -151,3 +151,9 @@ MoraleRefoldAuthority.projection_at 已新增可选 source_revision。省略参�
 B 的传播 reader 可把 Information 来源发现所匹配的原 Morale 事件 stream_revision 传入本接口，并将报告 known_time/freshness 与本接口的领域时间、数值和输入向量组合。仍需按 qualification_at 执行主体的历史资格判断。报告视图的 source_revision 属于报告流。
 
 新增 9 节点覆盖同 tick 初始化 100 与 casualty 后 75 的精确读取、旧调用、SQLite 持久重开、非法 revision、目标缺失或未来、提交收据缺失、先送达旧版再产生同 tick 新版，以及读取零写入。首次 GREEN 组合因夹具在新版提交后首次发布旧版而被现有 source_stale 合同拒绝，1 failed/58 passed。调整夹具为先发布旧版、再生成后续来源后，59 passed/2 warnings。既有测试断言未修改。登记集为 selection/m2-3-morale-source-revision.json，精确提交门禁结果另记本单元证据。GameplayReadAs 的传播接线仍由 B 实施。
+
+## 2026-12-07 来源读取恢复验证计划
+
+本单元只增加既有 API 的恢复验收。使用正常 Morale writer 在同 tick 42 生成 revision 1 与 2，旧版报告在 43 发布，新版在 45 发布。分别在首次送达前、首次送达后保存通用投影 checkpoint，后续 casualty 与新版报告组成非空 tail。SQLite 关闭重开后比较完整重放与 checkpoint 加 tail 的 state、revision vector 和 applied event IDs，再按 tick 42、44、45、60 验证来源报告发现、精确 Morale 数值、获知时间、过期隔离和读取零写入。
+
+选择两个 checkpoint 边界，以覆盖报告完全落在 tail 与报告跨越 checkpoint 的情况。API 继续从持久事件与收据重建，通用投影恢复结果单独比较。Pool 直接消费 checkpoint 的实现和 B 的主体传播 reader 仍为独立工作。复用本页已有三图，不新增运行时合同。新测试先记录实际首次结果，再登记精确节点、运行精确提交定向和全部登记及冻结五组比较，最后登记证据与 H-A-561。
