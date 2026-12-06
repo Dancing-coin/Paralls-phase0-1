@@ -3638,3 +3638,9 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - All `133` registered selection manifests, totaling `859` selected-node occurrences, were compared serially at the current A code tip. Each comparer exited `0` with `problems=0 improvements=0`.
 - Evidence: `docs/verification/m2-2-rb002-rb003-and-registered-selections-current-a-tip-20261206-c246f195.md`; focused raw output `F:/paralls-verification/thread-a/rb002-rb003-current-c246f195-20261206-01/`; selection raw output `F:/paralls-verification/thread-a/m31-all-registered-current-c246f195-20261206-01/`.
 - This confirms A-side input behavior only. B reader branch `8e83b7c6` does not descend from compatibility commit `aed65fda`'s B base `5252b2cf`. B positive Morale reader acceptance still requires the merge executor to reconcile the shared base or apply a bounded port, followed by B's reader tests. Full backend, Harness `all`, integration application, deployment, live Unreal and complete siege remain unverified. No B-owned path or integration/main ref changed.
+
+### H-A-523 | R-B-002/R-B-003 current A-head revalidation | 2026-12-06
+
+- A HEAD `8986d88cac8a4af66389c695a70b1abc815bf013` revalidated Pool initialization, Organization qualification, Morale refold and Morale read with `74 passed, 2 warnings in 1.32s`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and the A-worktree import were verified.
+- Evidence: `../verification/m2-2-rb002-rb003-current-a-head-20261206-8986d88.md`; raw output `F:/paralls-verification/thread-a/rb002-rb003-current-a-head-8986d88-20261206-04/`.
+- The A-side contracts are implemented and reverified. B reader positive acceptance and shared-baseline reconciliation remain outside this evidence. Full backend, Harness `all`, deployment, live Unreal, complete siege and M2-2/U7 remain unverified. No B-owned path or integration/main ref changed.
