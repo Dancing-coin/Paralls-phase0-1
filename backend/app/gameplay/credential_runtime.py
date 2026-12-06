@@ -369,7 +369,10 @@ class CredentialAuthorityService:
         if credential_item_ref not in holder_inventory.items or credential_item_ref not in holder_inventory.locations:
             raise CredentialRuntimeError("credential_item_not_present")
         inventory_stream = f"gameplay:inventory:{credential_holder_ref}"
-        inventory_revision = self._store.get_stream_head(inventory_stream)
+        inventory_revision = max(
+            (event.stream_revision for event in credential_events if event.stream_id == inventory_stream),
+            default=0,
+        )
         if self._v2_enabled:
             link_stream = credential_link_stream_id(credential_id)
             holder_stream = credential_holder_stream_id(credential_item_ref)

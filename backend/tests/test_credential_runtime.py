@@ -3,7 +3,8 @@ from __future__ import annotations
 import pytest
 
 from app.gameplay.credential_runtime import CredentialAuthorityService, CredentialPresentationValidator, CredentialProjector, CredentialRuntimeError
-from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
+from app.gameplay.credential_v2_event_schema import credential_holder_stream_id, credential_link_stream_id
 from app.gameplay.inventory_runtime import ContainerSpec, InventoryAuthorityService, InventoryDefinitionRegistry, ItemDefinition
 from app.gameplay.ownership_runtime import OwnershipAuthorityService, OwnershipProjector
 
@@ -12,8 +13,8 @@ ASSET = "land:observatory"
 RIGHT = "right:observatory"
 
 
-def _setup() -> tuple[GameplayEventStore, InventoryDefinitionRegistry, CredentialAuthorityService]:
-    store = GameplayEventStore()
+def _setup(store: GameplayEventStore | None = None) -> tuple[GameplayEventStore, InventoryDefinitionRegistry, CredentialAuthorityService]:
+    store = GameplayEventStore() if store is None else store
     OwnershipAuthorityService(store=store).grant_initial_title(command_id="cmd:title", asset_ref=ASSET, holder_ref="actor:alice", right_id=RIGHT, idempotency_key="title", causation_id="cause", correlation_id="corr")
     registry = InventoryDefinitionRegistry()
     registry.register_item(ItemDefinition("item:land-deed", "1", 0, 0))
@@ -283,6 +284,82 @@ def test_supersede_pins_inventory_head_from_the_event_snapshot(monkeypatch: pyte
     links = CredentialProjector().rebuild(read_events()).links
     assert links["credential:deed:1"].status == "active"
     assert "credential:deed:2" not in links
+
+
+@pytest.mark.parametrize("durable", [False, True], ids=["memory", "sqlite"])
+@pytest.mark.parametrize("schema_version", [1, 2, 3], ids=["legacy-v1", "right-v2", "bond-v3"])
+def test_issue_pins_inventory_head_from_the_event_snapshot(tmp_path, monkeypatch, durable, schema_version):
+    database = tmp_path / "credential.sqlite"
+    store = DurableGameplayEventStore(database) if durable else GameplayEventStore()
+    try:
+        _, registry, service = _setup(store)
+        command, args = _credential_command(service, "issue")
+        if schema_version == 3:
+            bond_ref = "bond:observatory-deed"
+            assert OwnershipAuthorityService(store=store).grant_bond(
+                command_id="cmd:deed-bond", bond_ref=bond_ref,
+                subject_ref="actor:alice", target_ref=ASSET, bond_type="ownership",
+                scope="asset:title", term_expires_at=10,
+                source_event_ref=store.read_events()[0].event_id, world_tick=1,
+                expected_ownership_revision=store.get_stream_head("gameplay:ownership"),
+                idempotency_key=bond_ref, causation_id="cause", correlation_id="corr",
+            ).committed
+            args.pop("right_id")
+            args.update(bond_ref=bond_ref, world_tick=2)
+        if schema_version > 1:
+            service.activate_v2_authority()
+            # Provision stream fences before measuring rejected-command state.
+            for stream in (credential_link_stream_id(args["credential_id"]),
+                           credential_holder_stream_id(args["credential_item_ref"])):
+                store.register_authority_stream(
+                    stream, service._AUTHORITY_SCOPE, service._V2_AUTHORITY_EPOCH,
+                    service._V2_PRINCIPAL,
+                )
+        inventory = InventoryAuthorityService(store=store, registry=registry)
+        read_events = store.read_events
+        after_inventory_commit = None
+
+        def read_during_inventory_update():
+            nonlocal after_inventory_commit
+            events = read_events()
+            monkeypatch.setattr(store, "read_events", read_events)
+            assert inventory.create_container(
+                command_id="cmd:concurrent-bag", actor_ref="actor:alice",
+                spec=ContainerSpec("container:concurrent-bag", 1, 1, 2),
+                idempotency_key="concurrent-bag", causation_id="cause", correlation_id="corr",
+            ).committed
+            after_inventory_commit = store.export_snapshot()
+            return events
+
+        monkeypatch.setattr(store, "read_events", read_during_inventory_update)
+        result = command(**args)
+        assert not result.committed
+        assert result.failure.error_code == "revision_conflict"
+        assert after_inventory_commit is not None
+        assert store.export_snapshot() == after_inventory_commit
+
+        issued = command(**args)
+        assert issued.committed
+        event = store.get_transaction(issued.transaction_id).events[0]
+        assert event.schema_version == schema_version
+        assert event.payload["issued_holder_inventory_revision"] == store.get_stream_head(
+            "gameplay:inventory:actor:alice"
+        )
+        committed = store.export_snapshot()
+        assert command(**args) == issued.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+        assert store.export_snapshot() == committed
+        links = CredentialProjector().rebuild(read_events()).links
+    finally:
+        if durable:
+            store.close()
+
+    if durable:
+        reopened = DurableGameplayEventStore(database)
+        try:
+            assert reopened.export_snapshot() == committed
+            assert CredentialProjector().rebuild(reopened.read_events()).links == links
+        finally:
+            reopened.close()
 
 
 @pytest.mark.parametrize("kind", ["issue", "revoke", "supersede"])

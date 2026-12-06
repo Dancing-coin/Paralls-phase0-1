@@ -1,3 +1,7 @@
+### M3-2 Credential issuance captured inventory revision | 进行中 | 2026-12-07
+
+- Source `0771c7ea`. Reproduce the issue path's captured inventory validation versus fresh head race, then pin its revision from the captured events if confirmed. Cover v1/v2/v3, memory/SQLite, rejection state, retry and reopen. Plan and evidence `docs/verification/m3-2-credential-issue-snapshot-a-20261207.md`. Runtime tuple caching and broader open gates remain separate.
+
 ### M3-2 Ownership 4096-event helper measurement | 已测量，D6 与 U9 待门禁 | 2026-12-07
 
 - Source `b166255b`, normal-writer 256/1024/4096-event memory and SQLite histories, stable positive fragment and rejection samples, durable reopen and zero-write assertions. Measurement-only evidence `docs/verification/m3-2-ownership-long-history-a-20261207.md`. D6 session budgets and complete U7/U9 remain open.
