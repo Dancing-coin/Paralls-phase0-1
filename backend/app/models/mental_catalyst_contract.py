@@ -59,3 +59,18 @@ def intensity_from_label(label: CatalystIntensity) -> float:
         CatalystIntensity.strong: 0.7,
         CatalystIntensity.overwhelming: 0.9,
     }[label]
+
+
+def label_from_intensity(intensity: float) -> CatalystIntensity:
+    """将合同范围内的数值强度映射到对应语义标签。"""
+    if isinstance(intensity, bool) or not isinstance(intensity, (int, float)) or not 0.0 <= intensity <= 1.0:
+        raise ValueError("intensity_out_of_range")
+    if intensity < 0.2:
+        return CatalystIntensity.negligible
+    if intensity < 0.4:
+        return CatalystIntensity.minor
+    if intensity < 0.6:
+        return CatalystIntensity.moderate
+    if intensity < 0.8:
+        return CatalystIntensity.strong
+    return CatalystIntensity.overwhelming

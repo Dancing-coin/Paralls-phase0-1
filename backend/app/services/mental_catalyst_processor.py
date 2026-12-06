@@ -4,6 +4,7 @@ from app.models.mental_catalyst_contract import (
     CatalystReceipt,
     MentalCatalystRequest,
     MentalCatalystResponse,
+    intensity_from_label,
 )
 
 
@@ -21,6 +22,8 @@ class MentalCatalystProcessor:
         resistance: float,
         current_ts: int,
     ) -> MentalCatalystResponse:
+        final_intensity = (intensity_from_label(request.intensity_label)
+            if request.intensity_label is not None else request.intensity)
         if isinstance(resistance, bool) or not isinstance(resistance, (int, float)) or not 0.0 <= resistance <= 1.0:
             raise ValueError("resistance_out_of_range")
 
@@ -29,11 +32,11 @@ class MentalCatalystProcessor:
             reason = "expired"
             effective_intensity = 0.0
         else:
-            effective_intensity = max(0.0, request.intensity - resistance)
+            effective_intensity = max(0.0, final_intensity - resistance)
             if effective_intensity <= 0:
                 receipt = CatalystReceipt.immune
                 reason = "resistance_full"
-            elif effective_intensity < request.intensity * 0.5:
+            elif effective_intensity < final_intensity * 0.5:
                 receipt = CatalystReceipt.resisted
                 reason = "resistance_partial"
             else:
@@ -43,7 +46,7 @@ class MentalCatalystProcessor:
         response = MentalCatalystResponse(
             request_id=request.request_id,
             receipt=receipt,
-            original_intensity=request.intensity,
+            original_intensity=final_intensity,
             resistance=float(resistance),
             effective_intensity=effective_intensity,
             accepted_at=current_ts if receipt == CatalystReceipt.accepted else None,
