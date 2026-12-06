@@ -24,6 +24,7 @@ from app.gameplay.information_runtime import (
     InformationReportPublicationResult,
     SiegeReportPublicationReceipt,
 )
+from app.gameplay.fact_type_registry import FactTypeRegistry
 from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.read_as import GameplayReadAs
 from app.gameplay.l5_dispatch_runtime import (
@@ -542,6 +543,15 @@ def build_m6_5_siege_runtime(
         )
     else:
         information_pack = package_archive.resolve(information_ref)
+    read_as_registry = FactTypeRegistry(
+        facts={**information_pack.registry.facts, **pack.registry.facts},
+        models={**information_pack.registry.models, **pack.registry.models},
+        machines={**information_pack.registry.machines, **pack.registry.machines},
+        owner_declarations={
+            **information_pack.registry.owner_declarations,
+            **pack.registry.owner_declarations,
+        },
+    )
     all_command_outputs = {**command_outputs, **information_outputs}
     gateway = TrustedGameplayCommandGateway(
         handlers={
@@ -580,7 +590,11 @@ def build_m6_5_siege_runtime(
         facility=facility,
         layered_facility=layered_facility,
         information=information,
-        read_as=GameplayReadAs(authority=information, registry=information_pack.registry),
+        read_as=GameplayReadAs(
+            authority=information,
+            registry=read_as_registry,
+            morale=morale,
+        ),
         impact_pipeline=impact_pipeline,
         impact_registry=pack.registry,
         world_ref=world_ref,

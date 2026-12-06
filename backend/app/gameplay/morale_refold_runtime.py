@@ -88,6 +88,7 @@ class MoraleRefoldAuthority:
         role_ref: str,
         command_id: str,
         idempotency_key: str,
+        event_time: int | None = None,
     ) -> AppendBatchResult:
         definition = self._definition(organization_ref, role_ref)
         return self._pool.initialize(
@@ -96,6 +97,7 @@ class MoraleRefoldAuthority:
             idempotency_key=idempotency_key,
             causation_id=f"morale-init:{organization_ref}:{role_ref}",
             correlation_id=f"siege:{organization_ref}",
+            event_time=event_time,
         )
 
     def refold_after_casualty(self, *, death_event_id: str) -> AppendBatchResult:
