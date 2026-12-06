@@ -110,6 +110,7 @@ class GameplayGrantPipeline:
                 related_grant_id=existing.grant_id if existing is not None else None,
                 previous_version=existing.version if existing is not None else None,
             )
+        self.activate_suspended(holder_ref, granted_at)
         return instance
 
     def _check_prerequisites(self, holder_ref: str, prerequisites: list[str]) -> list[str]:
@@ -139,6 +140,35 @@ class GameplayGrantPipeline:
     @staticmethod
     def _is_grant_id(value: str) -> bool:
         return len(value) == 32 and all(character in "0123456789abcdef" for character in value)
+
+    def activate_suspended(
+        self, holder_ref: str | None = None, activated_at: int | None = None
+    ) -> list[str]:
+        activated = []
+        while True:
+            newly_activated = []
+            for grant in self._grants.values():
+                if grant.status != GrantStatus.suspended:
+                    continue
+                if holder_ref is not None and grant.holder_ref != holder_ref:
+                    continue
+                if self._check_prerequisites(grant.holder_ref, grant.prerequisites):
+                    continue
+                grant.status = GrantStatus.active
+                if activated_at is not None:
+                    grant.granted_at = activated_at
+                if self._grant_store is not None:
+                    self._grant_store.save(grant)
+                if self._audit_logger is not None:
+                    self._record_audit(grant, "activate", grant.granted_by,
+                        activated_at if activated_at is not None else grant.granted_at,
+                        "prerequisites_met")
+                logger.info("gameplay_grant.activated grant_id=%s holder_ref=%s",
+                    grant.grant_id, grant.holder_ref)
+                newly_activated.append(grant.grant_id)
+            activated.extend(newly_activated)
+            if not newly_activated:
+                return activated
 
     def revoke(
         self, grant_id: str, revoked_at: int, *, revoked_by: str | None = None,

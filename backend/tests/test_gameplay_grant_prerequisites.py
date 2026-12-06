@@ -2,7 +2,7 @@ import logging
 
 import pytest
 
-from app.models.gameplay_grant import GrantKind, GrantStatus
+from app.models.gameplay_grant import GameplayGrantInstance, GrantKind, GrantStatus
 from app.services.gameplay_grant_pipeline import GameplayGrantPipeline
 
 
@@ -78,3 +78,58 @@ def test_existing_grants_without_prerequisites_keep_working():
     instance = grant(GameplayGrantPipeline(), "skill:fireball")
     assert instance.status == GrantStatus.active
     assert instance.prerequisites == []
+
+
+def test_activate_suspended_when_prerequisite_becomes_active(tmp_path):
+    from app.services.grant_audit_logger import GrantAuditLogger
+    from app.services.json_grant_store import JsonGrantStore
+
+    store = JsonGrantStore(tmp_path / "grants")
+    audit = GrantAuditLogger(tmp_path / "audit")
+    pipeline = GameplayGrantPipeline(grant_store=store, audit_logger=audit)
+    waiting = grant(pipeline, "skill:fireball", prerequisites=["access:skill:book"], suspend_if_unmet=True)
+    grant(pipeline, "skill:book", kind=GrantKind.access)
+    assert waiting.status == GrantStatus.active
+    assert store.get(waiting.grant_id) == waiting
+    assert {entry.operation for entry in audit.list_by_grant_id(waiting.grant_id)} == {"grant_suspended", "activate"}
+
+
+def test_activate_suspended_filters_by_holder():
+    pipeline = GameplayGrantPipeline()
+    actor_a = grant(pipeline, "skill:a", holder_ref="actor:a", prerequisites=["access:book"], suspend_if_unmet=True)
+    actor_b = grant(pipeline, "skill:b", holder_ref="actor:b", prerequisites=["access:book"], suspend_if_unmet=True)
+    prerequisite = GameplayGrantInstance(holder_ref="actor:a", kind=GrantKind.access,
+        capability_ref="book", granted_at=100, granted_by="quest:main")
+    pipeline._grants[prerequisite.grant_id] = prerequisite
+
+    assert pipeline.activate_suspended(holder_ref="actor:b", activated_at=0) == []
+    assert pipeline.activate_suspended(holder_ref="actor:a", activated_at=0) == [actor_a.grant_id]
+    prerequisite_b = GameplayGrantInstance(holder_ref="actor:b", kind=GrantKind.access,
+        capability_ref="book", granted_at=100, granted_by="quest:main")
+    pipeline._grants[prerequisite_b.grant_id] = prerequisite_b
+    assert pipeline.activate_suspended(holder_ref="actor:b", activated_at=0) == [actor_b.grant_id]
+    assert actor_a.granted_at == 0
+
+
+def test_new_grant_activates_suspended_chain_regardless_of_pending_order():
+    pipeline = GameplayGrantPipeline()
+    waiting_c = grant(pipeline, "skill:c", prerequisites=["ability:skill:b"], suspend_if_unmet=True)
+    waiting_b = grant(pipeline, "skill:b", prerequisites=["ability:skill:a"], suspend_if_unmet=True)
+
+    grant(pipeline, "skill:a")
+
+    assert waiting_b.status == GrantStatus.active
+    assert waiting_c.status == GrantStatus.active
+
+
+def test_activate_suspended_updates_time_zero_and_is_idempotent(tmp_path):
+    from app.services.grant_audit_logger import GrantAuditLogger
+
+    audit = GrantAuditLogger(tmp_path)
+    pipeline = GameplayGrantPipeline(audit_logger=audit)
+    waiting = grant(pipeline, "skill:b", prerequisites=["ability:skill:a"], suspend_if_unmet=True)
+    grant(pipeline, "skill:a")
+    assert waiting.granted_at == 100
+    assert pipeline.activate_suspended(activated_at=0) == []
+    assert waiting.granted_at == 100
+    assert {entry.operation for entry in audit.list_by_grant_id(waiting.grant_id)} == {"grant_suspended", "activate"}

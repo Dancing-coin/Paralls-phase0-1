@@ -12,7 +12,7 @@ class GrantAuditLog(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     audit_id: str = Field(default_factory=lambda: uuid4().hex)
-    operation: Literal["grant", "revoke", "upgrade", "downgrade", "grant_suspended"]
+    operation: Literal["grant", "revoke", "upgrade", "downgrade", "grant_suspended", "activate"]
     grant_id: str
     related_grant_id: str | None = None
     actor_ref: str
