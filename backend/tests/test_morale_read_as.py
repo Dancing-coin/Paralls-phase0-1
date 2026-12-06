@@ -12,6 +12,10 @@ from app.gameplay.m6_5_siege_runtime import (
     MORALE_OWNER_DOMAINS,
 )
 from app.gameplay.morale_refold_runtime import MoraleRefoldAuthority
+from app.gameplay.organization_qualification_runtime import (
+    OrganizationQualificationAuthority,
+    QualificationCommand,
+)
 from app.gameplay.pool_runtime import PoolDefinition
 from app.gameplay.pool_runtime import PoolAuthorityService
 from app.gameplay.read_as import GameplayReadAs
@@ -20,8 +24,8 @@ from app.gameplay.organization_qualification_runtime import (
     QualificationCommand,
     qualification_stream,
 )
-from app.gameplay.rule_pack_validator import load_pack
 from app.gameplay.replay import GameplayProjectionReplay
+from app.gameplay.rule_pack_validator import load_pack
 from app.gameplay.settlement_plan import build_atomic_event_batch
 
 
@@ -88,6 +92,93 @@ def _append_initialized_pool(store: GameplayEventStore, *, event_time: int) -> N
     assert result.committed
 
 
+def _record_qualification(
+    store: GameplayEventStore,
+    *,
+    state: str = "granted",
+    effective_from_tick: int = 5,
+    effective_to_tick: int | None = None,
+    expected_revision: int = 0,
+    supersedes_event_id: str | None = None,
+    command_id: str = "morale-qualification:grant",
+    subject_ref: str = PRINCIPAL,
+    selector: str = FACTION,
+):
+    command = QualificationCommand(
+        command_id=command_id,
+        idempotency_key=command_id,
+        organization_ref=ORGANIZATION,
+        subject_ref=subject_ref,
+        selector=selector,
+        qualification_state=state,
+        effective_from_tick=effective_from_tick,
+        effective_to_tick=effective_to_tick,
+        supersedes_event_id=supersedes_event_id,
+        expected_revision=expected_revision,
+    )
+    return OrganizationQualificationAuthority(
+        store,
+        current_tick=lambda: effective_from_tick,
+    ).record(command)
+
+
+def _read_morale(reader: GameplayReadAs, *, as_of_tick: int, role_ref: str = ROLE):
+    return reader.read_as(
+        principal=PRINCIPAL,
+        scope={"organization_ref": ORGANIZATION, "role_ref": role_ref},
+        as_of_tick=as_of_tick,
+        authoritative_tick=as_of_tick,
+        fact_types=(MORALE_FACT,),
+    )
+
+
+def _append_morale_adjustment(store: GameplayEventStore) -> None:
+    source_stream = "gameplay:character:life:character:defender-0"
+    source = build_atomic_event_batch(
+        command_id="life:alive:morale-reader",
+        principal_ref="authority:character:life-state:presence-admission",
+        stream_id=source_stream,
+        expected_revision=0,
+        event_specs=(("gameplay.character.life_state_changed", {
+            "actor_ref": "character:defender-0",
+            "from_state": "unknown",
+            "to_state": "alive",
+        }),),
+        idempotency_key="life:alive:morale-reader",
+        causation_id="cause:life:alive:morale-reader",
+        correlation_id="siege:garrison-east",
+    )
+    assert store.append_batch(source).committed
+    definition = PoolDefinition(
+        fact_type=MORALE_FACT,
+        lower=Decimal("0"),
+        upper=Decimal("100"),
+        initial=Decimal("100"),
+        aggregation_mode="distribution",
+        refold_model_ref="morale_refold@1",
+    )
+    result = PoolAuthorityService(
+        store=store,
+        definitions=(definition,),
+        owner_ref="actor_gameplay.morale_domain",
+        principal_ref="actor_gameplay.morale_domain",
+    ).adjust(
+        fact_type=MORALE_FACT,
+        delta=Decimal("-25"),
+        reason_code="manual_authority",
+        command_id="morale:adjust:reader-tail",
+        idempotency_key="morale:adjust:reader-tail",
+        expected_revision=1,
+        causation_id="event:life:alive:morale-reader:1",
+        correlation_id="siege:garrison-east",
+        model_ref="morale_refold@1",
+        input_revision_vector={source_stream: 1},
+        read_stream_revisions={source_stream: 1},
+        event_time=11,
+    )
+    assert result.committed
+
+
 def test_morale_read_as_returns_no_fact_without_historical_qualification():
     store = GameplayEventStore(event_schema_registry=create_stormnight_event_schema_registry())
     reader, _morale = _reader(store)
@@ -119,6 +210,173 @@ def test_morale_read_as_rejects_tick_beyond_authoritative_clock():
             fact_types=(MORALE_FACT,),
         )
     assert store.export_snapshot() == before
+
+
+def test_morale_read_as_returns_historical_pool_for_qualified_faction():
+    store = GameplayEventStore(event_schema_registry=create_stormnight_event_schema_registry())
+    reader, morale = _reader(store)
+
+    initialized = morale.initialize(
+        organization_ref=ORGANIZATION,
+        role_ref=ROLE,
+        command_id="morale:init:qualified-reader",
+        idempotency_key="morale:init:qualified-reader",
+        event_time=5,
+    )
+    assert initialized.committed
+    grant = _record_qualification(store)
+    assert grant.committed
+    _append_morale_adjustment(store)
+    before_reads = store.export_snapshot()
+
+    before_adjustment = _read_morale(reader, as_of_tick=10)
+    after_adjustment = _read_morale(reader, as_of_tick=11)
+
+    assert before_adjustment.facts[0].value["value"] == "100"
+    assert before_adjustment.facts[0].event_time == 5
+    assert after_adjustment.facts[0].value["value"] == "75"
+    assert after_adjustment.facts[0].event_time == 11
+    assert after_adjustment.facts[0].source_revision == 2
+    assert store.export_snapshot() == before_reads
+
+
+def test_morale_read_as_isolates_role_and_faction_qualification():
+    store = GameplayEventStore(event_schema_registry=create_stormnight_event_schema_registry())
+    reader, morale = _reader(store)
+    assert morale.initialize(
+        organization_ref=ORGANIZATION,
+        role_ref=ROLE,
+        command_id="morale:init:scope-isolation",
+        idempotency_key="morale:init:scope-isolation",
+        event_time=5,
+    ).committed
+    assert _record_qualification(store).committed
+    before = store.export_snapshot()
+
+    wrong_role = _read_morale(reader, as_of_tick=10, role_ref="role:other-garrison@1")
+
+    other_store = GameplayEventStore(event_schema_registry=create_stormnight_event_schema_registry())
+    other_reader, other_morale = _reader(other_store)
+    assert other_morale.initialize(
+        organization_ref=ORGANIZATION,
+        role_ref=ROLE,
+        command_id="morale:init:other-faction-only",
+        idempotency_key="morale:init:other-faction-only",
+        event_time=5,
+    ).committed
+    assert _record_qualification(
+        other_store,
+        selector="faction:other-garrison",
+        command_id="qualification:other-faction",
+    ).committed
+    other_faction_only = _read_morale(other_reader, as_of_tick=10)
+
+    assert wrong_role.facts == ()
+    assert other_faction_only.facts == ()
+    assert store.export_snapshot() == before
+    assert other_store.read_stream(MORALE_FACT)
+    assert other_store.export_snapshot()["events"]
+
+
+def test_morale_read_as_survives_durable_reopen_with_checkpoint_tail_replay(tmp_path):
+    database_path = tmp_path / "morale-reader-checkpoint-tail.db"
+    registry = create_stormnight_event_schema_registry()
+    store = DurableGameplayEventStore(database_path, event_schema_registry=registry)
+    reader, morale = _reader(store)
+    assert morale.initialize(
+        organization_ref=ORGANIZATION,
+        role_ref=ROLE,
+        command_id="morale:init:checkpoint-tail",
+        idempotency_key="morale:init:checkpoint-tail",
+        event_time=5,
+    ).committed
+    grant = _record_qualification(store, effective_to_tick=None)
+    assert grant.committed
+
+    replay = GameplayProjectionReplay(
+        projector_id="test.morale-read-as",
+        projector_version="1",
+    )
+    checkpoint = replay.create_checkpoint(store.read_events())
+    store.save_projection_checkpoint(checkpoint)
+    _append_morale_adjustment(store)
+    assert _record_qualification(
+        store,
+        state="revoked",
+        effective_from_tick=20,
+        expected_revision=1,
+        supersedes_event_id=grant.committed_event_ids[0],
+        command_id="morale-qualification:checkpoint-tail-revoke",
+    ).committed
+    store.close()
+
+    reopened = DurableGameplayEventStore(database_path, event_schema_registry=registry)
+    try:
+        reopened_checkpoint = reopened.get_projection_checkpoint(checkpoint.checkpoint_id)
+        assert reopened_checkpoint == checkpoint
+        tail = [
+            event for event in reopened.read_events()
+            if event.global_sequence > reopened_checkpoint.last_global_sequence
+        ]
+        full = replay.full_replay(reopened.read_events())
+        checkpoint_tail = replay.checkpoint_plus_tail_replay(reopened_checkpoint, tail)
+        assert full.succeeded and checkpoint_tail.succeeded
+        assert checkpoint_tail.state == full.state
+        assert checkpoint_tail.source_revision_vector == full.source_revision_vector
+        assert checkpoint_tail.applied_event_ids == full.applied_event_ids
+
+        reopened_reader, _reopened_morale = _reader(reopened)
+        before_reads = reopened.export_snapshot()
+        historical = _read_morale(reopened_reader, as_of_tick=19)
+        revoked = _read_morale(reopened_reader, as_of_tick=20)
+        assert historical.facts[0].value["value"] == "75"
+        assert revoked.facts == ()
+        assert reopened.export_snapshot() == before_reads
+        assert reopened.export_snapshot()["projection_checkpoints"] == [
+            checkpoint.model_dump(mode="json")
+        ]
+    finally:
+        reopened.close()
+
+
+def test_morale_read_as_hides_expired_or_revoked_historical_qualification():
+    store = GameplayEventStore(event_schema_registry=create_stormnight_event_schema_registry())
+    reader, morale = _reader(store)
+    assert morale.initialize(
+        organization_ref=ORGANIZATION,
+        role_ref=ROLE,
+        command_id="morale:init:qualification-history",
+        idempotency_key="morale:init:qualification-history",
+        event_time=5,
+    ).committed
+    grant = _record_qualification(store, effective_to_tick=30)
+    assert grant.committed
+    expired_or_revoked = _read_morale(reader, as_of_tick=30)
+    still_active = _read_morale(reader, as_of_tick=29)
+
+    assert still_active.facts
+    assert expired_or_revoked.facts == ()
+    revoked_store = GameplayEventStore(event_schema_registry=create_stormnight_event_schema_registry())
+    revoked_reader, revoked_morale = _reader(revoked_store)
+    assert revoked_morale.initialize(
+        organization_ref=ORGANIZATION,
+        role_ref=ROLE,
+        command_id="morale:init:revocation-history",
+        idempotency_key="morale:init:revocation-history",
+        event_time=5,
+    ).committed
+    perpetual_grant = _record_qualification(revoked_store, effective_to_tick=None)
+    assert perpetual_grant.committed
+    assert _record_qualification(
+        revoked_store,
+        state="revoked",
+        effective_from_tick=40,
+        expected_revision=1,
+        supersedes_event_id=perpetual_grant.committed_event_ids[0],
+        command_id="morale-qualification:revoke",
+    ).committed
+    assert _read_morale(revoked_reader, as_of_tick=39).facts
+    assert _read_morale(revoked_reader, as_of_tick=40).facts == ()
 
 
 def test_morale_projection_hides_pool_without_event_time():

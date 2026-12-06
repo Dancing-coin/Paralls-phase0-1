@@ -36,6 +36,10 @@ from app.gameplay.package_migration_runtime import (
 from app.gameplay.rule_pack_validator import load_pack
 from app.gameplay.read_as import GameplayReadAs
 from app.gameplay.pool_runtime import PoolDefinition, PoolThreshold
+from app.gameplay.organization_qualification_runtime import (
+    OrganizationQualificationAuthority,
+    QualificationCommand,
+)
 from app.gameplay.settlement_plan import build_atomic_event_batch
 from app.gameplay.siege_physical_input_runtime import (
     GateImpactReceipt,
@@ -158,6 +162,48 @@ def test_presence_read_as_waits_for_authoritative_source():
         "fact:place:gate-03:passability",
         {"place_ref": GATE},
     )
+
+
+def test_m6_5_runtime_reads_morale_for_historically_qualified_faction():
+    store = GameplayEventStore()
+    runtime = build_m6_5_siege_runtime(
+        store=store,
+        morale_definitions={(ORGANIZATION, ROLE): _morale_pool()},
+    )
+    assert runtime.morale.initialize(
+        organization_ref=ORGANIZATION,
+        role_ref=ROLE,
+        command_id="morale:init:runtime-reader",
+        idempotency_key="morale:init:runtime-reader",
+        event_time=5,
+    ).committed
+    qualification = QualificationCommand(
+        command_id="qualification:runtime-reader",
+        idempotency_key="qualification:runtime-reader",
+        organization_ref=ORGANIZATION,
+        subject_ref="character:garrison-reader",
+        selector="faction:zhaoling-garrison",
+        qualification_state="granted",
+        effective_from_tick=5,
+        effective_to_tick=None,
+        supersedes_event_id=None,
+        expected_revision=0,
+    )
+    assert OrganizationQualificationAuthority(
+        store,
+        current_tick=lambda: 5,
+    ).record(qualification).committed
+
+    projection = runtime.read_as.read_as(
+        principal="character:garrison-reader",
+        scope={"organization_ref": ORGANIZATION, "role_ref": ROLE},
+        as_of_tick=5,
+        authoritative_tick=5,
+        fact_types=(MORALE_FACT,),
+    )
+
+    assert projection.facts[0].value["value"] == "100"
+    assert projection.facts[0].source_owner_ref == "Morale"
 
 
 def _m6_5_archive():
