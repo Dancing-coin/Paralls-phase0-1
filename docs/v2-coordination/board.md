@@ -2046,3 +2046,9 @@ A is adding test-only SQLite checkpoint and nonempty-tail acceptance for source-
 - Measure existing source APIs at 1/16/64/256 normally published reports, memory and SQLite reopen, 25 samples after three warmups. Compare direct report lookup, exact-source discovery and other-recipient rejection, assert unchanged durable snapshot. No runtime/schema/Owner change. This measures helper costs and does not establish production GameplayReadAs or D6 budget acceptance. Evidence and reproducible runner will be recorded under docs/verification/.
 
 - H-A-562 records two exit-0 measurements at source HEAD 5b62b713. At 256 reports/521 events, source p95 memory 36.770/36.634 ms and reopened SQLite 60.884/53.493 ms. Evidence docs/verification/m2-3-source-read-scaling-a-20261207.md with reproducible runner. Helper-only, formal D6 unverified. Runtime unchanged, no pytest/full/Harness run for this measurement unit. Next scoped work is bottleneck attribution before any optimization.
+
+### M3-2 Information source-read profiling | 已归因，缓存实施未做 | 2026-12-07
+
+- Follow measured 822f2cba with read-only cProfile on the owned 256-report SQLite history. Attribute source-discovery cost before deciding any runtime change. Preserve exact source/delivery/recipient checks.
+
+- H-A-563 records exit-0 profiling at 822f2cba. Ten source calls trigger 2560 per-report validations and 5120 receipt reads. Recipient validation is about 91% of instrumented cumulative time, all read_events about 9% with nested timing overlap. Evidence docs/verification/m3-2-information-source-profile-a-20261207.md. Cache implementation, production D6 and broader acceptance remain open. No runtime change or pytest run.
