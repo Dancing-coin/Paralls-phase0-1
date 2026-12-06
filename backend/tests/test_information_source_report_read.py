@@ -4,6 +4,8 @@ import pytest
 
 from app.gameplay.event_schema_registry import create_stormnight_event_schema_registry
 from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
+from app.gameplay.information_runtime import INFORMATION_REPORT_EVENT
+from app.gameplay.settlement_plan import build_atomic_event_batch
 from test_morale_refold_runtime import ORGANIZATION, ROLE, _authority, _seed_garrison
 from test_siege_information_runtime import _report_authority, _signed_report_receipt
 
@@ -118,8 +120,6 @@ def test_source_report_requires_provable_source_time_before_delivery(event_time)
 
 
 def test_source_report_ignores_reports_for_another_source():
-    from app.gameplay.settlement_plan import build_atomic_event_batch
-
     store = GameplayEventStore(event_schema_registry=create_stormnight_event_schema_registry())
     source = _source(store)
     authority = _report_authority(store)
@@ -140,5 +140,47 @@ def test_source_report_ignores_reports_for_another_source():
     before = store.export_snapshot()
     assert authority.read_report_for_source(
         recipient_ref=RECIPIENT, source_event_id=other.committed_event_ids[0], as_of_tick=15,
+    ) is None
+    assert store.export_snapshot() == before
+
+
+@pytest.mark.parametrize("same_stream", [False, True])
+def test_candidate_cannot_borrow_another_sources_valid_report(same_stream):
+    store = GameplayEventStore(event_schema_registry=create_stormnight_event_schema_registry())
+    source = _source(store)
+    authority = _report_authority(store)
+    _publish(authority, source)
+    report, = store.read_events(event_type=INFORMATION_REPORT_EVENT)
+    other_batch = build_atomic_event_batch(
+        command_id="binding:source", principal_ref="authority:character:life-state",
+        stream_id="gameplay:character:life:character:other", expected_revision=0,
+        event_specs=(("gameplay.character.life_state_changed", {
+            "actor_ref": "character:other", "from_state": "alive", "to_state": "dead",
+        }),), idempotency_key="binding:source", causation_id="event:other",
+        correlation_id="correlation:other",
+    )
+    other_batch = other_batch.model_copy(update={"events": [
+        other_batch.events[0].model_copy(update={"event_time": 5})
+    ]}, deep=True)
+    result = store.append_batch(other_batch)
+    assert result.committed
+    other = store.get_event(result.committed_event_ids[0])
+    payload = {**report.payload, "source_event_id": other.event_id,
+               "source_stream_id": other.stream_id, "source_revision": other.stream_revision}
+    fake = build_atomic_event_batch(
+        command_id="binding:untrusted", principal_ref="authority:untrusted",
+        stream_id=report.stream_id if same_stream else "gameplay:information:untrusted",
+        expected_revision=1 if same_stream else 0,
+        event_specs=((INFORMATION_REPORT_EVENT, payload),),
+        idempotency_key="binding:untrusted", causation_id=other.event_id,
+        correlation_id="correlation:untrusted",
+    )
+    fake = fake.model_copy(update={"events": [fake.events[0].model_copy(update={
+        "event_time": 12, "visibility_policy": f"actor:{RECIPIENT}",
+    })]}, deep=True)
+    assert store.append_batch(fake).committed
+    before = store.export_snapshot()
+    assert authority.read_report_for_source(
+        recipient_ref=RECIPIENT, source_event_id=other.event_id, as_of_tick=15,
     ) is None
     assert store.export_snapshot() == before

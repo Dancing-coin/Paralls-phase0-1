@@ -1,5 +1,5 @@
 {
-  "description": "Exact committed source to arbitrary-reference recipient report discovery, delayed disclosure, recipient isolation, expiry, durable reopen, missing source time and zero writes",
+  "description": "Exact committed source to arbitrary-reference recipient report discovery, delayed disclosure, recipient isolation, expiry, durable reopen, missing source time and zero writes, canonical report stream and revision binding",
   "tests": [
     {
       "test_name": "tests/test_information_source_report_read.py::test_source_report_discovers_arbitrary_reference_and_historical_delivery[False]",
@@ -53,6 +53,16 @@
     },
     {
       "test_name": "tests/test_information_source_report_read.py::test_source_report_ignores_reports_for_another_source",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_information_source_report_read.py::test_candidate_cannot_borrow_another_sources_valid_report[False]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_information_source_report_read.py::test_candidate_cannot_borrow_another_sources_valid_report[True]",
       "outcome": "passed",
       "failures": []
     }

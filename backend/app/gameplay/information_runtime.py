@@ -425,14 +425,18 @@ class InformationAuthority:
                     or payload.get("source_event_id") != source.event_id
                     or payload.get("source_stream_id") != source.stream_id
                     or payload.get("source_revision") != source.stream_revision
-                    or report.causation_id != source.event_id):
+                    or report.causation_id != source.event_id
+                    or report.stream_id != self.report_stream_id(
+                        recipient_ref=recipient_ref, report_ref=payload["report_ref"],
+                    )):
                 continue
             view = self.read_report_for_recipient(
                 recipient_ref=recipient_ref,
                 report_ref=payload["report_ref"],
                 as_of_tick=as_of_tick,
             )
-            if view is not None and source.event_time <= view.known_time:
+            if (view is not None and report.stream_revision == view.source_revision
+                    and source.event_time <= view.known_time):
                 visible.append(view)
         return min(visible, key=lambda view: (view.known_time, view.report_ref), default=None)
 
