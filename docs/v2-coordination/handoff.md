@@ -3662,3 +3662,10 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - In a detached worktree at that SHA, the complete Pool and Organization qualification test files returned `60 passed, 2 warnings in 1.08s`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and worktree-local `app.__file__` were verified. Evidence `../verification/m2-2-rb002-rb003-b-direct-child-20261206.md`; raw output `F:/paralls-verification/thread-a/rb002-rb003-a94f98bb-20261206-02/pytest.log`.
 - The specified `D:\Temp` interpreter path no longer exists. Verification used the same Python 3.12.2 installation at `F:\codex-temp\paralls-g0-py312\Scripts\python.exe`; artifacts remained on F:.
 - This confirms an A-provided compatibility commit for B to consume. It does not establish B reader acceptance. Selector/session, cross-role/faction, history and checkpoint + tail reader coverage remain B-owned. No B files, `integration`, or `main` were modified.
+
+### H-A-528 | M3-1 registered and frozen selection verification | 2026-12-06
+
+- At documentation tip `51bee5560b3ab02f1ab1fc670e5963a0260989ce`, with `backend/` and `packs/` unchanged from tested code tip `04ad9e72`, all 133 registered manifests ran serially. The 859 selected-node occurrences all returned exit `0` with `problems=0 improvements=0`.
+- Frozen selections returned ownership `24`, modifier `12`, equipment `87`, inventory `56`, and shared-replay `990`, all with zero problems/improvements. Total frozen selection depth was 1,169 nodes.
+- Evidence `../verification/m3-1-registered-and-frozen-selections-20261206-51bee556.md`; raw roots `F:/paralls-verification/thread-a/m31-registered-20261206-51bee556-01/` and `F:/paralls-verification/thread-a/m31-frozen-20261206-51bee556-01/`.
+- This is selection evidence only. The full backend remains the recorded `5 failed, 11164 passed, 2 skipped, 2 xfailed`, exit `1`; focused M3-1 evidence, Harness `all`, integration application, deployment, live Unreal, complete siege, B's positive Morale reader, M2-2/U7 and Architecture v2 remain unresolved. No B-owned path, `integration`, or `main` was modified.

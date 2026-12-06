@@ -6,6 +6,13 @@
 - Pending decision is versioned Process-enabled contract/descriptor plus admission/migration scope. AUTONOMY §二 escalation registered because the immutable family matrix/test are outside the notified scope. Adapter source/tests/selection remain uncommitted; only documentation evidence is being delivered. M1-5 and M2-2/U7 remain incomplete.
 # 迁移任务账本
 
+### M3-1 registered and frozen selection verification | 待门禁 | 2026-12-06
+
+- At documentation tip `51bee5560b3ab02f1ab1fc670e5963a0260989ce`, with `backend/` and `packs/` unchanged from code tip `04ad9e72`, all 133 registered selection manifests ran serially: 859 selected-node occurrences, every run `problems=0 improvements=0`.
+- Frozen absorb-main selections also ran serially: ownership `24`, modifier `12`, equipment `87`, inventory `56`, shared-replay `990`, all zero problems/improvements. Total `1,169` frozen nodes.
+- Evidence `docs/verification/m3-1-registered-and-frozen-selections-20261206-51bee556.md`; raw roots `F:/paralls-verification/thread-a/m31-registered-20261206-51bee556-01/` and `F:/paralls-verification/thread-a/m31-frozen-20261206-51bee556-01/`.
+- Full backend remains the recorded `5 failed, 11164 passed, 2 skipped, 2 xfailed`, exit `1`. M3-1 remains `待门禁`; this does not establish M2-2/U7 or Architecture v2 completion.
+
 ### M2-2 R-B-002/R-B-003 B direct-child compatibility delivery | A 输入已验证，待 B 消费 | 2026-12-06
 
 - 最小代码提交 `a94f98bb10c0b3cb511ffbcf39d88ceb7182a19e` 的父提交为 B reader tip `8e83b7c63a135cf274e00d0220a9f05a802b39ed`。它只包含 Pool `event_time` 与 Organization qualification 的 runtime/schema/registry/test 闭包，不含 A 的其他迁移。
