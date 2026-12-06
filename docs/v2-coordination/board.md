@@ -8,6 +8,13 @@
 
 ### M2-2 R-B-002/R-B-003 current A-head revalidation | 已验证 A 输入，待 B 消费 | 2026-12-06
 
+- At A HEAD `f0476c04aaa757a72b903f39068c707d6d57bc5b`, focused Pool, Organization qualification, Morale refold and Morale read tests returned `74 passed, 1 warning`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import were verified.
+- Evidence: `docs/verification/m2-2-rb002-rb003-current-a-head-20261206-f0476c04.md`; raw output `F:/paralls-verification/thread-a/rb002-rb003-current-a-head-20261206-03/`.
+- A already contains both fixes. B reader tip `8e83b7c6` diverges from the independently verified B-baseline compatibility commit `aed65fda` based on `5252b2cf`. B must reconcile the shared baseline or port the compatibility change before its positive reader acceptance. No B-owned path or `integration`/`main` ref changed.
+- Full backend, Harness `all`, B positive reader acceptance, deployment, live Unreal and complete siege remain unverified. M2-2/U7 and Architecture v2 remain incomplete.
+
+### M2-2 R-B-002/R-B-003 current A-head revalidation | 已验证 A 输入，待 B 消费 | 2026-12-06
+
 - At A HEAD `23362ad32fae15b669fb2123eb3af09ab08b82df`, focused Pool, Organization qualification, Morale refold and Morale read tests returned `74 passed, 2 warnings in 1.35s`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import were verified.
 - Evidence: `docs/verification/m2-2-rb002-rb003-current-head-20261206-23362ad3.md`; raw output `F:/paralls-verification/thread-a/rb002-rb003-current-head-23362ad3-20261206-01/`.
 - The interface fixes are present on A. B reader tip `8e83b7c6` diverges from compatibility commit `aed65fda` parented by B baseline `5252b2cf`, so B reader acceptance still requires merge-executor baseline reconciliation or a bounded port. No B-owned path or `integration`/`main` ref changed.

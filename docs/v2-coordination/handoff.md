@@ -3602,3 +3602,10 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - Evidence: `docs/verification/m2-2-rb002-rb003-current-head-20261206-23362ad3.md`; raw output: `F:/paralls-verification/thread-a/rb002-rb003-current-head-23362ad3-20261206-01/`.
 - The B-baseline compatibility commit remains `aed65fda7f47e7d6ae6e97b184da7b2602838c6e`, based on `5252b2cf9f7ad17dc299fa82dc55d485fc07fab4`, with its prior isolated result `60 passed, 2 warnings`. B reader tip `8e83b7c63a135cf274e00d0220a9f05a802b39ed` diverges from that base. B reader positive acceptance and the merge-executor baseline resolution remain open.
 - This verification did not change B-owned paths or `integration`/`main`. Full backend, Harness `all`, deployment, live Unreal, complete siege, and Architecture v2 completion remain unverified.
+### H-A-518 | R-B-002/R-B-003 current A-head revalidation | 2026-12-06
+
+- At A HEAD `f0476c04aaa757a72b903f39068c707d6d57bc5b`, Pool, Organization qualification, Morale refold and Morale read tests returned `74 passed, 1 warning`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and the A-worktree import were verified.
+- Evidence: `../verification/m2-2-rb002-rb003-current-a-head-20261206-f0476c04.md`; raw logs `F:/paralls-verification/thread-a/rb002-rb003-current-a-head-20261206-03/`.
+- A-side conclusion: R-B-002 is satisfied by optional `PoolAuthorityService.initialize(event_time=...)`, with timestamp persistence and idempotency binding. R-B-003 is satisfied by hierarchical Organization-reference acceptance with malformed-reference rejection and durable history reads.
+- B compatibility boundary: `aed65fda7f47e7d6ae6e97b184da7b2602838c6e` remains a separately verified child of B base `5252b2cf9f7ad17dc299fa82dc55d485fc07fab4` (`60 passed, 2 warnings`). Fetched B reader tip `8e83b7c63a135cf274e00d0220a9f05a802b39ed` diverges from that base. B needs a merge-executor baseline reconciliation or bounded port. A did not edit B-owned code or `integration`/`main`.
+- Unverified: B positive Morale reader acceptance, full backend, Harness `all`, deployment, live Unreal, complete siege, and Architecture v2 completion.
