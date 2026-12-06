@@ -7,6 +7,7 @@ import os
 import socket
 
 import httpx
+import pytest
 import uvicorn
 from websockets.asyncio.client import connect
 
@@ -22,6 +23,7 @@ from app.gameplay.m6_5_siege_runtime import (
     facility_gate_profiles_from_pack,
     load_m6_5_package,
 )
+from app.gameplay.organization_qualification_event_schema import QUALIFICATION_EVENT
 from app.gameplay.organization_qualification_runtime import (
     OrganizationQualificationAuthority,
     QualificationCommand,
@@ -30,6 +32,11 @@ from app.gameplay.siege_physical_input_runtime import (
     GateImpactReceiptV2,
     PresenceAssessmentReceiptV2,
 )
+from app.population_continuity.runtime_publication import RuntimeCadencePublisher
+from app.population_continuity.roster import load_population_roster
+from app.population_continuity.world import WorldContinuityRuntime
+from app.services.authority_event_bus import InMemoryAuthorityEventBus
+from app.world_runtime.population_driver import PopulationCadenceDriver
 
 
 ORGANIZATION = "organization:garrison:east@1"
@@ -44,7 +51,7 @@ PHYSICS_AUTHORITY = "ue:stormnight-physics"
 PHYSICS_SECRET = "fixture-key"
 
 
-def _prepare_presence_authorities(monkeypatch, tmp_path):
+def _prepare_presence_authorities(monkeypatch, tmp_path, *, qualification_end_tick=None):
     graph_path = tmp_path / "graph.sqlite3"
     store_path = graph_path.with_name(f"{graph_path.name}.gameplay.json")
     store = DurableGameplayEventStore(store_path)
@@ -125,7 +132,7 @@ def _prepare_presence_authorities(monkeypatch, tmp_path):
                 selector=selector,
                 qualification_state="granted",
                 effective_from_tick=0,
-                effective_to_tick=None,
+                effective_to_tick=qualification_end_tick,
                 expected_revision=0,
             )).committed
         seeded = store.read_events()
@@ -183,9 +190,63 @@ def test_presence_production_spawn_signed_source_isolation_and_durable_reopen(mo
 
 
 def test_presence_production_loopback_tcp_signed_source_and_durable_reopen(monkeypatch, tmp_path):
+    store_path, seeded, seeded_streams = _prepare_presence_authorities(monkeypatch, tmp_path)
+    _exercise_presence_tcp(store_path, seeded, seeded_streams)
+
+
+@pytest.mark.parametrize("qualification_state", ["revoked", "expired", "unknown"])
+def test_presence_production_tcp_restores_historical_qualification_clock(
+    monkeypatch, tmp_path, qualification_state,
+):
+    store_path, _, protected_streams = _prepare_presence_authorities(
+        monkeypatch, tmp_path,
+        qualification_end_tick=86400 if qualification_state == "expired" else None,
+    )
+    store = DurableGameplayEventStore(store_path)
+    try:
+        world = WorldContinuityRuntime(
+            store=store, mode=main._bakery_population_mode(),
+            roster=load_population_roster(main.settings.population_roster_path),
+        )
+        assert world.resume().committed
+        publisher = RuntimeCadencePublisher(
+            world_runtime=world, event_bus=InMemoryAuthorityEventBus(),
+            room_id="room:bakery", scene_id="scene:bakery", zone_id="zone:bakery",
+        )
+        driver = PopulationCadenceDriver(
+            world_runtime=world, publish_window=publisher,
+            window_size=86400, catch_up_limit=2,
+        )
+        first_window = driver.tick(86400)
+        assert first_window.published_cadence_ids == ("cadence:world:bakery-district:0",)
+        assert first_window.rejected_windows == ()
+        if qualification_state != "expired":
+            grant, = [event for event in store.read_events()
+                      if event.event_type == QUALIFICATION_EVENT
+                      and event.payload["subject_ref"] == ACTOR]
+            authority = OrganizationQualificationAuthority(store, current_tick=lambda: driver.current_tick)
+            assert authority.record(QualificationCommand(
+                command_id="presence:history:transition", idempotency_key="presence:history:transition",
+                organization_ref=ORGANIZATION, subject_ref=ACTOR,
+                selector="faction:zhaoling-garrison", qualification_state=qualification_state,
+                effective_from_tick=driver.current_tick, expected_revision=1,
+                supersedes_event_id=grant.event_id,
+            )).committed
+        second_window = driver.tick(172800)
+        assert second_window.published_cadence_ids == ("cadence:world:bakery-district:86400",)
+        assert second_window.rejected_windows == ()
+        assert publisher.confirmed_tick == driver.current_tick == 172800
+        assert publisher.confirmed_time_pins["window_start"] == 86400
+        seeded = store.read_events()
+    finally:
+        store.close()
+    _exercise_presence_tcp(store_path, seeded, protected_streams, historical=True)
+
+
+def _exercise_presence_tcp(store_path, seeded, seeded_streams, *, historical=False):
     from app.services import runtime_asgi
 
-    store_path, seeded, seeded_streams = _prepare_presence_authorities(monkeypatch, tmp_path)
+    protected_events = [event for event in seeded if event.stream_id in seeded_streams]
 
     async def run():
         @asynccontextmanager
@@ -228,7 +289,7 @@ def test_presence_production_loopback_tcp_signed_source_and_durable_reopen(monke
                     "fact_type_ref": FACT,
                     "value": {"place_ref": GATE, "state": "passable"},
                     "source_owner_ref": "Presence", "source_revision": 1,
-                    "event_time": 0, "known_time": 0, "freshness": 0, "confidence": "full",
+                    "event_time": 0, "known_time": 0, "freshness": tick, "confidence": "full",
                 }]}
 
         async def bind(http, port, ws, profile):
@@ -247,7 +308,7 @@ def test_presence_production_loopback_tcp_signed_source_and_durable_reopen(monke
 
         child_pids = []
         async with httpx.AsyncClient(trust_env=False, timeout=10) as http:
-            for _ in range(2):
+            for lifespan_index in range(2):
                 async with server() as (port, host):
                     child_pids.append(host.process.pid)
                     assert host.process.pid != os.getpid()
@@ -265,6 +326,11 @@ def test_presence_production_loopback_tcp_signed_source_and_durable_reopen(monke
                         await read(ws, place="gate-other", error_code="presence_read_unavailable")
                         await read(ws, tick=10**18, error_code="presence_read_unavailable")
                         await read(ws)
+                        if historical:
+                            await read(ws, tick=86399)
+                            await read(ws, tick=86400, error_code="presence_read_unavailable")
+                            await read(ws, tick=172800, error_code="presence_read_unavailable")
+                            await read(ws, tick=86399)
                     async with connect(f"ws://127.0.0.1:{port}/ws", compression=None, proxy=None) as ws:
                         await bind(http, port, ws, "other-faction-presence-reader")
                         await read(ws, actor=OTHER_FACTION, error_code="presence_read_unavailable")
@@ -273,7 +339,19 @@ def test_presence_production_loopback_tcp_signed_source_and_durable_reopen(monke
                 reopened = DurableGameplayEventStore(store_path)
                 try:
                     assert [event for event in reopened.read_events()
-                            if event.stream_id in seeded_streams] == seeded
+                            if event.stream_id in seeded_streams] == protected_events
+                    events_by_id = {event.event_id: event for event in reopened.read_events()}
+                    assert all(events_by_id[event.event_id] == event for event in seeded)
+                    if historical:
+                        restored_world = WorldContinuityRuntime(
+                            store=reopened, mode=main._bakery_population_mode(),
+                            roster=load_population_roster(main.settings.population_roster_path),
+                        )
+                        restored_publisher = RuntimeCadencePublisher(
+                            world_runtime=restored_world, event_bus=InMemoryAuthorityEventBus(),
+                            room_id="room:bakery", scene_id="scene:bakery", zone_id="zone:bakery",
+                        )
+                        assert restored_publisher.confirmed_tick >= 259200 + lifespan_index * 86400
                 finally:
                     reopened.close()
         assert len(set(child_pids)) == 2

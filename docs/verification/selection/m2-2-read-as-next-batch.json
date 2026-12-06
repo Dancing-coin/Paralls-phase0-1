@@ -156,6 +156,21 @@
       "test_name": "tests/test_presence_production_websocket.py::test_presence_production_loopback_tcp_signed_source_and_durable_reopen",
       "outcome": "passed",
       "failures": []
+    },
+    {
+      "test_name": "tests/test_presence_production_websocket.py::test_presence_production_tcp_restores_historical_qualification_clock[revoked]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_presence_production_websocket.py::test_presence_production_tcp_restores_historical_qualification_clock[expired]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_presence_production_websocket.py::test_presence_production_tcp_restores_historical_qualification_clock[unknown]",
+      "outcome": "passed",
+      "failures": []
     }
   ]
 }

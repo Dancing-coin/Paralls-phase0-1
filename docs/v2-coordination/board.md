@@ -1,3 +1,7 @@
+### M2-2 Presence production TCP historical qualification clock | 进行中 | 2026-12-07
+
+- Test-only extension of approved Presence read_as and persisted cadence contracts. Reuse signed authority setup and production TCP/session lifecycle. Verify grant history, exclusive expiry boundary, revoked/unknown transitions, future rejection, durable reopen and protected-stream zero writes. Register three nodes, run focused and exact-commit registered/frozen selections, record remaining U7/U9 limits.
+
 ### M2-2 Presence production loopback TCP | 待门禁 | 2026-12-07
 
 - Test-only unit under the approved M2-2 read_as contract. Reuse existing signed Facility impacts, independent Presence assessment, Organization qualification and registered WebSocket protocol. No runtime or persisted schema change is planned.
