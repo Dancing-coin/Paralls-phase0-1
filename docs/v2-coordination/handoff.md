@@ -3770,3 +3770,9 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - 未对齐的原始复制运行在 fixture 初始化阶段以 `pack_parent_unknown` 失败，因为 B 测试固定 `county_siege_facility` `1.0.0`，A 当前 M6-5 包固定 `1.0.1`。该日志保留在 `F:/paralls-verification/thread-a/morale-b-reader-isolated-20261206-01/`，归因为版本合同不一致，不计作 reader 行为失败。
 - 这验证了 B reader 向量可在 A 当前源上运行，并不证明 B 提交 `5d5f25660303ea785dae9bed4e3d20786180b07e` 已进入 A Git 历史。B 仍需提供共享基线 reader SHA，或由合并执行者建立该 checkout。checkpoint-backed Pool projection 仍未验证。
 - B 所需下一项是精确共享基线 SHA、生产 transport/session/actor/selector、跨角色/阵营、历史资格状态、持久重开和 checkpoint-tail 结果，并明确 checkpoint-backed Pool projection 是否属于合同。U9、全量 backend、Harness `all`、部署、实时 Unreal、完整 siege、Presence 来源和 M2-2/U7 仍未闭合。
+
+### H-A-544 | M2-2 A-side isolated composition with B reader | 2026-12-06
+
+- A-based isolated worktree applied B reader `5d5f25660303ea785dae9bed4e3d20786180b07e` while retaining A's existing overlapping compatibility and registry wiring. Directly applying B dependency `89e9e5f7185fffddfd08c61f1d33acd3b502cb6f` produced the expected Pool context overlap because that closure is already in A source.
+- Combined focused tests for Morale reader, M6-5 siege runtime, and WebSocket context returned `64 passed, 6 warnings`, exit `0`. Evidence `docs/verification/m2-2-morale-shared-baseline-20261206.md`; raw output `F:/paralls-verification/thread-a/morale-shared-reader-a-route-20261206-01/pytest.log`.
+- This is an isolated composition result without a committed shared SHA. B must establish and report a committed baseline containing the A bound route and reader assembly, then rerun production transport, selector/session, cross-role/faction, historical qualification states, durable reopen, and checkpoint-tail vectors. Checkpoint-backed Pool projection remains out of scope unless the contract changes.

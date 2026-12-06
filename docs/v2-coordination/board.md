@@ -6,12 +6,13 @@
 - Pending decision is versioned Process-enabled contract/descriptor plus admission/migration scope. AUTONOMY §二 escalation registered because the immutable family matrix/test are outside the notified scope. Adapter source/tests/selection remain uncommitted; only documentation evidence is being delivered. M1-5 and M2-2/U7 remain incomplete.
 # 迁移任务账本
 
-### M2-2 Morale and read-as current A-tip verification | 待共享基线验收 | 2026-12-06
+### M2-2 Morale and read-as current A-tip verification | 待 B 建立共享提交基线 | 2026-12-06
 
 - A HEAD `948c3aa194c53963807d31cb64f0d1c6256b25f0` passed the nine-file Morale/Pool/Organization/Information/WebSocket focused combination with `177 passed, 6 warnings`, exit `0`.
 - `m2-2-read-as-next-batch` returned `14/0/0`; eight M6-5 registered selections returned `3/5/3/8/19/29/26/6`, all zero problems/improvements. Frozen Ownership/Modifier/Equipment/Inventory/shared-replay returned `24/12/87/56/990`, all zero.
 - Evidence `docs/verification/m2-2-morale-current-a-tip-20261206-948c3aa1.md`; raw output `F:/paralls-verification/thread-a/morale-b-current-a-tip-20261206-03/`.
 - The old casualty run's `75` versus `75.00` assertion failure is recorded as a historical correction. B's reader results remain attributed to B's checkout. M2-2/U7 stays open pending a shared A+B baseline and broader gates.
+- A-side isolated composition check applied B reader `5d5f2566` over A source and returned `64 passed, 6 warnings`, exit `0`. Evidence `docs/verification/m2-2-morale-shared-baseline-20261206.md`; raw output `F:/paralls-verification/thread-a/morale-shared-reader-a-route-20261206-01/`. B still must publish a committed shared baseline SHA and reader SHA.
 
 ### M3-1 OwnerCommitBuilder current A-tip gate increment | 待门禁 | 2026-12-06
 
