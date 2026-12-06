@@ -23,6 +23,7 @@
 - Evidence is `docs/verification/m2-2-rb002-rb003-b-reader-port-20261206.md`; raw output is under `F:/paralls-verification/thread-a/rb002-rb003-reader-compat-20261206-04/` through `...-06/`.
 - B must still verify its positive Morale reader against the delivered inputs. M2-2/U7 remains incomplete.
 - Current-tip revalidation at `8bf965e3c34dea987427596bfa1d9fc091d96e75` returned `60 passed, 2 warnings`; frozen selections returned `2/0/0` and `5/0/0`. Evidence is appended to `docs/verification/m2-2-rb002-rb003-b-reader-port-20261206.md`; raw output is under `F:/paralls-verification/thread-a/rb002-rb003-current-tip-20261206-01/`. This confirms the input port only. Morale positive `GameplayReadAs`, session history, and cross-role/faction acceptance remain open.
+- Revalidated at A branch tip `7f5bc31b9a08da84f6008c8b048ec5341b1acda4`: focused tests `60 passed, 2 warnings`; frozen selections `2/0/0` and `5/0/0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import path verified. Raw output: `F:/paralls-verification/thread-a/a-morale-input-port-current-tip-20261206-03/`. This does not verify B's reader acceptance; M2-2/U7 remains incomplete.
 
 ### H-A-272 | A-tip Information/Morale/Presence 合并状态全量 | 2026-11-29
 
