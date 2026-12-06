@@ -1,3 +1,10 @@
+### M2-2 Presence production spawn transport | 定向与登记选集已验证，其他门禁待验证 | 2026-12-07
+
+- Acceptance commit `4fe19acbfb3b3a44f13a5666dd4de5927b44a39d` verifies signed physical input, layered Facility, independent Presence assessment, production child WebSocket read and durable reopen. Focused result `128 passed, 6 warnings`, exit 0.
+- All 133 registered manifests cover 881 selected-node executions with zero problems/improvements. Frozen five cover `24/12/87/56/990`, all zero differences. Runtime, tests, packs and manifests stayed at the acceptance commit.
+- Evidence `docs/verification/m2-2-presence-production-spawn-a-20261207.md`; raw aggregate `F:/paralls-verification/thread-a/presence-production-all-registered-4fe19acb-20261207-01/aggregate-summary.json`. Initial invocation failure and policy-blocked owned-temp cleanup are recorded.
+- No new Morale input is required from B. B can review the exact A acceptance checkout. Independent runtime dependency closure, complete EventSchema factory coverage, full backend, Harness all, TCP/deployment, live Unreal and full siege remain unverified. U7/U9 and M2-2 remain open.
+
 ### M2-2 Morale production spawn transport | 定向与单元选集已验证，其他门禁待验证 | 2026-12-07
 
 - A commit `0928778e5d20bff533a955f8d1dfe715acfe1df7` adds real production spawn-child Morale HTTP enrollment, WebSocket binding, role/actor/faction rejection and two-lifespan durable reopen acceptance. Exact-commit focused result `92 passed, 6 warnings in 47.28s`; registered selection `25/0/0`, both exit 0.
