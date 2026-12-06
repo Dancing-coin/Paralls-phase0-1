@@ -1,3 +1,8 @@
+### M2-2 Presence production loopback TCP | 进行中 | 2026-12-07
+
+- Test-only unit under the approved M2-2 read_as contract. Reuse existing signed Facility impacts, independent Presence assessment, Organization qualification and registered WebSocket protocol. No runtime or persisted schema change is planned.
+- Plan is share the existing authority setup between the preserved TestClient node and a new actual TCP node, bind trusted local sessions, check exact allowed output and actor/faction/organization/place/future isolation, repeat after durable reopen, then verify child shutdown and protected-stream zero writes. Register both selections. Run focused tests before commit, then exact-commit registered manifests and frozen five. Record evidence and remaining U7/U9 limits.
+
 ### M2-2 Morale production loopback TCP | 待门禁 | 2026-12-07
 
 - Test-only acceptance of the existing approved Morale read_as/session/clock contracts. Use the real production main.app, owned ephemeral loopback listener, Uvicorn HTTP/WebSocket transport and real spawned child. Existing Organization qualification and Morale facts supply authoritative inputs.

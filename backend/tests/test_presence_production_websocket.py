@@ -1,6 +1,14 @@
+import asyncio
+from contextlib import asynccontextmanager
 import hashlib
 import hmac
+import json
 import os
+import socket
+
+import httpx
+import uvicorn
+from websockets.asyncio.client import connect
 
 from fastapi.testclient import TestClient
 
@@ -36,7 +44,7 @@ PHYSICS_AUTHORITY = "ue:stormnight-physics"
 PHYSICS_SECRET = "fixture-key"
 
 
-def test_presence_production_spawn_signed_source_isolation_and_durable_reopen(monkeypatch, tmp_path):
+def _prepare_presence_authorities(monkeypatch, tmp_path):
     graph_path = tmp_path / "graph.sqlite3"
     store_path = graph_path.with_name(f"{graph_path.name}.gameplay.json")
     store = DurableGameplayEventStore(store_path)
@@ -141,6 +149,11 @@ def test_presence_production_spawn_signed_source_isolation_and_durable_reopen(mo
             credential_ttl_seconds=60,
         ),
     ])
+    return store_path, seeded, seeded_streams
+
+
+def test_presence_production_spawn_signed_source_isolation_and_durable_reopen(monkeypatch, tmp_path):
+    store_path, seeded, seeded_streams = _prepare_presence_authorities(monkeypatch, tmp_path)
     for _ in range(2):
         with TestClient(main.app, client=("127.0.0.1", 47116)) as client:
             host = main.app.state.runtime_process
@@ -167,6 +180,105 @@ def test_presence_production_spawn_signed_source_isolation_and_durable_reopen(mo
             assert [event for event in reopened.read_events() if event.stream_id in seeded_streams] == seeded
         finally:
             reopened.close()
+
+
+def test_presence_production_loopback_tcp_signed_source_and_durable_reopen(monkeypatch, tmp_path):
+    from app.services import runtime_asgi
+
+    store_path, seeded, seeded_streams = _prepare_presence_authorities(monkeypatch, tmp_path)
+
+    async def run():
+        @asynccontextmanager
+        async def server():
+            with socket.socket() as listener:
+                listener.bind(("127.0.0.1", 0))
+                listener.listen(128)
+                listener.setblocking(False)
+                instance = uvicorn.Server(uvicorn.Config(
+                    main.app, ws=runtime_asgi.RUNTIME_WEBSOCKET_PROTOCOL,
+                    access_log=False, log_level="error", ws_per_message_deflate=False,
+                ))
+                task = asyncio.create_task(instance.serve(sockets=[listener]))
+                try:
+                    async with asyncio.timeout(20):
+                        while not instance.started:
+                            if task.done():
+                                await task
+                                raise AssertionError("production ASGI startup failed")
+                            await asyncio.sleep(0.01)
+                    yield listener.getsockname()[1], main.app.state.runtime_process
+                finally:
+                    instance.should_exit = True
+                    await asyncio.wait_for(task, 20)
+                    assert instance.lifespan.startup_failed is False
+                    assert instance.lifespan.shutdown_failed is False
+
+        async def read(ws, *, actor=ACTOR, organization=ORGANIZATION, place=GATE,
+                       tick=0, error_code=None):
+            await ws.send(json.dumps({"message_type": "presence_read", "payload": {
+                "actor_ref": actor, "organization_ref": organization,
+                "place_ref": place, "as_of_tick": tick,
+            }}))
+            response = json.loads(await asyncio.wait_for(ws.recv(), 5))
+            assert response["message_type"] == "presence_read_result", response
+            if error_code is not None:
+                assert response["payload"] == {"accepted": False, "error_code": error_code}
+            else:
+                assert response["payload"] == {"accepted": True, "facts": [{
+                    "fact_type_ref": FACT,
+                    "value": {"place_ref": GATE, "state": "passable"},
+                    "source_owner_ref": "Presence", "source_revision": 1,
+                    "event_time": 0, "known_time": 0, "freshness": 0, "confidence": "full",
+                }]}
+
+        async def bind(http, port, ws, profile):
+            enrollment = await http.post(
+                f"http://127.0.0.1:{port}/internal/trusted-local-gameplay-mirror-enrollment",
+                headers={"X-Gameplay-Mirror-Launcher-Secret": "controlled-test-value"},
+                json={"launch_profile_ref": profile},
+            )
+            assert enrollment.status_code == 200
+            await ws.send(json.dumps({
+                "message_type": "websocket_session_bind", "payload": enrollment.json(),
+            }))
+            ack = json.loads(await asyncio.wait_for(ws.recv(), 5))
+            assert ack["message_type"] == "ack" and ack["payload"]["accepted"], ack
+            assert json.loads(await asyncio.wait_for(ws.recv(), 5))["message_type"] == "websocket_session_bound"
+
+        child_pids = []
+        async with httpx.AsyncClient(trust_env=False, timeout=10) as http:
+            for _ in range(2):
+                async with server() as (port, host):
+                    child_pids.append(host.process.pid)
+                    assert host.process.pid != os.getpid()
+                    health = await http.get(f"http://127.0.0.1:{port}/health")
+                    assert health.status_code == 200
+                    assert health.json()["child_pid"] == host.process.pid
+                    async with connect(f"ws://127.0.0.1:{port}/ws", compression=None, proxy=None) as ws:
+                        await read(ws, error_code="websocket_session_required")
+                        await bind(http, port, ws, "presence-reader")
+                        await read(ws)
+                        await read(ws, actor=OTHER_ACTOR, error_code="presence_read_unavailable")
+                        await read(ws, actor=MISSING_QUALIFICATION, error_code="presence_read_unavailable")
+                        await read(ws, organization="organization:garrison:other@1",
+                                   error_code="presence_read_unavailable")
+                        await read(ws, place="gate-other", error_code="presence_read_unavailable")
+                        await read(ws, tick=10**18, error_code="presence_read_unavailable")
+                        await read(ws)
+                    async with connect(f"ws://127.0.0.1:{port}/ws", compression=None, proxy=None) as ws:
+                        await bind(http, port, ws, "other-faction-presence-reader")
+                        await read(ws, actor=OTHER_FACTION, error_code="presence_read_unavailable")
+                assert host.process.exitcode == 0 and not host.process.is_alive()
+                assert host.snapshot()["execution_credit"]["current"] == 0
+                reopened = DurableGameplayEventStore(store_path)
+                try:
+                    assert [event for event in reopened.read_events()
+                            if event.stream_id in seeded_streams] == seeded
+                finally:
+                    reopened.close()
+        assert len(set(child_pids)) == 2
+
+    asyncio.run(run())
 
 
 def _signed(receipt):

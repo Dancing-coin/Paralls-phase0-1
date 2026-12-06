@@ -1,5 +1,5 @@
 {
-  "description": "Presence historical read_as, qualification isolation, durable reopen and production assembly regression",
+  "description": "Presence historical read_as, qualification isolation, durable reopen and production assembly regression Includes Presence signed authority inputs and actual loopback TCP session/isolation reads across two production lifespans.",
   "tests": [
     {
       "test_name": "tests/test_presence_production_websocket.py::test_presence_production_spawn_signed_source_isolation_and_durable_reopen",
@@ -123,6 +123,11 @@
     },
     {
       "test_name": "tests/test_place_passability_runtime.py::test_place_passability_rejects_unowned_breach_source_without_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_presence_production_websocket.py::test_presence_production_loopback_tcp_signed_source_and_durable_reopen",
       "outcome": "passed",
       "failures": []
     }
