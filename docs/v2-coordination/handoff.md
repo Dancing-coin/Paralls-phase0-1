@@ -3615,3 +3615,11 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - Evidence: `docs/verification/m2-2-rb002-rb003-current-fonly-tip-20261206-23362ad3.md`; raw output: `F:/paralls-verification/thread-a/rbb002-rb003-current-fonly-23362ad3-20261206-01/`.
 - A has the timestamped Pool initialization and hierarchical Organization-reference fixes. Compatibility commit `aed65fda7f47e7d6ae6e97b184da7b2602838c6e` is independently verified on its B parent `5252b2cf9f7ad17dc299fa82dc55d485fc07fab4`. B's reader tip `8e83b7c63a135cf274e00d0220a9f05a802b39ed` is divergent, so this commit is not yet present there. The merge executor must resolve the common-baseline or bounded-port path before B reader acceptance.
 - This A-side check does not verify B's positive reader, full M2-2/U7, integration application, full backend, Harness `all`, deployment, live Unreal or complete siege. No B-owned path or integration/main ref changed.
+
+### H-A-520 | R-B-002/R-B-003 current A-head verification after B feedback | 2026-12-06
+
+- At A HEAD `063c6f859ee250b7d45b2dd9b65107e622993f2d`, `test_pool_runtime.py`, `test_organization_qualification_runtime.py`, `test_morale_refold_runtime.py`, and `test_morale_read_as.py` returned `74 passed, 2 warnings`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and `app.__file__` inside the A worktree were verified.
+- Evidence: `docs/verification/m2-2-rb002-rb003-current-a-head-20261206-063c6f85.md`; raw output `F:/paralls-verification/thread-a/rb002-rb003-current-a-head-063c6f85-20261206-01/`.
+- R-B-002 is covered by backward-compatible optional Pool initialization `event_time`, persistence, and idempotency binding. R-B-003 accepts `organization:garrison:east@1`, rejects malformed references, and preserves durable qualification reads. No additional Organization or Pool input is required for these two fixes.
+- B's positive Morale reader acceptance remains unverified. Compatibility commit `aed65fda7f47e7d6ae6e97b184da7b2602838c6e` targets B base `5252b2cf9f7ad17dc299fa82dc55d485fc07fab4`, while the reported reader tip is `8e83b7c63a135cf274e00d0220a9f05a802b39ed`. The merge executor must reconcile the baseline or apply a bounded port. A changed no B-owned paths and did not modify `integration` or `main`.
+- Full backend, Harness `all`, deployment, live Unreal, complete siege, and full M2-2/U7 remain unverified.

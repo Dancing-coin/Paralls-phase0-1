@@ -1801,3 +1801,9 @@
 - At A HEAD `23362ad32fae15b669fb2123eb3af09ab08b82df`, Pool, Organization qualification, Morale refold and Morale read focused tests returned `74 passed, 2 warnings`, exit `0`, under Python `3.12.2` and SQLite `3.43.1`; `app.__file__` resolves inside the F-only A worktree.
 - Evidence: `docs/verification/m2-2-rb002-rb003-current-fonly-tip-20261206-23362ad3.md`; raw logs `F:/paralls-verification/thread-a/rbb002-rb003-current-fonly-23362ad3-20261206-01/`.
 - The A-owned fixes are verified. Compatibility commit `aed65fda7f47e7d6ae6e97b184da7b2602838c6e` targets B parent `5252b2cf`, while B reader tip `8e83b7c6` is divergent. Merge-executor baseline reconciliation or a bounded port is still required before B reader acceptance. A did not modify B paths or `integration`/`main`.
+
+### M2-2 R-B-002/R-B-003 current A-head revalidation | 已验证 A 输入，待 B reader 验收 | 2026-12-06
+
+- At A HEAD `063c6f859ee250b7d45b2dd9b65107e622993f2d`, Pool initialization, Organization qualification, Morale refold, and Morale read tests returned `74 passed, 2 warnings`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import were verified.
+- Evidence: `docs/verification/m2-2-rb002-rb003-current-a-head-20261206-063c6f85.md`; raw logs `F:/paralls-verification/thread-a/rb002-rb003-current-a-head-063c6f85-20261206-01/`.
+- A-side R-B-002/R-B-003 are implemented and verified. B's positive reader acceptance remains unverified because its reader branch diverges from the baseline of independently verified compatibility delivery `aed65fda`. Merge-executor baseline reconciliation or a bounded port is still required. No B-owned files or integration/main refs changed.
