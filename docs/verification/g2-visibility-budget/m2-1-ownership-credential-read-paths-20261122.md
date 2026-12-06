@@ -149,3 +149,99 @@ Code snapshot: A tip `f50ec1a2ad106bde5c85fd455b61f56bbf6ed8e8`. This increment 
 Static search used `rg -n 'OrganizationQualificationAuthority|qualification_at|membership_qualification_recorded|FacilityIntegrityAuthority|apply_signed_impact|record_presence_assessment|PlacePassabilityAuthority\\.state|GameplayReadAs\\.read_as' backend/app backend/tests scripts -g '*.py'`, followed by direct inspection of the listed definitions and their tests. The current call graph contains Owner writers, replay/settlement readers, and test consumers. It does not contain a positive Morale or Presence `read_as(principal)` route.
 
 The corresponding executable contracts and current-tip evidence are `docs/verification/m2-2-organization-qualification-20261201.md`, `docs/verification/m2-2-facility-presence-source-contract-20261201.md`, and `docs/verification/m2-2-input-contracts-current-tip-20261201-5c3c49ec.md`. The joint verification was `82 passed, 6 warnings` under Python `3.12.2`, SQLite `3.43.1`, with `app.__file__` in this A worktree. This is evidence for the inputs only. B still owns the positive Morale/Presence reader implementation and must cover cross-role, cross-faction, historical qualification, expired/unknown qualification, durable reopen, and checkpoint plus tail replay. Production Gate values, full backend, Harness all, deployment, live Unreal transport, and complete siege remain unverified.
+
+
+## 2026-12-07 production reader reconciliation
+
+代码快照 `6075fa655a48d329fe729c9c1f5f69ac07b3e14a`。本节更新当前状态，前面各日期的记录继续作为对应历史快照。2026-12-01 的 Morale/Presence 输入缺口与缺少生产 reader 的判断已被后续实现和验收推进。
+
+### 当前读取边界
+
+| 路径 | 分类 | 静态源码证据与限制 |
+|---|---|---|
+| `main.py:5586` Information report | 面向主体的生产读取 | `information_report_read` 调用 GameplayReadAs，scope 为 report_ref，FactType 为 `fact:information:siege:report`。 |
+| `main.py:5634` Information knowledge | 面向主体的生产读取 | `information_knowledge_read` 调用同一边界，scope 为 report_event_id，FactType 为 `fact:information:siege:report_knowledge`。 |
+| `main.py:5689` Morale | 面向主体的生产读取 | `morale_read` 通过已登记 definition 选择 `fact:unit:garrison-east:morale`，scope 为 organization_ref/role_ref，传入权威时钟。 |
+| `main.py:5741` Presence | 面向主体的生产读取 | `presence_read` 支持 `fact:place:gate-03:passability`，scope 为 organization_ref/place_ref，传入权威时钟。通用地点读取尚待合同。 |
+| `read_as.py:158,164` → `information_runtime.py:317,406,422` | 主体读取下的可信内部投影 | Information Owner，private，selector 为 `recipient_of(subject)`。knowledge 继续验证 report，实际消费者通过 GameplayReadAs 接入。 |
+| `read_as.py:170,207` → `organization_qualification_runtime.py:111` | 历史资格解析 | Organization 提供资格事实。Morale/Presence 使用 `faction:zhaoling-garrison`。解析按 recorded_at_tick 和 effective_from_tick 不晚于 as_of_tick 选取历史状态，到期上界排除。granted/revoked/unknown 映射 allowed/denied/unknown，后两者均不发布事实。 |
+| `read_as.py:180` → `morale_refold_runtime.py:210` | 通过资格门禁后的领域历史读取 | Morale Owner，pool，`gameplay.pool@1`，faction visibility。Pool 投影仍读取完整事件流，生产 checkpoint 消费待实现。 |
+| `read_as.py:217` → `place_passability_runtime.py:379` | 通过资格门禁后的领域历史读取 | Presence Owner，place，`place@v1`，faction visibility。unknown、无历史记录或 revision 0 不发布事实。 |
+
+四条生产 route 均检查严格 payload、bound_active session、当前绑定一致性与 lease、allowed_actor_refs、权威时钟存在及非未来时点。`_session_world_clock_tick` 定义在 main.py:360。无绑定和续租失败分别返回 `websocket_session_required` 和 `websocket_session_renewal_required`。领域读取异常或空事实映射为相应 `*_read_unavailable`。FactType registry 负责 Owner、primitive、EventSchema 映射和 visibility 声明校验。未登记读取实现、secret/debug_only、未实现 delay/distortion 模型均拒绝。上述均为源码检查结论。
+
+### 可复查搜索
+
+仓库外原始证据 `F:/paralls-verification/thread-a/m21-read-boundary-static-6075fa65-20261207-01/` 保留 `rg-readers.log` 与 `ast-callers.json`。
+
+```powershell
+rg -n 'read_report_for_recipient|read_knowledge_for_recipient|\.projection_at\(|\.state_at\(|\.read_as\(' backend/app scripts --glob '*.py'
+```
+
+AST 遍历 backend/app 与 scripts 的 1136 个 Python 文件，枚举同名直接调用及 qualification_at、_session_world_clock_tick，得到 15 个调用，其中 main 的 read_as 调用为上述四处。AST 以调用名匹配候选，结合本节定义和源码人工核对归属。动态 getattr、别名转发、插件和仓库外调用尚未穷举。此次审计未重新盘点其他 Owner 的所有 projection/view 方法。
+
+### 已执行验收的归属
+
+| 验收提交 | 已验证范围 | 原始结果与证据 |
+|---|---|---|
+| `58fb5ff2e47bcdc514fdeae7700020e0ff436211` | Morale 实际生产 HTTP/WebSocket TCP、session/actor 隔离、持久重开与真实子进程 | `99 passed, 10 warnings`，`docs/verification/m2-2-morale-production-tcp-a-20261207.md` |
+| `55e38cd46c05648cadcd9013a221e9fbc038aaf5` | Morale 推进权威时钟后的 grant/revoke/expiry/unknown 与持久重开 | `98 passed, 6 warnings`，`docs/verification/m2-2-morale-production-history-a-20261207.md` |
+| `61ed5c8e8aa1d476516b962d25ce0eb7ea5275f4` | Presence 实际 TCP、推进时钟的历史资格、排除到期上界、跨阵营、重开和受保护流零写入 | `121 passed, 26 warnings`，`docs/verification/m2-2-presence-production-tcp-history-a-20261207.md` |
+
+最新验收提交执行 133 份登记选集，893 次 selected-node executions，及冻结五组 24/12/87/56/990，全部 problems=0、improvements=0。上述计数归属对应代码提交。本次仅更新文档并执行静态审计，pytest、全量与 Harness 未重跑。
+
+### 当前边界图
+
+```mermaid
+flowchart LR
+    Client[主体客户端] --> Session[已实现 session 与 actor 绑定]
+    Session --> Routes[已实现四条 main 读取路由]
+    Routes --> Reader[已实现 GameplayReadAs]
+    Registry[已登记 FactType 声明] --> Reader
+    Clock[权威世界时钟] --> Routes
+    Reader --> Info[Information recipient 校验]
+    Reader --> Qual[Organization 历史资格]
+    Qual --> Domains[Morale 与 Presence 历史投影]
+    Reader -. 待完成 .-> Generic[通用 selector 与其他 FactType]
+```
+
+```mermaid
+sequenceDiagram
+    participant C as 主体客户端
+    participant R as 生产路由
+    participant G as GameplayReadAs
+    participant Q as 资格或收件人权威
+    participant D as 领域历史投影
+    C->>R: 已绑定 actor 和 as_of_tick
+    R->>R: session、lease、actor、权威时钟检查
+    R->>G: principal、scope、FactType
+    G->>G: registry 与 visibility 校验
+    G->>Q: 历史资格或收件人校验
+    Q-->>G: allowed、denied 或 unknown
+    alt allowed
+        G->>D: 重建限定历史事实
+        D-->>G: value 与来源时间和 revision
+    end
+    G-->>R: ScopedProjection
+    R-->>C: 事实或明确错误码
+    Note over G,D: 当前实现，通用扩展仍待合同
+```
+
+```mermaid
+flowchart LR
+    Events[权威持久事件与 receipts] --> Qualification[资格历史重建]
+    Events --> Projection[领域历史重建]
+    Declaration[FactType 可见性声明] --> Gate[GameplayReadAs 门禁]
+    Qualification --> Gate
+    Projection --> Gate
+    Subject[session 授权主体与查询时点] --> Gate
+    Gate --> Output[限定事实或空事实]
+    Output --> Transport[生产路由结果或 unavailable]
+    Events -. 生产 Pool 尚未消费 .-> Checkpoint[checkpoint 加 tail 优化]
+```
+
+### 未做与未覆盖
+
+本次未做 runtime、schema、Owner 分类和存储变更。通用 selector、完整 U7、其他域消费方穷举、生产 Pool checkpoint reader、生产 child writer dispatch、部署、live Unreal、完整 siege 未覆盖。此前 `2fc0e3bf` 全量为 `5 failed, 11181 passed, 2 skipped, 2 xfailed`，Harness all 在 docs 失败，H-A-552 继续待处理。失败的精确父提交归因尚未核实。
+
+U1/U2/U3/U4/U6 为本次静态核对，U5/U8 实现未做，U7 仅四条限定读取路径，U9 沿用明确 SHA 的既有验收且本次未运行，U10 证据与 H-A-557 登记，U11 选择集变更未做。B 对已验收 Morale reader 无新增输入义务。M2-2 和 Architecture v2 仍待后续门禁。

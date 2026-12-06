@@ -1,3 +1,7 @@
+### M2-1 production read-boundary reconciliation | 待门禁 | 2026-12-07
+
+- Snapshot `6075fa65` reconciled the four Information/Morale/Presence production routes. AST parsed 1136 backend/app and scripts files, enumerating 15 candidate calls including four production read_as callers. Current inventory appended to `docs/verification/g2-visibility-budget/m2-1-ownership-credential-read-paths-20261122.md`, H-A-557. Documentation-only static audit, no new pytest run. Existing exact-commit acceptance is cited with its own SHA. Complete U7/U9 and H-A-552 remain open.
+
 ### M2-2 Presence production TCP historical qualification clock | 待门禁 | 2026-12-07
 
 - Test-only extension of approved Presence read_as and persisted cadence contracts. Reuse signed authority setup and production TCP/session lifecycle. Verify grant history, exclusive expiry boundary, revoked/unknown transitions, future rejection, durable reopen and protected-stream zero writes. Register three nodes, run focused and exact-commit registered/frozen selections, record remaining U7/U9 limits.
