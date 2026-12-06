@@ -2016,3 +2016,8 @@
 - Static source path is scripts/verification/verify_population_long_session_recovery.py lines 329, 620, 626, 685 and 747. The failing full-environment update sits between successful and failing source-identity reads. Proposed bounded repair is changed-only Population environment initialization, subject to the script owner's implementation and regression test.
 - Evidence `docs/verification/u9-population-git-environment-a-20261207.md`. Raw reproduction `F:/paralls-verification/thread-a/u9-population-git-env-533c814a-20261207-01/`; minimal probe `F:/paralls-verification/thread-a/u9-population-env-minimal-533c814a-20261207-01/`.
 - This script has unresolved ownership under BOUNDARIES, so AUTONOMY section two escalation applies. No Population/runtime source fix was made. Project lead or Population/harness owner must assign and verify it. Remaining A-owned work can proceed. Full backend and Harness all remain failed/incomplete under their separately recorded results. No new B reader input is needed.
+
+
+### M2-3 arbitrary-reference source report discovery | 进行中 | 2026-12-07
+
+A is adding InformationAuthority.read_report_for_source using committed source bindings and the existing recipient delivery reader. Morale propagation filtering and Presence observation authority remain separate open work. Plan and authority boundaries are recorded in m2-3-siege-known-time-contract-20261204.md.

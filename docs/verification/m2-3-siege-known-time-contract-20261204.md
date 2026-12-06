@@ -68,3 +68,48 @@ A `c7538000` 使用同一双报告向量。按 Morale 事实流逆序检查查�
 在 A `a07639fb48ba9a00bc4fcb94df19ad07a84b227d` 复跑双报告探针，在 Morale revision 2 提交后以新回执首次发布 revision 1。tick 44 返回 `information_report_source_stale`，持久快照相同。revision 2 在 tick 45 正常发布。已发布的 revision 1 回执仍可在 tick 55 重试并恢复原发布与送达结果，零写入。SQLite 重开及 13+5 事件尾放通过，原始输出 `F:/pv/ta/morale-late01/probe.log`，退出 0。
 
 现有合同因此支持已发布历史报告的读取和重试。首次补发已被替代的 revision 需要单独的发布合同。本轮保留 head 校验，生产签发可以依据该拒绝码选择重新签发当前事实。
+
+
+## 2026-12-07 来源报告发现实施计划
+
+A 按持续自主授权选择复用 InformationAuthority 的已验证报告 reader，新增 `read_report_for_source(recipient_ref, source_event_id, as_of_tick)`。来源事件由 EventStore 按 ID 读取，枚举已持久化报告，仅匹配相同来源 ID、stream、revision 和 causation。报告名称允许签发者自选。候选交给现有收件人 reader 校验事务、送达、窗口、撤销和可见性。多个可见报告选择最早 known_time，同 tick 按 report_ref 排序。缺来源或送达返回 None，非法输入沿用 information_report_read_input_invalid。来源时间缺失或晚于送达则不提供传播证据。
+
+这里新增的是 A 所有的来源发现接口。Morale GameplayReadAs 的传播筛选、生产派发策略与 Presence 观察输入各自仍待实施。枚举报告会扫描该事件类型的历史，尚未建立长历史性能验收。既有按 report_ref 的 API、事件和存档合同继续由原测试保护。
+
+实施顺序
+
+- [x] 新增真实 Morale writer 来源的测试，RED 为 8 failed，均因来源发现接口缺失。
+- [x] 实现来源匹配与已有 reader 的组合。新增 11 个节点，连同 Information 和 Morale 原测试为 39 passed、2 warnings。原始记录在 F:/paralls-verification/thread-a/m23-source-report-de3d67fe-20261207-01/。精确提交验证仍待执行。
+- [ ] 登记选择集，运行聚焦、冻结五组与全部登记选集，按实际结果记录门禁深度。
+- [ ] 提交并推 A，补准确 SHA、证据和 B 可用接口。
+
+```mermaid
+flowchart LR
+  M[现有 Morale Owner 流] --> S[现有 EventStore]
+  I[现有 Information 报告和送达] --> S
+  S --> D[本轮新增 来源报告发现]
+  D --> R[现有收件人 reader]
+  R --> B[待接线 Morale read_as]
+```
+
+```mermaid
+sequenceDiagram
+  participant B as 待接线主体 reader
+  participant A as 新增来源发现
+  participant S as 现有 EventStore
+  participant R as 现有报告 reader
+  B->>A: recipient, source event ID, as_of
+  A->>S: 读取来源与匹配报告
+  A->>R: 校验每个候选的历史送达
+  R-->>A: 可见报告或 None
+  A-->>B: 最早可见获知时间或 None
+```
+
+```mermaid
+flowchart TD
+  E[来源 ID 和可信提交] --> P[来源 stream/revision/causation 精确匹配]
+  P --> V[收件人及历史送达校验]
+  V --> T[来源时间不晚于获知时间]
+  T --> O[InformationReportView 或 None]
+  O --> Q[待实施 领域资格与来源 revision 选择]
+```

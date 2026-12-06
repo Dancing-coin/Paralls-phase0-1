@@ -403,6 +403,39 @@ class InformationAuthority:
             freshness=max(0, as_of_tick - known_time),
         )
 
+    def read_report_for_source(
+        self, *, recipient_ref: str, source_event_id: str, as_of_tick: int,
+    ) -> InformationReportView | None:
+        """Find a delivered report for an exact source without imposing report names."""
+        if (not isinstance(recipient_ref, str) or not recipient_ref.startswith("character:")
+                or len(recipient_ref) > 160
+                or not isinstance(source_event_id, str) or not source_event_id
+                or len(source_event_id) > 200
+                or type(as_of_tick) is not int or as_of_tick < 0):
+            raise ValueError("information_report_read_input_invalid")
+
+        source = self._event(source_event_id)
+        if source is None or source.event_time is None or source.event_time > as_of_tick:
+            return None
+
+        visible = []
+        for report in self._store.read_events(event_type=INFORMATION_REPORT_EVENT):
+            payload = report.payload
+            if (payload.get("recipient_ref") != recipient_ref
+                    or payload.get("source_event_id") != source.event_id
+                    or payload.get("source_stream_id") != source.stream_id
+                    or payload.get("source_revision") != source.stream_revision
+                    or report.causation_id != source.event_id):
+                continue
+            view = self.read_report_for_recipient(
+                recipient_ref=recipient_ref,
+                report_ref=payload["report_ref"],
+                as_of_tick=as_of_tick,
+            )
+            if view is not None and source.event_time <= view.known_time:
+                visible.append(view)
+        return min(visible, key=lambda view: (view.known_time, view.report_ref), default=None)
+
     def read_knowledge_for_recipient(
         self, *, recipient_ref: str, report_event_id: str, as_of_tick: int,
     ) -> InformationKnowledgeView | None:

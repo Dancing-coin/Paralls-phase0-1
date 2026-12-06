@@ -1,0 +1,60 @@
+{
+  "description": "Exact committed source to arbitrary-reference recipient report discovery, delayed disclosure, recipient isolation, expiry, durable reopen, missing source time and zero writes",
+  "tests": [
+    {
+      "test_name": "tests/test_information_source_report_read.py::test_source_report_discovers_arbitrary_reference_and_historical_delivery[False]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_information_source_report_read.py::test_source_report_discovers_arbitrary_reference_and_historical_delivery[True]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_information_source_report_read.py::test_source_report_selects_earliest_visible_delivery_and_respects_expiry",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_information_source_report_read.py::test_source_report_requires_matching_committed_source_and_delivery",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_information_source_report_read.py::test_source_report_rejects_invalid_read_input[changes0]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_information_source_report_read.py::test_source_report_rejects_invalid_read_input[changes1]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_information_source_report_read.py::test_source_report_rejects_invalid_read_input[changes2]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_information_source_report_read.py::test_source_report_rejects_invalid_read_input[changes3]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_information_source_report_read.py::test_source_report_requires_provable_source_time_before_delivery[None]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_information_source_report_read.py::test_source_report_requires_provable_source_time_before_delivery[25]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_information_source_report_read.py::test_source_report_ignores_reports_for_another_source",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
