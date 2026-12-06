@@ -1826,6 +1826,13 @@
 - B can consume the independent B-baseline child `aed65fda7f47e7d6ae6e97b184da7b2602838c6e` on parent `5252b2cf9f7ad17dc299fa82dc55d485fc07fab4`. No integration/main ref changed.
 - B's positive reader acceptance and the earlier bounded A closure `9b799928` + `9761ce2f` remain subject to merge-executor reconciliation. M2-2/U7 and Architecture v2 remain incomplete.
 
+### M3-1 OwnerCommitBuilder current A-tip verification | 待门禁 | 2026-12-06
+
+- At A tip `33b2c423a68670963dc1bab09c72f0cd451a99ff`, the focused OwnerCommitBuilder and migrated-consumer suite returned `202 passed, 2 warnings`, exit `0`.
+- All 133 registered selection manifests ran serially, totaling 859 selected-node occurrences. Every comparer exited `0` with `problems=0 improvements=0`. Frozen ownership/modifier/equipment/inventory/shared-replay selections returned `24/12/87/56/990`, also with zero problems or improvements.
+- Evidence `docs/verification/m3-1-owner-commit-builder-current-a-tip-20261206-33b2c423.md`; raw outputs `F:/paralls-verification/thread-a/m31-a-head-33b2c423-20261206-01/`.
+- The latest full backend at code ancestor `04e2b574` failed with `11157 passed, 12 failed, 2 skipped, 2 xfailed`, exit `1`. It is combined-worktree evidence, not per-slice evidence. Harness `all`, U1–U10 full reassessment, integration application, deployment, live Unreal and complete siege remain unverified. M3-1 stays `待门禁`.
+
 - Fresh isolated recheck of B compatibility commit `aed65fda7f47e7d6ae6e97b184da7b2602838c6e` returned `60 passed, 2 warnings`, exit `0`, on its exact B-baseline child. Raw output: `F:/paralls-verification/thread-a/morale-b-compat-final-20261206-02/pytest.log`. The first run's missing `--basetemp` parent was corrected before the recorded run.
 
 ### M3-1 / R-B-002 / R-B-003 current A-tip revalidation | 待门禁 | 2026-12-06

@@ -3669,3 +3669,17 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - Frozen selections returned ownership `24`, modifier `12`, equipment `87`, inventory `56`, and shared-replay `990`, all with zero problems/improvements. Total frozen selection depth was 1,169 nodes.
 - Evidence `../verification/m3-1-registered-and-frozen-selections-20261206-51bee556.md`; raw roots `F:/paralls-verification/thread-a/m31-registered-20261206-51bee556-01/` and `F:/paralls-verification/thread-a/m31-frozen-20261206-51bee556-01/`.
 - This is selection evidence only. The full backend remains the recorded `5 failed, 11164 passed, 2 skipped, 2 xfailed`, exit `1`; focused M3-1 evidence, Harness `all`, integration application, deployment, live Unreal, complete siege, B's positive Morale reader, M2-2/U7 and Architecture v2 remain unresolved. No B-owned path, `integration`, or `main` was modified.
+### H-A-529 | M3-3 A-owned replay audit and R-B-002/R-B-003 recheck | 2026-12-06
+
+- A-owned migrated paths in Credential, Ownership, LandRight, Pool, Organization qualification, package migration, and Production Process were statically enumerated. Each inspected retry path delegates receipt validation to `replay_duplicate` or adds a domain-specific source-transaction validation before append. No additional independently repairable A-owned replay defect was found.
+- Fresh focused tests for Pool and Organization qualification returned `63 passed, 2 warnings`, exit `0`, with Python 3.12.2, SQLite 3.43.1, and A-worktree `app.__file__` verified. Evidence `docs/verification/m3-3-a-owned-replay-audit-20261206-33b2c423.md`, raw output `F:/paralls-verification/thread-a/rb002-rb003-a-head-33b2c423-20261206-02/`.
+- R-B-002 and R-B-003 remain A-side verified. B still owns positive Morale reader acceptance after consuming the minimal compatibility closure `a94f98bb10c0b3cb511ffbcf39d88ceb7182a19e`.
+- M1-2 remains blocked by the shared `inventory_runtime.py` boundary. M1-5 remains open for authoritative temporal contracts. M3-3 remains incomplete for shared, B-owned, and unassigned replay paths. No integration or main ref changed.
+
+### H-A-530 | M3-1 current A-tip focused, registered-selection and frozen-selection verification | 2026-12-06
+
+- At A tip `33b2c423a68670963dc1bab09c72f0cd451a99ff`, focused OwnerCommitBuilder and migrated-consumer tests returned `202 passed, 2 warnings in 4.92s`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified.
+- All 133 registered selection manifests ran serially: 859 selected-node occurrences, each exit `0` with `problems=0 improvements=0`. Frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections returned `24/12/87/56/990`, all zero differences.
+- Evidence `../verification/m3-1-owner-commit-builder-current-a-tip-20261206-33b2c423.md`; raw logs `F:/paralls-verification/thread-a/m31-a-head-33b2c423-20261206-01/`.
+- The latest full backend run at code ancestor `04e2b574` returned `11157 passed, 12 failed, 2 skipped, 2 xfailed`, exit `1`. This is combined-worktree evidence and is separate from the selection results. No full backend rerun was done at the documentation tip.
+- M3-1 remains `待门禁`. Harness `all`, complete U1-U10 reassessment, integration application, deployment, live Unreal transport, complete siege, B's positive M2-2/U7 reader acceptance and Architecture v2 remain unverified. No integration/main ref changed.
