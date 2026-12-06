@@ -3755,3 +3755,18 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - B's separate report records reader `5d5f25660303ea785dae9bed4e3d20786180b07e`, dependency `89e9e5f7`, focused `176 passed`, Morale selection `9/0/0`, and frozen `24/12/87/56/990` zero-difference results. Those results remain attributed to B's checkout.
 - **B required:** run one shared baseline containing A's bound `morale_read` route and B's reader assembly, and publish exact base/reader SHAs plus production transport, session/actor, selector, cross-role/faction, historical grant/revoke/expiry/unknown, durable reopen, and checkpoint-tail results. No new A dependency is currently identified.
 - **未覆盖：** combined route-plus-reader checkout, checkpoint-backed Pool projection, U9, full backend, Harness `all`, deployment, live Unreal, complete siege, and M2-2/U7 closure. No B-owned path or integration/main ref changed.
+### H-A-542 | M2-2 current A-tip Morale/read-as verification | 2026-12-06
+
+- A HEAD `948c3aa194c53963807d31cb64f0d1c6256b25f0` ran the nine-file Morale/Pool/Organization qualification/event persistence/Information replay/M6-5/WebSocket combination with `177 passed, 6 warnings`, exit `0`.
+- The M2-2 read-as selection returned `14/0/0`; eight M6-5 selections returned `3/5/3/8/19/29/26/6`, and frozen Ownership/Modifier/Equipment/Inventory/shared-replay returned `24/12/87/56/990`, all with zero problems and improvements. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import are recorded in the evidence.
+- Evidence `docs/verification/m2-2-morale-current-a-tip-20261206-948c3aa1.md`; raw output `F:/paralls-verification/thread-a/morale-b-current-a-tip-20261206-03/`.
+- B's `5d5f2566` reader and `89e9e5f7` dependency remain separately attributed. A shared checkout containing A's bound route and B's reader is still required. The previous `75` versus `75.00` failure is retained as a historical correction, not counted as a current failure.
+- **已验证：** A-side focused behavior and all listed selections. **仅静态/分支边界：** B result attribution and exact shared-baseline composition. **未覆盖：** checkpoint-backed Pool projection, U9, full backend, Harness `all`, deployment, live Unreal, complete siege, Presence source completion, M2-2/U7 closure.
+
+### H-A-543 | M2-2 Morale reader and bound route on A source | 2026-12-06
+
+- B 的 Morale reader 测试复制到 F 盘临时目录，仅将 fixture 的设施父包引用从 `1.0.0` 对齐到 A 当前 `M6_5_PACK` 使用的 `1.0.1`，未修改任何源代码。与 A 的 bound WebSocket route 测试合计 `21 passed, 6 warnings`，exit `0`。
+- 环境为 Python `3.12.2`、SQLite `3.43.1`，`app.__file__` 指向 A worktree。证据 `docs/verification/m2-2-morale-reader-a-route-20261206.md`，原始输出 `F:/paralls-verification/thread-a/morale-b-reader-a-route-20261206-03/`。
+- 未对齐的原始复制运行在 fixture 初始化阶段以 `pack_parent_unknown` 失败，因为 B 测试固定 `county_siege_facility` `1.0.0`，A 当前 M6-5 包固定 `1.0.1`。该日志保留在 `F:/paralls-verification/thread-a/morale-b-reader-isolated-20261206-01/`，归因为版本合同不一致，不计作 reader 行为失败。
+- 这验证了 B reader 向量可在 A 当前源上运行，并不证明 B 提交 `5d5f25660303ea785dae9bed4e3d20786180b07e` 已进入 A Git 历史。B 仍需提供共享基线 reader SHA，或由合并执行者建立该 checkout。checkpoint-backed Pool projection 仍未验证。
+- B 所需下一项是精确共享基线 SHA、生产 transport/session/actor/selector、跨角色/阵营、历史资格状态、持久重开和 checkpoint-tail 结果，并明确 checkpoint-backed Pool projection 是否属于合同。U9、全量 backend、Harness `all`、部署、实时 Unreal、完整 siege、Presence 来源和 M2-2/U7 仍未闭合。

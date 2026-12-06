@@ -6,6 +6,13 @@
 - Pending decision is versioned Process-enabled contract/descriptor plus admission/migration scope. AUTONOMY §二 escalation registered because the immutable family matrix/test are outside the notified scope. Adapter source/tests/selection remain uncommitted; only documentation evidence is being delivered. M1-5 and M2-2/U7 remain incomplete.
 # 迁移任务账本
 
+### M2-2 Morale and read-as current A-tip verification | 待共享基线验收 | 2026-12-06
+
+- A HEAD `948c3aa194c53963807d31cb64f0d1c6256b25f0` passed the nine-file Morale/Pool/Organization/Information/WebSocket focused combination with `177 passed, 6 warnings`, exit `0`.
+- `m2-2-read-as-next-batch` returned `14/0/0`; eight M6-5 registered selections returned `3/5/3/8/19/29/26/6`, all zero problems/improvements. Frozen Ownership/Modifier/Equipment/Inventory/shared-replay returned `24/12/87/56/990`, all zero.
+- Evidence `docs/verification/m2-2-morale-current-a-tip-20261206-948c3aa1.md`; raw output `F:/paralls-verification/thread-a/morale-b-current-a-tip-20261206-03/`.
+- The old casualty run's `75` versus `75.00` assertion failure is recorded as a historical correction. B's reader results remain attributed to B's checkout. M2-2/U7 stays open pending a shared A+B baseline and broader gates.
+
 ### M3-1 OwnerCommitBuilder current A-tip gate increment | 待门禁 | 2026-12-06
 
 - Current A HEAD `5fbc60411155b5bad02e1e3ec101065b75fe8b71` passed the focused M3-1 suite with `202 passed, 2 warnings` and the dedicated selection with `selected=7 problems=0 improvements=0`, exit `0`.
@@ -1919,3 +1926,10 @@
 - B report `m2-2-b-morale-read-as-20261206.md` records `176 passed`, Morale selection `9/0/0`, and frozen selections `24/12/87/56/990` on B's own checkout. These are separately attributed and do not establish a combined route-plus-reader run.
 - B must provide a shared-baseline run containing A's production `morale_read` route and B's reader assembly, with exact base/reader SHAs and selector/session, role/faction, grant/revoke/expiry/unknown, durable reopen, and checkpoint-tail vectors. Checkpoint-backed Pool projection remains unestablished.
 - M2-2/U7, U9, full backend, Harness `all`, deployment, live Unreal, and complete siege remain open. No integration or main ref changed.
+
+### M2-2 Morale reader plus bound route on A source | 待共享基线验收 | 2026-12-06
+
+- B reader test fixture was aligned in an F-drive temporary copy from facility parent `1.0.0` to A's current registered `1.0.1`. Combined with A's bound WebSocket route tests, `21 passed, 6 warnings`, exit `0`.
+- Evidence `docs/verification/m2-2-morale-reader-a-route-20261206.md`; raw output `F:/paralls-verification/thread-a/morale-b-reader-a-route-20261206-03/`.
+- The original unmodified copy failed at `pack_parent_unknown` during fixture setup and is retained as a version-contract mismatch. No source was changed for this adaptation.
+- B still needs to provide exact shared-baseline reader SHA and confirm whether checkpoint-backed Pool projection is a required contract. M2-2/U7, U9 and broader gates remain open.
