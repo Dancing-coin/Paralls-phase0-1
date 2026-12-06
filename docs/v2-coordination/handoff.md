@@ -1916,3 +1916,9 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - 定向测试 `60 passed, 2 warnings`。冻结 Morale event-time 与 read-as-next-batch 选择集分别为 `2/0/0`、`5/0/0`。证据见 `docs/verification/m2-2-rb002-rb003-b-reader-port-20261206.md`，原始输出在 `F:/paralls-verification/thread-a/rb002-rb003-reader-compat-20261206-04/` 至 `...-06/`。
 - 该提交是 B reader tip 的直接子提交，可作为单个提交拣取。它不依赖 A 的其他迁移提交。未推送或修改 `integration`/`main`。
 - B 的 Morale 正向 reader、跨角色/阵营矩阵、`GameplayReadAs` 会话历史行为、checkpoint + tail reader 选择、全量 backend 和 Harness `all` 仍待验证。M2-2/U7 未完成。
+
+### H-A-510 | M2-2 R-B-002 / R-B-003 current-tip revalidation (2026-12-06)
+
+- A revalidated the exact current tip `8bf965e3c34dea987427596bfa1d9fc091d96e75` with Python `3.12.2`, SQLite `3.43.1`, and the A-worktree import path. Focused Pool and Organization qualification tests returned `60 passed, 2 warnings`.
+- Frozen selections returned `m2-2-morale-event-time: selected=2 problems=0 improvements=0` and `m2-2-read-as-next-batch: selected=5 problems=0 improvements=0`. Evidence is appended to `docs/verification/m2-2-rb002-rb003-b-reader-port-20261206.md`; raw output is under `F:/paralls-verification/thread-a/rb002-rb003-current-tip-20261206-01/`.
+- This closes the current-tip verification of the two input contracts. It does not close M2-2/U7. B still needs the positive Morale `GameplayReadAs` reader and its session, historical, cross-role, cross-faction, and checkpoint-tail acceptance. `integration` and `main` were not modified.
