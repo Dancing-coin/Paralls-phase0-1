@@ -1821,3 +1821,7 @@
 - At A HEAD `063c6f859ee250b7d45b2dd9b65107e622993f2d`, Pool initialization, Organization qualification, Morale refold, and Morale read tests returned `74 passed, 2 warnings`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import were verified.
 - Evidence: `docs/verification/m2-2-rb002-rb003-current-a-head-20261206-063c6f85.md`; raw logs `F:/paralls-verification/thread-a/rb002-rb003-current-a-head-063c6f85-20261206-01/`.
 - A-side R-B-002/R-B-003 are implemented and verified. B's positive reader acceptance remains unverified because its reader branch diverges from the baseline of independently verified compatibility delivery `aed65fda`. Merge-executor baseline reconciliation or a bounded port is still required. No B-owned files or integration/main refs changed.
+
+### M2-2 B compatibility delivery relationship correction | 已核实 | 2026-12-06
+
+- The bounded R-B-002/R-B-003 code commit is `a94f98bb10c0b3cb511ffbcf39d88ceb7182a19e`, whose parent is exactly B reader tip `8e83b7c63a135cf274e00d0220a9f05a802b39ed`. It is the direct-child minimum code delivery. Evidence/documentation follow-up is `8bf965e3c34dea987427596bfa1d9fc091d96e75`. B reader acceptance remains pending consumption and rerun. No B-owned files or integration/main refs changed.

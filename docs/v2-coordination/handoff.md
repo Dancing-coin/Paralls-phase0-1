@@ -3644,3 +3644,8 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - A HEAD `8986d88cac8a4af66389c695a70b1abc815bf013` revalidated Pool initialization, Organization qualification, Morale refold and Morale read with `74 passed, 2 warnings in 1.32s`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and the A-worktree import were verified.
 - Evidence: `../verification/m2-2-rb002-rb003-current-a-head-20261206-8986d88.md`; raw output `F:/paralls-verification/thread-a/rb002-rb003-current-a-head-8986d88-20261206-04/`.
 - The A-side contracts are implemented and reverified. B reader positive acceptance and shared-baseline reconciliation remain outside this evidence. Full backend, Harness `all`, deployment, live Unreal, complete siege and M2-2/U7 remain unverified. No B-owned path or integration/main ref changed.
+
+### H-A-525 | B compatibility delivery relationship correction | 2026-12-06
+
+- The bounded R-B-002/R-B-003 code commit is `a94f98bb10c0b3cb511ffbcf39d88ceb7182a19e`, whose parent equals B reader tip `8e83b7c63a135cf274e00d0220a9f05a802b39ed`. The evidence/documentation follow-up is `8bf965e3c34dea987427596bfa1d9fc091d96e75`.
+- This direct-child delivery is available for B to consume. B must still rerun positive Morale `GameplayReadAs` acceptance, including selector/session, cross-role and cross-faction, expiry/unknown, durable reopen, and checkpoint + tail behavior. No B-owned path, `integration`, or `main` was modified.
