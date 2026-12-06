@@ -1,4 +1,5 @@
 import logging
+from typing import Protocol
 
 from app.models.gameplay_grant import (
     GameplayGrantInstance,
@@ -13,14 +14,21 @@ from app.services.json_grant_store import JsonGrantStore
 logger = logging.getLogger(__name__)
 
 
+class PrerequisiteValidator(Protocol):
+    def validate(self, holder_ref: str, prerequisite: str) -> bool | None:
+        """Return None when the validator does not recognize the format."""
+
+
 class GameplayGrantPipeline:
     def __init__(
         self, *, grant_store: JsonGrantStore | None = None,
         audit_logger: GrantAuditLogger | None = None,
+        prerequisite_validator: PrerequisiteValidator | None = None,
     ) -> None:
         self._grants: dict[str, GameplayGrantInstance] = {}
         self._grant_store = grant_store
         self._audit_logger = audit_logger
+        self._prerequisite_validator = prerequisite_validator
         if grant_store is not None:
             self._grants.update(
                 (grant.grant_id, grant) for grant in grant_store.list_all()
@@ -133,8 +141,10 @@ class GameplayGrantPipeline:
                     ):
                         unmet.append(prerequisite)
             else:
-                # shortcut: 自定义前置格式按未满足处理，接入外部校验器后扩展。
-                unmet.append(prerequisite)
+                if self._prerequisite_validator is None:
+                    unmet.append(prerequisite)
+                elif self._prerequisite_validator.validate(holder_ref, prerequisite) is not True:
+                    unmet.append(prerequisite)
         return unmet
 
     @staticmethod
