@@ -1,5 +1,12 @@
 # 迁移任务账本
 
+### M2-2 R-B-002 / R-B-003 B-reader input port | 已交付，待合并执行者审查 | 2026-12-06
+
+- A commit `a94f98bb10c0b3cb511ffbcf39d88ceb7182a19e` is a bounded child of B reader tip `8e83b7c63a135cf274e00d0220a9f05a802b39ed`. It adds timestamped Pool initialization and the Organization historical qualification event/runtime dependencies with tests.
+- Focused tests returned `60 passed, 2 warnings`. Frozen M2-2 Morale event-time and read-as-next-batch selections returned `2/0/0` and `5/0/0`.
+- Evidence is `docs/verification/m2-2-rb002-rb003-b-reader-port-20261206.md`; raw output is under `F:/paralls-verification/thread-a/rb002-rb003-reader-compat-20261206-04/` through `...-06/`.
+- B must still verify its positive Morale reader against the delivered inputs. M2-2/U7 remains incomplete.
+
 ### H-A-272 | A-tip Information/Morale/Presence 合并状态全量 | 2026-11-29
 
 - 当前 A tip 全量 backend 已完成，结果为 `10,909 passed, 12 failed, 2 skipped, 2 xfailed, 227 warnings`，退出码 1。原始输出：`F:/paralls-verification/thread-a/a-tip-full-backend-20261129-01/full.log`。

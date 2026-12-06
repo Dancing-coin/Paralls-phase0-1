@@ -1909,3 +1909,10 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 
 - 被测 A 提交 `6f1c084b1dae53de240fa3e0c5e727cda5620ce5`。B 独立复验 Information recipient-private `7/0/0`、Morale/Presence unavailable `5/0/0`，三文件定向 `64 passed, 6 warnings`。证据 [A 分支复验](../verification/m2-2-read-as-a-tip-recheck-20261201.md)，原始输出 `F:/paralls-verification/thread-b/a-tip-read-as-recheck-20261201-01/`。
 - M2-2/U7 仍阻塞。Organization 交付 R-B-001 后，B 可优先接 Morale 的按 tick 授权，覆盖生效/撤销、跨角色/跨阵营及 checkpoint + tail。Presence 已有 breach → passability 生产路径，仍需 Facility/Production 的历史时间和 source revision 合同，以及 Presence Owner 的主体资格定义。
+
+### H-A-509 | M2-2 R-B-002 / R-B-003 B-reader input port (2026-12-06)
+
+- B 报告的两个 Morale 正向读取输入阻塞已在隔离的 A 分支上处理。提交 `a94f98bb10c0b3cb511ffbcf39d88ceb7182a19e` 以 B 当前 reader tip `8e83b7c63a135cf274e00d0220a9f05a802b39ed` 为父提交，包含向后兼容的 Pool `initialize(event_time=...)`、Organization qualification schema/runtime/registry 和对应测试。
+- 定向测试 `60 passed, 2 warnings`。冻结 Morale event-time 与 read-as-next-batch 选择集分别为 `2/0/0`、`5/0/0`。证据见 `docs/verification/m2-2-rb002-rb003-b-reader-port-20261206.md`，原始输出在 `F:/paralls-verification/thread-a/rb002-rb003-reader-compat-20261206-04/` 至 `...-06/`。
+- 该提交是 B reader tip 的直接子提交，可作为单个提交拣取。它不依赖 A 的其他迁移提交。未推送或修改 `integration`/`main`。
+- B 的 Morale 正向 reader、跨角色/阵营矩阵、`GameplayReadAs` 会话历史行为、checkpoint + tail reader 选择、全量 backend 和 Harness `all` 仍待验证。M2-2/U7 未完成。
