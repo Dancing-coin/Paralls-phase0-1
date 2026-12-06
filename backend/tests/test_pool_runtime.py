@@ -758,3 +758,60 @@ def test_pool_commit_uses_stormnight_production_event_schema_registry():
     assert [event.event_type for event in store.read_stream(FACT_TYPE)] == [
         "gameplay.pool.initialized",
     ]
+
+
+def test_pool_initialize_event_time_persists_and_participates_in_idempotency(tmp_path):
+    database_path = tmp_path / "pool-initialize-event-time.db"
+    store = DurableGameplayEventStore(database_path)
+    service = PoolAuthorityService(store=store, owner_ref=PRINCIPAL)
+    definition = PoolDefinition(
+        fact_type=FACT_TYPE,
+        lower=Decimal("0"),
+        upper=Decimal("100"),
+        initial=Decimal("50"),
+    )
+    request = {
+        "definition": definition,
+        "command_id": "pool:init:event-time",
+        "idempotency_key": "pool:init:event-time",
+        "causation_id": "evt:seed",
+        "correlation_id": "corr:pool",
+        "event_time": 7,
+    }
+
+    first = service.initialize(**request)
+    assert first.committed
+    event_id = first.committed_event_ids[0]
+    assert store.get_event(event_id).event_time == 7
+    assert service.initialize(**request).idempotency_status == "duplicate_replayed"
+    with pytest.raises(PoolError, match="^idempotency_key_reused$"):
+        service.initialize(**(request | {"event_time": 8}))
+    store.close()
+
+    reopened = DurableGameplayEventStore(database_path)
+    restored_event = reopened.get_event(event_id)
+    assert restored_event.event_time == 7
+    restored_service = PoolAuthorityService(store=reopened, owner_ref=PRINCIPAL)
+    assert restored_service.initialize(**request).idempotency_status == "duplicate_replayed"
+    reopened.close()
+
+
+def test_pool_initialize_rejects_invalid_event_time():
+    store = GameplayEventStore()
+    service = PoolAuthorityService(store=store, owner_ref=PRINCIPAL)
+    definition = PoolDefinition(
+        fact_type=FACT_TYPE,
+        lower=Decimal("0"),
+        upper=Decimal("100"),
+        initial=Decimal("50"),
+    )
+
+    with pytest.raises(PoolError, match="^pool_event_time_invalid$"):
+        service.initialize(
+            definition=definition,
+            command_id="pool:init:bad-time",
+            idempotency_key="pool:init:bad-time",
+            causation_id="evt:seed",
+            correlation_id="corr:pool",
+            event_time=True,
+        )

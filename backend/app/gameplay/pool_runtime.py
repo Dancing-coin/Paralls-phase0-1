@@ -345,7 +345,10 @@ class PoolAuthorityService:
         self._definitions = {definition.fact_type: definition for definition in definitions}
 
     def initialize(self, *, definition: PoolDefinition, command_id: str, idempotency_key: str,
-                   causation_id: str, correlation_id: str) -> AppendBatchResult:
+                   causation_id: str, correlation_id: str,
+                   event_time: int | None = None) -> AppendBatchResult:
+        if event_time is not None and (type(event_time) is not int or event_time < 0):
+            raise PoolError("pool_event_time_invalid")
         existing_definition = self._definitions.get(definition.fact_type)
         if existing_definition is not None and existing_definition != definition:
             raise PoolError("pool_definition_conflict")
@@ -359,7 +362,11 @@ class PoolAuthorityService:
             fact_type=definition.fact_type, command_id=command_id, idempotency_key=idempotency_key,
             causation_id=causation_id, correlation_id=correlation_id,
             event_specs=(("gameplay.pool.initialized", payload),), expected_revision=0,
-            digest_payload={"kind": "initialize", **payload},
+            digest_payload={
+                "kind": "initialize", **payload,
+                **({"event_time": event_time} if event_time is not None else {}),
+            },
+            event_time=event_time,
         )
         self._definitions[definition.fact_type] = definition
         return result
