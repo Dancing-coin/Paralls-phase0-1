@@ -1934,3 +1934,9 @@
 - Evidence `docs/verification/m2-2-morale-reader-a-route-20261206.md`; raw output `F:/paralls-verification/thread-a/morale-b-reader-a-route-20261206-03/`.
 - The original unmodified copy failed at `pack_parent_unknown` during fixture setup and is retained as a version-contract mismatch. No source was changed for this adaptation.
 - B still needs to provide exact shared-baseline reader SHA and confirm whether checkpoint-backed Pool projection is a required contract. M2-2/U7, U9 and broader gates remain open.
+
+### M3-1 failure attribution follow-up | 待门禁 | 2026-12-06
+
+- Evidence `docs/verification/m3-1-failure-attribution-20261206.md` records exact-parent reproduction for the tokenizer and two Godot failures, a fresh passing hard-kill recovery node, and the inherited empty `GIT_CONFIG_VALUE_0` failure for recovery measurement.
+- The recorded full backend remains `6 failed, 11163 passed, 2 skipped, 2 xfailed, 227 warnings`, exit `1`. Five stable failures are outside A's file ownership. One prior hard-kill failure passed on fresh isolated rerun.
+- M3-1 remains `待门禁`. No A runtime fix was made for external calibration, Godot, or harness environment failures. No integration or main ref changed.
