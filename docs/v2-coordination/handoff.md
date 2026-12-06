@@ -3683,3 +3683,9 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - Evidence `../verification/m3-1-owner-commit-builder-current-a-tip-20261206-33b2c423.md`; raw logs `F:/paralls-verification/thread-a/m31-a-head-33b2c423-20261206-01/`.
 - The latest full backend run at code ancestor `04e2b574` returned `11157 passed, 12 failed, 2 skipped, 2 xfailed`, exit `1`. This is combined-worktree evidence and is separate from the selection results. No full backend rerun was done at the documentation tip.
 - M3-1 remains `待门禁`. Harness `all`, complete U1-U10 reassessment, integration application, deployment, live Unreal transport, complete siege, B's positive M2-2/U7 reader acceptance and Architecture v2 remain unverified. No integration/main ref changed.
+### H-A-531 | R-B-002/R-B-003 live A-tip verification | 2026-12-06
+
+- Rechecked A HEAD `d20a28b614b4c33f612e2def676c33281e95a70c`. The complete Pool and Organization qualification test files returned `63 passed, 2 warnings in 0.70s`, exit `0`, under Python `3.12.2` and SQLite `3.43.1`; `app.__file__` resolves inside the A worktree.
+- Evidence: `../verification/m2-2-rb002-rb003-live-tip-d20a28b6-20261206.md`; raw output: `F:/paralls-verification/thread-a/rb002-rb003-live-20261206-01/`.
+- The bounded input delivery `a94f98bb10c0b3cb511ffbcf39d88ceb7182a19e` is the direct child of B reader tip `8e83b7c63a135cf274e00d0220a9f05a802b39ed`. A has no further input code required for R-B-002/R-B-003. B still owns positive reader acceptance for selector/session binding, cross-role/faction isolation, historical states, durable reopen, and checkpoint + tail.
+- No B-owned paths, `integration`, or `main` refs changed. Full backend, Harness `all`, integration application, deployment, live Unreal, and complete siege were not verified in this run.

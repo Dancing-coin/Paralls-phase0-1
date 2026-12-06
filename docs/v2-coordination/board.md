@@ -6,6 +6,12 @@
 - Pending decision is versioned Process-enabled contract/descriptor plus admission/migration scope. AUTONOMY §二 escalation registered because the immutable family matrix/test are outside the notified scope. Adapter source/tests/selection remain uncommitted; only documentation evidence is being delivered. M1-5 and M2-2/U7 remain incomplete.
 # 迁移任务账本
 
+### M2-2 R-B-002/R-B-003 live A-tip revalidation | A 输入已验证，待 B reader 验收 | 2026-12-06
+
+- At A HEAD `d20a28b614b4c33f612e2def676c33281e95a70c`, Pool and Organization qualification tests returned `63 passed, 2 warnings`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified.
+- Evidence `docs/verification/m2-2-rb002-rb003-live-tip-d20a28b6-20261206.md`; raw output `F:/paralls-verification/thread-a/rb002-rb003-live-20261206-01/`.
+- B can consume the bounded direct-child code commit `a94f98bb10c0b3cb511ffbcf39d88ceb7182a19e`, whose parent is B reader tip `8e83b7c63a135cf274e00d0220a9f05a802b39ed`. B's positive reader acceptance remains outstanding.
+
 ### M3-1 registered and frozen selection verification | 待门禁 | 2026-12-06
 
 - At documentation tip `51bee5560b3ab02f1ab1fc670e5963a0260989ce`, with `backend/` and `packs/` unchanged from code tip `04ad9e72`, all 133 registered selection manifests ran serially: 859 selected-node occurrences, every run `problems=0 improvements=0`.
