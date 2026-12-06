@@ -3,6 +3,7 @@
 ### M6-5 Gate-03 approved default content profile | 已实现，待分支门禁 | 2026-12-06
 
 - 项目负责人已确认现有 Gate-03 数值作为首个正式内容版本。A 将版本 1 配置设为默认值，并保留 `SIEGE_FACILITY_GATE_PROFILES_JSON` 覆盖能力。
+- 配置与测试提交为 `b23b3046`。
 - 定向 `test_m6_5_siege_runtime.py` 为 `44 passed, 6 warnings`。Gate profile、layered execution、production wiring 选择集分别为 `19/0/0`、`29/0/0`、`6/0/0`。
 - 证据见 `docs/verification/m6-5-gate03-approved-defaults-20261206.md`；原始输出保存在 `F:/paralls-verification/thread-a/m6-5-gate03-approved-defaults-20261206-01/`。
 - 全量 backend、Harness `all`、部署值加载、实时 Unreal transport 和完整 siege 未验证。M6-5 仍未完成。

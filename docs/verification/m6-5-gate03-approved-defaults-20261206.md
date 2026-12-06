@@ -11,6 +11,7 @@ The version-1 profile sets integrity to `0..100`, initial integrity to `100`, br
 - Worktree: `F:\codex-temp\a-morale-b-reader-compat-20261206`
 - Branch: `thread-a/morale-b-reader-compat-20261206`
 - Code baseline: `d50d66769159893908e57a6e1867f5f9f043b608`
+- Code commit: `b23b3046`
 - Python: `3.12.2` from `F:\codex-temp\paralls-g0-py312\Scripts\python.exe`
 - SQLite: `3.43.1`
 - `PYTHONPATH`: `F:\codex-temp\a-morale-b-reader-compat-20261206\backend`
