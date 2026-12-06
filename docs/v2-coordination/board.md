@@ -1,4 +1,10 @@
-### M2-2 Morale reader and component WebSocket | 进行中，生产 spawn-child 待验证 | 2026-12-07
+### M2-2 Morale production spawn transport | 定向与单元选集已验证，其他门禁待验证 | 2026-12-07
+
+- A commit `0928778e5d20bff533a955f8d1dfe715acfe1df7` adds real production spawn-child Morale HTTP enrollment, WebSocket binding, role/actor/faction rejection and two-lifespan durable reopen acceptance. Exact-commit focused result `92 passed, 6 warnings in 47.28s`; registered selection `25/0/0`, both exit 0.
+- Evidence `docs/verification/m2-2-morale-production-spawn-a-20261207.md`; raw `F:/paralls-verification/thread-a/morale-production-committed-0928778e-20261207-01/`. Initial narrow-schema fixture startup failure and diagnostic are recorded separately. Production runtime source is unchanged.
+- No further Morale input contract is requested from B. Next A unit is exact-revision Presence source/time and transport acceptance. Frozen five and remaining registered selections, full backend, Harness all, U9 completion, deployment, live Unreal and full siege remain unverified at this commit. M2-2/U7 stays open.
+
+### Historical component acceptance | 2026-12-07
 
 - Current committed A acceptance checkout is `1cb44bec81ec021ae1a551397741885cf51033fe`, preceded by reader-vector adoption `71e1b639f615a6d41acf2cabe68a940f88a12d6a`. These test-only commits retain A's existing runtime and Facility parent `1.0.1`.
 - At this checkout, four focused files returned `74 passed, 6 warnings`, exit 0. Updated `m2-2-read-as-next-batch` selection returned `24/0/0`. Ten new cases exercise component `/ws` frames, binding, actor/faction isolation, historical revoke/expiry and clock rejection with zero gameplay writes.
