@@ -1,6 +1,7 @@
-### M3-2 Credential conflict reopen before retry | 进行中 | 2026-12-07
+### M3-2 Credential conflict reopen before retry | 定向与选集已验证，U9 阻塞 | 2026-12-07
 
 - Source `d37b06a1`, test-only extension of runtime acceptance `73a27cee`. Add SQLite reopen immediately after rejected issuance for v1/v2/v3, verify unchanged persisted state, same-key retry and duplicate recovery. Preserve existing six cases. Plan `docs/verification/m3-2-credential-conflict-reopen-a-20261207.md`. No new B input required. First-use lazy fence provisioning and checkpoint-tail remain separate.
+- Acceptance `30e386104c75ce15d502f93431d821440f9c971c` returned focused `207 passed, 6 warnings`. All 137 registered manifests / 928 selected-node executions and frozen five `24/12/87/56/990` returned problems 0 / improvements 0, all 142 comparisons exit 0. Exact source and protected refs stayed fixed. H-A-567 records evidence and limits. Full backend/Harness were not rerun for this test-only unit, prior failures remain under `73a27cee`, H-A-552/H-A-558. U7 partial and U9 blocked.
 
 ### M3-2 Credential issuance captured inventory revision | 定向与选集已验证，U9 阻塞 | 2026-12-07
 
