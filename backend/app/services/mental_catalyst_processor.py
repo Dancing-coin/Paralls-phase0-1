@@ -1,6 +1,7 @@
 import logging
 
 from app.models.mental_catalyst_contract import (
+    CatalystKind,
     CatalystReceipt,
     MentalCatalystRequest,
     MentalCatalystResponse,
@@ -15,6 +16,7 @@ logger = logging.getLogger(__name__)
 class MentalCatalystProcessor:
     def __init__(self, *, resistance_calculator: ResistanceCalculator | None = None) -> None:
         self._receipts: list[MentalCatalystResponse] = []
+        self._request_index: dict[str, MentalCatalystRequest] = {}
         self._effective_history: list[tuple[str, int, float]] = []
         self._resistance_calculator = resistance_calculator
 
@@ -60,6 +62,7 @@ class MentalCatalystProcessor:
             reason=reason,
         )
         self._receipts.append(response)
+        self._request_index[request.request_id] = request
         if receipt in {CatalystReceipt.accepted, CatalystReceipt.resisted}:
             self._effective_history.append(
                 (request.target_ref, current_ts, effective_intensity)
@@ -82,11 +85,30 @@ class MentalCatalystProcessor:
     def query_receipts(
         self, *, receipt: CatalystReceipt | None = None,
         after_ts: int | None = None, before_ts: int | None = None,
+        target_ref: str | None = None, kind: CatalystKind | None = None,
     ) -> list[MentalCatalystResponse]:
-        return [response for response in self._receipts
-            if (receipt is None or response.receipt == receipt)
-            and (after_ts is None or (response.accepted_at is not None and response.accepted_at >= after_ts))
-            and (before_ts is None or (response.accepted_at is not None and response.accepted_at <= before_ts))]
+        results = []
+        for response in self._receipts:
+            if receipt is not None and response.receipt != receipt:
+                continue
+            if after_ts is not None and (
+                response.accepted_at is None or response.accepted_at < after_ts
+            ):
+                continue
+            if before_ts is not None and (
+                response.accepted_at is None or response.accepted_at > before_ts
+            ):
+                continue
+            if target_ref is not None or kind is not None:
+                request = self._request_index.get(response.request_id)
+                if request is None:
+                    continue
+                if target_ref is not None and request.target_ref != target_ref:
+                    continue
+                if kind is not None and request.kind != kind:
+                    continue
+            results.append(response)
+        return results
 
     def get_receipt(self, request_id: str) -> MentalCatalystResponse | None:
         return next((response for response in self._receipts if response.request_id == request_id), None)
