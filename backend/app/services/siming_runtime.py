@@ -172,6 +172,7 @@ class SimingRuntime:
         conflict_generator: SimingConflictGenerator | None = None,
         narrative_conflict_generator: ConflictGenerator | None = None,
         opportunity_graph: StoryOpportunityGraph | None = None,
+        balance_checker: NarrativeBalanceChecker | None = None,
         event_store=None,
         data_layer: SimingDataLayer | None = None,
         health_monitor: SimingHealthMonitor | None = None,
@@ -198,7 +199,7 @@ class SimingRuntime:
         self._balance_system = balance_system if balance_system is not None else SimingBalanceSystem(self._knowledge_graph)
         self._conflict_generator = conflict_generator if conflict_generator is not None else SimingConflictGenerator(self._knowledge_graph)
         self._opportunity_graph = opportunity_graph if opportunity_graph is not None else StoryOpportunityGraph()
-        self._balance_checker = NarrativeBalanceChecker()
+        self._balance_checker = balance_checker if balance_checker is not None else NarrativeBalanceChecker()
         self._narrative_conflict_generator = narrative_conflict_generator or ConflictGenerator()
         self._event_store = event_store
         self._data_layer = data_layer
@@ -327,6 +328,19 @@ class SimingRuntime:
         for opportunity_id in selected_ids:
             self._opportunity_graph.mark_selected(opportunity_id)
         return selected_ids
+
+    def check_narrative_balance(
+        self, window_size: int = 10, *, additional_history: list[dict[str, object]] | None = None,
+    ):
+        history = self._storyline_history if additional_history is None else [*self._storyline_history, *additional_history]
+        return self._check_narrative_balance(history, window_size)
+
+    def _check_narrative_balance(self, history: list[dict[str, object]], window_size: int):
+        issues = self._balance_checker.check(history, window_size)
+        for issue in issues:
+            logger.warning("siming.narrative_imbalance issue_type=%s severity=%.2f reason=%s",
+                issue.issue_type, issue.severity, issue.reason)
+        return issues
 
     def tick(self, inputs: list[SimingInput]) -> SimingTickResult:
         # 兼容工具入口；与异步入口共用下面的显式阶段，串行 drain。
@@ -2844,9 +2858,8 @@ class SimingRuntime:
                 "weight": 1.0 if marker.marker_type == "conflict" else 0.8,
                 "selected_count": 0,
             })
-        issues = self._balance_checker.check(
-            [*self._storyline_history, *self._current_storyline_history(storyline)]
-        )
+        issues = self.check_narrative_balance(
+            additional_history=self._current_storyline_history(storyline))
         summary = dict(projection.summary)
         summary["story_opportunity_candidates"] = opportunities[:5]
         summary["balance_issues"] = [issue.model_dump(mode="json") for issue in issues]
