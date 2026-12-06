@@ -37,7 +37,7 @@ At 256 events, fragment p95 memory 2.0983 ms / SQLite 2.8265 ms. Rejection p95 m
 ```mermaid
 flowchart LR
   Caller[Existing Ownership callers] --> Service[OwnershipAuthorityService]
-  Service --> Snapshot[Planned existing StoreReadSnapshot adoption]
+  Service --> Snapshot[Implemented StoreReadSnapshot adoption]
   Snapshot --> Store[Current authoritative EventStore]
   Service --> Projector[Current OwnershipProjector rebuilt each operation]
   Snapshot --> Projector
@@ -69,7 +69,7 @@ sequenceDiagram
 ```mermaid
 flowchart TD
   Intent[Current validated command inputs] --> Projection[Ownership projection and invariants]
-  Events[Persisted EventStore authority] --> Tuple[Planned per-service head-keyed event tuple]
+  Events[Persisted EventStore authority] --> Tuple[Implemented per-service head-keyed event tuple]
   Tuple --> Projection
   Projection --> Fragment[Existing authorized fragment]
   Projection --> Commit[Existing OwnerCommitBuilder and EventStore append]
@@ -84,12 +84,12 @@ flowchart TD
 - [x] Run the new test and record the expected RED caused by repeated full reads.
 - [x] Import and instantiate StoreReadSnapshot in OwnershipAuthorityService. Replace the 12 existing all-event reads with all_events, preserving projector logic.
 - [x] Run focused tests and repeat the exact measurement script with fresh stores.
-- [ ] Register tests, commit the runtime unit, then run every registered manifest, frozen five, full backend and Harness all on the exact commit. Record any inherited failures separately.
-- [ ] Record evidence U1–U11, P1 and diff checks. Commit documentation and push only A. Verify remote SHA.
+- [x] Register tests, commit the runtime unit, then run every registered manifest, frozen five, full backend and Harness all on the exact commit. Record failure attribution separately.
+- [x] Record evidence U1–U11 and the scope of verification. Publication checks and remote identity are recorded in the external publication log.
 
 ## Verification status
 
-Implementation and acceptance are pending. Current evidence is the pre-change measurement only. Full backend and Harness have not been run for this unit. M3-2, M2-2/U7 and U9 remain open.
+Runtime commit `bc13e207e5dfabca61885d3fd67151d04a914b17` is implemented. Exact-commit focused tests, all registered selections and frozen five have completed. Harness all exited in its docs profile. Full backend returned 19 failed and 11201 passed. Controlled failure attribution is recorded below. M3-2, M2-2/U7 and U9 remain open.
 
 ## Precommit RED and GREEN
 
@@ -115,4 +115,63 @@ The tests exercise real store writes and fragments. Instrumentation wraps only r
 | U10 evidence and rollback | 已记录 | Raw F paths and this file, runtime SHA pending |
 | U11 selection | 已登记，待执行 | m3-2-ownership-read-snapshot contains the two new cases |
 
-Exact-commit registered/frozen selections, full backend and Harness all are pending. This unit remains in progress.
+## Exact-commit acceptance
+
+Acceptance source is `bc13e207e5dfabca61885d3fd67151d04a914b17`, Python 3.12.2, SQLite 3.43.1. Each launch verified this worktree's `backend/app/__init__.py` and an existing F-drive temporary directory. Raw commands, environment, import checks, stdout, exits and aggregate summaries are retained under `F:/paralls-verification/thread-a/m32-ownership-committed-bc13e207-20261207-01/`.
+
+- Seven focused files returned `38 passed, 2 warnings in 1.45s`, exit 0.
+- All 136 registered manifests covered 919 selected-node executions, problems 0 and improvements 0.
+- Frozen ownership/modifier/equipment/inventory/shared-replay covered `24/12/87/56/990`, problems 0 and improvements 0 for each selection. All 141 registered/frozen comparisons exited 0.
+- Tracked runtime/tests/packs/selection source identity was `f0d50e98812ae489f7552a2d80ffdcdc5d5bda3020eaf63bf00da51a60f8f932` and stayed equal throughout acceptance. HEAD stayed at the runtime commit.
+
+The first full invocation used the `backend` working directory and failed collection with 54 `ModuleNotFoundError` errors for `scripts`, exit 2 in 9.45 seconds. This is an invocation defect. Its raw output is retained in the acceptance root. A corrected invocation from the worktree root runs `python -m pytest backend/tests -v --tb=short`; its independent evidence is under `F:/paralls-verification/thread-a/m32-ownership-full-corrected-bc13e207-20261207-01/`.
+
+Harness all exited 1 in the docs profile. The `superpowers_specs_have_plans` check reports six specs with missing recognized plan mappings, matching the unresolved scope recorded in H-A-552. Subsequent profiles were unexecuted. Harness cleanup reported passed. The exported report and manifest are under the acceptance root's `harness-export/`. Its recorded broader worktree identity is `bc13e207e5dfabca61885d3fd67151d04a914b17+dirty:dfc67e3eacbbc8000e0d3d2cf3832aa5c3163f8097881214e2483173150441f0`, which includes pre-existing unrelated untracked paths. Tracked runtime source retained the exact identity above.
+
+The six reported specs concern layered impact Gate, Information report source, package migration, Morale Owner declaration, Process core, and production Process adapter. Checker ownership remains unresolved under H-A-552. No checker change was made in this unit.
+
+Runtime rollback command is `git revert bc13e207e5dfabca61885d3fd67151d04a914b17`. Independent revert and transplantation have only been assessed statically and were not executed. Production session budgets, 4096-event performance, complete consumer coverage, deployment, live Unreal and full siege remain unverified.
+
+## Full regression and controlled attribution
+
+The corrected worktree-root command was `F:/codex-temp/paralls-g0-py312/Scripts/python.exe -m pytest backend/tests -v --tb=short`. It returned `19 failed, 11201 passed, 2 skipped, 2 xfailed, 245 warnings in 1627.42s (0:27:07)`, exit 1. HEAD and tracked runtime source identity stayed fixed. Raw command, environment, import, output and summary are under `F:/paralls-verification/thread-a/m32-ownership-full-corrected-bc13e207-20261207-01/`. This full result remains failed.
+
+The full runner used a long F-drive TEMP path. A controlled targeted comparison retained the same Python and selected 19 failed nodes while changing TEMP/TMP/TMPDIR to the existing short `F:/t/m32-1207-01`. Before each launch, Python 3.12.2 and app import within that checkout were asserted. Evidence is under `F:/paralls-verification/thread-a/m32-failure-attribution-bc13-20261207-01/`.
+
+| Source and temporary directory | Raw result | Conclusion level |
+|---|---|---|
+| Current `bc13e207`, short F temp | `5 failed, 14 passed, 2 warnings in 26.76s`, exit 1 | 已验证 |
+| Direct parent `4ccccf5956755b8ed1fd3dd21967e50b700e6c88`, short F temp, detached worktree | `5 failed, 14 passed, 2 warnings in 37.86s`, exit 1 | 已验证 |
+| Current `bc13e207`, original long F temp, only the 14 nested evidence nodes | `14 failed, 2 warnings in 1.64s`, exit 1 | 已验证 |
+
+All 14 `test_population_harness_evidence.py::test_nested_gameplay_evidence` parameter cases pass with short temp and fail again with long temp when writing the deep `*-report.json.tmp` path. The full runner's temp-path choice introduced these 14 failures. Future A launches use short F temp roots. The exact Windows filesystem length limit was not separately measured.
+
+The remaining five node identities and failure signatures also occur in the immediate parent under the same environment.
+
+| Node | Observed failure | Attribution |
+|---|---|---|
+| `test_calibration_repair_contracts.py::test_all_22_repaired_budgets_equal_fixed_official_usage` | Missing `tokenizers` import from character provider | Parent reproduced, environment/character lane |
+| `test_character_task45_behavior.py::test_task45_headless_probe_observes_shared_path_and_contact_contract` | Godot 4.6.3 cannot resolve `CharacterMotor` | Parent reproduced, Godot lane |
+| `test_population_cold_ready_gate.py::test_cold_ready` | `KeyError` for missing `resource_bounds` | Parent reproduced, Population gate |
+| `test_population_recovery_measurement.py::test_recovery_owner_probe_measures_original_startup_before_full_oracle` | Child Git exits 128, missing `GIT_CONFIG_VALUE_0` | Parent reproduced, H-A-558 |
+| `test_role_presentation_adapter_contract.py::test_task8_headless_registry_probe_resolves_profiles_and_blocks_rejected_registration` | Godot registry/class resolution | Parent reproduced, Godot lane |
+
+The parent worktree had a fresh local Godot import state, which differs from the existing A checkout. Both reproduced the named failures. Root-cause repair of these five nodes was not performed in this Ownership unit. The temporary parent worktree was checked clean and removed using `git worktree remove` without force. Original unrelated worktrees and untracked paths were preserved.
+
+## Unit DoD after acceptance
+
+| Criterion | Status | Evidence or limit |
+|---|---|---|
+| U1 domain boundary | 仅静态 | Existing per-service event tuple reuse in Ownership, current projector remains authoritative |
+| U2 normal submit | 已验证 | Real grant and own/external transfer tests |
+| U3 declarations and visibility | 仅静态 | Runtime diff retains existing event/schema/policy contracts, registered selections show no new differences |
+| U4 replay and idempotency | 已验证，范围有限 | Duplicate receipt, lifecycle tests and SQLite reopen |
+| U5 rejection zero writes | 已验证，范围有限 | Persistent snapshot equality and stable-head rejection tests, complete R1/R2/R3 audit not repeated |
+| U6 recovery | 已验证，范围有限 | SQLite reopen and existing Bond restore tests, API-specific checkpoint-tail not added |
+| U7 consumer coverage | 部分已验证 | Existing focused Ownership/title/Bond/package consumers, complete cross-domain matrix remains open |
+| U8 probes | 未做 | This unit adopts an existing shared mechanism |
+| U9 regression | 阻塞 | Focused 38 passed, 136 registered and frozen five zero differences, full 19 failed, Harness docs failed |
+| U10 evidence and rollback | 已记录，回退仅静态 | Exact runtime SHA and raw output retained, actual revert/transplant untested |
+| U11 selection | 已验证 | New two-node selection registered and executed among 136 manifests |
+
+No additional B factual input is required for this Ownership adoption. B delivery-aware reader composition remains a separate unit. H-A-552 docs-checker ownership and H-A-558 Population environment ownership require their recorded responsible parties. Production report configuration, Presence direct-observation authority, deployment and complete siege remain open.
