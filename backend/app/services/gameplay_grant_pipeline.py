@@ -61,6 +61,10 @@ class GameplayGrantPipeline:
                     granted_by=granted_by, expires_at=expires_at, prerequisites=prerequisites,
                 )
                 self._grants[instance.grant_id] = instance
+                cycle = self._detect_prerequisite_cycle(holder_ref)
+                if cycle:
+                    del self._grants[instance.grant_id]
+                    raise ValueError(f"grant_prerequisite_cycle:{','.join(cycle)}")
                 if self._grant_store is not None:
                     self._grant_store.save(instance)
                 if self._audit_logger is not None:
@@ -150,6 +154,39 @@ class GameplayGrantPipeline:
     @staticmethod
     def _is_grant_id(value: str) -> bool:
         return len(value) == 32 and all(character in "0123456789abcdef" for character in value)
+
+    def _detect_prerequisite_cycle(self, holder_ref: str) -> list[str]:
+        suspended = {
+            grant.grant_id: grant
+            for grant in self._grants.values()
+            if grant.holder_ref == holder_ref and grant.status == GrantStatus.suspended
+        }
+        visited: set[str] = set()
+        path: list[str] = []
+        positions: dict[str, int] = {}
+
+        def dfs(grant_id: str) -> list[str]:
+            if grant_id in positions:
+                return path[positions[grant_id]:] + [grant_id]
+            if grant_id in visited or grant_id not in suspended:
+                return []
+            positions[grant_id] = len(path)
+            path.append(grant_id)
+            for prerequisite in suspended[grant_id].prerequisites:
+                if self._is_grant_id(prerequisite) and prerequisite in suspended:
+                    cycle = dfs(prerequisite)
+                    if cycle:
+                        return cycle
+            path.pop()
+            del positions[grant_id]
+            visited.add(grant_id)
+            return []
+
+        for grant_id in suspended:
+            cycle = dfs(grant_id)
+            if cycle:
+                return cycle
+        return []
 
     def activate_suspended(
         self, holder_ref: str | None = None, activated_at: int | None = None
