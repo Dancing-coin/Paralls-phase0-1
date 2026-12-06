@@ -78,3 +78,21 @@ class MentalCatalystProcessor:
 
     def list_receipts(self) -> list[MentalCatalystResponse]:
         return list(self._receipts)
+
+    def query_receipts(
+        self, *, receipt: CatalystReceipt | None = None,
+        after_ts: int | None = None, before_ts: int | None = None,
+    ) -> list[MentalCatalystResponse]:
+        return [response for response in self._receipts
+            if (receipt is None or response.receipt == receipt)
+            and (after_ts is None or (response.accepted_at is not None and response.accepted_at >= after_ts))
+            and (before_ts is None or (response.accepted_at is not None and response.accepted_at <= before_ts))]
+
+    def get_receipt(self, request_id: str) -> MentalCatalystResponse | None:
+        return next((response for response in self._receipts if response.request_id == request_id), None)
+
+    def get_receipt_stats(self) -> dict[str, int]:
+        stats = {receipt.value: 0 for receipt in CatalystReceipt}
+        for response in self._receipts:
+            stats[response.receipt.value] += 1
+        return stats
