@@ -171,6 +171,7 @@ class SimingRuntime:
         balance_system: SimingBalanceSystem | None = None,
         conflict_generator: SimingConflictGenerator | None = None,
         narrative_conflict_generator: ConflictGenerator | None = None,
+        opportunity_graph: StoryOpportunityGraph | None = None,
         event_store=None,
         data_layer: SimingDataLayer | None = None,
         health_monitor: SimingHealthMonitor | None = None,
@@ -196,7 +197,7 @@ class SimingRuntime:
         self._knowledge_graph = knowledge_graph or SimingKnowledgeGraph()
         self._balance_system = balance_system if balance_system is not None else SimingBalanceSystem(self._knowledge_graph)
         self._conflict_generator = conflict_generator if conflict_generator is not None else SimingConflictGenerator(self._knowledge_graph)
-        self._opportunity_graph = StoryOpportunityGraph()
+        self._opportunity_graph = opportunity_graph if opportunity_graph is not None else StoryOpportunityGraph()
         self._balance_checker = NarrativeBalanceChecker()
         self._narrative_conflict_generator = narrative_conflict_generator or ConflictGenerator()
         self._event_store = event_store
@@ -304,6 +305,28 @@ class SimingRuntime:
     @property
     def conflict_generator(self) -> SimingConflictGenerator:
         return self._conflict_generator
+
+    def register_opportunity(
+        self, opportunity_id: str, obligation_type: str, actor_refs: list[str],
+        weight: float, preconditions: list[str] | None = None,
+    ) -> None:
+        snapshot = self._state_tree.latest_snapshot
+        # shortcut: before the first runtime snapshot, generated_at uses the initial tick zero.
+        generated_at = snapshot.sim_tick_ts if snapshot is not None else 0
+        opportunity = StoryOpportunity(opportunity_id=opportunity_id, obligation_type=obligation_type,
+            actor_refs=actor_refs, preconditions=preconditions or [], weight=weight, generated_at=generated_at)
+        self._opportunity_graph.add_opportunity(opportunity)
+        logger.info("siming.opportunity_registered opportunity_id=%s type=%s weight=%.2f",
+            opportunity_id, obligation_type, weight)
+
+    def select_top_opportunities(
+        self, k: int = 5, obligation_type: str | None = None,
+    ) -> list[str]:
+        opportunities = self._opportunity_graph.query_top_k(k, obligation_type)
+        selected_ids = [opportunity.opportunity_id for opportunity in opportunities]
+        for opportunity_id in selected_ids:
+            self._opportunity_graph.mark_selected(opportunity_id)
+        return selected_ids
 
     def tick(self, inputs: list[SimingInput]) -> SimingTickResult:
         # 兼容工具入口；与异步入口共用下面的显式阶段，串行 drain。
