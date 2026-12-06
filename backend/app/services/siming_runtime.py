@@ -40,6 +40,7 @@ from app.services.siming_conflict_generator import SimingConflictGenerator
 from app.services.story_opportunity_graph import StoryOpportunity, StoryOpportunityGraph
 from app.services.narrative_balance_checker import NarrativeBalanceChecker
 from app.services.conflict_generator import ConflictGenerator
+from app.services.json_conflict_store import JsonConflictStore
 from app.services.siming_fairness_audit import SimingFairnessAuditEngine
 from app.services.siming_feature_registry import SimingFeatureRegistry
 from app.services.siming_feasibility import SimingExecutionFeasibility
@@ -174,6 +175,7 @@ class SimingRuntime:
         opportunity_graph: StoryOpportunityGraph | None = None,
         balance_checker: NarrativeBalanceChecker | None = None,
         event_store=None,
+        conflict_store: JsonConflictStore | None = None,
         data_layer: SimingDataLayer | None = None,
         health_monitor: SimingHealthMonitor | None = None,
         snapshot_count: Callable[[], int] | None = None,
@@ -202,6 +204,7 @@ class SimingRuntime:
         self._balance_checker = balance_checker if balance_checker is not None else NarrativeBalanceChecker()
         self._narrative_conflict_generator = narrative_conflict_generator or ConflictGenerator()
         self._event_store = event_store
+        self._conflict_store = conflict_store
         self._data_layer = data_layer
         self.health_monitor = health_monitor if health_monitor is not None else SimingHealthMonitor()
         self._snapshot_count = snapshot_count
@@ -355,6 +358,8 @@ class SimingRuntime:
         conflict = self._narrative_conflict_generator.generate_conflict(actor_ref, environment_summary, world_ts)
         if conflict is not None:
             logger.info("siming.conflict_generated actor=%s type=%s", actor_ref, conflict["conflict_type"])
+            if self._conflict_store is not None:
+                self._conflict_store.save(conflict)
         return conflict
 
     def tick(self, inputs: list[SimingInput]) -> SimingTickResult:
