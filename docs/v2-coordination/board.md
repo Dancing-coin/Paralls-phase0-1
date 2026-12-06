@@ -14,9 +14,9 @@
 
 ### M3-2 `StoreReadSnapshot` current A-tip revalidation | 已验证选集，待门禁 | 2026-12-06
 
-- At A HEAD `06bf78ba66f5f491faa4c8152cca24a907b2942a`, the focused M3-2 suite returned `37 passed, 2 warnings in 1.48s`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified.
+- At A HEAD `33d75978a44bf388e7ba780914841c0ec8ec21fe`, the focused M3-2 suite returned `37 passed, 2 warnings in 1.61s`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified.
 - Registered M3-2 selection returned `7/0/0`. Frozen selections returned ownership `24/0/0`, modifier `12/0/0`, equipment `87/0/0`, inventory `56/0/0`, shared-replay `990/0/0`.
-- Evidence `docs/verification/m3-2-store-read-snapshot-20261122.md`; raw output `F:/paralls-verification/thread-a/m3-2-current-tip-06bf78ba-20261206-01/`.
+- Evidence `docs/verification/m3-2-store-read-snapshot-20261122.md`; raw output `F:/paralls-verification/thread-a/m3-2-current-tip-33d75978-20261206-01/`.
 - Full backend and Harness `all` were not run in this check. M3-2 remains `待门禁`; no integration or main ref changed.
 
 ### M2-2 R-B-002/R-B-003 live A-tip revalidation | A 输入已验证，待 B reader 验收 | 2026-12-06

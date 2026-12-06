@@ -98,3 +98,20 @@ U4 已验证于上表两条命令路径。U5 的现有重放与版本冲突有�
 
 - Raw comparer logs and outputs: `F:\paralls-verification\thread-a\m3-2-current-tip-06bf78ba-20261206-01\`.
 - This verifies the focused M3-2 consumers and the registered/frozen selections at the current A tip. The full backend suite and Harness `all` were not run. No runtime files changed in this revalidation. M3-2 remains `待门禁`; no integration or main change was made.
+
+## Current-tip revalidation, 2026-12-06 (A HEAD 33d75978a44bf388e7ba780914841c0ec8ec21fe)
+
+- Environment: Python `3.12.2` from `F:\codex-temp\paralls-g0-py312\Scripts\python.exe`, SQLite `3.43.1`; `app.__file__` resolves to `F:\codex-temp\paralls-v2-thread-a-bond-20261121\backend\app\__init__.py`. `PYTHONPATH` pointed to the A worktree `backend` and pytest temporary files were placed on F:.
+- Focused M3-2 suite: `backend/tests/test_owner_runtime_base.py`, `test_credential_runtime.py`, `test_adventure_basic_scenario4.py`, `test_credential_v2_land_right_revision_vector.py`, `test_credential_declared_presentation.py`, and `test_credential_reference_chain.py`; result `37 passed, 2 warnings in 1.61s`, exit `0`.
+
+| Selection | selected | problems | improvements |
+|---|---:|---:|---:|
+| M3-2 registered selection | 7 | 0 | 0 |
+| ownership | 24 | 0 | 0 |
+| modifier | 12 | 0 | 0 |
+| equipment | 87 | 0 | 0 |
+| inventory | 56 | 0 | 0 |
+| shared-replay | 990 | 0 | 0 |
+
+- Raw outputs and environment: `F:\paralls-verification\thread-a\m3-2-current-tip-33d75978-20261206-01\`.
+- This is current-tip focused and frozen-selection evidence. Full backend, Harness `all`, deployment, live Unreal, complete siege, and integration application were not run. This evidence does not close M3-2's full gate or Architecture v2. No runtime files or integration/main refs changed.

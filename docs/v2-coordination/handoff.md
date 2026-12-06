@@ -3710,3 +3710,10 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - Registered M3-2 selection returned `7/0/0`; frozen selections returned ownership `24/0/0`, modifier `12/0/0`, equipment `87/0/0`, inventory `56/0/0`, and shared-replay `990/0/0`.
 - Evidence `../verification/m3-2-store-read-snapshot-20261122.md`; raw outputs `F:/paralls-verification/thread-a/m3-2-current-tip-06bf78ba-20261206-01/`.
 - This is focused and selection evidence. Full backend and Harness `all` were not run. M3-2 remains `待门禁`. No runtime files, B-owned paths, `integration`, or `main` changed.
+
+### H-A-535 | M3-2 StoreReadSnapshot current A-tip revalidation | 2026-12-06
+
+- At A HEAD `33d75978a44bf388e7ba780914841c0ec8ec21fe`, the focused suite returned `37 passed, 2 warnings in 1.61s`, exit `0`; Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified.
+- Registered M3-2 selection returned `7/0/0`; frozen ownership/modifier/equipment/inventory/shared-replay returned `24/12/87/56/990`, all with zero problems and improvements.
+- Evidence `../verification/m3-2-store-read-snapshot-20261122.md`; raw output `F:/paralls-verification/thread-a/m3-2-current-tip-33d75978-20261206-01/`.
+- Full backend, Harness `all`, deployment, live Unreal, complete siege and integration application were not run. M3-2 remains `待门禁`. No runtime files, B-owned paths, `integration`, or `main` changed.
