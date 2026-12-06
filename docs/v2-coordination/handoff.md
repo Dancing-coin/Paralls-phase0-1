@@ -3697,6 +3697,13 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - B's independent Morale reader report is not present in A's worktree. B must deliver the exact applied baseline and reader SHA, then report production transport/session binding, selector isolation, cross-role/faction isolation, historical granted/revoked/expired/unknown behavior, durable reopen, checkpoint + tail reader equivalence, and whether checkpoint-backed Pool projection is required. B should keep U9 and broader gates separate.
 - No B-owned path, `integration`, or `main` was modified.
 
+### H-A-534 | M6-5 composition current A-tip focused revalidation | 2026-12-06
+
+- At A HEAD `8d21eed4ee3ccaf44d0e6815dcd487d1cf386386`, seven focused siege/Facility/Presence/Information/Morale test files returned `120 passed, 6 warnings in 9.33s`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified.
+- Evidence: `../verification/m6-5-composition-current-a-tip-20261206-8d21eed4.md`; raw output `F:/paralls-verification/thread-a/m6-5-composition-a-head-8d21eed4-20261206-02/`.
+- This verifies A's focused composition paths. It does not verify complete siege initialization-to-reader, B's positive Morale `GameplayReadAs` reader, full backend, Harness `all`, deployment activation, or live Unreal. M6-5 remains in progress.
+- B still owns its reader-side acceptance. It should apply the bounded input dependency `a94f98bb10c0b3cb511ffbcf39d88ceb7182a19e` (direct child of reader tip `8e83b7c63a135cf274e00d0220a9f05a802b39ed`) and report the applied base and reader SHA, selector/session binding, cross-role/faction isolation, historical granted/revoked/expired/unknown behavior, durable reopen, checkpoint + tail equivalence, and checkpoint-backed Pool projection scope.
+
 ### H-A-533 | M3-2 StoreReadSnapshot current A-tip revalidation | 2026-12-06
 
 - At A HEAD `06bf78ba66f5f491faa4c8152cca24a907b2942a`, the M3-2 focused suite returned `37 passed, 2 warnings in 1.48s`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified.

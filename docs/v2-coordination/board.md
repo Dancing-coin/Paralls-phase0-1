@@ -6,6 +6,12 @@
 - Pending decision is versioned Process-enabled contract/descriptor plus admission/migration scope. AUTONOMY §二 escalation registered because the immutable family matrix/test are outside the notified scope. Adapter source/tests/selection remain uncommitted; only documentation evidence is being delivered. M1-5 and M2-2/U7 remain incomplete.
 # 迁移任务账本
 
+### M6-5 composition current A-tip focused revalidation | 已验证焦点，待完整流程门禁 | 2026-12-06
+
+- At A HEAD `8d21eed4ee3ccaf44d0e6815dcd487d1cf386386`, seven focused siege/Facility/Presence/Information/Morale tests returned `120 passed, 6 warnings in 9.33s`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified.
+- Evidence: `docs/verification/m6-5-composition-current-a-tip-20261206-8d21eed4.md`; raw output `F:/paralls-verification/thread-a/m6-5-composition-a-head-8d21eed4-20261206-02/`.
+- This covers focused composition paths only. Complete siege initialization-to-reader, B's positive Morale reader, full backend, Harness `all`, deployment activation, and live Unreal remain unverified. M6-5 remains in progress.
+
 ### M3-2 `StoreReadSnapshot` current A-tip revalidation | 已验证选集，待门禁 | 2026-12-06
 
 - At A HEAD `06bf78ba66f5f491faa4c8152cca24a907b2942a`, the focused M3-2 suite returned `37 passed, 2 warnings in 1.48s`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified.
