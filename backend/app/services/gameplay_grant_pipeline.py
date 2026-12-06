@@ -37,9 +37,30 @@ class GameplayGrantPipeline:
         expires_at: int | None = None,
         prerequisites: list[str] | None = None,
         reason: str | None = None,
+        *,
+        suspend_if_unmet: bool = False,
     ) -> GameplayGrantInstance:
         if not granted_by:
             raise ValueError("granted_by_required")
+        if prerequisites:
+            unmet = self._check_prerequisites(holder_ref, prerequisites)
+            if unmet:
+                if not suspend_if_unmet:
+                    raise ValueError(f"prerequisites_unmet:{','.join(unmet)}")
+                instance = GameplayGrantInstance(
+                    holder_ref=holder_ref, kind=kind, capability_ref=capability_ref,
+                    version=version, status=GrantStatus.suspended, granted_at=granted_at,
+                    granted_by=granted_by, expires_at=expires_at, prerequisites=prerequisites,
+                )
+                self._grants[instance.grant_id] = instance
+                if self._grant_store is not None:
+                    self._grant_store.save(instance)
+                if self._audit_logger is not None:
+                    self._record_audit(instance, "grant_suspended", granted_by, granted_at,
+                        reason or f"prerequisites_unmet:{','.join(unmet)}")
+                logger.info("gameplay_grant.suspended grant_id=%s holder_ref=%s unmet=%s",
+                    instance.grant_id, holder_ref, ",".join(unmet))
+                return instance
 
         existing = next(
             (
@@ -90,6 +111,34 @@ class GameplayGrantPipeline:
                 previous_version=existing.version if existing is not None else None,
             )
         return instance
+
+    def _check_prerequisites(self, holder_ref: str, prerequisites: list[str]) -> list[str]:
+        unmet = []
+        for prerequisite in prerequisites:
+            if self._is_grant_id(prerequisite):
+                grant = self._grants.get(prerequisite)
+                if grant is None or grant.holder_ref != holder_ref or grant.status != GrantStatus.active:
+                    unmet.append(prerequisite)
+            elif ":" in prerequisite:
+                try:
+                    kind_value, capability_ref = prerequisite.split(":", 1)
+                    kind = GrantKind(kind_value)
+                except ValueError:
+                    unmet.append(prerequisite)
+                else:
+                    if not capability_ref or not any(
+                        item.capability_ref == capability_ref
+                        for item in self.query_active(holder_ref, kind)
+                    ):
+                        unmet.append(prerequisite)
+            else:
+                # shortcut: 自定义前置格式按未满足处理，接入外部校验器后扩展。
+                unmet.append(prerequisite)
+        return unmet
+
+    @staticmethod
+    def _is_grant_id(value: str) -> bool:
+        return len(value) == 32 and all(character in "0123456789abcdef" for character in value)
 
     def revoke(
         self, grant_id: str, revoked_at: int, *, revoked_by: str | None = None,

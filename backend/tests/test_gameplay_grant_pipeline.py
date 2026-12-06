@@ -16,7 +16,6 @@ def grant(pipeline, *, version="1.0.0", expires_at=None):
         granted_by="quest:main_01",
         granted_at=100,
         expires_at=expires_at,
-        prerequisites=["item:spellbook"],
     )
 
 
@@ -24,7 +23,7 @@ def test_grant_new_capability_returns_active_instance():
     instance = grant(GameplayGrantPipeline())
     assert instance.status == GrantStatus.active
     assert instance.granted_by == "quest:main_01"
-    assert instance.prerequisites == ["item:spellbook"]
+    assert instance.prerequisites == []
 
 
 def test_grant_same_version_is_idempotent():
