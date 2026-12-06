@@ -390,6 +390,8 @@ async def test_startup_failure_closes_owner_without_shutdown_event(tmp_path, mon
 async def test_startup_cleanup_timeout_retains_owner_and_original_failure(tmp_path, monkeypatch, cancel_startup):
     from threading import Event
     from app.services.runtime_execution import RuntimeExecution, RuntimeStopped
+    await main._stop_population_runtime_on_shutdown()
+    main.reset_runtime_state()
     monkeypatch.setattr(main.settings, 'heavenly_graph_path', str(tmp_path / 'startup-timeout.sqlite3'))
     entered, release = Event(), Event()
     created = []
@@ -434,8 +436,10 @@ async def test_startup_cleanup_timeout_retains_owner_and_original_failure(tmp_pa
             created[0].submit(lambda: None)
     finally:
         release.set()
-        await asyncio.wrap_future(created[0].closed)
-        monkeypatch.setattr(created[0], 'stop', RuntimeExecution.stop.__get__(created[0]))
         await main._stop_population_runtime_on_shutdown()
+        if created:
+            await asyncio.wrap_future(created[0].closed)
+            monkeypatch.setattr(created[0], 'stop', RuntimeExecution.stop.__get__(created[0]))
+            await main._stop_population_runtime_on_shutdown()
         monkeypatch.setattr(main, '_reset_runtime_state', original_reset)
         main.reset_runtime_state()
