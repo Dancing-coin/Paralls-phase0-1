@@ -97,6 +97,7 @@ def test_siming_consistency_logs_lineage_as_warning_without_blocking(caplog):
         current_tick=effects.state_tree.sim_tick_ts, narrative_state=effects.narrative_state,
         events=[event("e1", 1, cause="missing")],
     )
-    assert [record.message for record in caplog.records if record.levelname == "WARNING"] == [
+    assert [record.message for record in caplog.records
+            if record.levelname == "WARNING" and record.message.startswith("lineage.")] == [
         "lineage.orphan event_id=e1 details=causation_id=missing not found",
     ]

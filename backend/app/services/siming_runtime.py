@@ -342,6 +342,21 @@ class SimingRuntime:
                 issue.issue_type, issue.severity, issue.reason)
         return issues
 
+    def generate_conflict_if_needed(
+        self, actor_ref: str, environment_summary: dict[str, object] | None = None,
+        world_ts: int | None = None,
+    ) -> dict | None:
+        snapshot = self._state_tree.latest_snapshot
+        if environment_summary is None:
+            environment_summary = snapshot.environment.summary if snapshot is not None else {}
+        if world_ts is None:
+            # shortcut: before the first state-tree snapshot, no world clock is available and timestamp zero is used.
+            world_ts = snapshot.world_ts if snapshot is not None else 0
+        conflict = self._narrative_conflict_generator.generate_conflict(actor_ref, environment_summary, world_ts)
+        if conflict is not None:
+            logger.info("siming.conflict_generated actor=%s type=%s", actor_ref, conflict["conflict_type"])
+        return conflict
+
     def tick(self, inputs: list[SimingInput]) -> SimingTickResult:
         # 兼容工具入口；与异步入口共用下面的显式阶段，串行 drain。
         with self._sync_tick_lock:
@@ -2868,11 +2883,8 @@ class SimingRuntime:
             None,
         )
         if conflict_issue is not None:
-            generated = self._narrative_conflict_generator.generate_conflict(
-                actor_ref=state_tree.character.node_id,
-                environment_summary=state_tree.environment.summary,
-                world_ts=storyline.world_ts,
-            )
+            generated = self.generate_conflict_if_needed(state_tree.character.node_id,
+                state_tree.environment.summary, storyline.world_ts)
             if generated is not None:
                 summary["generated_conflict"] = generated
         return projection.model_copy(update={"summary": summary})
