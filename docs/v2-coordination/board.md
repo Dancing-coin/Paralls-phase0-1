@@ -1,3 +1,7 @@
+### M3-2 Credential conflict reopen before retry | 进行中 | 2026-12-07
+
+- Source `d37b06a1`, test-only extension of runtime acceptance `73a27cee`. Add SQLite reopen immediately after rejected issuance for v1/v2/v3, verify unchanged persisted state, same-key retry and duplicate recovery. Preserve existing six cases. Plan `docs/verification/m3-2-credential-conflict-reopen-a-20261207.md`. No new B input required. First-use lazy fence provisioning and checkpoint-tail remain separate.
+
 ### M3-2 Credential issuance captured inventory revision | 定向与选集已验证，U9 阻塞 | 2026-12-07
 
 - Source `0771c7ea`. Reproduce the issue path's captured inventory validation versus fresh head race, then pin its revision from the captured events if confirmed. Cover v1/v2/v3, memory/SQLite, rejection state, retry and reopen. Plan and evidence `docs/verification/m3-2-credential-issue-snapshot-a-20261207.md`. Runtime tuple caching and broader open gates remain separate.

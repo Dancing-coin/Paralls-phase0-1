@@ -286,9 +286,15 @@ def test_supersede_pins_inventory_head_from_the_event_snapshot(monkeypatch: pyte
     assert "credential:deed:2" not in links
 
 
-@pytest.mark.parametrize("durable", [False, True], ids=["memory", "sqlite"])
+@pytest.mark.parametrize(
+    ("durable", "reopen_before_retry"),
+    [(False, False), (True, False), (True, True)],
+    ids=["memory", "sqlite", "sqlite-reopen-before-retry"],
+)
 @pytest.mark.parametrize("schema_version", [1, 2, 3], ids=["legacy-v1", "right-v2", "bond-v3"])
-def test_issue_pins_inventory_head_from_the_event_snapshot(tmp_path, monkeypatch, durable, schema_version):
+def test_issue_pins_inventory_head_from_the_event_snapshot(
+    tmp_path, monkeypatch, durable, reopen_before_retry, schema_version,
+):
     database = tmp_path / "credential.sqlite"
     store = DurableGameplayEventStore(database) if durable else GameplayEventStore()
     try:
@@ -337,6 +343,17 @@ def test_issue_pins_inventory_head_from_the_event_snapshot(tmp_path, monkeypatch
         assert result.failure.error_code == "revision_conflict"
         assert after_inventory_commit is not None
         assert store.export_snapshot() == after_inventory_commit
+
+        if reopen_before_retry:
+            store.close()
+            store = DurableGameplayEventStore(database)
+            assert store.export_snapshot() == after_inventory_commit
+            service = CredentialAuthorityService(store=store, inventory_registry=registry)
+            if schema_version > 1:
+                service.activate_v2_authority()
+            assert store.export_snapshot() == after_inventory_commit
+            command = service.issue_credential
+            read_events = store.read_events
 
         issued = command(**args)
         assert issued.committed
