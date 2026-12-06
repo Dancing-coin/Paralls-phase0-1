@@ -259,6 +259,41 @@ def test_stream_keys_cannot_collide_across_subject_and_selector():
         ORG, "character:a", "role:b:role:c")
 
 
+def test_hierarchical_organization_reference_survives_durable_reopen(tmp_path):
+    organization_ref = "organization:garrison:east@1"
+    path = tmp_path / "hierarchical-organization-qualification.db"
+    registry = create_stormnight_event_schema_registry()
+    store = DurableGameplayEventStore(path, event_schema_registry=registry)
+    request = command(organization_ref=organization_ref)
+    result = OrganizationQualificationAuthority(store, current_tick=lambda: 5).record(request)
+
+    assert result.committed
+    store.close()
+
+    reopened = DurableGameplayEventStore(path, event_schema_registry=registry)
+    view = qualification_at(
+        reopened,
+        organization_ref=organization_ref,
+        subject_ref=SUBJECT,
+        selector=SELECTOR,
+        as_of_tick=10,
+        authoritative_tick=10,
+    )
+    assert view.status == "allowed"
+    assert view.source_stream_id == qualification_stream(organization_ref, SUBJECT, SELECTOR)
+    reopened.close()
+
+
+@pytest.mark.parametrize("organization_ref", [
+    "organization:garrison::east@1",
+    "organization:garrison:east",
+    "organization:garrison:east@1@2",
+    "organization:garrison:bad name@1",
+])
+def test_hierarchical_organization_reference_rejects_malformed_ids(organization_ref):
+    with pytest.raises(ValueError):
+        command(organization_ref=organization_ref)
+
 def test_idempotency_key_reuse_does_not_change_truth():
     store = GameplayEventStore()
     authority = OrganizationQualificationAuthority(store, current_tick=lambda: 5)
