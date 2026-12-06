@@ -315,7 +315,7 @@ class SimingRuntime:
         weight: float, preconditions: list[str] | None = None,
     ) -> None:
         snapshot = self._state_tree.latest_snapshot
-        # shortcut: before the first runtime snapshot, generated_at uses the initial tick zero.
+        # 首 tick 时 state-tree snapshot 尚未生成，timestamp 从 0 开始计，属初始化语义。
         generated_at = snapshot.sim_tick_ts if snapshot is not None else 0
         opportunity = StoryOpportunity(opportunity_id=opportunity_id, obligation_type=obligation_type,
             actor_refs=actor_refs, preconditions=preconditions or [], weight=weight, generated_at=generated_at)
@@ -353,7 +353,7 @@ class SimingRuntime:
         if environment_summary is None:
             environment_summary = snapshot.environment.summary if snapshot is not None else {}
         if world_ts is None:
-            # shortcut: before the first state-tree snapshot, no world clock is available and timestamp zero is used.
+            # 首 tick 时 state-tree snapshot 尚未生成，timestamp 从 0 开始计，属初始化语义。
             world_ts = snapshot.world_ts if snapshot is not None else 0
         conflict = self._narrative_conflict_generator.generate_conflict(actor_ref, environment_summary, world_ts)
         if conflict is not None:
