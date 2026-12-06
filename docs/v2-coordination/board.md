@@ -1,3 +1,7 @@
+### M3-2 Credential issuance captured Ownership revision | 进行中 | 2026-12-07
+
+- Source `0baca959`. Investigate validated Ownership snapshot versus fresh commit revision through real title transfer, with v1/v2/v3, memory/SQLite, rejection, same-key retry and reopen. Plan `docs/verification/m3-2-credential-ownership-snapshot-a-20261207.md`. Preserve existing assertions and protected boundaries. No new B input required.
+
 ### M3-2 Credential conflict reopen before retry | 定向与选集已验证，U9 阻塞 | 2026-12-07
 
 - Source `d37b06a1`, test-only extension of runtime acceptance `73a27cee`. Add SQLite reopen immediately after rejected issuance for v1/v2/v3, verify unchanged persisted state, same-key retry and duplicate recovery. Preserve existing six cases. Plan `docs/verification/m3-2-credential-conflict-reopen-a-20261207.md`. No new B input required. First-use lazy fence provisioning and checkpoint-tail remain separate.

@@ -401,14 +401,11 @@ class CredentialAuthorityService:
                 holder_stream: max((event.stream_revision for event in credential_events if event.stream_id == holder_stream), default=0),
                 inventory_stream: inventory_revision,
             }
-            if bond_ref is not None:
-                revisions[self._OWNERSHIP_STREAM] = ownership.source_revision_vector.get(self._OWNERSHIP_STREAM, 0)
-            else:
-                revisions[self._OWNERSHIP_STREAM] = self._store.get_stream_head(self._OWNERSHIP_STREAM)
+            revisions[self._OWNERSHIP_STREAM] = ownership.source_revision_vector.get(self._OWNERSHIP_STREAM, 0)
             return self._append(command_id, idempotency_key, digest, [event, claimed], revisions,
                                 principal=principal, v2_streams=(link_stream, holder_stream))
         event = self._event(command_id, 1, "gameplay.credential.issued", {"credential_id": credential_id, "credential_item_ref": credential_item_ref, "issued_holder_ref": credential_holder_ref, "issued_holder_inventory_revision": inventory_revision, "right_id": right_id, "credential_kind": credential_kind, "proves": proves, "issuer_ref": issuer_ref}, causation_id, correlation_id)
-        return self._append(command_id, idempotency_key, digest, [event], {self._STREAM: self._store.get_stream_head(self._STREAM), self._OWNERSHIP_STREAM: self._store.get_stream_head(self._OWNERSHIP_STREAM), inventory_stream: inventory_revision})
+        return self._append(command_id, idempotency_key, digest, [event], {self._STREAM: self._store.get_stream_head(self._STREAM), self._OWNERSHIP_STREAM: ownership.source_revision_vector.get(self._OWNERSHIP_STREAM, 0), inventory_stream: inventory_revision})
 
     def revoke_credential(self, *, command_id: str, credential_id: str, issuer_ref: str, reason: str, idempotency_key: str, causation_id: str, correlation_id: str) -> AppendBatchResult:
         command = {"kind": "revoke_credential", "command_id": command_id, "credential_id": credential_id, "issuer_ref": issuer_ref, "reason": reason}

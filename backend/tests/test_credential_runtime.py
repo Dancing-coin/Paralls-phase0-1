@@ -379,6 +379,101 @@ def test_issue_pins_inventory_head_from_the_event_snapshot(
             reopened.close()
 
 
+@pytest.mark.parametrize(
+    ("durable", "reopen_before_retry"),
+    [(False, False), (True, False), (True, True)],
+    ids=["memory", "sqlite", "sqlite-reopen-before-retry"],
+)
+@pytest.mark.parametrize("schema_version", [1, 2, 3], ids=["legacy-v1", "right-v2", "bond-v3"])
+def test_issue_pins_ownership_head_from_the_event_snapshot(
+    tmp_path, monkeypatch, durable, reopen_before_retry, schema_version,
+):
+    database = tmp_path / "credential.sqlite"
+    store = DurableGameplayEventStore(database) if durable else GameplayEventStore()
+    try:
+        _, registry, service = _setup(store)
+        command, args = _credential_command(service, "issue")
+        if schema_version == 3:
+            bond_ref = "bond:observatory-deed"
+            assert OwnershipAuthorityService(store=store).grant_bond(
+                command_id="cmd:deed-bond", bond_ref=bond_ref,
+                subject_ref="actor:alice", target_ref=ASSET, bond_type="ownership",
+                scope="asset:title", term_expires_at=10,
+                source_event_ref=store.read_events()[0].event_id, world_tick=1,
+                expected_ownership_revision=store.get_stream_head("gameplay:ownership"),
+                idempotency_key=bond_ref, causation_id="cause", correlation_id="corr",
+            ).committed
+            args.pop("right_id")
+            args.update(bond_ref=bond_ref, world_tick=2)
+        if schema_version > 1:
+            service.activate_v2_authority()
+            # Provision stream fences before measuring rejected-command state.
+            for stream in (credential_link_stream_id(args["credential_id"]),
+                           credential_holder_stream_id(args["credential_item_ref"])):
+                store.register_authority_stream(
+                    stream, service._AUTHORITY_SCOPE, service._V2_AUTHORITY_EPOCH,
+                    service._V2_PRINCIPAL,
+                )
+        ownership = OwnershipAuthorityService(store=store)
+        read_events = store.read_events
+        after_ownership_commit = None
+
+        def read_during_ownership_update():
+            nonlocal after_ownership_commit
+            events = read_events()
+            monkeypatch.setattr(store, "read_events", read_events)
+            assert ownership.transfer_title(
+                command_id="cmd:concurrent-title-transfer", asset_ref=ASSET,
+                right_id=RIGHT, from_holder_ref="actor:alice", to_holder_ref="actor:bob",
+                idempotency_key="concurrent-title-transfer", causation_id="cause", correlation_id="corr",
+            ).committed
+            after_ownership_commit = store.export_snapshot()
+            return events
+
+        monkeypatch.setattr(store, "read_events", read_during_ownership_update)
+        result = command(**args)
+        assert not result.committed
+        assert result.failure.error_code == "revision_conflict"
+        assert after_ownership_commit is not None
+        assert store.export_snapshot() == after_ownership_commit
+
+        if reopen_before_retry:
+            store.close()
+            store = DurableGameplayEventStore(database)
+            assert store.export_snapshot() == after_ownership_commit
+            service = CredentialAuthorityService(store=store, inventory_registry=registry)
+            if schema_version > 1:
+                service.activate_v2_authority()
+            assert store.export_snapshot() == after_ownership_commit
+            command = service.issue_credential
+            read_events = store.read_events
+
+        issued = command(**args)
+        assert issued.committed
+        event = store.get_transaction(issued.transaction_id).events[0]
+        assert event.schema_version == schema_version
+        assert event.payload["issued_holder_inventory_revision"] == store.get_stream_head(
+            "gameplay:inventory:actor:alice"
+        )
+        committed = store.export_snapshot()
+        assert command(**args) == issued.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+        assert store.export_snapshot() == committed
+        links = CredentialProjector().rebuild(read_events()).links
+        assert links[args["credential_id"]].status == "active"
+        assert OwnershipProjector().rebuild(read_events()).rights[RIGHT].holder_ref == "actor:bob"
+    finally:
+        if durable:
+            store.close()
+
+    if durable:
+        reopened = DurableGameplayEventStore(database)
+        try:
+            assert reopened.export_snapshot() == committed
+            assert CredentialProjector().rebuild(reopened.read_events()).links == links
+        finally:
+            reopened.close()
+
+
 @pytest.mark.parametrize("kind", ["issue", "revoke", "supersede"])
 def test_credential_replay_boundaries_for_each_command(kind: str, monkeypatch: pytest.MonkeyPatch) -> None:
     store, _, service = _setup()
