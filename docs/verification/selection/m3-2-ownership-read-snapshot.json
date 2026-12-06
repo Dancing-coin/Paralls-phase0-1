@@ -1,0 +1,16 @@
+{
+  "head": "4ccccf5956755b8ed1fd3dd21967e50b700e6c88",
+  "description": "Ownership stable-head event tuple reuse and real-commit invalidation, zero-write rejection, duplicate receipt and durable reopen",
+  "tests": [
+    {
+      "test_name": "tests/test_ownership_read_snapshot.py::test_ownership_snapshot_reuses_stable_head_and_refreshes_after_real_commits[memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_read_snapshot.py::test_ownership_snapshot_reuses_stable_head_and_refreshes_after_real_commits[sqlite]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

@@ -1,3 +1,7 @@
+### M3-2 Ownership stable-head snapshot | 进行中 | 2026-12-07
+
+- Bounded A-owned adoption of existing StoreReadSnapshot after memory/SQLite measurements at base `4ccccf59`. Plan and measurement evidence `docs/verification/m3-2-ownership-snapshot-a-20261207.md`. Test-first stable-head reuse, cross-authority and own-write invalidation, duplicates, zero-write rejection and SQLite reopen. Runtime implementation and acceptance pending. Full M3-2 and U9 remain open.
+
 ### M2-1 production read-boundary reconciliation | 待门禁 | 2026-12-07
 
 - Snapshot `6075fa65` reconciled the four Information/Morale/Presence production routes. AST parsed 1136 backend/app and scripts files, enumerating 15 candidate calls including four production read_as callers. Current inventory appended to `docs/verification/g2-visibility-budget/m2-1-ownership-credential-read-paths-20261122.md`, H-A-557. Documentation-only static audit, no new pytest run. Existing exact-commit acceptance is cited with its own SHA. Complete U7/U9 and H-A-552 remain open.

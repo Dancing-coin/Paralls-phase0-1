@@ -15,7 +15,7 @@ from app.gameplay.contract_runtime import ContractProjector
 from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.governed_contract_catalog import GovernedAuthorityContractCatalog, GovernedAuthorityContractError
 from app.gameplay.models import AppendBatchResult, GameplayEvent, OwnerAuthorizedFragment, StrictGameplayModel
-from app.gameplay.owner_runtime_base import OwnerCommitBuilder, rejected_result, replay_duplicate
+from app.gameplay.owner_runtime_base import OwnerCommitBuilder, StoreReadSnapshot, rejected_result, replay_duplicate
 from app.gameplay.settlement_plan import SettlementPlan as EventStoreSettlementPlan
 from app.gameplay.shared_contracts import GameplayCommandEnvelope
 
@@ -349,6 +349,7 @@ class OwnershipAuthorityService:
 
     def __init__(self, *, store: GameplayEventStore) -> None:
         self._store = store
+        self._reads = StoreReadSnapshot(store)
         self._projector = OwnershipProjector()
 
     def grant_initial_title(self, *, command_id: str, asset_ref: str, holder_ref: str, right_id: str, idempotency_key: str, causation_id: str, correlation_id: str) -> AppendBatchResult:
@@ -362,7 +363,7 @@ class OwnershipAuthorityService:
         duplicate = self._duplicate(idempotency_key, digest)
         if duplicate is not None:
             return duplicate
-        projection = self._projector.rebuild(self._store.read_events())
+        projection = self._projector.rebuild(self._reads.all_events())
         if not asset_ref or not holder_ref or not right_id or right_id in projection.rights or asset_ref in projection.active_right_by_asset:
             raise OwnershipRuntimeError("ownership_title_conflict")
         return self._append(command_id, idempotency_key, digest, "gameplay.ownership.right_granted", {"right_id": right_id, "asset_ref": asset_ref, "holder_ref": holder_ref}, causation_id, correlation_id, projection)
@@ -378,7 +379,7 @@ class OwnershipAuthorityService:
         duplicate = self._duplicate(idempotency_key, digest)
         if duplicate is not None:
             return duplicate
-        projection = self._projector.rebuild(self._store.read_events())
+        projection = self._projector.rebuild(self._reads.all_events())
         right = projection.rights.get(right_id)
         if right is None or right.asset_ref != asset_ref:
             raise OwnershipRuntimeError("ownership_right_missing")
@@ -419,7 +420,7 @@ class OwnershipAuthorityService:
         duplicate = self._duplicate(idempotency_key, digest)
         if duplicate is not None:
             return duplicate
-        projection = self._projector.rebuild(self._store.read_events())
+        projection = self._projector.rebuild(self._reads.all_events())
         active_by_type = projection.active_right_by_asset_and_type.get(asset_ref, {})
         active_right_ids = active_by_type.get(bond_type, ())
         if (
@@ -475,7 +476,7 @@ class OwnershipAuthorityService:
         duplicate = self._duplicate(idempotency_key, digest)
         if duplicate is not None:
             return duplicate
-        projection = self._projector.rebuild(self._store.read_events())
+        projection = self._projector.rebuild(self._reads.all_events())
         right = projection.rights.get(right_id)
         if right is None or right.asset_ref != asset_ref:
             raise OwnershipRuntimeError("ownership_right_missing")
@@ -563,7 +564,7 @@ class OwnershipAuthorityService:
         self._require_bond_source(source_event_ref)
         if term_expires_at is not None and term_expires_at <= world_tick:
             raise OwnershipRuntimeError("ownership_bond_term_invalid")
-        projection = self._projector.rebuild(self._store.read_events())
+        projection = self._projector.rebuild(self._reads.all_events())
         revision = projection.source_revision_vector.get("gameplay:ownership", 0)
         if expected_ownership_revision != revision:
             raise OwnershipRuntimeError("revision_conflict")
@@ -642,7 +643,7 @@ class OwnershipAuthorityService:
         duplicate = self._duplicate(idempotency_key, digest)
         if duplicate is not None:
             return duplicate
-        projection = self._projector.rebuild(self._store.read_events())
+        projection = self._projector.rebuild(self._reads.all_events())
         revision = projection.source_revision_vector.get("gameplay:ownership", 0)
         if expected_ownership_revision != revision:
             raise OwnershipRuntimeError("revision_conflict")
@@ -695,7 +696,7 @@ class OwnershipAuthorityService:
         if duplicate is not None:
             return duplicate
         self._require_bond_source(source_event_ref)
-        projection = self._projector.rebuild(self._store.read_events())
+        projection = self._projector.rebuild(self._reads.all_events())
         revision = projection.source_revision_vector.get("gameplay:ownership", 0)
         if expected_ownership_revision != revision:
             raise OwnershipRuntimeError("revision_conflict")
@@ -778,7 +779,7 @@ class OwnershipAuthorityService:
         )):
             raise OwnershipRuntimeError("ownership_bond_transfer_invalid")
         self._require_bond_source(source_event_ref)
-        events = self._store.read_events()
+        events = self._reads.all_events()
         projection = self._projector.rebuild(events)
         revision = projection.source_revision_vector.get("gameplay:ownership", 0)
         if expected_ownership_revision != revision:
@@ -905,7 +906,7 @@ class OwnershipAuthorityService:
         self._require_bond_source(source_event_ref)
         if term_expires_at is not None and term_expires_at <= world_tick:
             raise OwnershipRuntimeError("ownership_bond_term_invalid")
-        projection = self._projector.rebuild(self._store.read_events())
+        projection = self._projector.rebuild(self._reads.all_events())
         revision = projection.source_revision_vector.get("gameplay:ownership", 0)
         if expected_ownership_revision != revision:
             raise OwnershipRuntimeError("revision_conflict")
@@ -986,7 +987,7 @@ class OwnershipAuthorityService:
         duplicate = self._duplicate(idempotency_key, digest)
         if duplicate is not None:
             return duplicate
-        projection = self._projector.rebuild(self._store.read_events())
+        projection = self._projector.rebuild(self._reads.all_events())
         revision = projection.source_revision_vector.get("gameplay:ownership", 0)
         if expected_ownership_revision != revision:
             raise OwnershipRuntimeError("revision_conflict")
@@ -1229,7 +1230,7 @@ class OwnershipAuthorityService:
             return self._rejected_append(intent.command_id, "municipal_certificate_contract_invalid")
         if self._store.get_stream_head(ownership_stream) != intent.expected_ownership_revision:
             return self._rejected_append(intent.command_id, "revision_conflict")
-        projection = self._projector.rebuild(self._store.read_events())
+        projection = self._projector.rebuild(self._reads.all_events())
         if right_id in projection.rights or asset_ref in projection.active_right_by_asset:
             return self._rejected_append(intent.command_id, "municipal_certificate_already_granted")
         canonical_key = f"ownership:municipal-drought-assessment-certificate:{contract_id}:{intent.expected_contract_revision}:{intent.expected_ownership_revision}:v1"
@@ -1275,7 +1276,7 @@ class OwnershipAuthorityService:
             raise OwnershipRuntimeError("ownership_package_exchange_invalid")
         if asset_ref.startswith(self._MUNICIPAL_CERTIFICATE_ASSET_PREFIX):
             raise OwnershipRuntimeError("municipal_certificate_title_transfer_forbidden")
-        projection = self._projector.rebuild(self._store.read_events())
+        projection = self._projector.rebuild(self._reads.all_events())
         stream_id = "gameplay:ownership"
         if projection.source_revision_vector.get(stream_id, 0) != expected_revision:
             raise OwnershipRuntimeError("revision_conflict")
