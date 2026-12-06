@@ -1911,3 +1911,11 @@
 - M6-5 selections returned `5/19/29/26/3/3/8/6` selected, all with `problems=0 improvements=0`. Frozen ownership/modifier/equipment/inventory/shared-replay returned `24/12/87/56/990`, all zero differences.
 - Evidence `docs/verification/m6-5-composition-current-a-tip-20261206-01d1347b.md`; raw logs and comparison outputs `F:/paralls-verification/thread-a/m6-5-current-a-head-01d1347b-20261206-01/`. Python `3.12.2`, SQLite `3.43.1`, A-worktree import verified. All new output is on F:.
 - This does not verify complete siege initialization-to-reader, B's combined Morale reader path, full backend, Harness `all`, deployment activation, live Unreal, or U9. M6-5 remains in progress.
+
+### M2-2 Morale reader report reconciliation at A tip | 待共享基线验收 | 2026-12-06
+
+- A HEAD `f441ace467b4364a57bd97411a7ef5dfd718eb36` reran `docs/verification/selection/m2-2-read-as-next-batch.json` with `selected=14 problems=0 improvements=0`; environment was Python 3.12.2, SQLite 3.43.1, and A-worktree `app.__file__`.
+- Evidence `docs/verification/m2-2-morale-b-report-reconciliation-a-tip-20261206.md`; raw output `F:/paralls-verification/thread-a/morale-b-report-reconciliation-a-f441ace-20261206-01/`.
+- B report `m2-2-b-morale-read-as-20261206.md` records `176 passed`, Morale selection `9/0/0`, and frozen selections `24/12/87/56/990` on B's own checkout. These are separately attributed and do not establish a combined route-plus-reader run.
+- B must provide a shared-baseline run containing A's production `morale_read` route and B's reader assembly, with exact base/reader SHAs and selector/session, role/faction, grant/revoke/expiry/unknown, durable reopen, and checkpoint-tail vectors. Checkpoint-backed Pool projection remains unestablished.
+- M2-2/U7, U9, full backend, Harness `all`, deployment, live Unreal, and complete siege remain open. No integration or main ref changed.
