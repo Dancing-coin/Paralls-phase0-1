@@ -1,5 +1,13 @@
 # 迁移任务账本
 
+### Information production wiring fixture current-tip recheck | 已验证，待分支门禁 | 2026-12-06
+
+- The shared test fixture now reuses the committed Gate-03 integrity initialization event and revision when present, avoiding a hard-coded revision-1 assumption across test setup.
+- Current A-tip focused Information/Pool/Organization tests returned `72 passed, 6 warnings`. Gate profile, layered execution, production wiring, and siege Information frozen selections returned `19/0/0`, `29/0/0`, `6/0/0`, and `28/0/0`.
+- Evidence: `docs/verification/information-report-fixture-recheck-20261206.md`; raw output: `F:/paralls-verification/thread-a/a-current-morale-input-and-information-fixture-20261206-02/`.
+- The existing full backend result was `10,961 passed, 5 failed, 2 skipped, 2 xfailed`, exit code 1. Failures are itemized in the evidence file. This is not a full-suite pass.
+- B's R-B-002/R-B-003 feedback concerns its missing baseline dependency. A commit `a94f98bb10c0b3cb511ffbcf39d88ceb7182a19e` already contains both input contracts and tests. B must include that bounded commit before positive Morale reader acceptance. M2-2/U7 remains incomplete.
+
 ### M6-5 Gate-03 approved default content profile | 已实现，待分支门禁 | 2026-12-06
 
 - 项目负责人已确认现有 Gate-03 数值作为首个正式内容版本。A 将版本 1 配置设为默认值，并保留 `SIEGE_FACILITY_GATE_PROFILES_JSON` 覆盖能力。

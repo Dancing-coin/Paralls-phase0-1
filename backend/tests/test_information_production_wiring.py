@@ -205,25 +205,33 @@ def test_information_reaction_waits_for_authoritative_world_tick_and_retries():
 
 def _signed_facility_report(store):
     gate_ref = "gate-03"
+    integrity_stream = FacilityIntegrityAuthority.fact_type_for(gate_ref)
     integrity = FacilityIntegrityAuthority(
         store=store,
         definitions={gate_ref: PoolDefinition(
-            fact_type=FacilityIntegrityAuthority.fact_type_for(gate_ref),
+            fact_type=integrity_stream,
             lower=Decimal("0"),
             upper=Decimal("100"),
             initial=Decimal("100"),
             thresholds=(PoolThreshold("breach", Decimal("40"), Decimal("45")),),
         )},
     )
-    initialized = integrity.initialize(
-        gate_ref=gate_ref, command_id="facility:report-init", idempotency_key="facility:report-init",
-        causation_id="siege:setup", correlation_id="siege:east-gate",
-    )
-    assert initialized.committed
+    existing_events = store.read_stream(integrity_stream)
+    if existing_events:
+        initialization_event = existing_events[-1]
+    else:
+        initialized = integrity.initialize(
+            gate_ref=gate_ref, command_id="facility:report-init", idempotency_key="facility:report-init",
+            causation_id="siege:setup", correlation_id="siege:east-gate",
+        )
+        assert initialized.committed
+        initialization_event = store.get_event(initialized.committed_event_ids[0])
+        assert initialization_event is not None
     breach = integrity.apply_delta(
-        gate_ref=gate_ref, delta=Decimal("-65"), reason_code="damage", expected_revision=1,
+        gate_ref=gate_ref, delta=Decimal("-65"), reason_code="damage",
+        expected_revision=initialization_event.stream_revision,
         command_id="facility:report-breach", idempotency_key="facility:report-breach",
-        causation_id=initialized.committed_event_ids[0], correlation_id="siege:east-gate",
+        causation_id=initialization_event.event_id, correlation_id="siege:east-gate",
     )
     assert breach.committed
     source = store.get_event(breach.committed_event_ids[-1])
