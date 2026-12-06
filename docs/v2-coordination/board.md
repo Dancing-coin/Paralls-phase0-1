@@ -1,5 +1,12 @@
 # 迁移任务账本
 
+### M6-5 Gate-03 approved default content profile | 已实现，待分支门禁 | 2026-12-06
+
+- 项目负责人已确认现有 Gate-03 数值作为首个正式内容版本。A 将版本 1 配置设为默认值，并保留 `SIEGE_FACILITY_GATE_PROFILES_JSON` 覆盖能力。
+- 定向 `test_m6_5_siege_runtime.py` 为 `44 passed, 6 warnings`。Gate profile、layered execution、production wiring 选择集分别为 `19/0/0`、`29/0/0`、`6/0/0`。
+- 证据见 `docs/verification/m6-5-gate03-approved-defaults-20261206.md`；原始输出保存在 `F:/paralls-verification/thread-a/m6-5-gate03-approved-defaults-20261206-01/`。
+- 全量 backend、Harness `all`、部署值加载、实时 Unreal transport 和完整 siege 未验证。M6-5 仍未完成。
+
 ### M2-2 R-B-002 / R-B-003 B-reader input port | 已交付，待合并执行者审查 | 2026-12-06
 
 - A commit `a94f98bb10c0b3cb511ffbcf39d88ceb7182a19e` is a bounded child of B reader tip `8e83b7c63a135cf274e00d0220a9f05a802b39ed`. It adds timestamped Pool initialization and the Organization historical qualification event/runtime dependencies with tests.

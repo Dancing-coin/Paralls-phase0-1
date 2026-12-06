@@ -10,6 +10,7 @@ from app.config import (
     FacilityGateProfileSettings,
     RulePackDeploymentSettings,
     Settings,
+    _env_siege_facility_gate_profiles,
 )
 from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
 from app.gameplay.information_runtime import InformationAuthority
@@ -965,6 +966,41 @@ def test_layered_gate_profile_builds_three_owner_pools_without_demo_defaults():
         assert store.read_stream(fact_type)[0].payload["initial"] == "100"
 
 
+def test_default_gate_profile_initializes_the_layered_facility_authority():
+    store = GameplayEventStore()
+    profile = Settings().siege_facility_gate_profiles[0]
+    authority = build_facility_gate_layered_authority(store=store, profiles=(profile,))
+
+    assert authority is not None
+    initialized = authority.initialize(
+        gate_ref=GATE,
+        command_prefix="facility:default-gate-init",
+        causation_id="siege:setup",
+        correlation_id="siege:east",
+    )
+    assert len(initialized) == 3
+    assert all(result.committed for result in initialized)
+    assert store.read_stream(INTEGRITY_FACT)[0].payload["initial"] == "100"
+
+
+def test_gate_profile_environment_configuration_overrides_the_default(monkeypatch):
+    monkeypatch.setenv("SIEGE_FACILITY_GATE_PROFILES_JSON", "[]")
+
+    assert _env_siege_facility_gate_profiles() == []
+
+    monkeypatch.setenv(
+        "SIEGE_FACILITY_GATE_PROFILES_JSON",
+        '[{"gate_ref":"gate-custom","integrity_lower":"0",'
+        '"integrity_upper":"10","integrity_initial":"8",'
+        '"breach_threshold":"3","breach_reset_threshold":"4",'
+        '"impact_deltas":{"impact_kind:battering-ram@1":"-2"}}]',
+    )
+    profiles = _env_siege_facility_gate_profiles()
+
+    assert [profile.gate_ref for profile in profiles] == ["gate-custom"]
+    assert profiles[0].integrity_initial == Decimal("8")
+
+
 def test_layered_gate_profile_requires_all_durability_layer_values():
     with pytest.raises(ValueError, match="siege_facility_layered_profile_incomplete"):
         FacilityGateProfileSettings.model_validate({
@@ -1053,6 +1089,21 @@ def test_gate_profile_defaults_to_compatible_v1_contract():
     profile = FacilityGateProfileSettings.model_validate(_valid_gate_profile())
 
     assert profile.schema_version == 1
+
+
+def test_settings_ship_the_approved_gate_03_content_profile_by_default():
+    settings = Settings()
+
+    assert [profile.gate_ref for profile in settings.siege_facility_gate_profiles] == [GATE]
+    profile = settings.siege_facility_gate_profiles[0]
+    assert profile.integrity_lower == Decimal("0")
+    assert profile.integrity_upper == Decimal("100")
+    assert profile.integrity_initial == Decimal("100")
+    assert profile.breach_threshold == Decimal("40")
+    assert profile.breach_reset_threshold == Decimal("45")
+    assert profile.impact_deltas == {"impact_kind:battering-ram@1": Decimal("-20")}
+    assert profile.durability_initial == Decimal("100")
+    assert profile.latch_durability_initial == Decimal("100")
 
 
 def test_gate_profile_accepts_explicit_v1_schema_version():

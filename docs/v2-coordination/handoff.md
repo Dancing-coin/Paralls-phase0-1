@@ -1922,3 +1922,10 @@ A audited `CombatFactionRelationAuthority._replay_or_reject`. A RED regression c
 - A revalidated the exact current tip `8bf965e3c34dea987427596bfa1d9fc091d96e75` with Python `3.12.2`, SQLite `3.43.1`, and the A-worktree import path. Focused Pool and Organization qualification tests returned `60 passed, 2 warnings`.
 - Frozen selections returned `m2-2-morale-event-time: selected=2 problems=0 improvements=0` and `m2-2-read-as-next-batch: selected=5 problems=0 improvements=0`. Evidence is appended to `docs/verification/m2-2-rb002-rb003-b-reader-port-20261206.md`; raw output is under `F:/paralls-verification/thread-a/rb002-rb003-current-tip-20261206-01/`.
 - This closes the current-tip verification of the two input contracts. It does not close M2-2/U7. B still needs the positive Morale `GameplayReadAs` reader and its session, historical, cross-role, cross-faction, and checkpoint-tail acceptance. `integration` and `main` were not modified.
+
+### H-A-511 | M6-5 Gate-03 approved default content profile (2026-12-06)
+
+- The project owner approved the existing Gate-03 values as the first formal content version. A added them as the application default while retaining the `SIEGE_FACILITY_GATE_PROFILES_JSON` deployment override.
+- Python `3.12.2`, SQLite `3.43.1`, and the A-worktree import path were verified. Focused `test_m6_5_siege_runtime.py` returned `44 passed, 6 warnings`. Frozen Gate profile, layered execution, and production wiring selections returned `19/0/0`, `29/0/0`, and `6/0/0`.
+- Evidence is in `docs/verification/m6-5-gate03-approved-defaults-20261206.md`; raw output is in `F:/paralls-verification/thread-a/m6-5-gate03-approved-defaults-20261206-01/`.
+- Deployment environment loading, live Unreal transport, full backend, Harness `all`, and complete siege remain unverified. M6-5 remains incomplete.

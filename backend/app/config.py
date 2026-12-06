@@ -183,6 +183,25 @@ class FacilityGateProfileSettings(BaseModel):
         return self
 
 
+def _default_siege_facility_gate_profiles() -> list[FacilityGateProfileSettings]:
+    return [FacilityGateProfileSettings.model_validate({
+        "schema_version": 1,
+        "gate_ref": "gate-03",
+        "integrity_lower": "0",
+        "integrity_upper": "100",
+        "integrity_initial": "100",
+        "breach_threshold": "40",
+        "breach_reset_threshold": "45",
+        "impact_deltas": {"impact_kind:battering-ram@1": "-20"},
+        "durability_lower": "0",
+        "durability_upper": "100",
+        "durability_initial": "100",
+        "latch_durability_lower": "0",
+        "latch_durability_upper": "100",
+        "latch_durability_initial": "100",
+    })]
+
+
 class RulePackIdentitySettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -301,7 +320,9 @@ class Settings(BaseModel):
     embodied_controller_trusted_local_launch_profiles: list[EmbodiedControllerTrustedLocalLaunchProfileSettings] = Field(default_factory=list)
     embodied_spatial_scopes: list[EmbodiedSpatialScope] = Field(default_factory=list)
     physics_contact_authority_secrets: dict[str, str] = Field(default_factory=dict, repr=False, exclude=True)
-    siege_facility_gate_profiles: list[FacilityGateProfileSettings] = Field(default_factory=list)
+    siege_facility_gate_profiles: list[FacilityGateProfileSettings] = Field(
+        default_factory=_default_siege_facility_gate_profiles,
+    )
     siege_information_report_authority_secrets: dict[str, str] = Field(
         default_factory=dict, repr=False, exclude=True,
     )
@@ -453,6 +474,16 @@ def _env_object_list(name: str) -> list[dict[str, object]]:
     return [dict(item) for item in parsed]
 
 
+def _env_siege_facility_gate_profiles() -> list[FacilityGateProfileSettings]:
+    name = "SIEGE_FACILITY_GATE_PROFILES_JSON"
+    if name not in os.environ:
+        return _default_siege_facility_gate_profiles()
+    return [
+        FacilityGateProfileSettings.model_validate(item)
+        for item in _env_object_list(name)
+    ]
+
+
 def _env_secret_map(name: str) -> dict[str, str]:
     value = _env_value(name)
     if not value:
@@ -581,10 +612,7 @@ settings = Settings(
     embodied_spatial_scopes=[EmbodiedSpatialScope.model_validate(item)
                              for item in _env_object_list("EMBODIED_SPATIAL_SCOPES_JSON")],
     physics_contact_authority_secrets=_env_secret_map("PHYSICS_CONTACT_AUTHORITY_SECRETS_JSON"),
-    siege_facility_gate_profiles=[
-        FacilityGateProfileSettings.model_validate(item)
-        for item in _env_object_list("SIEGE_FACILITY_GATE_PROFILES_JSON")
-    ],
+    siege_facility_gate_profiles=_env_siege_facility_gate_profiles(),
     siege_information_report_authority_secrets=_env_secret_map(
         "SIEGE_INFORMATION_REPORT_AUTHORITY_SECRETS_JSON"
     ),
