@@ -1,3 +1,8 @@
+### M3-2 Ownership 4096-event helper measurement | 已测量，D6 与 U9 待门禁 | 2026-12-07
+
+- Source `b166255b`, normal-writer 256/1024/4096-event memory and SQLite histories, stable positive fragment and rejection samples, durable reopen and zero-write assertions. Measurement-only evidence `docs/verification/m3-2-ownership-long-history-a-20261207.md`. D6 session budgets and complete U7/U9 remain open.
+- H-A-565 records exit 0 in 331.01 seconds, 12 rows / 300 samples and four profiles. At 4096 events fragment p95 memory 102.4891 ms / SQLite 70.0249 ms, rejection 101.0551 / 70.9228 ms. Most instrumented cost remains projector rebuild including digest. No before/after 4096 run or production D6 acceptance. This docs-only unit did not rerun pytest/full/Harness. Existing full/Harness failures remain recorded.
+
 ### M3-2 Ownership stable-head snapshot | 定向已验证，U9 阻塞 | 2026-12-07
 
 - Runtime `bc13e207e5dfabca61885d3fd67151d04a914b17` adopts existing StoreReadSnapshot after base `4ccccf59` measurements. Focused 38 passed, 136 registered manifests / 919 executions and frozen five `24/12/87/56/990` all zero problems/improvements. Full `11201 passed, 19 failed, 2 skipped, 2 xfailed`; 14 nested evidence failures reproduce only with the long F temp path, and five remaining failures reproduce in the direct parent. Harness all failed in docs and subsequent profiles were unexecuted. Evidence `docs/verification/m3-2-ownership-snapshot-a-20261207.md`, H-A-564. M3-2, U7/U9, H-A-552/H-A-558 remain open.
