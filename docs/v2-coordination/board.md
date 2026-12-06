@@ -1,6 +1,7 @@
-### M3-2 Credential issuance captured inventory revision | 进行中 | 2026-12-07
+### M3-2 Credential issuance captured inventory revision | 定向与选集已验证，U9 阻塞 | 2026-12-07
 
 - Source `0771c7ea`. Reproduce the issue path's captured inventory validation versus fresh head race, then pin its revision from the captured events if confirmed. Cover v1/v2/v3, memory/SQLite, rejection state, retry and reopen. Plan and evidence `docs/verification/m3-2-credential-issue-snapshot-a-20261207.md`. Runtime tuple caching and broader open gates remain separate.
+- Acceptance `73a27cee9a1299faa25d25919fa619d347c40805` returned focused `204 passed, 6 warnings`, 137 registered manifests / 925 selected-node executions and frozen five `24/12/87/56/990` all problems 0 / improvements 0. Full backend `5 failed, 11221 passed, 2 skipped, 2 xfailed`. All five failing nodes/signatures reproduce in direct parent `0771c7ea`. Harness all failed in docs under H-A-552 and subsequent profiles were unexecuted. H-A-566 records evidence and limitations. U7 partial and U9 blocked. No additional B input required.
 
 ### M3-2 Ownership 4096-event helper measurement | 已测量，D6 与 U9 待门禁 | 2026-12-07
 
