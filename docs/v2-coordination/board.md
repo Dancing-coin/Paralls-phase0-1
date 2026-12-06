@@ -1,3 +1,8 @@
+### M2-2 Presence schema coverage and current full regression | U9 阻塞，定向已验证 | 2026-12-07
+
+- At exact A `2fc0e3bf6be4f668e09f1abd10acd1232d642ab3`, all seven declared Place/Organization qualification/signed physical-input event versions resolve through the production schema factory, gameplay discovery and graph FactType registry. Four focused files returned `95 passed, 2 warnings`, exit 0.
+- Full backend returned `5 failed, 11181 passed, 2 skipped, 2 xfailed`, exit 1. Harness all failed in docs and skipped subsequent profiles. Six existing plans lack checker filename/mapping recognition. Shared-checker escalation is H-A-552. Evidence `docs/verification/m2-2-presence-schema-full-a-20261207.md`; raw roots `m22-full-current-2fc0e3bf-20261207-01` and `m22-harness-all-2fc0e3bf-20261207-01` under `F:/paralls-verification/thread-a/`. Temporary D allocation from inherited TMPDIR was cleaned by the runner and absence checked. Future commands set TMPDIR/TEMP/TMP to F. No runtime source changed.
+
 ### M2-2 Presence production spawn transport | 定向与登记选集已验证，其他门禁待验证 | 2026-12-07
 
 - Acceptance commit `4fe19acbfb3b3a44f13a5666dd4de5927b44a39d` verifies signed physical input, layered Facility, independent Presence assessment, production child WebSocket read and durable reopen. Focused result `128 passed, 6 warnings`, exit 0.
