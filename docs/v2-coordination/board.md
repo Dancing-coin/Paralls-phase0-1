@@ -6,6 +6,12 @@
 - Pending decision is versioned Process-enabled contract/descriptor plus admission/migration scope. AUTONOMY §二 escalation registered because the immutable family matrix/test are outside the notified scope. Adapter source/tests/selection remain uncommitted; only documentation evidence is being delivered. M1-5 and M2-2/U7 remain incomplete.
 # 迁移任务账本
 
+### M2-2 R-B-002/R-B-003 B direct-child compatibility delivery | A 输入已验证，待 B 消费 | 2026-12-06
+
+- 最小代码提交 `a94f98bb10c0b3cb511ffbcf39d88ceb7182a19e` 的父提交为 B reader tip `8e83b7c63a135cf274e00d0220a9f05a802b39ed`。它只包含 Pool `event_time` 与 Organization qualification 的 runtime/schema/registry/test 闭包，不含 A 的其他迁移。
+- 在该提交的 detached worktree 上，Python 3.12.2、SQLite 3.43.1、A worktree 对应 import 已核验；Pool 与 Organization qualification 两个完整测试文件 `60 passed, 2 warnings`，exit `0`。证据 `docs/verification/m2-2-rb002-rb003-b-direct-child-20261206.md`；原始日志 `F:/paralls-verification/thread-a/rb002-rb003-a94f98bb-20261206-02/pytest.log`。
+- B 消费后仍需验证正向 `GameplayReadAs`、selector/session、跨角色/阵营、历史 grant/revoke/expiry/unknown、持久重开与 checkpoint + tail。M2-2/U7 尚未完成。
+
 ### M3-1 OwnerCommitBuilder 当前 A-tip 复验 | 聚焦与单元选集已验证，整体待门禁 | 2026-12-06
 
 - 当前 A tip `889cb2b60c39ae20b6b9b40fea7c27048798ba39` 的 M3-1 定向测试返回 `202 passed, 2 warnings`，M3-1 选集返回 `selected=7 problems=0 improvements=0`。Python 3.12.2、SQLite 3.43.1 与 A worktree import 已核验。
