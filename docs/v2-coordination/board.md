@@ -6,6 +6,13 @@
 - Pending decision is versioned Process-enabled contract/descriptor plus admission/migration scope. AUTONOMY §二 escalation registered because the immutable family matrix/test are outside the notified scope. Adapter source/tests/selection remain uncommitted; only documentation evidence is being delivered. M1-5 and M2-2/U7 remain incomplete.
 # 迁移任务账本
 
+### M2-2 R-B-002/R-B-003 current A-tip verification | 已验证 A 输入，待 B 消费 | 2026-12-06
+
+- At A HEAD `c246f195057f789ba6438eeeeed5af180203a25b`, Pool, Organization qualification, Morale refold and Morale read tests returned `74 passed, 2 warnings in 1.31s`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified.
+- All `133` registered selection manifests (859 node occurrences) were compared serially at this A code tip. All returned exit `0` with `problems=0 improvements=0`.
+- Evidence: `docs/verification/m2-2-rb002-rb003-and-registered-selections-current-a-tip-20261206-c246f195.md`; focused output `F:/paralls-verification/thread-a/rb002-rb003-current-c246f195-20261206-01/`; selection output `F:/paralls-verification/thread-a/m31-all-registered-current-c246f195-20261206-01/`.
+- A contains optional timestamped Pool initialization with idempotency binding and accepts hierarchical Organization references while rejecting malformed references. B reader acceptance remains unverified because the reported reader tip `8e83b7c6` diverges from the independently tested compatibility commit's B base `5252b2cf`. Full backend, Harness `all`, deployment, live Unreal, complete siege and M2-2/U7 remain unverified. No B-owned path or integration/main ref changed.
+
 ### M2-2 R-B-002/R-B-003 current A-head revalidation | 已验证 A 输入，待 B 消费 | 2026-12-06
 
 - At A HEAD `f0476c04aaa757a72b903f39068c707d6d57bc5b`, focused Pool, Organization qualification, Morale refold and Morale read tests returned `74 passed, 1 warning`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import were verified.
