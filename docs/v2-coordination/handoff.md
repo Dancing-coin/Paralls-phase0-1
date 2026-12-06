@@ -3689,3 +3689,10 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - Evidence: `../verification/m2-2-rb002-rb003-live-tip-d20a28b6-20261206.md`; raw output: `F:/paralls-verification/thread-a/rb002-rb003-live-20261206-01/`.
 - The bounded input delivery `a94f98bb10c0b3cb511ffbcf39d88ceb7182a19e` is the direct child of B reader tip `8e83b7c63a135cf274e00d0220a9f05a802b39ed`. A has no further input code required for R-B-002/R-B-003. B still owns positive reader acceptance for selector/session binding, cross-role/faction isolation, historical states, durable reopen, and checkpoint + tail.
 - No B-owned paths, `integration`, or `main` refs changed. Full backend, Harness `all`, integration application, deployment, live Unreal, and complete siege were not verified in this run.
+
+### H-A-532 | M2-2 read_as A-tip selection and B handoff | 2026-12-06
+
+- A HEAD `dd2067b5c7bd8e408e4bedc055cf3c0e09663bd7` ran `docs/verification/selection/m2-2-read-as-next-batch.json` with `selected=14 problems=0 improvements=0`, exit `0`. Evidence `docs/verification/m2-2-read-as-current-a-tip-20261206.md`; raw output `F:/paralls-verification/thread-a/m22-read-as-current-a-20261206-02/`.
+- A-side evidence covers Information recipient-private reads, Morale/Presence historical qualification boundaries, durable reopen, checkpoint + tail reconstruction, and bound actor/authoritative-clock route tests. The manifest is current-tree evidence and is not per-slice evidence.
+- B's independent Morale reader report is not present in A's worktree. B must deliver the exact applied baseline and reader SHA, then report production transport/session binding, selector isolation, cross-role/faction isolation, historical granted/revoked/expired/unknown behavior, durable reopen, checkpoint + tail reader equivalence, and whether checkpoint-backed Pool projection is required. B should keep U9 and broader gates separate.
+- No B-owned path, `integration`, or `main` was modified.

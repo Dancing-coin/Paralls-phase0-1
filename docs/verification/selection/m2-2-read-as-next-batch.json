@@ -1,9 +1,54 @@
 {
-  "head": "67ba5322b5a668545cf3ce40ef42d89819fa217b",
-  "description": "M2-2 partial boundary: Morale and Presence remain unavailable without authoritative readers; existing Information reader and checkpoint-tail replay remain intact",
+  "head": "working-tree",
+  "description": "M2-2 current A-side read_as acceptance: Information recipient-private, Morale and Presence qualified historical readers, durable reopen, checkpoint-tail and production session/clock routes. Unavailable cases remain negative-boundary tests.",
   "tests": [
     {
       "test_name": "tests/test_m6_5_siege_runtime.py::test_m6_5_package_registers_morale_pool_and_casualty_refold",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_read_as.py::test_morale_read_as_returns_no_fact_without_historical_qualification",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_read_as.py::test_morale_read_as_rejects_tick_beyond_authoritative_clock",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_read_as.py::test_morale_read_as_reopens_and_preserves_checkpoint_tail_qualification_history",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_place_passability_runtime.py::test_presence_read_as_returns_qualified_historical_fact_without_writes",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_place_passability_runtime.py::test_presence_read_as_hides_fact_without_current_historical_qualification[wrong_faction]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_place_passability_runtime.py::test_presence_read_as_hides_fact_without_current_historical_qualification[expired]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_place_passability_runtime.py::test_presence_read_as_reopens_and_rebuilds_nonempty_checkpoint_tail",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_websocket_connection_context.py::test_morale_read_uses_bound_actor_scope_and_authoritative_world_clock",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_websocket_connection_context.py::test_presence_read_uses_bound_actor_scope_and_authoritative_world_clock",
       "outcome": "passed",
       "failures": []
     },

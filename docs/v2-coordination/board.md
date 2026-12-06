@@ -1863,3 +1863,9 @@
 ### M2-2 B compatibility delivery relationship correction | 已核实 | 2026-12-06
 
 - The bounded R-B-002/R-B-003 code commit is `a94f98bb10c0b3cb511ffbcf39d88ceb7182a19e`, whose parent is exactly B reader tip `8e83b7c63a135cf274e00d0220a9f05a802b39ed`. It is the direct-child minimum code delivery. Evidence/documentation follow-up is `8bf965e3c34dea987427596bfa1d9fc091d96e75`. B reader acceptance remains pending consumption and rerun. No B-owned files or integration/main refs changed.
+
+### M2-2 read_as current A-tip verification | 待门禁 | 2026-12-06
+
+- A current HEAD `dd2067b5c7bd8e408e4bedc055cf3c0e09663bd7` ran the 14-node `m2-2-read-as-next-batch` selection with `selected=14 problems=0 improvements=0`, exit `0`. Raw output is `F:/paralls-verification/thread-a/m22-read-as-current-a-20261206-02/` and evidence is `docs/verification/m2-2-read-as-current-a-tip-20261206.md`.
+- A-side coverage includes Information recipient-private reads, Morale and Presence historical qualification boundaries, durable reopen, checkpoint + tail reconstruction, and bound actor/authoritative-clock routes. This is combined current-tree evidence, not an isolated slice.
+- B's Morale reader remains a separate delivery. B must provide the exact applied baseline and reader SHA, and report production transport/session binding, selector and cross-role/faction isolation, historical granted/revoked/expired/unknown behavior, durable reopen, checkpoint + tail reader equivalence, and whether checkpoint-backed Pool projection is in scope. M2-2/U7 remains `待门禁`.
