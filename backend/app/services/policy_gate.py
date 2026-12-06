@@ -6,15 +6,22 @@ from app.models.runtime_rule_schema import (
     RuntimeRuleInstance,
     RuntimeRuleSchema,
 )
+from app.services.json_policy_store import JsonPolicyStore
 
 
 logger = logging.getLogger(__name__)
 
 
 class PolicyGate:
-    def __init__(self) -> None:
+    def __init__(self, *, policy_store: JsonPolicyStore | None = None) -> None:
         self._schemas: dict[str, RuntimeRuleSchema] = {}
         self._history: dict[str, list[RuntimeRuleInstance]] = {}
+        self._policy_store = policy_store
+        if policy_store is not None:
+            self._history.update(
+                (rule_key, policy_store.load_instances(rule_key))
+                for rule_key in policy_store.list_all_rule_keys()
+            )
 
     def register_schema(self, schema: RuntimeRuleSchema) -> None:
         if schema.rule_key in self._schemas:
@@ -28,7 +35,7 @@ class PolicyGate:
             raise ValueError("schema_bounds_invalid")
         self._validate_value(schema, schema.default_value)
         self._schemas[schema.rule_key] = schema.model_copy(deep=True)
-        self._history[schema.rule_key] = []
+        self._history.setdefault(schema.rule_key, [])
 
     def set_rule(
         self,
@@ -59,6 +66,8 @@ class PolicyGate:
         history = self._history[rule_key]
         history.append(instance)
         history.sort(key=lambda item: item.effective_from)
+        if self._policy_store is not None:
+            self._policy_store.save_instance(instance)
         return instance
 
     def get_rule(self, rule_key: str, at_world_ts: int) -> object:
