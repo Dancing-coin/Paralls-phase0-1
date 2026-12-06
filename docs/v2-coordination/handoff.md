@@ -3696,3 +3696,10 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - A-side evidence covers Information recipient-private reads, Morale/Presence historical qualification boundaries, durable reopen, checkpoint + tail reconstruction, and bound actor/authoritative-clock route tests. The manifest is current-tree evidence and is not per-slice evidence.
 - B's independent Morale reader report is not present in A's worktree. B must deliver the exact applied baseline and reader SHA, then report production transport/session binding, selector isolation, cross-role/faction isolation, historical granted/revoked/expired/unknown behavior, durable reopen, checkpoint + tail reader equivalence, and whether checkpoint-backed Pool projection is required. B should keep U9 and broader gates separate.
 - No B-owned path, `integration`, or `main` was modified.
+
+### H-A-533 | M3-2 StoreReadSnapshot current A-tip revalidation | 2026-12-06
+
+- At A HEAD `06bf78ba66f5f491faa4c8152cca24a907b2942a`, the M3-2 focused suite returned `37 passed, 2 warnings in 1.48s`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified.
+- Registered M3-2 selection returned `7/0/0`; frozen selections returned ownership `24/0/0`, modifier `12/0/0`, equipment `87/0/0`, inventory `56/0/0`, and shared-replay `990/0/0`.
+- Evidence `../verification/m3-2-store-read-snapshot-20261122.md`; raw outputs `F:/paralls-verification/thread-a/m3-2-current-tip-06bf78ba-20261206-01/`.
+- This is focused and selection evidence. Full backend and Harness `all` were not run. M3-2 remains `待门禁`. No runtime files, B-owned paths, `integration`, or `main` changed.
