@@ -1,6 +1,6 @@
 {
   "head": "working-tree",
-  "description": "M2-2 current A-side read_as acceptance: Information recipient-private, Morale and Presence qualified historical readers, durable reopen, checkpoint-tail and production session/clock routes. Unavailable cases remain negative-boundary tests.",
+  "description": "M2-2 current A-side read_as acceptance: Information recipient-private, Morale and Presence qualified historical readers, durable reopen, checkpoint-tail and production session/clock routes. Unavailable cases remain negative-boundary tests. Includes component-app ASGI WebSocket frame/binding coverage. Production spawn-child transport remains unverified.",
   "tests": [
     {
       "test_name": "tests/test_m6_5_siege_runtime.py::test_m6_5_package_registers_morale_pool_and_casualty_refold",
@@ -69,6 +69,56 @@
     },
     {
       "test_name": "tests/test_information_replay_checkpoint.py::test_information_checkpoint_tail_replay_matches_durable_full_replay",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_websocket_read.py::test_morale_read_over_component_websocket[granted-8-None]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_websocket_read.py::test_morale_read_over_component_websocket[unbound-8-websocket_session_required]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_websocket_read.py::test_morale_read_over_component_websocket[other_actor-8-morale_read_unavailable]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_websocket_read.py::test_morale_read_over_component_websocket[wrong_faction-8-morale_read_unavailable]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_websocket_read.py::test_morale_read_over_component_websocket[missing-8-morale_read_unavailable]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_websocket_read.py::test_morale_read_over_component_websocket[expired-8-morale_read_unavailable]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_websocket_read.py::test_morale_read_over_component_websocket[revoked_history-7-None]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_websocket_read.py::test_morale_read_over_component_websocket[revoked-8-morale_read_unavailable]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_websocket_read.py::test_morale_read_over_component_websocket[future-11-morale_read_unavailable]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_websocket_read.py::test_morale_read_over_component_websocket[clock_unknown-8-morale_read_unavailable]",
       "outcome": "passed",
       "failures": []
     }

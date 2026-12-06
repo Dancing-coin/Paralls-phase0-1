@@ -12,10 +12,6 @@ from app.gameplay.m6_5_siege_runtime import (
     MORALE_OWNER_DOMAINS,
 )
 from app.gameplay.morale_refold_runtime import MoraleRefoldAuthority
-from app.gameplay.organization_qualification_runtime import (
-    OrganizationQualificationAuthority,
-    QualificationCommand,
-)
 from app.gameplay.pool_runtime import PoolDefinition
 from app.gameplay.pool_runtime import PoolAuthorityService
 from app.gameplay.read_as import GameplayReadAs
