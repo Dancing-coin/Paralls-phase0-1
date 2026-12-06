@@ -6,6 +6,18 @@
 - Pending decision is versioned Process-enabled contract/descriptor plus admission/migration scope. AUTONOMY §二 escalation registered because the immutable family matrix/test are outside the notified scope. Adapter source/tests/selection remain uncommitted; only documentation evidence is being delivered. M1-5 and M2-2/U7 remain incomplete.
 # 迁移任务账本
 
+### M3-1 OwnerCommitBuilder 当前 A-tip 复验 | 聚焦与单元选集已验证，整体待门禁 | 2026-12-06
+
+- 当前 A tip `889cb2b60c39ae20b6b9b40fea7c27048798ba39` 的 M3-1 定向测试返回 `202 passed, 2 warnings`，M3-1 选集返回 `selected=7 problems=0 improvements=0`。Python 3.12.2、SQLite 3.43.1 与 A worktree import 已核验。
+- 证据 `docs/verification/m3-1-and-morale-compat-current-a-tip-20261206-889cb2b6.md`；原始输出 `F:/paralls-verification/thread-a/m31-current-889cb2b6-20261206-01/` 与 `F:/paralls-verification/thread-a/m31-current-889cb2b6-20261206-02/`。
+- 133 份 registered selection 的最近全覆盖仍是代码等价 tip `c246f195`，859 个节点零差异。全 backend 在代码等价 tip `49a900dd` 为 `5 failed, 11164 passed, 2 skipped, 2 xfailed`，exit `1`。M3-1 保持待门禁。
+
+### M2-2 Morale 输入兼容交付 | A 已交付，待 B 消费并验收 | 2026-12-06
+
+- 最小兼容提交 `a94f98bb10c0b3cb511ffbcf39d88ceb7182a19e` 的父提交是 B reader tip `8e83b7c63a135cf274e00d0220a9f05a802b39ed`，因此该 SHA 可直接提供给 B 消费，不需要把 A 分支 tip 混入 B。
+- 它包含 Pool 可选 `event_time` 初始化、Organization qualification schema/runtime、事件注册及对应测试。A 侧当前接口复验与 M3-1 证据见 `docs/verification/m3-1-and-morale-compat-current-a-tip-20261206-889cb2b6.md`。
+- B 必须在消费后运行正向 Morale `GameplayReadAs` 的 selector/session、跨角色/阵营、历史撤销/到期/unknown、持久重开及 checkpoint + tail 验收。此交付不代表 M2-2/U7 已完成。
+
 ### M2-2 R-B-002/R-B-003 current A-head revalidation | 已验证 A 输入，待 B reader 验收 | 2026-12-06
 
 - At A HEAD `8986d88cac8a4af66389c695a70b1abc815bf013`, focused Pool, Organization qualification, Morale refold and Morale read tests returned `74 passed, 2 warnings in 1.32s`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified.
