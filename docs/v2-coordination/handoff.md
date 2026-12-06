@@ -3742,3 +3742,9 @@ This confirms A-branch content only. `integration`, deployment, full backend, Ha
 - The current-tip full backend returned `6 failed, 11163 passed, 2 skipped, 2 xfailed, 227 warnings`, exit `1`. Failures are outside the focused M3-1 scope by test ownership and were not fully bisected. Full-backend evidence is `F:/paralls-verification/thread-a/m31-full-current-5fbc6041-20261206-01/`.
 - B's outstanding deliverable remains a shared baseline containing A's bound `morale_read` route and B's reader assembly. B must publish exact base/reader SHAs and verify production message-to-reader transport, selector/session binding, cross-role/faction isolation, historical granted/revoked/expired/unknown behavior, durable reopen, checkpoint + tail equivalence, and whether checkpoint-backed Pool projection is needed. B should not claim M2-2/U7 closure from its prior isolated report.
 - No B-owned files, `integration`, or `main` refs were modified. Existing untracked files were left untouched.
+
+### H-A-540 | M3-1 registered and frozen selections at current A source | 2026-12-06
+
+- At tested code SHA `5fbc60411155b5bad02e1e3ec101065b75fe8b71`, all 133 registered selection manifests covered 868 selected nodes and reported `problems=0 improvements=0`. Frozen Ownership/Modifier/Equipment/Inventory/shared-replay returned `24/12/87/56/990`, all zero differences.
+- Current A HEAD `8ee7cc515b762ddf59a49eb33203f1fb25492d00` has identical `backend/`, `packs/`, and selection manifests. Evidence `../verification/m3-1-current-tip-registered-frozen-selections-20261206-5fbc6041.md`; raw output `F:/paralls-verification/thread-a/m31-all-selections-current-5fbc6041-20261206-04/`.
+- This is combined-worktree selection evidence, not independent slice evidence. The full backend remains failed at `6 failed, 11163 passed, 2 skipped, 2 xfailed, 227 warnings`, exit `1`; M3-1 remains `待门禁`. No `integration` or `main` ref changed.

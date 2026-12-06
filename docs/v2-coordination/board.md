@@ -11,7 +11,9 @@
 - Current A HEAD `5fbc60411155b5bad02e1e3ec101065b75fe8b71` passed the focused M3-1 suite with `202 passed, 2 warnings` and the dedicated selection with `selected=7 problems=0 improvements=0`, exit `0`.
 - A current-tip full backend returned `6 failed, 11163 passed, 2 skipped, 2 xfailed, 227 warnings`, exit `1`. Failures are calibration tokenizer, Godot CharacterMotor/task probes, population cold/recovery, and role-presentation probes. They are outside the M3-1 focused scope, but no full bisection was performed.
 - Evidence `docs/verification/m3-1-owner-commit-builder-current-a-tip-20261206-5fbc6041.md`; raw roots `F:/paralls-verification/thread-a/m31-full-current-5fbc6041-20261206-01/`, `...-02/`, and `...-03/`.
-- Registered and frozen selections were not rerun at this exact tip. M3-1 remains `待门禁`. No integration or main ref changed.
+- Current-A-source registered and frozen selections were rerun at code-equivalent HEAD `5fbc6041`: 133 registered manifests covered 868 nodes, all `problems=0 improvements=0`; frozen Ownership/Modifier/Equipment/Inventory/shared-replay covered `24/12/87/56/990`, all zero differences. Documentation tip `8ee7cc51` has identical `backend/`, `packs/`, and selection manifests.
+- Evidence `docs/verification/m3-1-current-tip-registered-frozen-selections-20261206-5fbc6041.md`; raw output `F:/paralls-verification/thread-a/m31-all-selections-current-5fbc6041-20261206-04/`.
+- This remains combined-worktree selection evidence. The full backend result is still `6 failed, 11163 passed, 2 skipped, 2 xfailed, 227 warnings`, exit `1`. M3-1 remains `待门禁`. No integration or main ref changed.
 
 ### M6-5 casualty → Morale → bound `morale_read` 组合验证 | A 侧已验证，待 B 共享基线验收 | 2026-12-06
 
