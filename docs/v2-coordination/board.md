@@ -6,12 +6,12 @@
 - Pending decision is versioned Process-enabled contract/descriptor plus admission/migration scope. AUTONOMY §二 escalation registered because the immutable family matrix/test are outside the notified scope. Adapter source/tests/selection remain uncommitted; only documentation evidence is being delivered. M1-5 and M2-2/U7 remain incomplete.
 # 迁移任务账本
 
-### M2-2 B Morale reader first slice | 进行中，正向读取阻塞 | 2026-12-03
+### M2-2 B Morale reader acceptance slice | 已验证 reader 范围，U7 继续 | 2026-12-06
 
-- B 当前分支 `thread-b/morale-read-as-20261203` 基于 A tip `90db1e91`，证据见 `docs/verification/m2-2-b-morale-read-as-20261203.md`。
-- B 自有 reader 已增加 Morale FactType dispatch、历史资格判定、Pool 历史重建和回执校验。七个聚焦测试文件为 `118 passed, 6 warnings`。这个结果不包括正向资格读取，初始化事件的时间戳使用了测试 fixture。
-- R-B-002 阻塞 Pool 初始化时间输入及 M6-5/runtime 与 main 生产接线归属。R-B-003 阻塞已登记 Morale organization `organization:garrison:east@1` 被 Organization qualification schema 接受。
-- durable Morale reopen、checkpoint + tail reader、U9 probe、冻结选择集、全量和 Harness all 未验证。Presence 来源/时间合同仍待提供。M2-2/U7 未完成。
+- 兼容依赖 `a94f98bb10c0b3cb511ffbcf39d88ceb7182a19e` 已应用到 B 分支，B 侧对应提交 `89e9e5f7`。Morale initialization 将 `event_time` 透传到 Pool；M6-5 装配合并 Morale 与 Information FactType registry 并注入 Morale reader。B reader 实现提交为 `5d5f25660303ea785dae9bed4e3d20786180b07e`。
+- Morale `GameplayReadAs` 覆盖：有效资格读取 100、历史 Pool 调整 75、跨 role 与 faction 隔离、资格起效/到期/撤销、SQLite durable reopen，以及 checkpoint + tail 与 full replay 的 generic projection 等价。聚焦测试 `176 passed, 6 warnings`；Morale reader 选择 `selected=9 problems=0 improvements=0`；冻结五组选集 `24/12/87/56/990` 均 `problems=0 improvements=0`。
+- R-B-002 的 Pool event_time 输入及 R-B-003 的分层 Organization ID 已不再阻塞该 reader。完整 M2-2/U7 仍未完成：WebSocket `main.py` 只有 Information read 消息入口，Morale session/actor binding transport 未覆盖；Pool 历史投影仍从 EventStore 完整事件流重建，未实现 checkpoint-backed Pool projection。U9 probe、全量 backend、Harness all、部署、live Unreal 和完整 siege 未验证。Presence 仍等待独立权威来源/时间合同。
+- 详细记录：`docs/verification/m2-2-b-morale-read-as-20261206.md`。原始日志：`F:/paralls-verification/thread-b/m2-2-morale-read-as-acceptance-20261206-01/`。
 
 ### M1-5 Process checkpoint unit | 待门禁 | 2026-12-02
 

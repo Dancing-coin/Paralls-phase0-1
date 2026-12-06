@@ -1,6 +1,7 @@
 # B Morale `GameplayReadAs` first slice
 
-- Baseline SHA: `90db1e915b38ef1ff88f4ab6f30a8dd824c6f4c0` (A current branch tip used as the B implementation base)
+- Initial base: `90db1e915b38ef1ff88f4ab6f30a8dd824c6f4c0`; rebased onto A tip `8658c0aca0c22f71da7c9feee6043a40188890ef`
+- B code SHA: `e2e79a3241a233e3cf7f9e9b92255c71e62f6316`
 - Branch: `thread-b/morale-read-as-20261203`
 - Scan/test command: `rg -n "GameplayReadAs|qualification_at|projection_at|POOL_EVENT_TYPES" backend/app/gameplay/read_as.py backend/app/gameplay/morale_refold_runtime.py backend/tests/test_morale_read_as.py`
 - Verification command: Python `3.12.2`, `PYTHONPATH=<this worktree>\backend`, `python -m pytest -q -p no:cacheprovider --basetemp F:\paralls-verification\thread-b\m2-2-morale-read-as-20261203-01\pytest-temp-final` followed by seven named test files listed below
@@ -21,8 +22,17 @@
 - Result: Python `3.12.2`; `app.__file__` resolved to `F:/codex-temp/paralls-v2-thread-b-information-replay-20261127/backend/app/__init__.py`.
 - Focused pytest covered `test_morale_read_as.py`, `test_morale_refold_runtime.py`, `test_organization_qualification_runtime.py`, `test_siege_information_runtime.py`, `test_information_replay_checkpoint.py`, `test_m6_5_siege_runtime.py`, and `test_websocket_connection_context.py`.
 - Result: `118 passed, 6 warnings in 5.92s`, exit code `0`. Raw output: `F:/paralls-verification/thread-b/m2-2-morale-read-as-20261203-01/focused-final.log`.
+- First-slice selection `docs/verification/selection/m2-2-b-morale-read-as-first-slice.json` returned `selected=4 problems=0 improvements=0`, exit code `0`. Raw output: `F:/paralls-verification/thread-b/m2-2-morale-read-as-20261203-01/selection.log`; per-run output: `F:/paralls-verification/thread-b/m2-2-morale-read-as-selection-20261203-01/`.
 - `git diff --check` returned exit code `0`. Raw output: `F:/paralls-verification/thread-b/m2-2-morale-read-as-20261203-01/diff-check.log`.
 - Full backend, frozen five selections, all registered selections, and Harness all were not run.
+
+## A qualification dependency recheck
+
+- A reported commits `5dedfaf88347d7c00eb40cf823f7aeb98f7c70ee`, `86255953277080142e7404a10d1548db1f305987`, and `239d3a96e80201eee0796ec0a5bd39a394601dfb` as a complete dependency set. A reports `62 passed` and qualification selection `selected=33 problems=0 improvements=0`; these results were not independently rerun here. The commits remain on `origin/thread-a/organization-qualification-delivery-20261203`, outside current `origin/integration`.
+- The current B tree already has the same `GameplayEvent.event_time` field and byte-identical `organization_qualification_runtime.py` as the reported commits. The Morale read path already calls `qualification_at` with the request's `as_of_tick` and server-supplied `authoritative_tick`.
+- A fresh RED probe confirmed R-B-002 remains open: `PoolAuthorityService.initialize` has no `event_time` parameter, preventing the B-owned Morale wrapper from persisting initialization time through its normal writer. The probe was removed without retaining a failing test or production change. Pool implementation ownership is shared/A-side, so the existing request remains the handoff path.
+- R-B-003 remains open because `QualificationKey.organization_ref` rejects the registered Morale ID `organization:garrison:east@1`. The reader therefore has no positive end-to-end qualification result for the registered garrison. Raw command outputs are in `F:/paralls-verification/thread-b/m2-2-morale-event-time-20261203-01/`.
+- After the probe was removed, a fresh rerun returned `118 passed, 6 warnings` for the seven focused files and `selected=4 problems=0 improvements=0` for the registered first-slice selection. Python `3.12.2`, F-worktree `app.__file__`, and `git diff --check` were verified. Latest fetched `origin/integration` is `cd79102589670d64ac8d8b342dd91673c4d710e3`; the A delivery remains on its separate branch.
 
 ## U1-U10 status
 

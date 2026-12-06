@@ -1,0 +1,51 @@
+{
+  "head": "5d5f25660303ea785dae9bed4e3d20786180b07e",
+  "description": "Morale GameplayReadAs acceptance slice covering positive historical reads, scope isolation, expiration/revocation, durable reopen and checkpoint-tail equivalence.",
+  "tests": [
+    {
+      "test_name": "tests/test_morale_read_as.py::test_morale_read_as_returns_no_fact_without_historical_qualification",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_read_as.py::test_morale_read_as_rejects_tick_beyond_authoritative_clock",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_read_as.py::test_morale_projection_hides_pool_without_event_time",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_read_as.py::test_morale_projection_rebuilds_only_events_effective_by_requested_tick",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_read_as.py::test_morale_read_as_returns_historical_pool_for_qualified_faction",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_read_as.py::test_morale_read_as_isolates_role_and_faction_qualification",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_read_as.py::test_morale_read_as_hides_expired_or_revoked_historical_qualification",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_read_as.py::test_morale_read_as_survives_durable_reopen_with_checkpoint_tail_replay",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_m6_5_siege_runtime.py::test_m6_5_runtime_reads_morale_for_historically_qualified_faction",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
