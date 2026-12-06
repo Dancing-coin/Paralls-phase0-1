@@ -6,6 +6,12 @@
 - Pending decision is versioned Process-enabled contract/descriptor plus admission/migration scope. AUTONOMY §二 escalation registered because the immutable family matrix/test are outside the notified scope. Adapter source/tests/selection remain uncommitted; only documentation evidence is being delivered. M1-5 and M2-2/U7 remain incomplete.
 # 迁移任务账本
 
+### M6-5 casualty → Morale → bound `morale_read` 组合验证 | A 侧已验证，待 B 共享基线验收 | 2026-12-06
+
+- 使用真实 `build_m6_5_siege_runtime` 的 L5 dispatcher 提交四人守军中一人 casualty，再由绑定 session 的生产 `morale_read` 路由在 tick 8 读到 `75.00`，来源事件时间为 tick 7。
+- 定向 WebSocket 文件 `13 passed, 6 warnings`；M6-5 production wiring selection `selected=6 problems=0 improvements=0`。证据 `docs/verification/m6-5-casualty-to-morale-read-20261206.md`，原始输出 `F:/paralls-verification/thread-a/morale-route-casualty-20261206-01/`。
+- B 仍需在同时包含 reader 与 A 路由的共享基线报告准确 SHA，并完成 selector、跨角色/阵营、历史资格状态、durable reopen、checkpoint + tail reader 验收。M2-2/U7 不因此关闭。
+
 ### M6-5 composition current A-tip focused revalidation | 已验证焦点，待完整流程门禁 | 2026-12-06
 
 - At A HEAD `8d21eed4ee3ccaf44d0e6815dcd487d1cf386386`, seven focused siege/Facility/Presence/Information/Morale tests returned `120 passed, 6 warnings in 9.33s`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified.

@@ -502,21 +502,14 @@ def test_morale_read_uses_bound_actor_scope_and_authoritative_world_clock(monkey
     import app.main as main
     from app.gameplay.event_schema_registry import create_stormnight_event_schema_registry
     from app.gameplay.event_store import GameplayEventStore
-    from app.gameplay.information_runtime import InformationAuthority
     from app.gameplay.m6_5_siege_runtime import (
         DEFAULT_MORALE_DEFINITIONS,
-        FACILITY_V1_0_1_PACK,
-        M6_5_PACK,
-        M6_5_RESOLVER_HANDLERS,
-        MORALE_OWNER_DOMAINS,
+        build_m6_5_siege_runtime,
     )
-    from app.gameplay.morale_refold_runtime import MoraleRefoldAuthority
     from app.gameplay.organization_qualification_runtime import (
         OrganizationQualificationAuthority,
         QualificationCommand,
     )
-    from app.gameplay.read_as import GameplayReadAs
-    from app.gameplay.rule_pack_validator import load_pack
     from app.gameplay.settlement_plan import build_atomic_event_batch
 
     reset_runtime_state()
@@ -541,20 +534,12 @@ def test_morale_read_uses_bound_actor_scope_and_authoritative_world_clock(monkey
     )
 
     store = GameplayEventStore(event_schema_registry=create_stormnight_event_schema_registry())
-    morale_pack = load_pack(
-        M6_5_PACK,
-        handlers=M6_5_RESOLVER_HANDLERS,
-        parent_packs={("county_siege_facility", "1.0.1"): FACILITY_V1_0_1_PACK},
-        owner_domains=MORALE_OWNER_DOMAINS,
-        command_fact_outputs={
-            "morale.refold": {fact_type},
-            "presence.reevaluate": {"place:gate-03:passability"},
-        },
-    )
-    morale = MoraleRefoldAuthority(
+    runtime = build_m6_5_siege_runtime(
         store=store,
-        definitions=DEFAULT_MORALE_DEFINITIONS,
+        morale_definitions=DEFAULT_MORALE_DEFINITIONS,
+        world_tick_provider=lambda: 10,
     )
+    morale = runtime.morale
     assert morale.initialize(
         organization_ref=organization_ref,
         role_ref=role_ref,
@@ -575,12 +560,8 @@ def test_morale_read_uses_bound_actor_scope_and_authoritative_world_clock(monkey
             expected_revision=0,
         )
     ).committed
-    read_as = GameplayReadAs(
-        authority=InformationAuthority(store=store),
-        registry=morale_pack.registry,
-        morale=morale,
-    )
-    main.m6_5_siege_runtime = type("SiegeRuntimeStub", (), {"read_as": read_as})()
+    read_as = runtime.read_as
+    main.m6_5_siege_runtime = runtime
     monkeypatch.setattr(main, "_session_world_clock_tick", lambda: 10)
     read_as_calls = []
     original_read_as = read_as.read_as
@@ -637,6 +618,79 @@ def test_morale_read_uses_bound_actor_scope_and_authoritative_world_clock(monkey
     assert store.export_snapshot() == before_reads
     assert len(read_as_calls) == 1
     assert read_as_calls[0]["authoritative_tick"] == 10
+
+    members = (
+        actor_ref,
+        "character:defender-1",
+        "character:defender-2",
+        "character:defender-3",
+    )
+    organization_stream = f"gameplay:organization:{organization_ref}"
+    for index, member_ref in enumerate(members):
+        for stream_id, event_type, event_payload, principal in (
+            (
+                organization_stream,
+                "gameplay.organization.membership_delegation_recorded@1",
+                {
+                    "organization_ref": organization_ref,
+                    "member_ref": member_ref,
+                    "role_ref": role_ref,
+                    "provenance_ref": f"provenance:appointment-{index}@1",
+                    "source_revision_pin": index,
+                    "delegation_state": "active",
+                },
+                "actor_gameplay.organization_domain",
+            ),
+            (
+                f"gameplay:character:life:{member_ref}",
+                "gameplay.character.life_state_changed",
+                {"actor_ref": member_ref, "from_state": "unknown", "to_state": "alive"},
+                "authority:character:life-state:presence-admission",
+            ),
+        ):
+            command_id = f"morale-route:seed:{index}:{event_type}"
+            batch = build_atomic_event_batch(
+                command_id=command_id,
+                principal_ref=principal,
+                stream_id=stream_id,
+                expected_revision=store.get_stream_head(stream_id),
+                event_specs=((event_type, event_payload),),
+                idempotency_key=command_id,
+                causation_id=f"cause:{command_id}",
+                correlation_id="siege:garrison-east",
+            )
+            assert store.append_batch(batch).committed
+
+    death_command_id = "morale-route:death"
+    death_batch = build_atomic_event_batch(
+        command_id=death_command_id,
+        principal_ref="authority:character:life-state",
+        stream_id=f"gameplay:character:life:{actor_ref}",
+        expected_revision=store.get_stream_head(f"gameplay:character:life:{actor_ref}"),
+        event_specs=((
+            "gameplay.character.life_state_changed",
+            {"actor_ref": actor_ref, "from_state": "alive", "to_state": "dead"},
+        ),),
+        idempotency_key=death_command_id,
+        causation_id=f"cause:{death_command_id}",
+        correlation_id="siege:garrison-east",
+    )
+    death_batch = death_batch.model_copy(update={
+        "events": [death_batch.events[0].model_copy(update={"event_time": 7})]
+    }, deep=True)
+    assert store.append_batch(death_batch).committed
+    death_transaction = store.get_transaction(death_batch.transaction_id)
+    assert death_transaction is not None
+    assert runtime.after_transaction_dispatched(death_transaction)[0].committed
+    assert runtime.morale.projection(fact_type).value == 75
+
+    post_casualty = _handle_envelope(
+        Envelope(message_type="morale_read", payload={**payload, "as_of_tick": 8}),
+        connection_context=context,
+    )
+    assert post_casualty[0]["payload"]["accepted"] is True
+    assert post_casualty[0]["payload"]["facts"][0]["value"]["value"] == "75.00"
+    assert post_casualty[0]["payload"]["facts"][0]["event_time"] == 7
 
 
 def test_presence_read_uses_bound_actor_scope_and_authoritative_world_clock(monkeypatch) -> None:
