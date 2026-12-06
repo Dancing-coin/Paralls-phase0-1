@@ -1889,3 +1889,10 @@
 - Evidence `docs/verification/m2-2-morale-b-acceptance-reconciliation-20261206.md`; raw logs `F:/paralls-verification/thread-a/morale-b-slice-current-a-tip-61fb15e5-20261206-01/` and `F:/paralls-verification/thread-a/morale-read-as-selection-a-tip-61fb15e5-20261206-01/`.
 - B report at reader commit `5d5f25660303ea785dae9bed4e3d20786180b07e` records focused reader and replay acceptance but accurately reflects its own baseline, which has no `morale_read` route. Current A has the route from `74ffd8eae35eea22ba1f8e8385143cfc1b29aa4c` with actor/session/clock test coverage. B must verify the combined route + reader on a reconciled shared baseline and report exact tested vectors. Generic checkpoint-plus-tail replay is covered; checkpoint-backed Pool projection is not established or assumed required.
 - U9, full backend, Harness `all`, deployment, live Unreal, complete siege, and M2-2/U7 completion remain unverified. No B-owned path or integration/main ref changed.
+
+### M6-5 composition current A-tip verification | 已验证焦点与选集，完整流程待门禁 | 2026-12-06
+
+- At A HEAD `01d1347b7037e1fa839c1f5f3288f5c49984a732`, the focused siege/Information/Morale/Presence/Facility/Pool/WebSocket suite returned `138 passed, 6 warnings in 11.00s`, exit `0`.
+- M6-5 selections returned `5/19/29/26/3/3/8/6` selected, all with `problems=0 improvements=0`. Frozen ownership/modifier/equipment/inventory/shared-replay returned `24/12/87/56/990`, all zero differences.
+- Evidence `docs/verification/m6-5-composition-current-a-tip-20261206-01d1347b.md`; raw logs and comparison outputs `F:/paralls-verification/thread-a/m6-5-current-a-head-01d1347b-20261206-01/`. Python `3.12.2`, SQLite `3.43.1`, A-worktree import verified. All new output is on F:.
+- This does not verify complete siege initialization-to-reader, B's combined Morale reader path, full backend, Harness `all`, deployment activation, live Unreal, or U9. M6-5 remains in progress.
