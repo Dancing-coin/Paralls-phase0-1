@@ -1,3 +1,8 @@
+### M2-2 Morale production loopback TCP | 进行中 | 2026-12-07
+
+- Test-only acceptance of the existing approved Morale read_as/session/clock contracts. Use the real production main.app, owned ephemeral loopback listener, Uvicorn HTTP/WebSocket transport and real spawned child. Existing Organization qualification and Morale facts supply authoritative inputs.
+- Plan is seed approved facts, enroll and bind across TCP, assert allowed and isolated/future reads, repeat after durable reopen, then validate shutdown and protected-stream zero writes. Reuse the established socket-recovery server pattern. Register the node and run focused/current-commit selections. Existing U9/shared-checker escalation stays open.
+
 ### M2-2 production child historical qualification clock | 待门禁 | 2026-12-07
 
 - Acceptance `55e38cd46c05648cadcd9013a221e9fbc038aaf5` verifies grant history and revoked/expired/unknown boundaries after durable world cadence advancement, actual production spawn and two lifespans. Test-only increment, focused `98 passed, 6 warnings`, exit 0.
