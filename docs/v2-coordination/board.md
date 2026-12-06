@@ -1795,3 +1795,9 @@
 - Registered selections returned `7/51/5/31/1/1/3/24` for M3-1, Pool, read_as, Organization qualification, hierarchical reference, Morale replay, Information and Presence. Every comparer returned `problems=0 improvements=0`.
 - Evidence `docs/verification/m3-1-rb002-rb003-current-a-tip-20261206-e16e9b8d.md`; raw output `F:/paralls-verification/thread-a/m3-1-current-e16e9b8d-20261206-01/`.
 - B reader tip remains `8e83b7c6` and lacks the A-side Pool timestamp and Organization qualification runtime. The independent `aed65fda` compatibility child targets B `5252b2cf`, so it is not a direct child of the fetched reader tip. Merge-executor reconciliation and B positive reader acceptance remain pending. Full backend, Harness `all`, deployment, live Unreal, complete siege and integration application remain unverified.
+
+### M2-2 R-B-002/R-B-003 current F-only A-tip verification | 待合并执行者处理共享基线 | 2026-12-06
+
+- At A HEAD `23362ad32fae15b669fb2123eb3af09ab08b82df`, Pool, Organization qualification, Morale refold and Morale read focused tests returned `74 passed, 2 warnings`, exit `0`, under Python `3.12.2` and SQLite `3.43.1`; `app.__file__` resolves inside the F-only A worktree.
+- Evidence: `docs/verification/m2-2-rb002-rb003-current-fonly-tip-20261206-23362ad3.md`; raw logs `F:/paralls-verification/thread-a/rbb002-rb003-current-fonly-23362ad3-20261206-01/`.
+- The A-owned fixes are verified. Compatibility commit `aed65fda7f47e7d6ae6e97b184da7b2602838c6e` targets B parent `5252b2cf`, while B reader tip `8e83b7c6` is divergent. Merge-executor baseline reconciliation or a bounded port is still required before B reader acceptance. A did not modify B paths or `integration`/`main`.
