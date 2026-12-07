@@ -22,7 +22,7 @@ from app.gameplay.m6_5_siege_runtime import (
     build_m6_5_siege_runtime,
 )
 from app.gameplay.l5_pipeline import Pipeline
-from app.gameplay.pool_runtime import PoolDefinition, PoolError, PoolThreshold
+from app.gameplay.pool_runtime import PoolDefinition, PoolError, PoolProjector, PoolThreshold
 from app.gameplay.replay import GameplayProjectionReplay
 from app.gameplay.siege_physical_input_runtime import (
     GateImpactReceiptV2,
@@ -136,6 +136,71 @@ def test_layered_initialize_persists_event_time_on_each_pool() -> None:
         for layer in LAYERS
         for event in store.read_stream(FacilityGateLayeredAuthority.fact_type_for(GATE, layer))
     } == {120}
+
+
+def test_layered_initialize_consumes_saved_pool_checkpoints(monkeypatch):
+    store, _, authority = _authorities()
+    checkpoints = []
+    projector = PoolProjector()
+    for layer in LAYERS:
+        fact_type = authority.fact_type_for(GATE, layer)
+        definition = _pool(layer, "100")
+        checkpoint = projector.create_checkpoint(
+            store.read_stream(fact_type), definitions={fact_type: definition},
+        )
+        store.save_projection_checkpoint(checkpoint)
+        checkpoints.append(checkpoint)
+
+    consumed = []
+    rebuild = PoolProjector.rebuild
+
+    def observe(self, events, *, definitions=None, checkpoint=None):
+        consumed.append(checkpoint)
+        return rebuild(self, events, definitions=definitions, checkpoint=checkpoint)
+
+    monkeypatch.setattr(PoolProjector, "rebuild", observe)
+
+    assert authority.initialize(
+        gate_ref=GATE,
+        command_prefix="facility:reopen:gate-03",
+        causation_id="siege:setup",
+        correlation_id="siege:east",
+    ) == ()
+    assert consumed == checkpoints
+
+
+def test_layered_impact_consumes_saved_pool_checkpoints(monkeypatch):
+    store, inputs, authority = _authorities()
+    checkpoints = []
+    projector = PoolProjector()
+    for layer in LAYERS:
+        fact_type = authority.fact_type_for(GATE, layer)
+        definition = _pool(layer, "100")
+        checkpoint = projector.create_checkpoint(
+            store.read_stream(fact_type), definitions={fact_type: definition},
+        )
+        store.save_projection_checkpoint(checkpoint)
+        checkpoints.append(checkpoint)
+
+    receipt = _receipt("impact:layered-checkpoints")
+    assert inputs.record_gate_impact_v2(receipt).committed
+
+    consumed = []
+    rebuild = PoolProjector.rebuild
+
+    def observe(self, events, *, definitions=None, checkpoint=None):
+        consumed.append(checkpoint)
+        return rebuild(self, events, definitions=definitions, checkpoint=checkpoint)
+
+    monkeypatch.setattr(PoolProjector, "rebuild", observe)
+    result = authority.apply_signed_impact(
+        input_authority=inputs,
+        authority_ref=AUTHORITY,
+        receipt_id=receipt.receipt_id,
+    )
+
+    assert result.committed
+    assert consumed == checkpoints
 
 
 def test_layered_impact_applies_to_first_available_durability_layer():

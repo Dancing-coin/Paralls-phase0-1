@@ -11,7 +11,7 @@ from app.gameplay.event_schema_registry import (
 from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.facility_gate_layered_runtime import FacilityGateLayeredAuthority
 from app.gameplay.facility_integrity_runtime import FacilityIntegrityAuthority
-from app.gameplay.pool_runtime import PoolDefinition, PoolError, PoolThreshold
+from app.gameplay.pool_runtime import PoolDefinition, PoolError, PoolProjector, PoolThreshold
 from app.gameplay.place_passability_runtime import PlacePassabilityAuthority
 from app.gameplay.siege_physical_input_runtime import (
     GATE_IMPACT_INPUT_EVENT,
@@ -742,3 +742,46 @@ def test_facility_rejects_stale_impact_revision_without_owner_write():
     assert not result.committed
     assert result.failure.error_code == "facility_impact_revision_conflict"
     assert store.read_stream("fact:facility:gate-03:integrity") == before
+
+
+def test_facility_impact_consumes_saved_pool_checkpoint(monkeypatch):
+    store = _store()
+    facility = _facility(store, impact_profiles={
+        "gate-03": {"impact_kind:battering-ram@1": Decimal("-20")},
+    })
+    assert facility.initialize(
+        gate_ref="gate-03",
+        command_id="facility:init:checkpoint",
+        idempotency_key="facility:init:checkpoint",
+        causation_id="siege:setup",
+        correlation_id="siege:east",
+    ).committed
+    fact_type = FacilityIntegrityAuthority.fact_type_for("gate-03")
+    definition = _facility(store)._definition("gate-03")
+    checkpoint = PoolProjector().create_checkpoint(
+        store.read_stream(fact_type), definitions={fact_type: definition},
+    )
+    store.save_projection_checkpoint(checkpoint)
+
+    inputs = SiegePhysicalInputAuthority(
+        store=store, authority_secrets={AUTHORITY: SECRET}
+    )
+    impact = _gate_impact("impact:facility-checkpoint")
+    assert inputs.record_gate_impact(impact).committed
+
+    consumed = []
+    rebuild = PoolProjector.rebuild
+
+    def observe(self, events, *, definitions=None, checkpoint=None):
+        consumed.append(checkpoint)
+        return rebuild(self, events, definitions=definitions, checkpoint=checkpoint)
+
+    monkeypatch.setattr(PoolProjector, "rebuild", observe)
+    result = facility.apply_signed_impact(
+        input_authority=inputs,
+        authority_ref=AUTHORITY,
+        receipt_id=impact.receipt_id,
+    )
+
+    assert result.committed
+    assert consumed and all(item == checkpoint for item in consumed)

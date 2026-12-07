@@ -118,8 +118,9 @@ class FacilityGateLayeredAuthority:
             definition = pools[self.fact_type_for(gate_ref, layer)]
             existing_events = self.store.read_stream(definition.fact_type)
             if existing_events:
-                projection = self._projector.rebuild(
-                    existing_events,
+                projection = self._projector.rebuild_from_store(
+                    self.store,
+                    definition.fact_type,
                     definitions={definition.fact_type: definition},
                 )
                 if (projection.lower, projection.upper) != (definition.lower, definition.upper):
@@ -182,8 +183,9 @@ class FacilityGateLayeredAuthority:
             return self._reject(receipt_id, "facility_impact_profile_unknown")
         expected_revisions = receipt.expected_layer_revisions
         projections = {
-            layer: self._projector.rebuild(
-                self.store.read_stream(self.fact_type_for(receipt.gate_ref, layer)),
+            layer: self._projector.rebuild_from_store(
+                self.store,
+                self.fact_type_for(receipt.gate_ref, layer),
                 definitions={
                     self.fact_type_for(receipt.gate_ref, layer):
                     pools[self.fact_type_for(receipt.gate_ref, layer)]

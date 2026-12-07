@@ -144,8 +144,9 @@ class FacilityIntegrityAuthority:
             raise PoolError("facility_impact_profile_invalid")
         command_id = f"facility-impact:{receipt_event.event_id}"
         if self.store.get_idempotency_record(_FACILITY_PRINCIPAL, command_id) is None:
-            projection = PoolProjector().rebuild(
-                self.store.read_stream(definition.fact_type),
+            projection = PoolProjector().rebuild_from_store(
+                self.store,
+                definition.fact_type,
                 definitions={definition.fact_type: definition},
             )
             if receipt.expected_integrity_revision != projection.source_revision:
