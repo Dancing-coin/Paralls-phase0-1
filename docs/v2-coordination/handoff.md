@@ -4267,3 +4267,10 @@ B 当前不需要 A 再提供 Organization qualification 输入。B 报告的 Mo
 - A-side change at source parent `c2dbd22eefa0749f2ced34b5a4395135896be97b`: `MoraleRefoldAuthority.refold_after_casualty` now gets the current projection through `self.projection`, which uses the checkpoint-aware `PoolProjector.rebuild_from_store`. A regression saves a Pool checkpoint, triggers a later casualty refold and verifies the checkpoint reaches the first projection call.
 - Focused verification: `19 passed, 2 warnings`, exit 0. Checkpoint selection: `selected=18 problems=0 improvements=0`, exit 0. Evidence `docs/verification/m1-3-pool-checkpoint-consumer-20261208.md`; raw logs `F:/paralls-verification/thread-a/m1-3-pool-checkpoint-consumer-20261208-01/pytest.log` and `F:/paralls-verification/thread-a/m1-3-pool-checkpoint-consumer-selection-20261208-02/`.
 - B no longer needs A to supply the Pool checkpoint consumer mechanism for this Morale refold path. B still owns publishing a reachable final reader combination and verifying production session/actor binding and delivery-aware principal propagation. This does not close M1-3, M2-2/U7, U9 or Architecture v2.
+
+### H-A-609 | M2-2 A-tip compatibility rerun | 定向已验证，共享基线与 U7/U9 仍开放 | 2026-12-08
+
+- A 当前 tip `ecfabc1bd026d22c3dffbcdb07ad8fe544a4a837` 的 Morale/Presence/Pool/Organization/M6-5 定向组合返回 `179 passed, 25 warnings`，退出码 `0`。环境为 Python `3.12.2`、SQLite `3.43.1`，`app.__file__` 指向 A worktree。
+- 命令、原始输出与环境记录见 `docs/verification/m2-2-a-tip-compatibility-20261208.md` 和 `F:/paralls-verification/thread-a/morale-followup-20261208-01/pytest.log`。
+- 这是 A-owned 当前树证据。B 的 `5d5f2566` reader 与 `8600f7f3` 证据尚未以可复现的最终组合发布到当前远端，不能由本次运行代替。B 仍需提交正确 upstream、完整父链、最终组合 SHA，并验证生产 session/actor binding、delivery-aware principal、Pool 全事件流及 checkpoint + tail 等价。
+- 全量 backend、Harness all、部署、实时 Unreal、完整 siege、U7/U9 和 integration transplant 未运行或未验证。A 未修改 integration、main 或 B 分支。

@@ -2355,3 +2355,8 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - Detached exact-commit focused verification: `62 passed, 5 warnings`. Registered Pool checkpoint selection: `selected=18 problems=0 improvements=0`.
 - Evidence: `docs/verification/m1-3-facility-pool-checkpoint-consumer-20261208.md`; raw selection output: `F:/paralls-verification/thread-a/m1-3-facility-pool-consumer-20261208-02/`.
 - This closes the identified A-side Facility checkpoint-consumer gap only. Full M1-3, U7/U9, frozen cross-domain selections, production scheduling/D6 budget, deployment, live Unreal, and complete siege remain open. No new B input is required for this unit.
+
+### H-A-609 | M2-2 A-tip compatibility rerun | 定向已验证，待共享基线验收 | 2026-12-08
+
+- Current A tip `ecfabc1b` focused Morale/Presence/Pool/Organization/M6-5 composition returned `179 passed, 25 warnings`, exit 0. Evidence `docs/verification/m2-2-a-tip-compatibility-20261208.md`, raw `F:/paralls-verification/thread-a/morale-followup-20261208-01/pytest.log`.
+- This is A-owned current-tree evidence only. B's reader report is still not a reachable final combined baseline. M2-2/U7, U9, full backend, Harness all, deployment, live Unreal, complete siege and integration transplant remain open.
