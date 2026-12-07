@@ -4197,3 +4197,7 @@ This does not complete M1-5, U7, U9 or Architecture v2. Open M1-5 inputs are the
 ### H-A-595 | M1-3 Pool current-tip bounded verification | 2026-12-08
 
 A verified the current A tip `ec90764c1177571221c30e4ddcc95c8d7f6c4c17` with 81 focused tests passing and both registered Pool selections clean: `m1-3-pool` 51/0/0 and `m1-3-pool-checkpoint` 17/0/0. Evidence is `docs/verification/m1-3-pool-current-tip-20261208.md`; raw outputs are under `F:/paralls-verification/thread-a/m13-pool-current-tip-20261208-02/`, `m13-pool-selection-20261208-03/` and `m13-pool-checkpoint-selection-20261208-03/`. This does not complete M1-3 or U7/U9. B needs no new Organization input, but still needs a correct shared Morale composition SHA and remaining production/session and Pool projection evidence. Presence remains separately blocked on its Facility/Production authority and timing contract.
+
+### H-A-596 | M5-5 H1–H12 覆盖审计 | 2026-12-08
+
+A 对正式 H1–H12 做了覆盖矩阵。当前 tip `c743a5ac30044894d4c828a2de3451698192e38c` 的规则包定向套件为 `165 passed, 1 warning`，证据 `docs/verification/m5-5-rule-coverage-a-20261208.md`，原始目录 `F:/paralls-verification/thread-a/m55-rule-coverage-a-20261208-01/`。H1–H6、H8–H10 已有 validator 级证据。H7、H11、H12 仅完成静态入口核对，分别仍需 EventSchema/principal 提交、事件版本回放和补偿追加生产路径证据，不能由本次 validator 结果替代。B Morale 报告尚未在共享基线独立复验。全量、Harness、U7/U9、部署、实时 Unreal、完整 siege 仍未覆盖。

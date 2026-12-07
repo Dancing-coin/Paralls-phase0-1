@@ -2281,3 +2281,11 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - Registered `m1-3-pool.json` returned `selected=51 problems=0 improvements=0`; `m1-3-pool-checkpoint.json` returned `selected=17 problems=0 improvements=0`. Raw outputs are under `F:/paralls-verification/thread-a/m13-pool-current-tip-20261208-02/`, `m13-pool-selection-20261208-03/` and `m13-pool-checkpoint-selection-20261208-03/`.
 - B does not need new Organization qualification input for Morale. B still needs a correct shared Morale composition SHA, production session/actor binding, delivery-aware principal propagation, complete Pool projection and checkpoint-tail evidence. Presence remains separately dependent on Facility/Production authority and timing.
 - This bounded evidence does not complete M1-3, U7, U9 or Architecture v2. Full backend, Harness all, production D6 budget, automatic scheduling, deployment and live Unreal remain unverified.
+
+### H-A-596 | M5-5 H1–H12 覆盖审计 | 部分验证，待门禁 | 2026-12-08
+
+- A tip `c743a5ac30044894d4c828a2de3451698192e38c` 的规则包校验器定向套件返回 `165 passed, 1 warning`，退出码 0。Python 3.12.2、SQLite 3.43.1 和 A worktree 的 `app.__file__` 均已核验。
+- H1–H6、H8–H10 由 validator 入口和定向测试覆盖。H7 需要 EventSchema/principal 提交路径证据，H11 需要 replay 的事件版本/upcaster 证据，H12 需要 EventStore 补偿追加路径证据，三者不由本轮 validator 单独证明。
+- 证据：`docs/verification/m5-5-rule-coverage-a-20261208.md`。原始输出：`F:/paralls-verification/thread-a/m55-rule-coverage-a-20261208-01/`。
+- 原指定解释器 `D:/Temp/paralls-g0-py312/Scripts/python.exe` 不存在，使用 `D:/python/python.exe` 3.12.2。全量 backend、Harness all、U7/U9、integration 移植、部署、实时 Unreal 和完整 siege 未覆盖。
+- B 的 Morale 报告仍待共享基线独立复验，不作为本单元 H11/H12 或 M5-5 完成证明。Presence 仍等待 Facility/Production 权威来源与时间合同。
