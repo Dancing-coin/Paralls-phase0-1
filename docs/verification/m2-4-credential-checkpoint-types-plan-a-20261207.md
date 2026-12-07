@@ -11,7 +11,7 @@ Reuse existing canonical JSON hashing to compare complete checkpoint metadata/st
 ```mermaid
 flowchart LR
   A[Existing Credential events] --> P[Existing canonical prefix rebuild]
-  S[Existing persisted snapshot] --> V[Planned type-sensitive comparison]
+  S[Existing persisted snapshot] --> V[Implemented type-sensitive comparison]
   P --> V
   V --> R[Existing restore and tail fold]
   V --> E[Existing conflict error]
@@ -27,7 +27,7 @@ sequenceDiagram
   participant P as Credential projector
   R->>S: Capture history and eligible checkpoint
   R->>P: Rebuild captured input
-  P->>P: Planned compare canonical JSON digests
+  P->>P: Compare canonical JSON digests
   alt Valid
     P-->>R: Existing immutable projection
   else Type-corrupted
@@ -40,7 +40,7 @@ sequenceDiagram
 ```mermaid
 flowchart LR
   E[Committed authoritative prefix] --> C[Canonical integer revision]
-  K[Derived persisted state] --> H[Planned JSON type-sensitive digest]
+  K[Derived persisted state] --> H[Implemented JSON type-sensitive digest]
   C --> H
   H --> O[Validated restoration or explicit conflict]
   T[Existing tail] --> O
@@ -50,8 +50,8 @@ flowchart LR
 
 - [x] RED six normal-writer persisted corruption cases, all failed with DID NOT RAISE, 31 deselected and 2 warnings in 0.45s.
 - [x] Minimal GREEN comparison correction and focused caller regression, 154 passed and 3 warnings in 7.00s. JUnit emits the existing record_property compatibility warning in addition to the two dependency warnings.
-- [ ] Register six selection nodes, commit source explicitly, run exact-source registered and frozen comparisons.
-- [ ] Full backend and Harness decision recorded separately from earlier source acceptance.
-- [ ] Evidence, board, handoff and daily, scoped commit and A-only publication.
+- [x] Register six selection nodes and commit source be9b3cd1 explicitly. Exact-source focused 154 passed, 2 warnings in 5.74s. All 145 registered and five frozen selection comparisons exited 0 with problems=0 and improvements=0.
+- [x] Exact-source full backend 3 failed /11355 passed /2 skipped /2 xfailed. Harness all failed at harness-embodied-task after 13 passing profiles, with 66 unexecuted. Literal outcomes and ownership are recorded separately from earlier source acceptance.
+- [x] Evidence, board, handoff and daily finalized. Documentation checks 4 passed. Current-unit owned temporary paths cleaned. Scoped evidence commit and A-only remote receipt are recorded externally in delivery.json upon publication.
 
 Before every pytest verify Python3.12.2, this checkout app import and all three TEMP/TMP/TMPDIR on F. Use forward-slash basetemp. Preserve raw outputs at F:/paralls-verification/thread-a/m24-credential-checkpoint-types-20261207-01/. Broad U9 failures remain recorded against their measured sources. Actual revert/transplant and complete U7 remain unperformed. No new B factual input is required.
