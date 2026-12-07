@@ -17,15 +17,16 @@ M3-1, U7, U9, or Architecture v2 completion.
 
 ## Verification
 
-The focused OwnerCommitBuilder and migrated-owner retry command returned
-`59 passed, 2 warnings in 0.91s`, exit code `0`. It covered event-batch and
+The focused OwnerCommitBuilder and migrated-owner retry command was rerun in
+a detached temporary worktree at the exact A tip above. It returned
+`59 passed, 2 warnings in 1.84s`, exit code `0`. It covered event-batch and
 revision preservation, optional fields, caller receipts, duplicate and
 wrong-holder zero-write behavior, Credential and Holdings retries, Pool retry,
 and Process runtime paths.
 
 The registered manifest is
 `docs/verification/selection/m3-1-owner-commit-builder.json`. Its `head` is
-`working-tree`, so this is current-tree selection evidence. The comparison
+`working-tree`, so this remains current-tree selection evidence. The comparison
 returned `selected=7 problems=0 improvements=0`, exit code `0`.
 
 Raw output is retained at

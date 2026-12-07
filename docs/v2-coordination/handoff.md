@@ -4190,5 +4190,6 @@ This does not complete M1-5, U7, U9 or Architecture v2. Open M1-5 inputs are the
 
 - Current A tip `8f0f15df09cec3f4336e195702c55c9fa990cb0b` ran the focused OwnerCommitBuilder, migrated-owner retry, Pool retry and Process suite with `59 passed, 2 warnings`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and the A-worktree import were verified.
 - Registered selection `docs/verification/selection/m3-1-owner-commit-builder.json` returned `selected=7 problems=0 improvements=0`, exit `0`. Because the manifest declares `head: working-tree`, this is current-tree selection evidence and does not establish an exact-commit slice.
+- The same focused suite was rerun in a detached temporary worktree at exact commit `8f0f15df` and returned `59 passed, 2 warnings in 1.84s`, exit `0`. This establishes exact-tip focused evidence, while the registered selection retains its working-tree scope.
 - Evidence `docs/verification/m3-1-owner-commit-builder-current-a-tip-20261208.md`; raw output `F:/paralls-verification/thread-a/m3-1-current-a-tip-20261208-01/`.
 - M3-1 remains bounded and pending gate review. U7/U9, full backend, Harness all, deployment, live Unreal, complete siege, authoritative scheduling policy, Pool settlement and remaining lifecycle adoption remain open. No new B factual input is required. A did not modify integration, main or the B branch.
