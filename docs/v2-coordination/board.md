@@ -2228,3 +2228,9 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - 在临时 detached worktree `e185cfa8a97bac5c8336eff9d15fd7f7fac9f5d9` 中按 `a94f98bb`、`b403ada9`、`7d60bf76`、`e6702a14` 顺序选择性 cherry-pick。首个提交成功生成临时提交 `aab34ecc`，第二个提交发生冲突后停止并回退，未修改 A、B 或 integration。
 - 冲突文件为 `backend/app/gameplay/morale_refold_runtime.py`、`docs/v2-coordination/board.md` 和 `docs/verification/m2-3-siege-known-time-contract-20261204.md`，另新增 `test_morale_source_revision_read.py` 与选择集文件。原始状态保存在 `F:/paralls-verification/thread-a/morale-dependency-transplant-20261207-01/conflicts.txt`。
 - 结论：四个 SHA 是功能相关依赖，但不能直接承诺脱离 A 其他迁移提交独立拣取。B 应在共享基线上按功能差异选择性整合，并对冲突解决后的组合 SHA 重新验证。A 不会改写 B 分支或 integration。
+
+### H-A-588 | Presence A-tip focused rerun | 已验证窄路径，待门禁 | 2026-12-07
+
+- A-tip focused command for Presence breach/passability and bound historical reads returned 6 passed, 22 deselected, 5 warnings in 3.16s, exit 0.
+- Evidence: docs/verification/m2-2-presence-a-tip-rerun-20261207.md; raw output: F:/paralls-verification/thread-a/m22-2-presence-a-tip-rerun-20261207-01/.
+- This confirms the existing narrow input path only. Complete Presence production routing, formal Gate values, M2-2/U7, U9, Harness, deployment and full siege remain open. No new B factual input is required for this rerun.
