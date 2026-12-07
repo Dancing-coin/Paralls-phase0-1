@@ -4127,3 +4127,11 @@ Documentation checks report 4 passed. Automatic approval rejected the current-un
 - Evidence: `docs/verification/m5-5-structured-report-a-20261207.md`. Focused validator tests are `165 passed, 1 warning` under Python 3.12.2, SQLite 3.43.1 and the A worktree import.
 - This unit needs no B code or factual input. B's remaining Morale publication/session/Pool-checkpoint acceptance stays B-owned. Presence still waits on Facility/Production authority and time contract.
 - Exact-commit frozen selections were subsequently rerun at `F:/paralls-verification/thread-a/m55-structured-report-frozen-20261207-01/`: `24/12/87/56/990`, all `problems=0 improvements=0`. Full backend, Harness all, U7/U9, integration transplant, deployment and live Unreal remain unverified. This does not claim M5-5 or Architecture v2 completion.
+
+### H-A-585 | A-tip merged-state full backend regression | 2026-12-07
+
+- A tip `d6fecdfa89311b4b65eb00c67a0712cc903778c3` ran `D:\python\python.exe -m pytest -q backend/tests` with the A worktree on `PYTHONPATH`.
+- Result: `11396 passed, 3 failed, 2 skipped, 2 xfailed, 244 warnings`, exit 1, in 1656.79s. Raw log: `F:/paralls-verification/thread-a/full-backend-current-d6fecdfa-20261207-01/pytest.log`.
+- Failures are the external `tokenizers` dependency, Population `resource_bounds` report field, and inherited empty `GIT_CONFIG_VALUE_0` causing Git exit 128. They match existing H-A-558/environment-domain gaps and do not establish a failure in M5-5 structured reporting.
+- This is merged-state full evidence only. It is separate from the exact-commit M5-5 slice verification. Harness all, U7/U9 completion, deployment, live Unreal, complete siege, and integration transplant remain open. No new B input is required.
+- Evidence: `docs/verification/full-backend-a-tip-d6fecdfa-20261207.md`.
