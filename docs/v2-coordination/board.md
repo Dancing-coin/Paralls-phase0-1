@@ -1,5 +1,7 @@
 ### H-A-574 | Pool checkpoint bounded measurement | 已验证，生产预算未验收 | 2026-12-07
 
+- Published evidence SHA `0ed91230b608bea64a9f47914f087a7d81b164cf`, A remote equality verified.
+
 - Measured source7e24e9afb24bce870634466b3b2bde3cca948d15. Normal-writer memory/SQLite256/1024-event histories,75% prefix checkpoints. Four cases,400 timed reads,48 warmups and20 profiled reads complete with exact projection equality and zero-write snapshot equality. SQLite reopen before baseline and after saved checkpoint verified. Four corrupt checkpoints rejected with pool_checkpoint_source_conflict.
 - Store median full/checkpoint ms memory 256 = 1.4123/1.5150, memory 1024 = 9.2613/10.4136, SQLite 256 = 2.7717/2.9274, SQLite 1024 = 15.7995/16.3356. Fixed-order single-run measurements have uncontrolled background/order effects. Current adapter reads full history and regenerates canonical prefix. Production D6 budget,4096-event behavior and automatic scheduling remain open.
 - Evidence docs/verification/m1-3-pool-checkpoint-measurement-a-20261207.md, plan adjacent. Raw F:/paralls-verification/thread-a/m13-pool-checkpoint-measurement-7e24-20261207-01/ retains script/samples/profiles/databases. Python3.12.2/current A import/SQLite3.43.1 verified, all outputs on F. Docs-only delivery, complete U7/U9 and full Morale/transport measurement remain unperformed. No new B input needed.
