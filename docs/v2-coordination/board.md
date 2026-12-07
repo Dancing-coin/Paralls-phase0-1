@@ -2262,3 +2262,9 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - Reported coverage includes positive reads, cross-role/faction isolation, historical qualification, expiry/revocation, SQLite reopen, and generic checkpoint plus tail replay. A has not independently rerun this B branch composition.
 - B still reports M2-2/U7 incomplete for production WebSocket session/actor binding, delivery-aware principal propagation, complete Pool event-stream consumption, checkpoint-backed Pool projection, full U9, Harness all, deployment, live Unreal and complete siege. B also reports its upstream was misconfigured and the commits were not pushed to the intended remote.
 - No additional Organization qualification input is required from A for this Morale path. Presence remains independently blocked on Facility/Production breach authority, `event_time`, source revision and passability timing. This entry records B's report only and does not claim shared-baseline acceptance or Architecture v2 completion.
+
+### H-A-593 | M1-5 current A-tip bounded verification | 已验证边界证据，待门禁 | 2026-12-08
+
+- At A tip `bd0f8000`, the focused Process suite returned `95 passed, 2 warnings in 1.42s` under Python 3.12.2 and SQLite 3.43.1. The registered production Process selection returned `selected=39 problems=0 improvements=0`, and the registered temporal Process selection returned `selected=15 problems=0 improvements=0`.
+- Evidence: `docs/verification/m1-5-current-a-tip-20261208.md`. Raw output: `F:/paralls-verification/thread-a/m1-5-current-a-tip-20261208-01/`.
+- This is bounded A-tip evidence. M1-5 remains open for authoritative production tick/exit namespaces, scheduler ownership, catch-up/pause/handoff policy, durable scheduling, Pool settlement and remaining domain lifecycle adoption. Full backend, Harness all, deployment, live Unreal and complete siege were not run. No new B input is required for this verification.
