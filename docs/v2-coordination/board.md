@@ -1,3 +1,11 @@
+### H-A-575 | M3-2 Credential durable recovery acceptance | 定向与选集已验证，整体 U9 仍阻塞 | 2026-12-07
+
+- Test commit `89588d310556a4430fc89b937242a00847b8de86`, parent b90d83c2. Six added SQLite vectors cover legacy-v1/right-v2/bond-v3 and generic checkpoints before/after issue. Normal competing Inventory commit, stale issue zero writes, immediate reopen and unchanged retry, active/expired/revoked presentation, nonempty checkpoint tail, durable duplicate receipts and fresh rejected revoke are verified. Existing runtime/schema/assertions have no changes.
+- Exact-source focused 97 passed, 2 warnings in 3.55s. Registered142 manifests /980 selected-node executions and frozen five24/12/87/56/990 all problems=0 improvements=0. All147 comparisons exit0. Python3.12.2/current A app import/SQLite3.43.1, fixed source fingerprint and protected refs verified. First workspace six-vector result is recorded separately.
+- Evidence docs/verification/m3-2-credential-recovery-a-20261207.md, plan adjacent. Raw F:/paralls-verification/thread-a/m32-credential-recovery-committed-89588d31-20261207-01/, precommit m32-credential-recovery-20261207-01/. Generic checkpoint replay and domain event-log reads are independently verified. Credential domain checkpoint consumption, first-use lazy fences and corrupted-history repair remain uncovered.
+- U1/U2 static, U3 unchanged schema with selected compatibility, U4 existing mechanism bounded verified, U5 recovery/retry bounded verified, U6 reopen/generic checkpoint-tail verified with fresh complete caller audit unperformed, U7/U8 unperformed, U9 focused/selections verified but current full/Harness unperformed and broad failures remain, U10 actual revert/transplant unperformed, U11 six registered/executed nodes. No new B input required. B publication and propagation reader remain B-owned. Production configuration/Presence observation authority/full U7/U9 retain separate gaps.
+- Owned F:/t/a-crc1207 removed after verification,844 files/39916732 bytes, exists_after=false. Inherited and previously rejected cleanup paths retain their previous handling. External delivery.json records evidence SHA and A-only remote publication.
+
 ### H-A-574 | Pool checkpoint bounded measurement | 已验证，生产预算未验收 | 2026-12-07
 
 - Published evidence SHA `0ed91230b608bea64a9f47914f087a7d81b164cf`, A remote equality verified.

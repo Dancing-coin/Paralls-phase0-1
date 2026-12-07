@@ -14,8 +14,8 @@ The checkpoints belong to GameplayProjectionReplay. Domain Credential APIs read 
 
 - [x] Inspect current writer, projector, retry and generic checkpoint interfaces.
 - [x] Add six new test nodes with existing assertions unchanged. First actual result was 6 passed, 44 deselected, 2 warnings, exit 0. Raw F:/paralls-verification/thread-a/m32-credential-recovery-20261207-01/.
-- [ ] Register the six-node selection and commit explicit test, selection and plan paths.
-- [ ] On that exact commit, verify the focused files, all registered manifests and frozen five selections, recording environment probes before pytest.
-- [ ] Record exact evidence, U1-U11 status, daily and handoff, then commit and push A.
+- [x] Register six nodes and commit explicit test, selection and plan paths as 89588d310556a4430fc89b937242a00847b8de86.
+- [x] On that exact commit, verify focused 97 passed, 142 registered manifests / 980 node executions, and frozen five. All 147 comparisons returned problems=0 improvements=0. Environment probes retained before pytest stages.
+- [x] Record exact evidence, U1-U11 status, daily and H-A-575. Evidence commit and A-only publication result are recorded in external delivery.json after push.
 
 Test-only scope does not add a shared mechanism or persisted schema. Full backend and Harness all are not scheduled for this unit. Their existing failures remain tracked under H-A-571/H-A-573/H-A-558. All new temporary and raw output paths are on F. Independent transplant and actual revert are not performed by this plan.
