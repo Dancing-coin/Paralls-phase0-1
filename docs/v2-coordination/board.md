@@ -2215,3 +2215,10 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - A-tip `d6fecdfa89311b4b65eb00c67a0712cc903778c3` full backend command completed with `11396 passed, 3 failed, 2 skipped, 2 xfailed, 244 warnings`, exit 1.
 - Evidence `docs/verification/full-backend-a-tip-d6fecdfa-20261207.md`; raw output under `F:/paralls-verification/thread-a/full-backend-current-d6fecdfa-20261207-01/`.
 - Failures are the previously recorded external tokenizer dependency and Population/Harness environment-domain gaps. This does not change the exact-commit M5-5 slice result and does not establish U7/U9 or whole-migration completion.
+
+### H-A-586 | B Morale reader handoff closure | 待共享基线验收 | 2026-12-07
+
+- A 已提供 Morale 历史资格、source revision projection、生产 TCP/子进程绑定与 Pool checkpoint 消费。B 不需要新增 Organization 资格事实。
+- B 的最小依赖闭包是 A 当前分支中 `a94f98bb10c0b3cb511ffbcf39d88ceb7182a19e`（兼容输入）、`b403ada96a870ba6b00a2bc6a0e4972ab095e07`（精确 Morale source revision）、`7d60bf766dbde51d9590a75c9d13fa5016d705d2`（checkpoint 恢复向量测试）和 `e6702a1424ac4926f039c3be178fb9215f5f0d6c`（Pool/Morale checkpoint 消费）。这些提交的独立移植闭包尚未由 A 复验，B 应在其共享基线核对实际父提交与依赖。
+- B 需要交付组合验收，覆盖生产 WebSocket session/actor binding、delivery-aware principal propagation、Morale reader 对 Pool 完整事件流和 checkpoint+tail 的等价性、历史 granted/revoked/expired/unknown、跨角色/跨阵营隔离、SQLite 重开、重复读取与零写入拒绝，并提供最终组合 SHA、定向测试和冻结选择集证据。
+- A 已验证通用 Pool checkpoint 恢复与 Morale source API 的非空 tail 路径。A 未验证 B 分支上的最终 reader 组合、实际 B 分支 session 绑定和完整 U7/U9。Presence 仍独立等待 Facility/Production breach 的权威来源与时间合同。
