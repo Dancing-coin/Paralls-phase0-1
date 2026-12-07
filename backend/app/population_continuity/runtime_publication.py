@@ -18,7 +18,7 @@ from app.models.authority_event import AuthorityEvent
 from app.population_continuity.publication import publish_authorized_population_cadence
 from app.population_continuity.organization_due_source import OrganizationWindowDueSource
 from app.population_continuity.decision_surface import PopulationDecisionPlanner
-from app.population_continuity.siming_contracts import PopulationCadenceInput, PopulationReadSet, dump_population_projections
+from app.population_continuity.siming_contracts import PopulationCadenceInput, PopulationProjection, PopulationReadSet, dump_population_projections
 from app.population_continuity.world import WorldContinuityRuntime
 from app.population_continuity.recovery import (
     PopulationRecoveryCheckpoint, durable_population_receipt, parse_population_checkpoint,
@@ -26,6 +26,7 @@ from app.population_continuity.recovery import (
 )
 from app.services.authority_event_bus import AuthorityEventBusPort
 from app.services.authority_event_bus import InMemoryAuthorityEventBus
+from app.services.population_command_adapter import PopulationCommandAdapter
 from app.population_continuity.prepared_frame import capture_publication, encode_captured_projections, native_method
 from app.population_continuity.continuous import advance_b0_row
 from app.population_continuity.member_ledger import MemberReentryRecord, parse_member_record
@@ -689,6 +690,24 @@ class RuntimeCadencePublisher:
                 topic="population_cadence_event", audience="siming" if population_projections else "broadcast",
                 payload_projection={"projection_kind": "population-runtime"},
             ))
+            # The cadence admission anchors command staging without asserting a domain outcome.
+            decision_projections = tuple(
+                PopulationProjection.model_validate(item)
+                for item in all_projections
+                if item["payload"].get("fidelity_tier") != "B0"
+            )
+            if decision_projections:
+                read_set = PopulationReadSet.from_inputs(cadence, decision_projections)
+                for envelope in PopulationCommandAdapter().convert_batch_plan_to_commands(read_set):
+                    batch.outbox_entries.append(GameplayOutboxEntry(
+                        outbox_id=f"outbox:population-command:{envelope.command_id}",
+                        transaction_id=batch.transaction_id,
+                        event_id=batch.events[0].event_id,
+                        global_sequence=0,
+                        topic=GameplayOutboxDispatcher.COMMAND_TOPIC,
+                        audience="owner",
+                        payload_projection={"command": envelope.model_dump(mode="json")},
+                    ))
             if domain is not None:
                 batch.outbox_entries.append(GameplayOutboxEntry(outbox_id=f"outbox:{command}:organization-due",
                     transaction_id=batch.transaction_id, event_id=batch.events[0].event_id, global_sequence=0,

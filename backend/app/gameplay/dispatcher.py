@@ -9,6 +9,8 @@ from app.services.authority_event_bus import AuthorityEventBusPort
 
 
 class GameplayOutboxDispatcher:
+    COMMAND_TOPIC = "command"
+
     def __init__(
         self,
         *,
@@ -42,6 +44,9 @@ class GameplayOutboxDispatcher:
                 break
             for entry in entries:
                 cursor = entry.global_sequence, entry.outbox_id
+                # Command delivery requires an owner receipt.
+                if entry.topic == self.COMMAND_TOPIC:
+                    continue
                 # 紧凑人口记录由持有名单/规则的运行时重建；跳过后继续下一页。
                 if self._event_transform is None and entry.payload_projection.get("projection_kind") == "population-runtime":
                     continue
