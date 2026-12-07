@@ -4200,4 +4200,10 @@ A verified the current A tip `ec90764c1177571221c30e4ddcc95c8d7f6c4c17` with 81 
 
 ### H-A-596 | M5-5 H1–H12 覆盖审计 | 2026-12-08
 
-A 对正式 H1–H12 做了覆盖矩阵。当前 tip `c743a5ac30044894d4c828a2de3451698192e38c` 的规则包定向套件为 `165 passed, 1 warning`，证据 `docs/verification/m5-5-rule-coverage-a-20261208.md`，原始目录 `F:/paralls-verification/thread-a/m55-rule-coverage-a-20261208-01/`。H1–H6、H8–H10 已有 validator 级证据。H7、H11、H12 仅完成静态入口核对，分别仍需 EventSchema/principal 提交、事件版本回放和补偿追加生产路径证据，不能由本次 validator 结果替代。B Morale 报告尚未在共享基线独立复验。全量、Harness、U7/U9、部署、实时 Unreal、完整 siege 仍未覆盖。
+A 对正式 H1–H12 做了覆盖矩阵。当前 tip `c743a5ac30044894d4c828a2de3451698192e38c` 的规则包定向套件为 `165 passed, 1 warning`，证据 `docs/verification/m5-5-rule-coverage-a-20261208.md`，定向 pytest 原始输出 `F:/paralls-verification/thread-a/m55-rule-coverage-a-20261208-02/`，静态清单 `F:/paralls-verification/thread-a/m55-rule-coverage-a-20261208-01/rg-evidence.log`。H1–H6、H8–H10 已有 validator 级证据。H7、H11、H12 仅完成静态入口核对，分别仍需 EventSchema/principal 提交、事件版本回放和补偿追加生产路径证据，不能由本次 validator 结果替代。B Morale 报告尚未在共享基线独立复验，不作为本单元 H11/H12 或 M5-5 完成证明。A 已在 `4fe19acb` 提交 Facility/Production Presence breach 来源、时间和生产 spawn reader 验收；完整 M2-2/U7 仍按各自记录跟踪。全量、Harness、U7/U9、部署、实时 Unreal、完整 siege 仍未覆盖。
+
+### H-A-597 | 当前 Gate 内容与 B Morale 报告对账 | 2026-12-08
+
+- `gate-03` 数值已获项目负责人批准，并由 A 提交 `9a97a7282d80e94099009fafa14315900f92d444` 纳入 `county_siege_facility@1.0.1` 与 `county_siege_morale_presence@1.0.3`。准确状态为内容已批准并版本化，部署加载与生产环境执行尚未验证。更早的“生产 Gate 数值仍未配置”记录属于历史状态。
+- B 报告的 Morale reader 提交为 `5d5f2566`，证据提交为 `8600f7f3`，报告聚焦 `176 passed`、Morale 选择集 9 项及冻结五组选集 `24/12/87/56/990` 零差异。A 尚未在该完整组合/共同基线上独立复验。需要 B 提供正确远端/upstream、完整 SHA 父链，以及 session/actor binding、delivery-aware principal、Pool 完整事件流和 checkpoint + tail 的最终组合证据，以便与 A 已有生产绑定和 checkpoint 接线记录逐项对账。
+- A 不需要 B 再提供 Organization qualification 输入。上述对账不关闭 M2-2/U7、U9、部署、实时 Unreal 或完整 siege 门禁。

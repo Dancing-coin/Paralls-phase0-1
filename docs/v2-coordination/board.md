@@ -2286,6 +2286,13 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 
 - A tip `c743a5ac30044894d4c828a2de3451698192e38c` 的规则包校验器定向套件返回 `165 passed, 1 warning`，退出码 0。Python 3.12.2、SQLite 3.43.1 和 A worktree 的 `app.__file__` 均已核验。
 - H1–H6、H8–H10 由 validator 入口和定向测试覆盖。H7 需要 EventSchema/principal 提交路径证据，H11 需要 replay 的事件版本/upcaster 证据，H12 需要 EventStore 补偿追加路径证据，三者不由本轮 validator 单独证明。
-- 证据：`docs/verification/m5-5-rule-coverage-a-20261208.md`。原始输出：`F:/paralls-verification/thread-a/m55-rule-coverage-a-20261208-01/`。
+- 证据：`docs/verification/m5-5-rule-coverage-a-20261208.md`。定向 pytest 原始输出：`F:/paralls-verification/thread-a/m55-rule-coverage-a-20261208-02/`；静态搜索清单：`F:/paralls-verification/thread-a/m55-rule-coverage-a-20261208-01/rg-evidence.log`。
 - 原指定解释器 `D:/Temp/paralls-g0-py312/Scripts/python.exe` 不存在，使用 `D:/python/python.exe` 3.12.2。全量 backend、Harness all、U7/U9、integration 移植、部署、实时 Unreal 和完整 siege 未覆盖。
-- B 的 Morale 报告仍待共享基线独立复验，不作为本单元 H11/H12 或 M5-5 完成证明。Presence 仍等待 Facility/Production 权威来源与时间合同。
+- B 的 Morale 报告仍待共享基线独立复验，不作为本单元 H11/H12 或 M5-5 完成证明。A 已在 `4fe19acb` 提交 Facility/Production Presence breach 来源、时间和生产 spawn reader 验收；完整 M2-2/U7 与其他 siege 门禁仍按各自记录跟踪。
+
+### H-A-597 | 当前 Gate 内容与 B Morale 报告对账 | 已核对 A 记录，B 组合待复核 | 2026-12-08
+
+- `gate-03` 内容数值已由项目负责人批准，并在 A 分支提交 `9a97a7282d80e94099009fafa14315900f92d444` 版本化为 `county_siege_facility@1.0.1` 与 `county_siege_morale_presence@1.0.3`。当前准确状态是内容已批准并版本化，部署加载及生产环境运行尚未验证。较早记录中的“生产 Gate 数值仍未配置”只描述当时状态，不代表当前代码状态。
+- B 报告 Morale reader 提交 `5d5f2566`、验收记录 `8600f7f3`，报告聚焦测试 176 passed、Morale 选择集 9 项零问题，以及冻结五组选集 `24/12/87/56/990` 零差异。A 尚未在 B 的完整提交组合或共同基线上独立复验。B 报告的 WebSocket session/actor binding、delivery-aware principal 与 Pool checkpoint-tail 缺口，需与 A 已登记的生产绑定和 Pool checkpoint 消费路径按确切组合 SHA 逐项对账。
+- 当前不需要 B 补 Organization qualification 输入。B 下一次交付应包含正确远端分支/upstream、完整提交 SHA 与父链，以及最终组合中上述生产绑定、principal 传播、Pool 全事件流和 checkpoint + tail 的验收证据。A 不据 B 的报告单独宣称 M2-2/U7 完成。
+- 该对账只修正当前状态描述，不改变 M6-5、M2-2/U7、部署、实时 Unreal、完整 siege 或 Architecture v2 的门禁状态。
