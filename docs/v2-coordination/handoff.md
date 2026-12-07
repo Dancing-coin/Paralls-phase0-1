@@ -4185,3 +4185,10 @@ A has not independently verified this B branch composition. B still needs produc
 A recorded bounded Process evidence at A tip `bd0f8000`. The focused suite passed `95` tests with `2 warnings`; production and temporal registered selections returned `39/0/0` and `15/0/0` for `selected/problems/improvements`. Evidence is in `docs/verification/m1-5-current-a-tip-20261208.md`, with raw output under `F:/paralls-verification/thread-a/m1-5-current-a-tip-20261208-01/`.
 
 This does not complete M1-5, U7, U9 or Architecture v2. Open M1-5 inputs are the authoritative production tick and exit namespaces, scheduler ownership, catch-up/pause/handoff policy, durable temporal instances, Pool settlement and remaining domain lifecycle adoption. No new B factual input is needed for this bounded verification. A did not modify integration, main or the B branch.
+
+### H-A-594 | M3-1 OwnerCommitBuilder current A-tip verification | 2026-12-08
+
+- Current A tip `8f0f15df09cec3f4336e195702c55c9fa990cb0b` ran the focused OwnerCommitBuilder, migrated-owner retry, Pool retry and Process suite with `59 passed, 2 warnings`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and the A-worktree import were verified.
+- Registered selection `docs/verification/selection/m3-1-owner-commit-builder.json` returned `selected=7 problems=0 improvements=0`, exit `0`. Because the manifest declares `head: working-tree`, this is current-tree selection evidence and does not establish an exact-commit slice.
+- Evidence `docs/verification/m3-1-owner-commit-builder-current-a-tip-20261208.md`; raw output `F:/paralls-verification/thread-a/m3-1-current-a-tip-20261208-01/`.
+- M3-1 remains bounded and pending gate review. U7/U9, full backend, Harness all, deployment, live Unreal, complete siege, authoritative scheduling policy, Pool settlement and remaining lifecycle adoption remain open. No new B factual input is required. A did not modify integration, main or the B branch.

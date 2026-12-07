@@ -2268,3 +2268,10 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - At A tip `bd0f8000`, the focused Process suite returned `95 passed, 2 warnings in 1.42s` under Python 3.12.2 and SQLite 3.43.1. The registered production Process selection returned `selected=39 problems=0 improvements=0`, and the registered temporal Process selection returned `selected=15 problems=0 improvements=0`.
 - Evidence: `docs/verification/m1-5-current-a-tip-20261208.md`. Raw output: `F:/paralls-verification/thread-a/m1-5-current-a-tip-20261208-01/`.
 - This is bounded A-tip evidence. M1-5 remains open for authoritative production tick/exit namespaces, scheduler ownership, catch-up/pause/handoff policy, durable scheduling, Pool settlement and remaining domain lifecycle adoption. Full backend, Harness all, deployment, live Unreal and complete siege were not run. No new B input is required for this verification.
+
+### M3-1 OwnerCommitBuilder current A-tip verification | 已验证边界证据，待门禁 | 2026-12-08
+
+- Current A tip `8f0f15df09cec3f4336e195702c55c9fa990cb0b` passed the focused suite with `59 passed, 2 warnings`.
+- Registered selection returned `selected=7 problems=0 improvements=0`. The manifest uses `head: working-tree`, so this is current-tree evidence rather than an exact-commit slice claim.
+- Evidence `docs/verification/m3-1-owner-commit-builder-current-a-tip-20261208.md`; raw output `F:/paralls-verification/thread-a/m3-1-current-a-tip-20261208-01/`.
+- M3-1 remains subject to gate review. Full backend, Harness all, U7/U9, deployment, live Unreal, complete siege, production scheduling policy, Pool settlement and remaining lifecycle adoption remain open. No new B factual input is required.

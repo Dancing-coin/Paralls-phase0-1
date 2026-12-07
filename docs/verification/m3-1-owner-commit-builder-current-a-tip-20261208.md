@@ -1,0 +1,47 @@
+# M3-1 OwnerCommitBuilder current A-tip verification
+
+Date: 2026-12-08
+
+This is bounded current-tree evidence for the A worktree. It does not claim
+M3-1, U7, U9, or Architecture v2 completion.
+
+## Baseline and environment
+
+- Worktree: `F:\\codex-temp\\paralls-v2-thread-a-bond-20261121`
+- Branch: `thread-a/ownership-bond-followup-20261121`
+- A tip: `8f0f15df09cec3f4336e195702c55c9fa990cb0b`
+- Python: `3.12.2`, `F:\\codex-temp\\paralls-g0-py312\\Scripts\\python.exe`
+- SQLite: `3.43.1`
+- `PYTHONPATH`: `F:\\codex-temp\\paralls-v2-thread-a-bond-20261121\\backend`
+- `app.__file__`: `F:\\codex-temp\\paralls-v2-thread-a-bond-20261121\\backend\\app\\__init__.py`
+
+## Verification
+
+The focused OwnerCommitBuilder and migrated-owner retry command returned
+`59 passed, 2 warnings in 0.91s`, exit code `0`. It covered event-batch and
+revision preservation, optional fields, caller receipts, duplicate and
+wrong-holder zero-write behavior, Credential and Holdings retries, Pool retry,
+and Process runtime paths.
+
+The registered manifest is
+`docs/verification/selection/m3-1-owner-commit-builder.json`. Its `head` is
+`working-tree`, so this is current-tree selection evidence. The comparison
+returned `selected=7 problems=0 improvements=0`, exit code `0`.
+
+Raw output is retained at
+`F:\\paralls-verification\\thread-a\\m3-1-current-a-tip-20261208-01`.
+
+## U1-U10 and uncovered scope
+
+U1/U2 are static for this unit. U3 selected compatibility, U4 mechanism use,
+and U5 bounded retry and zero-write behavior are verified. U6 has bounded
+caller coverage. U7 is partial. U8 was not run. U9 was not run in full. U10
+independent transplant or revert was not run.
+
+Authoritative production scheduling namespaces, scheduler ownership,
+catch-up/pause/handoff policy, durable temporal scheduling, Pool settlement,
+remaining lifecycle adoption, full backend, Harness all, deployment, live
+Unreal, complete siege, Presence authority, and the B shared-baseline Morale
+reader acceptance remain open.
+
+Conclusion: bounded evidence verified, M3-1 remains subject to gate review.
