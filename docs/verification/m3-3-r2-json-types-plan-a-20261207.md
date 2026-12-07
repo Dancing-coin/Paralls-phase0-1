@@ -48,8 +48,8 @@ flowchart LR
 
 - [x] Add real memory/SQLite numeric-type corruption tests and observe RED. Cover both transaction and index copies, nested attributes, integer/float and boolean/integer differences, reopen and zero writes.
 - [x] Apply minimal shared comparison change. Cover valid retries and object-key ordering compatibility. Register executable nodes and enumerate affected callers.
-- [ ] Commit source as one R2 behavior correction. Run exact-source focused tests, all registered selections, frozen five, full backend and Harness all serially. Record actual failures and ownership.
-- [ ] Record U1-U11, changed-file verification levels, scoped rollback limitations and remaining gaps. Update board, handoff and daily, then push A only.
+- [x] Commit the ordered R2 source pair cc3081c9 and a8d12a2e. Run exact-source focused tests, all registered selections, frozen five, full backend and Harness all serially. Record actual failures and ownership. The first source alone retains a Process missing-event regression.
+- [x] Record U1-U11, changed-file verification levels, actual source-pair rollback/reapplication and remaining gaps. Update board, handoff and daily. A-only publication is recorded externally in delivery.json.
 
 Every pytest uses Python 3.12.2, verified checkout app import and F-only TEMP/TMP/TMPDIR and basetemp. Raw outputs remain under the new F evidence directory. No new B factual input is needed for this bounded correction.
 
@@ -60,3 +60,8 @@ Final corrected RED reports 16 failed, 4 passed, 7 deselected and 2 warnings in 
 ## First exact-source gate correction
 
 Source cc3081c9 passed focused 111 nodes, then the tenth registered manifest reported selected=39 problems=1 improvements=0. The existing Process missing-event test returns None from get_event. The new serialization raised AttributeError before the previous domain mismatch rejection. Preserve that established None rejection before serializing and register the existing failing node as a dependency regression. No existing assertion is changed. Full backend, the remaining manifests, frozen five and Harness were unexecuted in this first attempt. Raw failed gate remains F:/paralls-verification/thread-a/m33-r2-json-types-committed-cc3081c9-20261207-01/.
+
+
+## Final bounded acceptance
+
+Corrected committed focused 147 passed and all 151 registered/frozen comparisons have zero problems/improvements. Full backend is 3 failed, 11375 passed, 2 skipped, 2 xfailed and 257 warnings in 1542.69s. Direct parent reproduces the same three nodes and primary errors. Current/parent Harness both have 13 profiles passed, harness-embodied-task failed and 66 unexecuted. Actual paired revert/reapply restores whole trees and yields 127/147 focused passed. U9 remains failed. Details and U1-U11 are in [verification evidence](m3-3-r2-json-types-a-20261207.md).
