@@ -4245,3 +4245,9 @@ B needs to supply a reachable combined SHA with the complete parent chain and co
 A re-ran the focused Presence/Facility/WebSocket/Morale production suite at A source `26fb92ff81b798fa96f3c9f4841b5d03a43661f9`: `136 passed, 25 warnings`, exit 0. Presence selections returned `29/0/0`, `1/0/0`, `112/0/0` and `2/0/0`; frozen selections returned `24/0/0`, `12/0/0`, `87/0/0`, `56/0/0` and `990/0/0`. Evidence is `docs/verification/m2-2-presence-current-a-tip-20261208.md`; raw output is `F:/paralls-verification/thread-a/presence-current-a-tip-20261208-01/`.
 
 This is bounded current-A-tip verification. Full backend, Harness all, production deployment, live Unreal, complete siege, complete U7/U9 and integration transplant remain unverified. A did not change `integration`, `main` or the B branch. B's Morale branch remains unverified by A until a reachable combined SHA and full parent chain are provided.
+
+### H-A-605 | B Morale reader delivery requirements refreshed | 待 B 组合验收 | 2026-12-08
+
+- 远端核对确认 `5d5f25660303ea785dae9bed4e3d20786180b07e`（reader）及 `8600f7f30b5cdaed94707ca2a6362a489633b5f0`（证据）可达，但仅位于 `thread-b/morale-read-as-20261203`，不在 A 当前 HEAD `247cc7cdb6f758dacfddc79eed4dedb7eca81a1f`，也不是可直接计入共享基线的最终组合。
+- B 需要提供正确 upstream、完整父链和最终组合 SHA，并在该组合上重新验证生产 WebSocket session/actor binding、delivery-aware principal propagation、Pool 完整事件流读取、checkpoint + tail 与全量重放等价、历史 `granted/revoked/expired/unknown`、跨角色/跨阵营隔离、SQLite 重开、重复读取和拒绝/unknown 零写入。
+- 验证交付需包含定向 pytest 原始输出及冻结选择集 `24/12/87/56/990` 的 `selected/problems/improvements`。A 不再需要 B 提供 Organization qualification 输入。Presence、M5-5 H7、部署和生产环境执行仍是独立事项。
