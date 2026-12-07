@@ -4108,3 +4108,9 @@ Documentation checks report 4 passed. Automatic approval rejected the current-un
 - Full backend failed `3/11388/2/2/257` with the same three failures on parent. Parent Harness reproduced 13 passed, embodied-task failed, 66 unexecuted. Failures belong to Character-agent tokenizers and Population/Harness resource/Git environment gaps.
 - Isolated real revert `19886255209f6417730d8ddd5698d0843c9eaa4a` and reapply `2117c635df85e5cff628a1697f98a07cbf0fcf0b` completed with restored tree. Temporary commits are verification-only.
 - This does not complete M5-5. Phase-priority sorting, dependency folding, structured report and 200-item cap/counts remain separate. Integration transplant, deployment, live Unreal and complete siege remain unverified. No new B input is required for this bounded unit.
+### H-A-582 | M5-5 phase-priority sorting | 2026-12-07
+
+- A completed the independent phase-ordering unit at source `c9003924` with `rule_pack_validator.py` and `test_rule_pack_diagnostic_order.py`. The commit is `1bd070ee`.
+- Diagnostics retain the earliest source for duplicate `(code, target)` and then sort by `parse`, `schema`, `reference`, `semantic`, `suggestion`.
+- Focused tests were `15 passed, 1 warning` and the existing validator suite was `144 passed, 1 warning`. Frozen selections `24/12/87/56/990` all reported `problems=0 improvements=0`.
+- This does not complete M5-5. Dependency folding, structured report, 200-item cap/counts, full U7/U9, and existing environment/domain failures remain open. No new B input is required for this unit.

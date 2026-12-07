@@ -2193,3 +2193,7 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 ### M5-5 diagnostic deduplication | 待门禁 | 2026-12-07
 
 - Source `14e8321be9818c179709204bc5a7627491f25775` implements formal validator section 4.2 `(code, target)` deduplication in the existing loader rejection path. Evidence `docs/verification/m5-5-diagnostic-dedup-a-20261207.md`. Focused `192 passed, 2 warnings`, 148 manifests / 1,091 selected-node executions, frozen five `24/12/87/56/990`, all 153 comparisons `problems=0 improvements=0`. Parent attribution and isolated rollback/reapply completed. Full backend `3 failed, 11388 passed, 2 skipped, 2 xfailed, 257 warnings`; Harness `13 passed, embodied-task failed, 66 unexecuted`. M5-5 remains partial because phase sorting, dependency folding, structured report and 200-item cap are separate work. Current unit is ready for gate review, not a claim that the whole milestone passes.
+- M5-5 phase-priority sorting | 已完成本单元，待门禁 | `fix(rule-pack): order diagnostics by validation phase` | 2026-12-07
+  - Evidence: `docs/verification/m5-5-phase-order-a-20261207.md`
+  - Focused 15 passed and validator 144 passed. Frozen selections `24/12/87/56/990` all `problems=0 improvements=0`.
+  - This advances M5-5 only. Dependency folding, structured report, 200-item cap/counts, full U7/U9 remain open.

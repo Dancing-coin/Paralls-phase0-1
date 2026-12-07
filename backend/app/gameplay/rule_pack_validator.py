@@ -335,12 +335,68 @@ class _PackSource:
     revision: PackRevision
 
 
+_DIAGNOSTIC_PHASE_ORDER = {
+    "parse": 0,
+    "schema": 1,
+    "reference": 2,
+    "semantic": 3,
+    "suggestion": 4,
+}
+
+_PARSE_DIAGNOSTIC_CODES = frozenset({
+    "pack_content_missing",
+    "pack_cycle_in_parents",
+})
+
+_SCHEMA_DIAGNOSTIC_PREFIXES = (
+    "pack_yaml_",
+    "pack_schema_",
+    "pack_key_",
+    "pack_scalar_",
+    "pack_number_",
+    "pack_float_",
+    "pack_contains_logic",
+)
+
+
+def _diagnostic_phase(code: str) -> str:
+    if code in _PARSE_DIAGNOSTIC_CODES:
+        return "parse"
+    if code.startswith(_SCHEMA_DIAGNOSTIC_PREFIXES) or code in {
+        "primitive_unknown",
+        "primitive_missing",
+    }:
+        return "schema"
+    if code.endswith("_unknown"):
+        return "reference"
+    if code.startswith("pack_parent_"):
+        return "reference"
+    if code.endswith("_missing"):
+        return "semantic"
+    if code.startswith("pack_") and code.endswith("_undeclared"):
+        return "suggestion"
+    return "semantic"
+
+
 def _reject_issues(issues: list[Violation]) -> None:
     if issues:
+        # Source order determines which duplicate is retained. Phase order is
+        # applied only after deduplication so adding a later diagnostic cannot
+        # replace the original source location for the same root cause.
         unique = {}
         for issue in sorted(issues, key=lambda v: (v.file, v.line, v.code, v.target)):
             unique.setdefault((issue.code, issue.target), issue)
-        raise RegistrationRejected(tuple(unique.values()))
+        ordered = sorted(
+            unique.values(),
+            key=lambda v: (
+                _DIAGNOSTIC_PHASE_ORDER[_diagnostic_phase(v.code)],
+                v.file,
+                v.line,
+                v.code,
+                v.target,
+            ),
+        )
+        raise RegistrationRejected(tuple(ordered))
 
 
 def _read_pack(directory: Path, *, running: bool = False) -> _PackSource:
