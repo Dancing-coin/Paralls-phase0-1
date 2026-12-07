@@ -184,3 +184,35 @@ def test_credential_checkpoint_is_consumed_by_reference_chain_and_land_right():
         with pytest.raises(CredentialRuntimeError, match="^credential_checkpoint_source_conflict$"):
             read()
         assert store.export_snapshot() == before
+
+
+@pytest.mark.parametrize("durable", [False, True], ids=["memory", "sqlite"])
+@pytest.mark.parametrize("version", [1, 2, 3], ids=["legacy-v1", "right-v2", "bond-v3"])
+def test_credential_checkpoint_rejects_persisted_revision_type_change(tmp_path, durable, version):
+    path = tmp_path / "checkpoint-type.sqlite"
+    store = DurableGameplayEventStore(path) if durable else GameplayEventStore()
+    try:
+        _, service, issue = _configured(store, version)
+        assert service.issue_credential(**issue).committed
+        projector = CredentialProjector()
+        checkpoint = projector.create_checkpoint(store.read_events())
+        store.save_projection_checkpoint(checkpoint)
+        expected_revision = checkpoint.state["links"][issue["credential_id"]]["issued_holder_inventory_revision"]
+        restored = projector.rebuild_from_store(store).links[issue["credential_id"]]
+        assert type(restored.issued_holder_inventory_revision) is int
+        assert restored.issued_holder_inventory_revision == expected_revision
+        corrupt = checkpoint.model_copy(deep=True)
+        corrupt.state["links"][issue["credential_id"]]["issued_holder_inventory_revision"] = float(expected_revision)
+        store.save_projection_checkpoint(corrupt)
+        if durable:
+            store.close()
+            store = DurableGameplayEventStore(path)
+        before = store.export_snapshot()
+        persisted = store.list_projection_checkpoints(projector_id="gameplay.credential")[0]
+        assert type(persisted.state["links"][issue["credential_id"]]["issued_holder_inventory_revision"]) is float
+        with pytest.raises(CredentialRuntimeError, match="^credential_checkpoint_source_conflict$"):
+            projector.rebuild_from_store(store)
+        assert store.export_snapshot() == before
+    finally:
+        if durable:
+            store.close()

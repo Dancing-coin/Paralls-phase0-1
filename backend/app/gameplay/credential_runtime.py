@@ -141,7 +141,8 @@ class CredentialProjector:
             return self._rebuild(events)[0]
         source = self._checkpoint_events(events)
         prefix = [event for event in source if event.global_sequence <= checkpoint.last_global_sequence]
-        if self.create_checkpoint(prefix) != checkpoint:
+        canonical = self.create_checkpoint(prefix).model_dump(mode="json")
+        if _digest(canonical) != _digest(checkpoint.model_dump(mode="json")):
             raise CredentialRuntimeError("credential_checkpoint_source_conflict")
         links = {
             key: CredentialLink(**value) if "right_id" in value else BondCredentialLink(**value)
