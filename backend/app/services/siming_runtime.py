@@ -204,6 +204,13 @@ class SimingRuntime:
         self._balance_checker = balance_checker if balance_checker is not None else NarrativeBalanceChecker()
         self._narrative_conflict_generator = narrative_conflict_generator or ConflictGenerator()
         self._event_store = event_store
+        self._owner_event_cursors = dict.fromkeys((
+            "character.activated", "population.activation.committed", "batch.completed",
+            "continuity.merged", "conflict.detected", "gameplay.social.norm_conflict_recorded@1",
+            "gameplay.government.inspection_recorded", "gameplay.economy.wage_accrued",
+        ), 0)
+        self.completed_population_batches = 0
+        self.completed_population_members = 0
         self._conflict_store = conflict_store
         self._data_layer = data_layer
         self.health_monitor = health_monitor if health_monitor is not None else SimingHealthMonitor()
@@ -362,12 +369,56 @@ class SimingRuntime:
                 self._conflict_store.save(conflict)
         return conflict
 
+    def subscribe_to_owner_events(self, event_types: list[str]) -> None:
+        for event_type in event_types:
+            self._owner_event_cursors.setdefault(event_type, 0)
+
+    def _consume_owner_events(self) -> None:
+        if not isinstance(self._event_store, GameplayEventStore):
+            return
+        high_water = self._event_store.get_last_global_sequence()
+        for event_type, cursor in self._owner_event_cursors.items():
+            if high_water <= cursor:
+                continue
+            for event in self._event_store.read_events(event_type=event_type, global_sequence_after=cursor):
+                if event.global_sequence > high_water:
+                    break
+                if event.visibility_policy in {"project", "public"}:
+                    self._handle_owner_event(event)
+            self._owner_event_cursors[event_type] = high_water
+
+    def _handle_owner_event(self, event: GameplayEvent) -> None:
+        if event.event_type == "batch.completed":
+            count = event.payload.get("completed_count")
+            if type(count) is int and count >= 0:
+                self.completed_population_batches += 1
+                self.completed_population_members += count
+            return
+        kind, weight = {
+            "character.activated": ("character_activated", 0.5),
+            "population.activation.committed": ("character_activated", 0.5),
+            "continuity.merged": ("continuity_merged", 0.3),
+            "conflict.detected": ("conflict_detected", 0.5),
+            "gameplay.social.norm_conflict_recorded@1": ("conflict_detected", 0.5),
+        }.get(event.event_type, (event.event_type, 0.3))
+        if event.event_type in {"gameplay.government.inspection_recorded", "gameplay.economy.wage_accrued"}:
+            if not event.command_id.startswith("merge:"):
+                return
+            self.completed_population_batches += 1
+            self.completed_population_members += 1
+            kind = "continuity_merged"
+        actor_ref = event.payload.get("actor_ref") or event.payload.get("profile_ref") or event.payload.get("worker_ref")
+        if isinstance(actor_ref, str) and actor_ref:
+            self.register_opportunity(f"owner-event:{event.event_id}", kind, [actor_ref], weight)
+
     def tick(self, inputs: list[SimingInput]) -> SimingTickResult:
         # 兼容工具入口；与异步入口共用下面的显式阶段，串行 drain。
         with self._sync_tick_lock:
             started_at = time.perf_counter()
             if self._siming_owner_thread is not None:
                 self._assert_siming_owner()
+            if not inputs:
+                self._consume_owner_events()
             result = SimingTickResult()
             for siming_input in inputs:
                 frame = self._new_frame(siming_input, synchronous=True, result=result)
@@ -549,6 +600,8 @@ class SimingRuntime:
         result.audit_records.append(self._audit(event, status="no_action", reason=reason))
 
     def _start_tick(self, frame: SimingTurnFrame, effects=None) -> None:
+        if effects is None:
+            self._consume_owner_events()
         siming_input, result = frame.siming_input, frame.result
         frame.stage = "completed"
         event = siming_input.source_event
