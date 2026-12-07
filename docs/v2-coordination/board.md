@@ -2322,3 +2322,9 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - 当前 A HEAD `2190b0fd1dd604a6f9cfd1acdea15a35c8dee86e`，Python 3.12.2、SQLite 3.43.1、A worktree import 已核验。replay/schema registry 与 Facility compensation 合并定向套件返回 `39 passed, 1 warning`，退出码 0。
 - 证据：`docs/verification/m5-5-h11-h12-current-a-20261208.md`；原始输出：`F:/paralls-verification/thread-a/m55-current-h11-h12-20261208-01/pytest.log`。
 - 这是 H11/H12 定向 current-tip 复验，不覆盖 H7、全域版本清单、全仓禁止删除语义、M5-5 整体、U7/U9、全量 backend、Harness all、部署、实时 Unreal 或完整 siege。
+
+### H-A-602 | M5-5 current-tip registered and frozen selections | 2026-12-08
+
+- Current A tip `e2eb345298438664809c03f57832ddc2042f612f` has seven registered M5-5 selection results `5/0/0`, `38/0/0`, `8/0/0`, `2/0/0`, `6/0/0`, `3/0/0`, `3/0/0` and frozen five results `24/0/0`, `12/0/0`, `87/0/0`, `56/0/0`, `990/0/0`.
+- Evidence `docs/verification/m5-5-current-tip-selections-20261208.md`; raw logs are under `F:/paralls-verification/thread-a/m55-current-tip-selections-20261208-02/` and `F:/paralls-verification/thread-a/m55-frozen-five-current-tip-20261208-01/`.
+- This selection evidence does not close H7, complete M5-5, U7/U9, full backend, Harness all, deployment, live Unreal or complete siege. B Morale remains pending a reachable combined delivery SHA.

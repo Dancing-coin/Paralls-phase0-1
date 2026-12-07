@@ -4225,3 +4225,9 @@ A 静态核对发现 `EventSchemaRegistration` 仅登记 event type、schema ver
 ### H-A-601 | M5-5 H11/H12 current A-tip 复验 | 2026-12-08
 
 A 当前 tip `2190b0fd1dd604a6f9cfd1acdea15a35c8dee86e` 的 replay/schema-registry 与 Facility compensation 合并定向套件返回 `39 passed, 1 warning`，退出码 0。Python 3.12.2、SQLite 3.43.1 和 A worktree import 已核验。证据 `docs/verification/m5-5-h11-h12-current-a-20261208.md`，原始日志 `F:/paralls-verification/thread-a/m55-current-h11-h12-20261208-01/pytest.log`。这复验 H11/H12 的所选机制路径，不关闭 H7、M5-5 整体、U7/U9 或全量/Harness/部署/完整 siege 门禁。
+
+### H-A-602 | M5-5 current-tip registered and frozen selections | 2026-12-08
+
+A 在 tip `e2eb345298438664809c03f57832ddc2042f612f` 运行七份登记 M5-5 选择集，结果分别为 `5/0/0`、`38/0/0`、`8/0/0`、`2/0/0`、`6/0/0`、`3/0/0`、`3/0/0`。冻结五组选集结果为 Ownership `24/0/0`、Modifier `12/0/0`、Equipment `87/0/0`、Inventory `56/0/0`、shared-replay `990/0/0`。Python 3.12.2、SQLite 3.43.1 和当前 A import 已核验。证据 `docs/verification/m5-5-current-tip-selections-20261208.md`，原始输出位于 `F:/paralls-verification/thread-a/m55-current-tip-selections-20261208-02/` 与 `F:/paralls-verification/thread-a/m55-frozen-five-current-tip-20261208-01/`。
+
+这只证明当前 tip 的登记/冻结选择集无新增差异，不关闭 H7、完整 M5-5、U7/U9、全量 backend、Harness all、部署、实时 Unreal 或完整 siege。B Morale 报告仍等待可达的组合提交 SHA，A 不需要额外 Organization qualification 输入。
