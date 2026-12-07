@@ -116,12 +116,70 @@ class Violation:
     hint: str
     suppressed: int = 0
     suppressed_codes: tuple[str, ...] = ()
+    level: str = "error"
+    phase: str | None = None
+    column: int | None = None
+    owner_ref: str | None = None
+    doc_ref: str | None = None
 
 
 class RegistrationRejected(ValueError):
     def __init__(self, violations: Sequence[Violation]):
         self.violations = tuple(violations)
         super().__init__(", ".join(v.code for v in violations))
+
+    def report(self, *, pack_resolution: Sequence[Mapping[str, Any]] = ()) -> dict[str, Any]:
+        """Return the stable structured rejection report defined by Architecture v2."""
+        all_violations = tuple(self.violations)
+        counts = {"error": 0, "warning": 0, "info": 0, "suppressed": 0}
+        for violation in all_violations:
+            level = violation.level if violation.level in ("error", "warning", "info") else "error"
+            counts[level] += 1
+            counts["suppressed"] += violation.suppressed
+
+        def item(violation: Violation) -> dict[str, Any]:
+            phase = violation.phase or _report_phase(violation.code)
+            result: dict[str, Any] = {
+                "code": violation.code,
+                "level": violation.level,
+                "phase": phase,
+                "fact_type": violation.target if violation.target.startswith("fact:") else None,
+                "owner_ref": violation.owner_ref,
+                "file": violation.file,
+                "line": violation.line,
+                "column": violation.column,
+                "hint": violation.hint,
+                "suppressed": violation.suppressed,
+                "doc_ref": violation.doc_ref,
+            }
+            if violation.suppressed_codes:
+                result["suppressed_codes"] = list(violation.suppressed_codes)
+            return result
+
+        limit = 200
+        return {
+            "pack_resolution": [dict(entry) for entry in pack_resolution],
+            "result": "rejected",
+            "counts": counts,
+            "truncated": len(all_violations) > limit,
+            "violations": [item(violation) for violation in all_violations[:limit]],
+        }
+
+
+def _report_phase(code: str) -> str:
+    if code in {"pack_content_missing", "pack_cycle_in_parents"}:
+        return "parse"
+    if code.startswith(("pack_yaml_", "pack_schema_", "pack_key_", "pack_scalar_", "pack_number_", "pack_float_", "pack_contains_logic")) or code in {
+        "primitive_unknown", "primitive_missing", "facttype_schema_unknown",
+    }:
+        return "schema"
+    if code.endswith("_unknown") or code.startswith("pack_parent_"):
+        return "reference"
+    if code.startswith("pack_") and code.endswith("_undeclared"):
+        return "suggestion"
+    if code.endswith("_missing"):
+        return "semantic"
+    return "schema"
 
 
 class ResolverInputError(ValueError):

@@ -4120,3 +4120,10 @@ Documentation checks report 4 passed. Automatic approval rejected the current-un
 - Source changes are currently in the A worktree after `d8306b0f`. The unit adds backward-compatible `Violation.suppressed` and `suppressed_codes`, explicit dependency folding, and independent schema/identity diagnostics.
 - Focused validator set: `162 passed, 1 warning`. Frozen selections at `F:/paralls-verification/thread-a/m5-5-dependency-folding-20261207-01` are `24/12/87/56/990`, each `problems=0 improvements=0`.
 - Evidence: `docs/verification/m5-5-dependency-folding-a-20261207.md`. Full backend and Harness all were not rerun. M5-5 structured report and 200-item cap/counts remain open. No new B input is required.
+
+### H-A-584 | M5-5 structured report and 200-item cap | 2026-12-07
+
+- A added compatible `RegistrationRejected.report()`. It returns `pack_resolution`, `result`, `counts`, `truncated`, and formal violation fields, with pre-cap counts and stable 200-item visible output. Existing `.violations` and exception text remain compatible.
+- Evidence: `docs/verification/m5-5-structured-report-a-20261207.md`. Focused validator tests are `165 passed, 1 warning` under Python 3.12.2, SQLite 3.43.1 and the A worktree import.
+- This unit needs no B code or factual input. B's remaining Morale publication/session/Pool-checkpoint acceptance stays B-owned. Presence still waits on Facility/Production authority and time contract.
+- Frozen selections for this exact report-only change, full backend, Harness all, U7/U9, integration transplant, deployment and live Unreal remain unverified. This does not claim M5-5 or Architecture v2 completion.
