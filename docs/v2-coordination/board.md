@@ -2077,3 +2077,11 @@ A is adding test-only SQLite checkpoint and nonempty-tail acceptance for source-
 - Follow measured 822f2cba with read-only cProfile on the owned 256-report SQLite history. Attribute source-discovery cost before deciding any runtime change. Preserve exact source/delivery/recipient checks.
 
 - H-A-563 records exit-0 profiling at 822f2cba. Ten source calls trigger 2560 per-report validations and 5120 receipt reads. Recipient validation is about 91% of instrumented cumulative time, all read_events about 9% with nested timing overlap. Evidence docs/verification/m3-2-information-source-profile-a-20261207.md. Cache implementation, production D6 and broader acceptance remain open. No runtime change or pytest run.
+
+
+### M3-2 Credential captured own-stream revision | 定向与选集已验证，U9 阻塞 | 2026-12-07
+
+A reproduced and corrected legacy issue/revoke races with real competing Credential commands. Current per-link v2 controls passed. Source and exact-commit evidence are recorded in docs/verification/m3-2-credential-own-stream-snapshot-a-20261207.md.
+
+
+- H-A-569 records source `5b14cf712bf5b9fb4e80e3f0bc18d3c3187f9501`. Legacy issue/revoke now uses the captured Credential revision. Exact focused `228 passed, 6 warnings`, 139 registered manifests / 949 executions and frozen five `24/12/87/56/990`, all 144 comparisons zero problems/improvements. Full backend `5 failed, 11245 passed, 2 skipped, 2 xfailed`; signatures match prior evidence, current direct-parent attribution unexecuted. Harness all docs failed under H-A-552 and subsequent profiles were unexecuted. H-A-558 remains open. Evidence `docs/verification/m3-2-credential-own-stream-snapshot-a-20261207.md`. No additional B factual input required. U7 partial, U9 blocked. Automatic approval review rejected current owned temp cleanup at `F:/t/a-cs1207`, so it remains retained on F.
