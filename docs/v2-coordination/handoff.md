@@ -4251,3 +4251,10 @@ This is bounded current-A-tip verification. Full backend, Harness all, productio
 - 远端核对确认 `5d5f25660303ea785dae9bed4e3d20786180b07e`（reader）及 `8600f7f30b5cdaed94707ca2a6362a489633b5f0`（证据）可达，但仅位于 `thread-b/morale-read-as-20261203`，不在 A 当前 HEAD `247cc7cdb6f758dacfddc79eed4dedb7eca81a1f`，也不是可直接计入共享基线的最终组合。
 - B 需要提供正确 upstream、完整父链和最终组合 SHA，并在该组合上重新验证生产 WebSocket session/actor binding、delivery-aware principal propagation、Pool 完整事件流读取、checkpoint + tail 与全量重放等价、历史 `granted/revoked/expired/unknown`、跨角色/跨阵营隔离、SQLite 重开、重复读取和拒绝/unknown 零写入。
 - 验证交付需包含定向 pytest 原始输出及冻结选择集 `24/12/87/56/990` 的 `selected/problems/improvements`。A 不再需要 B 提供 Organization qualification 输入。Presence、M5-5 H7、部署和生产环境执行仍是独立事项。
+
+### H-A-606 | B Morale reader remote reachability recheck | 待 B 发布可复现组合 | 2026-12-08
+
+- A 在当前远端重新执行 `git ls-remote --heads origin "thread-b/*"`。可见的 Morale 相关引用为 `thread-b/m2-2-morale-read-20261129` at `8e83b7c63a135cf274e00d0220a9f05a802b39ed`。B 报告的 reader `5d5f2566` 与证据 `8600f7f3` 对象可在本地对象库读取，但当前远端没有以它们为 tip 的可复现组合引用。
+- `8e83b7c6` 只记录早期合同核验文档，不等于 B 报告的 176 项 reader 验收组合。A 不把该报告计入共享基线，也不将 `8600f7f3` 作为可选择性合入范围。
+- B 需要在正确 upstream 发布完整父链和最终组合 SHA，并在该组合上补齐 production WebSocket session/actor binding、delivery-aware principal、Pool 全事件流与 checkpoint + tail 等价、历史资格状态、隔离、重开、重复读取、拒绝/unknown 零写入及冻结 `24/12/87/56/990` 证据。
+- A 不再需要 Organization qualification 输入。Presence 的 Facility/Production authority、event time、source revision 和 Gateway/L5 证据仍是独立事项。
