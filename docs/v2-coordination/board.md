@@ -1,6 +1,10 @@
-### H-A-552 A-owned plan canonical filenames | 进行中 | 2026-12-07
+### H-A-572 | A plan filename repair | docs 已验证，U9 环境阻塞 | 2026-12-07
 
-- Parent `679645a8`. Existing docs assertions reproduce `1 failed, 3 passed`. Rename six existing A plans byte-for-byte to the canonical checker convention and repair explicit repository path references. Plan `docs/verification/docs-plan-names-plan-a-20261207.md`. Shared checker and runtime unchanged. Exact-commit verification pending.
+- Source `637bcf2b2fb29365026532709721be94f726835d`, parent `679645a8`. Six existing A plans moved to canonical implementation-plan filenames, with committed blob identity preserved and five explicit reference files repaired. Old-to-new map is in `docs/verification/docs-plan-names-a-20261207.md`. External old-path links require this map.
+- Parent docs tests 1 failed / 3 passed. Committed-source tests 4 passed in 0.22s. Harness docs six checks proved, exit0. H-A-552 docs discovery defect resolved. Harness all passed docs/boundaries/drift/backend-contract/godot-project, then character-agent-execution blocked before execution because Godot executable was not found. Remaining profiles unexecuted, all exit1, cleanup passed. Full backend and registered/frozen selections not rerun for this docs-only unit. Earlier full failures retain their source SHA.
+- Harness revision `637bcf2b2fb29365026532709721be94f726835d+dirty:83b9e4c75c902999576cbb691da9e5c3880031fd0b27760d7361bbe280b36289` includes inherited untracked files. Tracked source clean during acceptance. Raw `F:/paralls-verification/thread-a/docs-plan-names-a-20261207-01/`. Four docs nodes and exact profile outcomes recorded there.
+- U1/U2/U3 static preservation, U4/U5 out of scope, U6 bounded verified, U7/U8 not performed, U9 partial and environment blocked, U10 actual revert/transplant unperformed, U11 documentation-only. No new B factual input needed. Production configuration, Presence observation authority, full U7/U9 and Process policy inputs retain separate limits. No character-agent changes made.
+- Automatic approval review rejected removal of owned F:/t/a-dn1207 before execution with blocked by policy. It remains on F with no retry. Source and evidence publication use only A branch and external delivery.json records final SHA and protected-ref equality.
 
 ### M1-3 Pool checkpoint consumption | 定向与选集已验证，U9 阻塞 | 2026-12-07
 
