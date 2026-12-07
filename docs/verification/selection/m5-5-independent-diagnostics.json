@@ -1,0 +1,46 @@
+{
+  "head": "e2e482f5f3c6e43e5e3c2ab7294f9cb4a6238389",
+  "description": "M5-5 independent registry diagnostics after schema/hash rejection and source-shape/unevaluated-handler controls",
+  "tests": [
+    {
+      "test_name": "tests/test_rule_pack_independent_diagnostics.py::test_registry_errors_survive_independent_pack_rejection[identity-schema]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_independent_diagnostics.py::test_registry_errors_survive_independent_pack_rejection[identity-hash]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_independent_diagnostics.py::test_registry_errors_survive_independent_pack_rejection[handler-schema]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_independent_diagnostics.py::test_registry_errors_survive_independent_pack_rejection[handler-hash]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_independent_diagnostics.py::test_valid_registry_does_not_override_pack_rejection_or_evaluate_handler",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_independent_diagnostics.py::test_invalid_source_shape_stops_before_registry_dependencies",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_independent_diagnostics.py::test_unhashable_schema_reference_keeps_structured_rejection[[]]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_independent_diagnostics.py::test_unhashable_schema_reference_keeps_structured_rejection[{}]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

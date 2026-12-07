@@ -685,18 +685,22 @@ def load_pack(
     if expected_content_hash is not None and content_hash != expected_content_hash:
         reject("pack_content_hash_mismatch", "content_hash", manifest_path, 1, "resolved contents differ from the saved package pin")
     registry = None
-    if not issues:
-        try:
-            registry = FactTypeRegistry.compile(facts=sections["fact_types"], models=sections["models"],
-                machines=sections["machine_defs"], owners=owners, resolve_order=order, handlers=handlers,
-                pool_defs=sections["pool_defs"],
-                owner_declarations=REGISTERED_OWNER_DECLARATIONS,
-                active_owner_ids=active_owner_ids,
-                command_catalog=sections["command_catalog"],
-                locations={target: location for (section, target), location in locations.items()
-                           if section in ("manifest", "fact_types", "machine_defs", "models")})
-        except RegistrationRejected as error:
-            issues.extend(error.violations)
+    # Registry diagnostics are independent of schema-reference and content-hash errors.
+    try:
+        registry = FactTypeRegistry.compile(facts=sections["fact_types"], models=sections["models"],
+            machines=sections["machine_defs"], owners=owners, resolve_order=order, handlers=handlers,
+            pool_defs=sections["pool_defs"],
+            owner_declarations=REGISTERED_OWNER_DECLARATIONS,
+            active_owner_ids=active_owner_ids,
+            command_catalog=sections["command_catalog"],
+            locations={target: location for (section, target), location in locations.items()
+                       if section in ("manifest", "fact_types", "machine_defs", "models")})
+    except RegistrationRejected as error:
+        issues.extend(error.violations)
+    except EventSchemaRegistryError:
+        # The constructor's schema index depends on references checked above.
+        if not any(issue.code == "facttype_schema_unknown" for issue in issues):
+            raise
     pipelines = {}
     workflows = {}
     reactions = {}

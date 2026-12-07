@@ -233,8 +233,9 @@ class FactTypeRegistry:
 
         for fact in self.facts.values():
             if fact.event_schema_ref is not None:
+                event_schema_keys = resolve_event_schema_ref(fact.event_schema_ref)
                 by_schema_ref.setdefault(fact.event_schema_ref, []).append(fact)
-                for event_schema_key in resolve_event_schema_ref(fact.event_schema_ref):
+                for event_schema_key in event_schema_keys:
                     by_event_schema_key.setdefault(event_schema_key, []).append(fact)
         self.facts_by_event_schema_ref = MappingProxyType({
             schema_ref: tuple(values)
