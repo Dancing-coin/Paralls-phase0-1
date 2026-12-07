@@ -15,7 +15,7 @@ Use canonical plan filenames instead of editing the unassigned shared checker. R
 - [x] Verify content hash identity, canonical discovery and repository references. Run existing docs-check tests and Harness docs with fresh F-drive export.
 - [x] Review staged paths, P-1 patterns, and .harness tracked status and actual contents. Commit only these documentation changes.
 - [x] Repeat bounded tests and Harness docs at the committed tracked source with the Harness dirty identity explicitly recorded. Run Harness all once and record its environment stop, U1-U11 applicability and remaining broad failures in evidence, board, handoff and daily.
-- [ ] Publish A branch and verify remote equality and protected refs in external delivery.json.
+- [x] Publish A branch and verify remote equality and protected refs in external delivery.json.
 
 ## Verification boundaries
 
