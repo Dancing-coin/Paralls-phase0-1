@@ -1,3 +1,12 @@
+### H-A-579 | Credential numeric-type correction scoped U10 rollback | 实际回退与重新应用已验证，发布 tip 需文档冲突处理 | 2026-12-07
+
+- Source be9b3cd1, published tip ef3b2e4c. Source actual revert148passed/3warnings, reapplied154passed/3warnings. Complete trees equal source parent and original source respectively. Temporary commits2ee524e6/4a45dd6b are outside A delivery history.
+- Published-tip plain revert failed with one modified/deleted historical-plan conflict. Keeping that exact HEAD plan explicitly and continuing the temporary revert yields148passed/3warnings. Revert-of-revert restores the exact tip tree with154passed/3warnings. Temporary commits83b38dfa/4f7e9122 remain verification-only. Conflict-free tip revert is unverified. Manual resolution is documented, never implied automatic.
+- Evidence docs/verification/m2-4-credential-checkpoint-types-u10-a-20261207.md and adjacent plan. Raw F:/paralls-verification/thread-a/m24-credential-types-u10-20261207-01/. Python3.12.2/SQLite3.43.1/current temporary app import verified for every pytest. Protected refs unchanged during verification. Both owned temporary paths removed, cleanup.json retained.
+- U10 bounded verified for this correction. U1/U2/U3 inherited static preservation,U4/U5/U6 original committed evidence plus focused reruns,U7/U8 unperformed,U9 focused only with original full/Harness failures retained,U11 six registered vectors reapplied/executed. Independent integration transplant and whole-migration rollback unperformed. No new B input is required. Publication receipt is external delivery.json.
+
+- Documentation checks4passed in2.98s,exit0. Its owned F-drive temp directory was also removed. No further full, Harness or selection runs were made for this evidence-only unit.
+
 ### H-A-577 | M2-4 Ownership domain checkpoint consumption | 定向与选集已验证，U9 失败 | 2026-12-07
 
 - Source d7137b62ff9da70c086cd60d9001cf107bcc0bc5, parent b31be1b5. Seven paths, 641 insertions and 18 deletions. Ownership lifecycle/index/Bond checkpoints restore immutable state before tail folding, with type-sensitive canonical validation. Twelve Ownership authority sites and A-owned Credential, reference-chain and land-right consumers use captured-history checkpoints. Full source prefix validation remains required. Automatic scheduling and performance improvement are unimplemented.

@@ -35,3 +35,7 @@ This unit requires no new B factual input. B's Morale acceptance and unpublished
 ## Rollback and publication
 
 Scoped rollback command is git revert be9b3cd113f337a53c6a62c5e27c83884c726e67. Actual revert and independent dependency-closure transplant are unperformed. A-only publication and protected refs will be recorded in external delivery.json after acceptance evidence is finalized. Documentation checks report 4 passed in 0.23s, exit 0. Current-unit cleanup removed F:/t/a-cct1207, F:/t/a-ccta1207 and F:/t/a-cctdocs1207, totaling 9489 files and 1017648909 bytes. cleanup.json verifies all three paths absent afterward. Previously policy-rejected cleanup paths retain their recorded disposition. The .harness status is clean and retained contents were inspected.
+
+## Subsequent scoped U10 verification
+
+The original acceptance above recorded revert as unperformed at that time. [Subsequent actual rollback evidence](m2-4-credential-checkpoint-types-u10-a-20261207.md) verifies source rollback/reapplication and controlled evidence-tip rollback. The plain evidence-tip revert conflicts on its subsequently modified plan. Retaining that historical plan is an explicit manual resolution. Integration transplant remains unperformed.
