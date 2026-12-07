@@ -4166,3 +4166,10 @@ A added the existing `StoreReadSnapshot` to Information source discovery and vis
 - Information source-report selection `13/0/0`, Morale source-revision selection `11/0/0`, and frozen Ownership/Modifier/Equipment/Inventory selections `24/12/87/56` all returned zero problems and improvements. Raw output: `F:/paralls-verification/thread-a/m23-current-tip-20261207-01/`.
 - Shared-replay was started but the live runner produced no result after approximately 90 seconds and was stopped. It is unverified for this run.
 - Evidence: `docs/verification/m2-3-current-tip-a-20261207.md`. B-owned session/actor binding and delivery-aware principal propagation, Pool full-stream consumption, complete U7/U9, production configuration, Presence direct authority, deployment and full siege remain open.
+
+### H-A-591 | M2-3 Pool/Morale current-tip validation | 2026-12-07
+
+- A current tip `f5a7b0d4` verified `test_pool_checkpoint.py`, `test_morale_refold_runtime.py`, `test_morale_read_as.py`, and `test_morale_websocket_read.py`: `42 passed, 5 warnings` in `8.06s` with Python 3.12.2, SQLite 3.43.1 and the current A import.
+- Coverage includes Pool checkpoint splits, conflict rejection, SQLite reopen, non-empty tail folding, post-reopen writer idempotency, exact Decimal preservation, Morale refold, read-as and the existing WebSocket reader contract.
+- Raw output: `F:/paralls-verification/thread-a/m2-3-pool-morale-current-20261207-01/`. Evidence: `docs/verification/m2-3-pool-morale-current-20261207.md`.
+- This is bounded current-tip evidence. It does not establish B shared-baseline session/actor binding, delivery-aware principal propagation, complete Pool reader integration, full U7/U9, Presence production authority, Gate configuration or Architecture v2 completion. No new B factual input is required for this A-owned validation.
