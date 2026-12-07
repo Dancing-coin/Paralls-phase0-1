@@ -4207,3 +4207,9 @@ A 对正式 H1–H12 做了覆盖矩阵。当前 tip `c743a5ac30044894d4c828a2de
 - `gate-03` 数值已获项目负责人批准，并由 A 提交 `9a97a7282d80e94099009fafa14315900f92d444` 纳入 `county_siege_facility@1.0.1` 与 `county_siege_morale_presence@1.0.3`。准确状态为内容已批准并版本化，部署加载与生产环境执行尚未验证。更早的“生产 Gate 数值仍未配置”记录属于历史状态。
 - B 报告的 Morale reader 提交为 `5d5f2566`，证据提交为 `8600f7f3`，报告聚焦 `176 passed`、Morale 选择集 9 项及冻结五组选集 `24/12/87/56/990` 零差异。A 尚未在该完整组合/共同基线上独立复验。需要 B 提供正确远端/upstream、完整 SHA 父链，以及 session/actor binding、delivery-aware principal、Pool 完整事件流和 checkpoint + tail 的最终组合证据，以便与 A 已有生产绑定和 checkpoint 接线记录逐项对账。
 - A 不需要 B 再提供 Organization qualification 输入。上述对账不关闭 M2-2/U7、U9、部署、实时 Unreal 或完整 siege 门禁。
+
+### H-A-598 | M5-5 H11/H12 replay 与补偿追加定向证据 | 2026-12-08
+
+- A 源 HEAD `9098620a08ce3b4d316b5bf2fe8ff1211f03b1da`，使用 Python 3.12.2、SQLite 3.43.1 和 A worktree import。replay/schema registry 为 `24 passed, 1 warning`，Facility repair/compensation 为 `15 passed, 1 warning`，两项退出码均为 0。
+- H11 有通用 replay 的未知版本拒绝、连续 upcast、历史不变、schema digest 与 durable registry gate 证据。H12 有 Facility repair compensation append、精确重复、零写入拒绝及 full/checkpoint-tail replay 等价证据。详细矩阵在 `docs/verification/m5-5-h11-h12-a-20261208.md`，原始日志在 `F:/paralls-verification/thread-a/m55-h11-replay-a-20261208-01/pytest.log` 和 `F:/paralls-verification/thread-a/m55-h12-compensation-a-20261208-01/pytest.log`。
+- 证据限于通用 replay/schema-registry 机制和一个 Facility compensation 生产路径。各域事件版本历史完整性与全仓禁止删除语义仍未完成动态调用图证明。H7、M5-5、U7/U9、全量 backend、Harness all、部署、实时 Unreal 和完整 siege 不因此关闭。

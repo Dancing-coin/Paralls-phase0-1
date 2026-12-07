@@ -2296,3 +2296,9 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - B 报告 Morale reader 提交 `5d5f2566`、验收记录 `8600f7f3`，报告聚焦测试 176 passed、Morale 选择集 9 项零问题，以及冻结五组选集 `24/12/87/56/990` 零差异。A 尚未在 B 的完整提交组合或共同基线上独立复验。B 报告的 WebSocket session/actor binding、delivery-aware principal 与 Pool checkpoint-tail 缺口，需与 A 已登记的生产绑定和 Pool checkpoint 消费路径按确切组合 SHA 逐项对账。
 - 当前不需要 B 补 Organization qualification 输入。B 下一次交付应包含正确远端分支/upstream、完整提交 SHA 与父链，以及最终组合中上述生产绑定、principal 传播、Pool 全事件流和 checkpoint + tail 的验收证据。A 不据 B 的报告单独宣称 M2-2/U7 完成。
 - 该对账只修正当前状态描述，不改变 M6-5、M2-2/U7、部署、实时 Unreal、完整 siege 或 Architecture v2 的门禁状态。
+
+### H-A-598 | M5-5 H11/H12 replay 与补偿追加证据 | 定向已验证，待门禁 | 2026-12-08
+
+- 在 A 源 HEAD `9098620a08ce3b4d316b5bf2fe8ff1211f03b1da`，replay/EventSchema registry 定向测试为 `24 passed, 1 warning`，Facility repair/compensation 定向测试为 `15 passed, 1 warning`，两项退出码均为 0。Python 3.12.2、SQLite 3.43.1 和 A worktree import 已核验。
+- H11 覆盖通用未知版本拒绝、连续 upcaster、历史不变、schema digest 与 durable registry 恢复。H12 覆盖单一 Facility compensation append、幂等重复、拒绝零写入和 full/checkpoint-tail replay 等价。证据 `docs/verification/m5-5-h11-h12-a-20261208.md`，原始输出位于 `F:/paralls-verification/thread-a/m55-h11-replay-a-20261208-01/` 和 `F:/paralls-verification/thread-a/m55-h12-compensation-a-20261208-01/`。
+- 这是机制级定向证据，不证明所有域事件均有版本迁移覆盖，也不证明全仓所有写入路径都无法删除历史事件。H7、M5-5 整体、U7/U9、全量 backend、Harness、integration 移植、部署和完整 siege 仍未由本单元验证。
