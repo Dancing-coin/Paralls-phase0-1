@@ -66,8 +66,8 @@ flowchart LR
 - [x] Add corruption/range tests with unchanged existing assertions. Verify missing revisions, false state/vector/hash/IDs and incompatible metadata fail closed.
 - [x] Implement the projector and wire only A-owned readers. Enumerate rg/AST callers and preserve one-snapshot commit semantics.
 - [x] Run focused tests and register the new nodes. Commit explicit source/test/selection/plan paths after staged scope and P-1 checks.
-- [ ] On the exact source commit run focused, all registered selections, frozen five, full backend and Harness all. Record failures with their source and scope. Attribute relevant new failures before any completion claim.
-- [ ] Record evidence, U1-U11, board, handoff and daily. Push only A and verify remote equality. Clean only this unit's owned temporary paths.
+- [x] On the exact source commit run focused, all registered selections, frozen five, full backend and Harness all. Record failures with their source and scope. Three full failures reproduced on the direct parent. The process-generation failure passed isolated on parent and current source and its full-run cause remains unresolved. U9 failed.
+- [x] Record evidence, U1-U11, board, handoff and daily. Documentation checks report four passed. External delivery.json records A-only publication after remote verification. Automatic approval review rejected owned cleanup before execution. Current-unit temporary paths remain on F with no retry.
 
 ## Files and review focus
 
