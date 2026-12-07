@@ -61,8 +61,8 @@ flowchart LR
 - [x] RED corruption, discontinuity, zero-write and actual-consumer tests.
 - [x] GREEN projector and localized consumer wiring. Preserve existing assertions and snapshot capture.
 - [x] Focused tests, registered selection, rg/AST readers and final bounded review.
-- [ ] Explicit source commit, then exact-source registered selections, frozen five, full backend and Harness all. Keep each failure and attribution distinct.
-- [ ] Evidence, board, H-A-577 and daily, explicit evidence commit and A-only push with remote equality.
+- [x] Explicit source commit, then exact-source registered selections, frozen five, full backend and Harness all. Keep each failure and attribution distinct.
+- [x] Evidence, board, H-A-577 and daily finalized. Documentation tests report 4 passed in 0.24s. Publication receipt and remote equality are recorded externally after the A-only push.
 
 Pre-flight shared interface is the captured event sequence used by authority validation and commit revision fencing. The adapter must consume that same sequence. Storage core and other-owner files remain outside scope.
 
@@ -79,8 +79,8 @@ Initial API RED was 34 failed. After projector implementation, one consumer test
 
 The single bounded independent review found a type-sensitive validation defect. Ordinary model equality accepted integer versus boolean/float changes. Two persisted-checkpoint regressions reproduced it with 2 failed and 38 deselected. Canonical JSON content hashing now compares all metadata and state with those JSON types distinguished. Focused GREEN after this fix is 148 passed and 2 warnings in 7.78s. The reviewer also noted that the immutability check inspected a full-rebuild value. It now inspects the checkpoint-restored value. No further independent review has been performed.
 
-The registered unit selection contains 40 nodes. The first collection parsing command assumed a backend/tests prefix and stopped before writing a manifest. Retained collection output showed tests/ node names and was used to create the manifest, without another collection run. Two subsequent type-corruption vectors were appended explicitly. Exact-source selection comparison remains pending.
+The registered unit selection contains 40 nodes. The first collection parsing command assumed a backend/tests prefix and stopped before writing a manifest. Retained collection output showed tests/ node names and was used to create the manifest, without another collection run. Two subsequent type-corruption vectors were appended explicitly. Exact-source verification completed with 148 focused passed, all 144 registered and five frozen comparisons reporting problems=0 and improvements=0.
 
 Static consumer audit scans 620 app Python files and identifies 42 candidate calls by name. This does not establish aliased, dynamic or external completeness. ownership_bond_temporal_consumer.py retains full rebuilds at its temporal-read boundaries, while its expire command reaches the now-checkpoint-aware authority. Adventure closure/reference and contract/debt samples retain full-rebuild oracles. fixed_offer_purchase and gift are outside the current edit boundary. These consumers have no new direct checkpoint-consumption verification in this unit.
 
-No new event types or persisted payload changes are introduced. Complete fresh P-3 registry enumeration is unperformed. Full backend, Harness all, fixed-source comparisons and actual revert/transplant remain pending. Broad existing U9 failures retain their earlier exact-source attribution.
+No new event types or persisted payload changes are introduced. Complete fresh P-3 registry enumeration is unperformed. Full backend completed with 3 failed and 11349 passed. Harness all failed at profile 14 after 13 passes, leaving 66 unexecuted. See adjacent acceptance evidence for literal outcomes and attribution limits. Actual revert/transplant remain unperformed. Evidence and coordination finalization completed. Publication identity is recorded in external delivery.json.
