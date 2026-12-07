@@ -2184,6 +2184,8 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - Dirty helper measurements at 256 reports reduce p95 memory 37.2527 to 3.3270 ms and reopened SQLite 52.7478 to 11.0784 ms. Ten source reads invoke ten complete validators / twenty receipt reads. One-report and other-recipient rows show small regressions. Production D6 and end-to-end principal propagation remain unverified. Discovery remains scan-and-sort and invalid candidates can still repeat validation.
 - U1/U2 static, U3 selected compatibility verified, U4 existing mechanism reused, U5 bounded regression verified, U6 static caller inventory and durable reopen verified, U7 partial, U8 unperformed, U9 blocked, U10 actual revert/transplant unexecuted, U11 eight registered/executed nodes. No additional B factual input needed for this source helper. B publication/delivery-aware principal propagation remain assigned to B. Pool checkpoint consumption, full U7/U9, production configuration, Presence observation authority, deployment/live Unreal/full siege remain open.
 
-### M5-5 independent registry diagnostics | 进行中 | 2026-12-07
+### M5-5 independent registry diagnostics | 定向与选集已验证，U9 失败 | 2026-12-07
 
 - Baseline e2e482f5. Implement formal validator section 4.2 independent registry diagnostics after schema/hash rejection. Plan docs/verification/m5-5-independent-diagnostics-plan-a-20261207.md. Existing parser and atomic rejection contracts apply. Full structured reporting remains separate work.
+
+- H-A-581 records source0e2a1ca6, focused187passed,147registered/1086executions plus frozen five,152zero-difference comparisons. Full3failed/11383passed and Harness13passed/1failed/66unexecuted. Direct parent reproduces the three nodes and Harness failure. Actual scoped rollback/reapply179/187passed. Full report/dependency folding/200limit remain separate M5-5 work. Evidence docs/verification/m5-5-independent-diagnostics-a-20261207.md.
