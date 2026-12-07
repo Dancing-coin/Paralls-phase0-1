@@ -2373,3 +2373,15 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - Scanned A tip `75ab6c8230b06aa7f78bf80b8552c9e9d77132ad` across 1,136 Python files. Found 12 bounded read candidates and no new principal-facing caller beyond the four existing `main.py` Information/Morale/Presence routes.
 - Current-tip focused read contract tests returned `99 passed, 26 warnings`, exit `0`. Evidence: `docs/verification/g2-visibility-budget/m2-1-ownership-credential-read-paths-20261122.md`; raw directory `F:/paralls-verification/thread-a/m21-read-boundary-refresh-20261208-01/`.
 - The first command had a nonexistent test path and is recorded as a command error. The corrected run passed. M2-1 remains pending its broader project gate. No integration/main/B changes.
+
+### H-A-612 | M2-4 Ownership checkpoint current-tip verification | 已验证选集，整体待门禁 | 2026-12-08
+
+- Current A HEAD `039c025cb3fd7c9ee8a15910bc767abc97e6496e` was verified without runtime source changes. Focused checkpoint tests returned `40 passed, 2 warnings`, exit 0.
+- Frozen Ownership and shared-replay selections returned `24/0/0` and `990/0/0`. Evidence `docs/verification/m2-4-ownership-checkpoint-current-a-tip-20261208.md`.
+- This does not close full U7/U9, full backend, Harness all, deployment, live Unreal, complete siege, automatic checkpoint scheduling or production D6 budget. B Morale remains pending a reachable combined SHA and shared-baseline production composition evidence.
+
+### H-A-613 | B Morale reader result reconciliation | B 报告已读，远端组合待发布 | 2026-12-08
+
+- B reports local branch tip `8600f7f30b5cdaed94707ca2a6362a489633b5f0`, with dependency `89e9e5f7` and reader `5d5f2566`. A inspected B's evidence file and raw-output location. Reported results are `176 passed, 6 warnings`, Morale selection `9/0/0`, and frozen selections `24/12/87/56/990`, all zero differences.
+- The commit chain is present in the local shared object database, but `8600f7f3` is not published on an origin B ref. The local B branch upstream points at A's branch and reports ahead 5/behind 333. The published B refs currently point to `e185cfa8` and `8e83b7c6`, neither of which is the reported final Morale composition. Treat the reported tests as B-owned evidence, pending clean-checkout reproduction from a correctly published ref.
+- This slice leaves production Morale WebSocket/session binding, U9, Pool checkpoint-backed projection, full backend, Harness all, deployment, live Unreal and full siege uncovered. A's production route and checkpoint consumer have separate A-side evidence. M2-2/U7 remains open until the combined composition is reproducible.
