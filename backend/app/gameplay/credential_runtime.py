@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from hashlib import sha256
 import json
 from types import MappingProxyType
@@ -10,7 +10,7 @@ from typing import Mapping, Sequence
 
 from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.inventory_runtime import InventoryDefinitionRegistry, InventoryProjector
-from app.gameplay.models import AppendBatchResult, GameplayEvent
+from app.gameplay.models import AppendBatchResult, GameplayEvent, ProjectionCheckpoint
 from app.gameplay.owner_runtime_base import OwnerCommitBuilder, StoreReadSnapshot, replay_duplicate
 from app.gameplay.ownership_runtime import OwnershipProjector
 from app.gameplay.credential_v2_event_schema import (
@@ -94,10 +94,89 @@ class CredentialProjector:
         self._credential_kinds = frozenset(self._DEFAULT_CREDENTIAL_KINDS if credential_kinds is None else credential_kinds)
         self._proves = frozenset(self._DEFAULT_PROVES if proves is None else proves)
 
-    def rebuild(self, events: Sequence[GameplayEvent]) -> CredentialProjection:
-        links: dict[str, CredentialLink | BondCredentialLink] = {}
-        holders: dict[str, str] = {}
+    def create_checkpoint(self, events: Sequence[GameplayEvent]) -> ProjectionCheckpoint:
+        source = self._checkpoint_events(events)
+        projection, holders = self._rebuild(source)
+        state = {
+            "links": {key: asdict(link) for key, link in projection.links.items()},
+            "holders": dict(sorted(holders.items())),
+        }
+        revisions = dict(projection.source_revision_vector)
+        position = source[-1].global_sequence if source else 0
+        event_ids = [event.event_id for event in source]
+        digest = _digest({
+            "state": state, "source_revision_vector": revisions,
+            "last_global_sequence": position, "applied_event_ids": event_ids,
+        })
+        return ProjectionCheckpoint(
+            checkpoint_id=f"checkpoint:credential:{digest}",
+            projector_id="gameplay.credential", projector_version="1",
+            projection_schema_version=1, source_revision_vector=revisions,
+            last_global_sequence=position, state=state,
+            applied_event_ids=event_ids, projection_hash=digest,
+        )
+
+    def rebuild_from_store(
+        self, store: GameplayEventStore, *, events: Sequence[GameplayEvent] | None = None,
+    ) -> CredentialProjection:
+        events = store.read_events() if events is None else events
         revisions: dict[str, int] = {}
+        position = 0
+        for event in events:
+            if event.event_type in self._EVENT_TYPES:
+                revisions[event.stream_id] = max(revisions.get(event.stream_id, 0), event.stream_revision)
+                position = max(position, event.global_sequence)
+        checkpoint = next((
+            item for item in store.list_projection_checkpoints(projector_id="gameplay.credential")
+            if item.last_global_sequence <= position
+            and all(revision <= revisions.get(stream_id, 0)
+                    for stream_id, revision in item.source_revision_vector.items())
+        ), None)
+        return self.rebuild(events, checkpoint=checkpoint)
+
+    def rebuild(
+        self, events: Sequence[GameplayEvent], *, checkpoint: ProjectionCheckpoint | None = None,
+    ) -> CredentialProjection:
+        if checkpoint is None:
+            return self._rebuild(events)[0]
+        source = self._checkpoint_events(events)
+        prefix = [event for event in source if event.global_sequence <= checkpoint.last_global_sequence]
+        if self.create_checkpoint(prefix) != checkpoint:
+            raise CredentialRuntimeError("credential_checkpoint_source_conflict")
+        links = {
+            key: CredentialLink(**value) if "right_id" in value else BondCredentialLink(**value)
+            for key, value in checkpoint.state["links"].items()
+        }
+        initial = CredentialProjection(
+            links=MappingProxyType(links),
+            source_revision_vector=MappingProxyType(dict(checkpoint.source_revision_vector)),
+        )
+        return self._rebuild(
+            source[len(prefix):], initial=initial, initial_holders=checkpoint.state["holders"],
+        )[0]
+
+    def _checkpoint_events(self, events: Sequence[GameplayEvent]) -> list[GameplayEvent]:
+        source = sorted(
+            (event for event in events if event.event_type in self._EVENT_TYPES),
+            key=lambda event: (event.global_sequence, event.event_id),
+        )
+        revisions: dict[str, int] = {}
+        position = 0
+        for event in source:
+            if (event.global_sequence <= position
+                    or event.stream_revision != revisions.get(event.stream_id, 0) + 1):
+                raise CredentialRuntimeError("credential_checkpoint_source_conflict")
+            revisions[event.stream_id] = event.stream_revision
+            position = event.global_sequence
+        return source
+
+    def _rebuild(
+        self, events: Sequence[GameplayEvent], *, initial: CredentialProjection | None = None,
+        initial_holders: Mapping[str, str] | None = None,
+    ) -> tuple[CredentialProjection, dict[str, str]]:
+        links = {} if initial is None else dict(initial.links)
+        holders = {} if initial_holders is None else dict(initial_holders)
+        revisions = {} if initial is None else dict(initial.source_revision_vector)
         for event in sorted(events, key=lambda value: (value.global_sequence, value.event_id)):
             if event.event_type not in self._EVENT_TYPES:
                 continue
@@ -175,7 +254,7 @@ class CredentialProjector:
         return CredentialProjection(
             links=MappingProxyType(dict(sorted(links.items()))),
             source_revision_vector=MappingProxyType(dict(sorted(revisions.items()))),
-        )
+        ), holders
 
 
 class CredentialPresentationValidator:
@@ -200,7 +279,7 @@ class CredentialPresentationValidator:
         self, events: Sequence[GameplayEvent], *, credential_id: str, presenter_ref: str,
         world_tick: int | None,
     ) -> CredentialPresentationDecision:
-        links = self._credential_projector.rebuild(events).links
+        links = self._credential_projector.rebuild_from_store(self._store, events=events).links
         link = links.get(credential_id)
         if link is None or link.status != "active":
             return CredentialPresentationDecision(
@@ -348,7 +427,7 @@ class CredentialAuthorityService:
         if duplicate is not None:
             return duplicate
         credential_events = self._store.read_events()
-        projection = self._projector.rebuild(credential_events)
+        projection = self._projector.rebuild_from_store(self._store, events=credential_events)
         if credential_id in projection.links or not all((credential_id, credential_item_ref, credential_holder_ref, issuer_ref)):
             raise CredentialRuntimeError("credential_invalid")
         if any(link.credential_item_ref == credential_item_ref and link.status == "active" for link in projection.links.values()):
@@ -417,7 +496,7 @@ class CredentialAuthorityService:
         if duplicate is not None:
             return duplicate
         credential_events = self._store.read_events()
-        projection = self._projector.rebuild(credential_events)
+        projection = self._projector.rebuild_from_store(self._store, events=credential_events)
         link = projection.links.get(credential_id)
         if link is None or link.status != "active" or link.issuer_ref != issuer_ref or not reason:
             raise CredentialRuntimeError("credential_not_active")
@@ -455,7 +534,7 @@ class CredentialAuthorityService:
         if duplicate is not None:
             return duplicate
         credential_events = self._reads.all_events()
-        projection = self._projector.rebuild(credential_events)
+        projection = self._projector.rebuild_from_store(self._store, events=credential_events)
         prior = projection.links.get(prior_credential_id)
         if prior is None or prior.status != "active" or prior.issuer_ref != issuer_ref or replacement_credential_id in projection.links or not replacement_item_ref or not replacement_holder_ref:
             raise CredentialRuntimeError("credential_not_active")

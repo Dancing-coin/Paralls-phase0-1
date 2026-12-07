@@ -105,7 +105,7 @@ class CredentialReferenceChain:
         model_params = self.pack.registry.models[MODEL].params
         projection = CredentialProjector(
             credential_kinds=model_params["credential_kinds"], proves=model_params["proves"]
-        ).rebuild(events)
+        ).rebuild_from_store(self._store, events=events)
         links = {key: asdict(link) | {"status": "issued" if link.status == "active" else link.status}
                  for key, link in projection.links.items()}
         values = {FACT: links, "command@1": dict(command) | {"kind": kind}}

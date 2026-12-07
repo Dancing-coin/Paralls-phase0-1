@@ -128,7 +128,7 @@ class LandRightTransferAuthority:
         ownership = self._ownership_projector.rebuild(events)
         if ownership.source_revision_vector.get(self._OWNERSHIP_STREAM, 0) != ownership_revision:
             raise LandRightRuntimeError("land_right_revision_conflict")
-        credentials = self._credential_projector.rebuild(events)
+        credentials = self._credential_projector.rebuild_from_store(self._store, events=events)
         credential = credentials.links.get(credential_id)
         if right_id is not None:
             right = ownership.rights.get(right_id)
