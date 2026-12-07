@@ -2341,3 +2341,11 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - 远端核对确认 `5d5f25660303ea785dae9bed4e3d20786180b07e`（reader）及 `8600f7f30b5cdaed94707ca2a6362a489633b5f0`（证据）可达，但仅位于 `thread-b/morale-read-as-20261203`，不在 A 当前 HEAD `247cc7cdb6f758dacfddc79eed4dedb7eca81a1f`，也不是可直接计入共享基线的最终组合。
 - B 需要提供正确 upstream、完整父链和最终组合 SHA，并在该组合上重新验证生产 WebSocket session/actor binding、delivery-aware principal propagation、Pool 完整事件流读取、checkpoint + tail 与全量重放等价、历史 `granted/revoked/expired/unknown`、跨角色/跨阵营隔离、SQLite 重开、重复读取和拒绝/unknown 零写入。
 - 验证交付需包含定向 pytest 原始输出及冻结选择集 `24/12/87/56/990` 的 `selected/problems/improvements`。A 不再需要 B 提供 Organization qualification 输入。Presence、M5-5 H7、部署和生产环境执行仍是独立事项。
+
+### H-A-607 | B Morale reader next delivery contract | 待 B 组合交付 | 2026-12-08
+
+- B 已报告 Morale reader 定向验收，但 A 当前不把该报告计入共享基线，因为 `5d5f2566`、`8600f7f3` 没有以最终组合引用发布，且 B 分支 upstream 指向错误。
+- B 不需要再次提供 Organization qualification 输入。B 需要发布正确 upstream 下的完整父链和最终组合 SHA，并在同一组合上验证生产 WebSocket session/actor binding、delivery-aware principal propagation、Pool 完整事件流读取、checkpoint + tail 与全量重放等价、历史 `granted/revoked/expired/unknown`、跨角色/跨阵营隔离、SQLite 重开、重复读取、拒绝和 unknown 零写入。
+- 交付必须包含定向 pytest 原始输出、冻结选择集 `24/12/87/56/990` 的 `selected/problems/improvements`，以及可从干净 checkout 重放的命令。A 收到后只做范围核对和共享基线复验，不拣取旧 Pool 提交 `89e9e5f7`。
+- Presence 的 Facility/Production authority、`event_time`、source revision、Gateway/L5 证据与 M5-5 H7 存储核心归属仍是独立事项。此条不关闭 M2-2/U7 或 U9。
+
