@@ -405,7 +405,7 @@ class CredentialAuthorityService:
             return self._append(command_id, idempotency_key, digest, [event, claimed], revisions,
                                 principal=principal, v2_streams=(link_stream, holder_stream))
         event = self._event(command_id, 1, "gameplay.credential.issued", {"credential_id": credential_id, "credential_item_ref": credential_item_ref, "issued_holder_ref": credential_holder_ref, "issued_holder_inventory_revision": inventory_revision, "right_id": right_id, "credential_kind": credential_kind, "proves": proves, "issuer_ref": issuer_ref}, causation_id, correlation_id)
-        return self._append(command_id, idempotency_key, digest, [event], {self._STREAM: self._store.get_stream_head(self._STREAM), self._OWNERSHIP_STREAM: ownership.source_revision_vector.get(self._OWNERSHIP_STREAM, 0), inventory_stream: inventory_revision})
+        return self._append(command_id, idempotency_key, digest, [event], {self._STREAM: projection.source_revision_vector.get(self._STREAM, 0), self._OWNERSHIP_STREAM: ownership.source_revision_vector.get(self._OWNERSHIP_STREAM, 0), inventory_stream: inventory_revision})
 
     def revoke_credential(self, *, command_id: str, credential_id: str, issuer_ref: str, reason: str, idempotency_key: str, causation_id: str, correlation_id: str) -> AppendBatchResult:
         command = {"kind": "revoke_credential", "command_id": command_id, "credential_id": credential_id, "issuer_ref": issuer_ref, "reason": reason}
@@ -417,7 +417,8 @@ class CredentialAuthorityService:
         if duplicate is not None:
             return duplicate
         credential_events = self._store.read_events()
-        link = self._projector.rebuild(credential_events).links.get(credential_id)
+        projection = self._projector.rebuild(credential_events)
+        link = projection.links.get(credential_id)
         if link is None or link.status != "active" or link.issuer_ref != issuer_ref or not reason:
             raise CredentialRuntimeError("credential_not_active")
         if self._v2_enabled:
@@ -441,7 +442,7 @@ class CredentialAuthorityService:
             return self._append(command_id, idempotency_key, digest, [event, released], revisions,
                                 principal=principal, v2_streams=(link_stream, holder_stream))
         event = self._event(command_id, 1, "gameplay.credential.revoked", {"credential_id": credential_id, "issuer_ref": issuer_ref, "reason": reason}, causation_id, correlation_id)
-        return self._append(command_id, idempotency_key, digest, [event], {self._STREAM: self._store.get_stream_head(self._STREAM)})
+        return self._append(command_id, idempotency_key, digest, [event], {self._STREAM: projection.source_revision_vector.get(self._STREAM, 0)})
 
     def supersede_credential(self, *, command_id: str, prior_credential_id: str, replacement_credential_id: str, replacement_item_ref: str, replacement_holder_ref: str, issuer_ref: str, idempotency_key: str, causation_id: str, correlation_id: str) -> AppendBatchResult:
         command = {"kind": "supersede_credential", "command_id": command_id, "prior_credential_id": prior_credential_id, "replacement_credential_id": replacement_credential_id, "replacement_item_ref": replacement_item_ref, "replacement_holder_ref": replacement_holder_ref, "issuer_ref": issuer_ref}

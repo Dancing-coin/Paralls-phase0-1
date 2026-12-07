@@ -474,6 +474,90 @@ def test_issue_pins_ownership_head_from_the_event_snapshot(
             reopened.close()
 
 
+@pytest.mark.parametrize(
+    ("durable", "reopen_before_retry"),
+    [(False, False), (True, False), (True, True)],
+    ids=["memory", "sqlite", "sqlite-reopen-before-retry"],
+)
+@pytest.mark.parametrize("schema_version", [1, 2], ids=["legacy-v1", "right-v2"])
+@pytest.mark.parametrize("kind", ["issue", "revoke"])
+def test_credential_pins_own_head_from_the_event_snapshot(
+    tmp_path, monkeypatch, durable, reopen_before_retry, schema_version, kind,
+):
+    database = tmp_path / "credential.sqlite"
+    store = DurableGameplayEventStore(database) if durable else GameplayEventStore()
+    try:
+        _, registry, service = _setup(store)
+        if schema_version == 2:
+            service.activate_v2_authority()
+            # Provision stream fences before measuring rejected-command state.
+            for stream in (credential_link_stream_id("credential:deed:1"),
+                           credential_holder_stream_id("item:deed:1")):
+                store.register_authority_stream(
+                    stream, service._AUTHORITY_SCOPE, service._V2_AUTHORITY_EPOCH,
+                    service._V2_PRINCIPAL,
+                )
+        if kind == "revoke":
+            assert _issue(service).committed
+        command, args = _credential_command(service, kind)
+        competing_args = args | {
+            "command_id": "cmd:concurrent-" + kind,
+            "idempotency_key": "concurrent-" + kind,
+        }
+        read_events = store.read_events
+        after_competing_commit = None
+        winner = None
+
+        def read_during_competing_command():
+            nonlocal after_competing_commit, winner
+            events = read_events()
+            monkeypatch.setattr(store, "read_events", read_events)
+            winner = command(**competing_args)
+            assert winner.committed
+            after_competing_commit = store.export_snapshot()
+            return events
+
+        monkeypatch.setattr(store, "read_events", read_during_competing_command)
+        result = command(**args)
+        assert not result.committed
+        assert result.failure.error_code == "revision_conflict"
+        assert after_competing_commit is not None
+        assert store.export_snapshot() == after_competing_commit
+
+        if reopen_before_retry:
+            store.close()
+            store = DurableGameplayEventStore(database)
+            assert store.export_snapshot() == after_competing_commit
+            service = CredentialAuthorityService(store=store, inventory_registry=registry)
+            if schema_version == 2:
+                service.activate_v2_authority()
+            assert store.export_snapshot() == after_competing_commit
+            command, _ = _credential_command(service, kind)
+
+        error = "credential_invalid" if kind == "issue" else "credential_not_active"
+        with pytest.raises(CredentialRuntimeError, match="^" + error + "$"):
+            command(**args)
+        assert store.export_snapshot() == after_competing_commit
+        assert command(**competing_args) == winner.model_copy(
+            update={"idempotency_status": "duplicate_replayed"}, deep=True,
+        )
+        assert store.export_snapshot() == after_competing_commit
+        links = CredentialProjector().rebuild(store.read_events()).links
+        assert len(links) == 1
+        assert links[args["credential_id"]].status == ("active" if kind == "issue" else "revoked")
+    finally:
+        if durable:
+            store.close()
+
+    if durable:
+        reopened = DurableGameplayEventStore(database)
+        try:
+            assert reopened.export_snapshot() == after_competing_commit
+            assert CredentialProjector().rebuild(reopened.read_events()).links == links
+        finally:
+            reopened.close()
+
+
 @pytest.mark.parametrize("kind", ["issue", "revoke", "supersede"])
 def test_credential_replay_boundaries_for_each_command(kind: str, monkeypatch: pytest.MonkeyPatch) -> None:
     store, _, service = _setup()
