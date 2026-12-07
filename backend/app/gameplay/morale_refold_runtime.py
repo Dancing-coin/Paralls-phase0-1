@@ -179,10 +179,7 @@ class MoraleRefoldAuthority:
         target = self._refold_resolver(
             sum(state == "alive" for state in states.values()), len(states),
         )
-        projection = PoolProjector().rebuild(
-            self.store.read_stream(definition.fact_type),
-            definitions={definition.fact_type: definition},
-        )
+        projection = self.projection(definition.fact_type)
         return self._pool.adjust(
             fact_type=definition.fact_type,
             delta=target - projection.value,

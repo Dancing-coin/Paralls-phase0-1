@@ -1,5 +1,5 @@
 {
-  "head": "abe9d3aec04b4de1ab7e592e5dafd9400ee7544e",
+  "head": "working-tree",
   "description": "Pool canonical checkpoint restore/tail equivalence at all splits, consume threshold/release/bounds, tamper rejection, durable reopen/writer retry, and historical Morale qualification/zero-write reads. Source commit accompanies this manifest.",
   "tests": [
     {
@@ -84,6 +84,11 @@
     },
     {
       "test_name": "tests/test_pool_checkpoint.py::test_pool_checkpoint_consumption_retains_exact_previous_decimal[sqlite]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_refold_runtime.py::test_morale_refold_consumes_saved_pool_checkpoint_for_current_projection",
       "outcome": "passed",
       "failures": []
     }

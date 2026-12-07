@@ -7,7 +7,7 @@ from app.gameplay.morale_refold_runtime import (
     MoraleRefoldAuthority,
     calculate_morale_percentage,
 )
-from app.gameplay.pool_runtime import PoolDefinition
+from app.gameplay.pool_runtime import PoolDefinition, PoolProjector
 from app.gameplay.settlement_plan import build_atomic_event_batch
 
 
@@ -270,6 +270,62 @@ def test_first_valid_casualty_initializes_and_refolds_morale_from_the_configured
         "gameplay.pool.adjusted",
     ]
     assert [event.event_time for event in events] == [42, 42]
+
+
+def test_morale_refold_consumes_saved_pool_checkpoint_for_current_projection(monkeypatch):
+    store = GameplayEventStore()
+    members = tuple(f"character:checkpoint-defender-{index}" for index in range(2))
+    _seed_garrison(store, members=members)
+    authority = _authority(store)
+
+    first_death = _append(
+        store,
+        principal="authority:character:life-state",
+        stream_id=f"gameplay:character:life:{members[0]}",
+        event_type="gameplay.character.life_state_changed",
+        payload={"actor_ref": members[0], "from_state": "alive", "to_state": "dead"},
+        command_id="life-dead:checkpoint-0",
+        event_time=10,
+    )
+    assert authority.refold_after_casualty(death_event_id=first_death.event_id).committed
+
+    events = store.read_stream(MORALE_FACT)
+    definition = PoolDefinition(
+        fact_type=MORALE_FACT,
+        lower=Decimal("0"),
+        upper=Decimal("100"),
+        initial=Decimal("100"),
+        aggregation_mode="distribution",
+        refold_model_ref="morale_refold@1",
+    )
+    checkpoint = PoolProjector().create_checkpoint(
+        events, definitions={MORALE_FACT: definition},
+    )
+    store.save_projection_checkpoint(checkpoint)
+
+    second_death = _append(
+        store,
+        principal="authority:character:life-state",
+        stream_id=f"gameplay:character:life:{members[1]}",
+        event_type="gameplay.character.life_state_changed",
+        payload={"actor_ref": members[1], "from_state": "alive", "to_state": "dead"},
+        command_id="life-dead:checkpoint-1",
+        event_time=20,
+    )
+
+    observed = []
+    original = PoolProjector.rebuild
+
+    def observe(self, events, *, definitions=None, checkpoint=None):
+        observed.append(checkpoint)
+        return original(self, events, definitions=definitions, checkpoint=checkpoint)
+
+    monkeypatch.setattr(PoolProjector, "rebuild", observe)
+    result = authority.refold_after_casualty(death_event_id=second_death.event_id)
+
+    assert result.committed
+    assert observed[0] == checkpoint
+    assert authority.projection(MORALE_FACT).value == Decimal("0")
 
 
 def test_morale_duplicate_rejects_incomplete_committed_event_receipt():

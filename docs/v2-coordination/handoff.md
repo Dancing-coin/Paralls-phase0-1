@@ -4261,3 +4261,9 @@ This is bounded current-A-tip verification. Full backend, Harness all, productio
 ### H-A-607 | B Morale reader next delivery contract | 2026-12-08
 
 B 当前不需要 A 再提供 Organization qualification 输入。B 报告的 Morale reader 结果尚未成为可复现共享基线，原因是报告 SHA 没有以最终组合引用发布，且 upstream 指向错误。B 下一次交付需提供正确 upstream、完整父链和最终组合 SHA，并在该组合验证生产 WebSocket session/actor binding、delivery-aware principal propagation、Pool 完整事件流读取、checkpoint + tail 与全量重放等价、历史 `granted/revoked/expired/unknown`、跨角色/跨阵营隔离、SQLite 重开、重复读取、拒绝和 unknown 零写入。证据必须包含定向 pytest 原始输出、冻结 `24/12/87/56/990` 选择集的 `selected/problems/improvements`，以及干净 checkout 的重放命令。A 不会整提交拣取旧 Pool 提交 `89e9e5f7`，因为它基于 checkpoint 前实现并与 A 当前投影冲突。Presence 来源与 M5-5 H7 仍独立跟踪，M2-2/U7、U9 尚未关闭。
+
+### H-A-608 | Morale casualty refold uses Pool checkpoint consumer | 2026-12-08
+
+- A-side change at source parent `c2dbd22eefa0749f2ced34b5a4395135896be97b`: `MoraleRefoldAuthority.refold_after_casualty` now gets the current projection through `self.projection`, which uses the checkpoint-aware `PoolProjector.rebuild_from_store`. A regression saves a Pool checkpoint, triggers a later casualty refold and verifies the checkpoint reaches the first projection call.
+- Focused verification: `19 passed, 2 warnings`, exit 0. Checkpoint selection: `selected=18 problems=0 improvements=0`, exit 0. Evidence `docs/verification/m1-3-pool-checkpoint-consumer-20261208.md`; raw logs `F:/paralls-verification/thread-a/m1-3-pool-checkpoint-consumer-20261208-01/pytest.log` and `F:/paralls-verification/thread-a/m1-3-pool-checkpoint-consumer-selection-20261208-02/`.
+- B no longer needs A to supply the Pool checkpoint consumer mechanism for this Morale refold path. B still owns publishing a reachable final reader combination and verifying production session/actor binding and delivery-aware principal propagation. This does not close M1-3, M2-2/U7, U9 or Architecture v2.
