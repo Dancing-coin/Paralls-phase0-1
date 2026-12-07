@@ -1,0 +1,31 @@
+{
+  "head": "cb47f33dfe573b327137e2da6de9470f5f4269bc",
+  "description": "M5-5 code/target diagnostic deduplication through real YAML and pinned-parent load paths, with distinct-code/target and deterministic-source controls",
+  "tests": [
+    {
+      "test_name": "tests/test_rule_pack_diagnostic_dedup.py::test_repeated_yaml_features_keep_one_diagnostic_at_first_source",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_diagnostic_dedup.py::test_same_code_keeps_different_file_targets",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_diagnostic_dedup.py::test_same_target_keeps_different_rejection_codes",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_diagnostic_dedup.py::test_parent_override_diagnostics_keep_first_ordered_source[a-middle-z-leaf-middle]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_diagnostic_dedup.py::test_parent_override_diagnostics_keep_first_ordered_source[z-middle-a-leaf-leaf]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

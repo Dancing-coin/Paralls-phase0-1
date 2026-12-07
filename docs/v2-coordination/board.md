@@ -2189,3 +2189,7 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - Baseline e2e482f5. Implement formal validator section 4.2 independent registry diagnostics after schema/hash rejection. Plan docs/verification/m5-5-independent-diagnostics-plan-a-20261207.md. Existing parser and atomic rejection contracts apply. Full structured reporting remains separate work.
 
 - H-A-581 records source0e2a1ca6, focused187passed,147registered/1086executions plus frozen five,152zero-difference comparisons. Full3failed/11383passed and Harness13passed/1failed/66unexecuted. Direct parent reproduces the three nodes and Harness failure. Actual scoped rollback/reapply179/187passed. Full report/dependency folding/200limit remain separate M5-5 work. Evidence docs/verification/m5-5-independent-diagnostics-a-20261207.md.
+
+### M5-5 diagnostic deduplication | 待门禁 | 2026-12-07
+
+- Current bounded unit implements formal validator section 4.2 code/target deduplication in the existing loader rejection path. Plan docs/verification/m5-5-diagnostic-dedup-plan-a-20261207.md. Baseline cb47f33dfe573b327137e2da6de9470f5f4269bc. Real-pack RED reproduced 5 failures. Corrected focused suite is 192 passed, 2 warnings. Exact-source gates are pending. M5-5 remains in progress.

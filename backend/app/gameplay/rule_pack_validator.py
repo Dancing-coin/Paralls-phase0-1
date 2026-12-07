@@ -337,8 +337,10 @@ class _PackSource:
 
 def _reject_issues(issues: list[Violation]) -> None:
     if issues:
-        unique = {(v.code, v.target, v.file, v.line): v for v in issues}
-        raise RegistrationRejected(sorted(unique.values(), key=lambda v: (v.file, v.line, v.code, v.target)))
+        unique = {}
+        for issue in sorted(issues, key=lambda v: (v.file, v.line, v.code, v.target)):
+            unique.setdefault((issue.code, issue.target), issue)
+        raise RegistrationRejected(tuple(unique.values()))
 
 
 def _read_pack(directory: Path, *, running: bool = False) -> _PackSource:
