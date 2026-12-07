@@ -48,8 +48,8 @@ Owned paths are backend/app/gameplay/rule_pack_validator.py, new backend/tests/t
 - [x] Add real-pack regressions for repeated forbidden YAML features and repeated authority overrides across two pinned parents. Add controls retaining distinct codes and targets. Repeated loads must retain the same diagnostics and accurate source.
 - [x] Verify expected RED using Python 3.12.2, checkout app import and F-drive temporary paths before each pytest invocation.
 - [x] Implement the existing rejection collector correction and run the focused validator/registry suite. Register the new selection nodes and inspect the caller inventory and exact diff.
-- [ ] Commit explicit source paths. Verify that exact source with all registered selections and frozen five, full backend and Harness all serially. Attribute failures with bounded parent comparisons where required.
-- [ ] Record source SHA, commands, raw outcomes, U1-U11, rollback evidence and remaining work. Run documentation/P-1/staged-path checks, then commit evidence and push only A.
+- [x] Commit explicit source paths. Verify that exact source with all registered selections and frozen five, full backend and Harness all serially. Attribute failures with bounded parent comparisons where required.
+- [x] Record source SHA, commands, raw outcomes, U1-U11, rollback evidence and remaining work. Run documentation/P-1/staged-path checks, then commit evidence and push only A.
 
 ## Execution ledger
 
