@@ -1,6 +1,6 @@
 {
   "head": "f252197269ce923ae11dbc2113841c2fea51cfc3",
-  "description": "Shared R2 persisted event-copy JSON numeric type mismatch rejection with zero writes, memory/SQLite reopen, transaction/index copies and valid reordered-key retry controls.",
+  "description": "Shared R2 persisted event-copy JSON numeric type mismatch rejection with zero writes, memory/SQLite reopen, transaction/index copies and valid reordered-key retry controls. Includes the existing Process missing-event ValueError contract.",
   "tests": [
     {
       "test_name": "tests/test_ownership_bond_lifecycle.py::test_bond_retry_rejects_json_type_mismatch[term-int-float-transaction-memory]",
@@ -99,6 +99,11 @@
     },
     {
       "test_name": "tests/test_ownership_bond_lifecycle.py::test_bond_retry_accepts_reordered_json_object_keys[index-sqlite]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_production_process_adapter.py::test_process_rebuild_rejects_missing_committed_reference[get_event]",
       "outcome": "passed",
       "failures": []
     }

@@ -93,7 +93,8 @@ def replay_duplicate(
     if (
         event_ids != [event.event_id for event in transaction.events]
         or any(
-            json.dumps(actual.model_dump(mode="json"), sort_keys=True)
+            actual is None
+            or json.dumps(actual.model_dump(mode="json"), sort_keys=True)
             != json.dumps(committed.model_dump(mode="json"), sort_keys=True)
             or actual.transaction_id != transaction.transaction_id
             or actual.command_id != transaction.command_id
