@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from decimal import Decimal, InvalidOperation
 from hashlib import sha256
 import json
@@ -10,7 +10,9 @@ from types import MappingProxyType
 from typing import Callable, Iterable, Literal, Mapping, Sequence
 
 from app.gameplay.event_store import GameplayEventStore
-from app.gameplay.models import AppendBatchResult, GameplayEvent, OwnerAuthorizedFragment
+from app.gameplay.models import (
+    AppendBatchResult, GameplayEvent, OwnerAuthorizedFragment, ProjectionCheckpoint,
+)
 from app.gameplay.owner_runtime_base import OwnerCommitBuilder, replay_duplicate
 
 
@@ -151,17 +153,103 @@ class PoolProjector:
         "gameplay.pool.threshold_crossed",
     })
 
-    def rebuild(self, events: Sequence[GameplayEvent], *,
-                definitions: Mapping[str, PoolDefinition] | None = None) -> PoolProjection:
-        fact_type: str | None = None
-        lower: Decimal | None = None
-        upper: Decimal | None = None
-        value: Decimal | None = None
-        reservations: dict[str, PoolReservation] = {}
-        integrated_windows: set[str] = set()
-        active_thresholds: set[str] = set()
-        previous_adjusted_value: Decimal | None = None
-        previous_revision = 0
+    def create_checkpoint(
+        self, events: Sequence[GameplayEvent], *,
+        definitions: Mapping[str, PoolDefinition] | None = None,
+    ) -> ProjectionCheckpoint:
+        projection, previous_adjusted_value = self._rebuild(events, definitions=definitions)
+        state = {
+            "fact_type": projection.fact_type,
+            "lower": _decimal_text(projection.lower),
+            "upper": _decimal_text(projection.upper),
+            "value": _decimal_text(projection.value),
+            "reservations": {
+                key: {**asdict(item), "amount": _decimal_text(item.amount)}
+                for key, item in sorted(projection.reservations.items())
+            },
+            "integrated_windows": sorted(projection.integrated_windows),
+            "active_thresholds": sorted(projection.active_thresholds),
+            "previous_adjusted_value": (
+                None if previous_adjusted_value is None else _decimal_text(previous_adjusted_value)
+            ),
+        }
+        revisions = {projection.fact_type: projection.source_revision}
+        event_ids = [event.event_id for event in events]
+        position = events[-1].global_sequence
+        digest = sha256(_canonical_json({
+            "state": state, "source_revision_vector": revisions,
+            "last_global_sequence": position, "applied_event_ids": event_ids,
+        })).hexdigest()
+        return ProjectionCheckpoint(
+            checkpoint_id=f"checkpoint:pool:{digest}",
+            projector_id=f"gameplay.pool:{projection.fact_type}",
+            projector_version="1", projection_schema_version=1,
+            source_revision_vector=revisions, last_global_sequence=position,
+            state=state, applied_event_ids=event_ids, projection_hash=digest,
+        )
+
+    def rebuild_from_store(
+        self, store: GameplayEventStore, fact_type: str, *,
+        definitions: Mapping[str, PoolDefinition] | None = None,
+        events: Sequence[GameplayEvent] | None = None,
+    ) -> PoolProjection:
+        events = store.read_stream(fact_type) if events is None else events
+        checkpoint = None
+        if events:
+            checkpoint = next((
+                item for item in store.list_projection_checkpoints(
+                    projector_id=f"gameplay.pool:{fact_type}",
+                )
+                if 0 < item.source_revision_vector.get(fact_type, 0) <= events[-1].stream_revision
+                and item.last_global_sequence <= events[-1].global_sequence
+            ), None)
+        return self.rebuild(events, definitions=definitions, checkpoint=checkpoint)
+
+    def rebuild(
+        self, events: Sequence[GameplayEvent], *,
+        definitions: Mapping[str, PoolDefinition] | None = None,
+        checkpoint: ProjectionCheckpoint | None = None,
+    ) -> PoolProjection:
+        if checkpoint is None:
+            return self._rebuild(events, definitions=definitions)[0]
+        revision = checkpoint.source_revision_vector.get(events[0].stream_id, 0) if events else 0
+        if not 0 < revision <= len(events):
+            raise PoolError("pool_checkpoint_source_conflict")
+        prefix = events[:revision]
+        if self.create_checkpoint(prefix, definitions=definitions) != checkpoint:
+            raise PoolError("pool_checkpoint_source_conflict")
+        state = checkpoint.state
+        initial = PoolProjection(
+            fact_type=state["fact_type"], lower=Decimal(state["lower"]),
+            upper=Decimal(state["upper"]), value=Decimal(state["value"]),
+            reservations=MappingProxyType({
+                key: PoolReservation(**{**item, "amount": Decimal(item["amount"])})
+                for key, item in state["reservations"].items()
+            }),
+            integrated_windows=frozenset(state["integrated_windows"]),
+            active_thresholds=frozenset(state["active_thresholds"]),
+            source_revision=revision,
+        )
+        previous = state["previous_adjusted_value"]
+        return self._rebuild(
+            events[revision:], definitions=definitions, initial=initial,
+            previous_adjusted_value=None if previous is None else Decimal(previous),
+        )[0]
+
+    def _rebuild(
+        self, events: Sequence[GameplayEvent], *,
+        definitions: Mapping[str, PoolDefinition] | None = None,
+        initial: PoolProjection | None = None,
+        previous_adjusted_value: Decimal | None = None,
+    ) -> tuple[PoolProjection, Decimal | None]:
+        fact_type = None if initial is None else initial.fact_type
+        lower = None if initial is None else initial.lower
+        upper = None if initial is None else initial.upper
+        value = None if initial is None else initial.value
+        reservations = {} if initial is None else dict(initial.reservations)
+        integrated_windows = set() if initial is None else set(initial.integrated_windows)
+        active_thresholds = set() if initial is None else set(initial.active_thresholds)
+        previous_revision = 0 if initial is None else initial.source_revision
         for event in events:
             if event.event_type not in self._EVENT_TYPES or event.schema_version != 1:
                 raise PoolError("pool_event_type_invalid")
@@ -314,7 +402,7 @@ class PoolProjector:
 
         if fact_type is None or value is None or lower is None or upper is None:
             raise PoolError("pool_not_initialized")
-        return PoolProjection(
+        projection = PoolProjection(
             fact_type=fact_type,
             lower=lower,
             upper=upper,
@@ -324,6 +412,7 @@ class PoolProjector:
             active_thresholds=frozenset(active_thresholds),
             source_revision=previous_revision,
         )
+        return projection, previous_adjusted_value
 
 
 class PoolAuthorityService:
@@ -597,8 +686,8 @@ class PoolAuthorityService:
         return specs
 
     def _read(self, fact_type: str) -> PoolProjection:
-        return self._projector.rebuild(
-            self._store.read_stream(fact_type), definitions=self._definitions
+        return self._projector.rebuild_from_store(
+            self._store, fact_type, definitions=self._definitions,
         )
 
     def _definition(self, fact_type: str) -> PoolDefinition:

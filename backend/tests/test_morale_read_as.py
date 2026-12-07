@@ -563,3 +563,91 @@ def test_morale_read_as_reopens_and_preserves_checkpoint_tail_qualification_hist
             reopened.close()
     finally:
         store.close()
+
+
+@pytest.mark.parametrize("kind", ["memory", "sqlite", "reopen"])
+def test_morale_reader_consumes_pool_checkpoint_at_eligible_history(tmp_path, monkeypatch, kind):
+    from app.gameplay.pool_runtime import PoolProjector
+
+    path = tmp_path / "morale-pool-snapshots.db"
+    schema = create_stormnight_event_schema_registry()
+    store = (GameplayEventStore(event_schema_registry=schema) if kind == "memory"
+             else DurableGameplayEventStore(path, event_schema_registry=schema))
+    reader, morale = _reader(store)
+    assert morale.initialize(
+        organization_ref=ORGANIZATION, role_ref=ROLE, command_id="morale:init:pool-snapshot",
+        idempotency_key="morale:init:pool-snapshot", event_time=5,
+    ).committed
+    grant = _record_qualification(store)
+    assert grant.committed
+    projector = PoolProjector()
+    early = projector.create_checkpoint(store.read_stream(MORALE_FACT))
+    store.save_projection_checkpoint(early)
+    _append_morale_adjustment(store)
+    late = projector.create_checkpoint(store.read_stream(MORALE_FACT))
+    store.save_projection_checkpoint(late)
+    assert _record_qualification(
+        store, state="revoked", effective_from_tick=20, expected_revision=1,
+        supersedes_event_id=grant.committed_event_ids[0], command_id="qualification:cp-revoke",
+    ).committed
+    if kind == "reopen":
+        store.close()
+        store = DurableGameplayEventStore(path, event_schema_registry=schema)
+        reader, morale = _reader(store)
+    seen = []
+    original = PoolProjector._rebuild
+
+    def observe(self, events, *, definitions=None, initial=None, previous_adjusted_value=None):
+        if initial is not None:
+            seen.append((initial.source_revision, tuple(event.stream_revision for event in events)))
+        return original(
+            self, events, definitions=definitions, initial=initial,
+            previous_adjusted_value=previous_adjusted_value,
+        )
+
+    monkeypatch.setattr(PoolProjector, "_rebuild", observe)
+    try:
+        before = store.export_snapshot()
+        early_read = _read_morale(reader, as_of_tick=8)
+        assert early_read.facts[0].value["value"] == "100"
+        assert seen == [(1, ())]
+        current_read = _read_morale(reader, as_of_tick=15)
+        assert current_read.facts[0].value["value"] == "75"
+        assert seen[-1] == (2, ())
+        assert _read_morale(reader, as_of_tick=20).facts == ()
+        assert store.export_snapshot() == before
+        restored = GameplayEventStore.from_snapshot({**before, "projection_checkpoints": []},
+                                                  event_schema_registry=schema)
+        full_reader, _ = _reader(restored)
+        assert _read_morale(full_reader, as_of_tick=8) == early_read
+        assert _read_morale(full_reader, as_of_tick=15) == current_read
+        assert _read_morale(full_reader, as_of_tick=20).facts == ()
+    finally:
+        if kind != "memory":
+            store.close()
+
+
+@pytest.mark.parametrize("kind", ["memory", "sqlite"])
+def test_morale_reader_hides_conflicting_pool_checkpoint_without_writes(tmp_path, kind):
+    from app.gameplay.pool_runtime import PoolProjector
+
+    schema = create_stormnight_event_schema_registry()
+    store = (GameplayEventStore(event_schema_registry=schema) if kind == "memory"
+             else DurableGameplayEventStore(tmp_path / "morale-conflict.db", event_schema_registry=schema))
+    try:
+        reader, morale = _reader(store)
+        assert morale.initialize(
+            organization_ref=ORGANIZATION, role_ref=ROLE,
+            command_id="morale:init:conflicting-snapshot",
+            idempotency_key="morale:init:conflicting-snapshot", event_time=5,
+        ).committed
+        assert _record_qualification(store).committed
+        checkpoint = PoolProjector().create_checkpoint(store.read_stream(MORALE_FACT))
+        checkpoint.state["value"] = "75"
+        store.save_projection_checkpoint(checkpoint)
+        before = store.export_snapshot()
+        assert _read_morale(reader, as_of_tick=10).facts == ()
+        assert store.export_snapshot() == before
+    finally:
+        if kind == "sqlite":
+            store.close()

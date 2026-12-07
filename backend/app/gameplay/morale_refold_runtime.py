@@ -202,9 +202,8 @@ class MoraleRefoldAuthority:
         definition = next((row for row in self._definitions.values() if row.fact_type == fact_type), None)
         if definition is None:
             raise PoolError("pool_fact_type_unknown")
-        return PoolProjector().rebuild(
-            self.store.read_stream(fact_type),
-            definitions={fact_type: definition},
+        return PoolProjector().rebuild_from_store(
+            self.store, fact_type, definitions={fact_type: definition},
         )
 
     def projection_at(
@@ -287,8 +286,8 @@ class MoraleRefoldAuthority:
                 return None
 
         try:
-            projection = PoolProjector().rebuild(
-                eligible,
+            projection = PoolProjector().rebuild_from_store(
+                self.store, fact_type, events=eligible,
                 definitions={fact_type: definition},
             )
         except PoolError:
