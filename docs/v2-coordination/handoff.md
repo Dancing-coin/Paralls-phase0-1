@@ -4141,3 +4141,9 @@ Documentation checks report 4 passed. Automatic approval rejected the current-un
 A 侧当前可交给 B 的 Morale 组合依赖为 `a94f98bb10c0b3cb511ffbcf39d88ceb7182a19e`、`b403ada96a870ba6b00a2bc6a0e4972ab095e07`、`7d60bf766dbde51d9590a75c9d13fa5016d705d2` 和 `e6702a1424ac4926f039c3be178fb9215f5f0d6c`。其中最后一项接通 Pool 与 Morale 的 checkpoint 消费，前两项提供资格兼容和按原始 Morale stream revision 读取，`7d60bf76` 提供持久 checkpoint + 非空 tail 恢复向量。A 尚未证明这四个提交能脱离 A 其他迁移提交独立移植，B 合入时需按实际父链核对并记录选择性合入范围。
 
 B 不需要再提供 Organization qualification 事实。B 仍需在共享基线上完成生产 session/actor binding、delivery-aware principal propagation、Pool 全事件流与 checkpoint+tail reader 等价性、历史资格状态和隔离矩阵、持久重开、重复读取与拒绝零写入，并回传最终组合 SHA、原始测试结果和冻结选择集证据。Presence 的 Facility/Production breach 来源、event_time 和 source revision 合同仍未由 A 或 B 代替解决。
+
+### H-A-587 | Morale dependency transplant audit | 2026-12-07
+
+我在临时 detached worktree `e185cfa8a97bac5c8336eff9d15fd7f7fac9f5d9` 中按 `a94f98bb`、`b403ada9`、`7d60bf76`、`e6702a14` 进行选择性 cherry-pick。`a94f98bb` 可生成临时提交 `aab34ecc`，`b403ada9` 在 `morale_refold_runtime.py`、`board.md` 和已删除的 `m2-3-siege-known-time-contract-20261204.md` 产生冲突，随后已 abort 并移除临时 worktree。冲突原始输出见 `F:/paralls-verification/thread-a/morale-dependency-transplant-20261207-01/conflicts.txt`。
+
+因此先前“可交给 B 的最小依赖闭包”需要修正为“功能相关 SHA 集，独立拣取未证实”。B 应在共享基线上选择性整合代码差异，解决文档冲突后提供新的组合 SHA 并重跑 Morale reader 验收。A 未修改 B 或 integration。

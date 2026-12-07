@@ -2222,3 +2222,9 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - B 的最小依赖闭包是 A 当前分支中 `a94f98bb10c0b3cb511ffbcf39d88ceb7182a19e`（兼容输入）、`b403ada96a870ba6b00a2bc6a0e4972ab095e07`（精确 Morale source revision）、`7d60bf766dbde51d9590a75c9d13fa5016d705d2`（checkpoint 恢复向量测试）和 `e6702a1424ac4926f039c3be178fb9215f5f0d6c`（Pool/Morale checkpoint 消费）。这些提交的独立移植闭包尚未由 A 复验，B 应在其共享基线核对实际父提交与依赖。
 - B 需要交付组合验收，覆盖生产 WebSocket session/actor binding、delivery-aware principal propagation、Morale reader 对 Pool 完整事件流和 checkpoint+tail 的等价性、历史 granted/revoked/expired/unknown、跨角色/跨阵营隔离、SQLite 重开、重复读取与零写入拒绝，并提供最终组合 SHA、定向测试和冻结选择集证据。
 - A 已验证通用 Pool checkpoint 恢复与 Morale source API 的非空 tail 路径。A 未验证 B 分支上的最终 reader 组合、实际 B 分支 session 绑定和完整 U7/U9。Presence 仍独立等待 Facility/Production breach 的权威来源与时间合同。
+
+### H-A-587 | Morale dependency transplant audit | 已验证冲突，待共享基线处理 | 2026-12-07
+
+- 在临时 detached worktree `e185cfa8a97bac5c8336eff9d15fd7f7fac9f5d9` 中按 `a94f98bb`、`b403ada9`、`7d60bf76`、`e6702a14` 顺序选择性 cherry-pick。首个提交成功生成临时提交 `aab34ecc`，第二个提交发生冲突后停止并回退，未修改 A、B 或 integration。
+- 冲突文件为 `backend/app/gameplay/morale_refold_runtime.py`、`docs/v2-coordination/board.md` 和 `docs/verification/m2-3-siege-known-time-contract-20261204.md`，另新增 `test_morale_source_revision_read.py` 与选择集文件。原始状态保存在 `F:/paralls-verification/thread-a/morale-dependency-transplant-20261207-01/conflicts.txt`。
+- 结论：四个 SHA 是功能相关依赖，但不能直接承诺脱离 A 其他迁移提交独立拣取。B 应在共享基线上按功能差异选择性整合，并对冲突解决后的组合 SHA 重新验证。A 不会改写 B 分支或 integration。
