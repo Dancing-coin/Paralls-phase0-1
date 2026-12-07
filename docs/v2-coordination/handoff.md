@@ -4213,3 +4213,15 @@ A 对正式 H1–H12 做了覆盖矩阵。当前 tip `c743a5ac30044894d4c828a2de
 - A 源 HEAD `9098620a08ce3b4d316b5bf2fe8ff1211f03b1da`，使用 Python 3.12.2、SQLite 3.43.1 和 A worktree import。replay/schema registry 为 `24 passed, 1 warning`，Facility repair/compensation 为 `15 passed, 1 warning`，两项退出码均为 0。
 - H11 有通用 replay 的未知版本拒绝、连续 upcast、历史不变、schema digest 与 durable registry gate 证据。H12 有 Facility repair compensation append、精确重复、零写入拒绝及 full/checkpoint-tail replay 等价证据。详细矩阵在 `docs/verification/m5-5-h11-h12-a-20261208.md`，原始日志在 `F:/paralls-verification/thread-a/m55-h11-replay-a-20261208-01/pytest.log` 和 `F:/paralls-verification/thread-a/m55-h12-compensation-a-20261208-01/pytest.log`。
 - 证据限于通用 replay/schema-registry 机制和一个 Facility compensation 生产路径。各域事件版本历史完整性与全仓禁止删除语义仍未完成动态调用图证明。H7、M5-5、U7/U9、全量 backend、Harness all、部署、实时 Unreal 和完整 siege 不因此关闭。
+
+### H-A-599 | B Morale reader 共享基线交付清单 | 2026-12-08
+
+B 的 Morale 报告包含正向读取、历史资格、主体隔离、SQLite 重开及通用 checkpoint + tail 选择集，但 A 尚未在共享基线独立复核完整组合。A 不再要求 B 补 Organization qualification 输入。B 后续交付应提供正确远端/upstream、完整父链和最终组合 SHA，并验证生产 WebSocket session/actor binding、delivery-aware principal propagation、Pool 完整事件流与 checkpoint + tail 等价、历史 granted/revoked/expired/unknown、跨角色/跨阵营隔离、重开、重复读取和拒绝零写入。证据需含定向原始输出及冻结 `24/12/87/56/990` 选择集数字。该项不把 B 分支报告直接计入 M2-2/U7。
+
+### H-A-600 | M5-5 H7 principal 强制边界审计 | 2026-12-08
+
+A 静态核对发现 `EventSchemaRegistration` 仅登记 event type、schema version 和 digest，没有允许提交的 principal。注册表启用的 `GameplayEventStore.append_batch` 只检查事件类型/版本是否登记，不按 EventSchema 校验 transaction principal。各 Owner runtime 固定 principal 的自有调用不能证明直接调用 append 的事实事件无法绕过 Owner。正式 BOUNDARIES 将 `event_store.py`、`models.py` 列为存储核心，线程 A 不得修改。仅补 registry 字段无法达成 H7 强制效果。需先通过共同协议/claim 明确 append 校验与持久注册合同的归属，再实现原始提交入口拒绝路径。当前结论为仅静态，未修改代码，未运行新测试，H7 仍阻塞。
+
+### H-A-601 | M5-5 H11/H12 current A-tip 复验 | 2026-12-08
+
+A 当前 tip `2190b0fd1dd604a6f9cfd1acdea15a35c8dee86e` 的 replay/schema-registry 与 Facility compensation 合并定向套件返回 `39 passed, 1 warning`，退出码 0。Python 3.12.2、SQLite 3.43.1 和 A worktree import 已核验。证据 `docs/verification/m5-5-h11-h12-current-a-20261208.md`，原始日志 `F:/paralls-verification/thread-a/m55-current-h11-h12-20261208-01/pytest.log`。这复验 H11/H12 的所选机制路径，不关闭 H7、M5-5 整体、U7/U9 或全量/Harness/部署/完整 siege 门禁。

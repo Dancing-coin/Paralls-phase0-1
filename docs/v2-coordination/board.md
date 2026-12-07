@@ -2302,3 +2302,23 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - 在 A 源 HEAD `9098620a08ce3b4d316b5bf2fe8ff1211f03b1da`，replay/EventSchema registry 定向测试为 `24 passed, 1 warning`，Facility repair/compensation 定向测试为 `15 passed, 1 warning`，两项退出码均为 0。Python 3.12.2、SQLite 3.43.1 和 A worktree import 已核验。
 - H11 覆盖通用未知版本拒绝、连续 upcaster、历史不变、schema digest 与 durable registry 恢复。H12 覆盖单一 Facility compensation append、幂等重复、拒绝零写入和 full/checkpoint-tail replay 等价。证据 `docs/verification/m5-5-h11-h12-a-20261208.md`，原始输出位于 `F:/paralls-verification/thread-a/m55-h11-replay-a-20261208-01/` 和 `F:/paralls-verification/thread-a/m55-h12-compensation-a-20261208-01/`。
 - 这是机制级定向证据，不证明所有域事件均有版本迁移覆盖，也不证明全仓所有写入路径都无法删除历史事件。H7、M5-5 整体、U7/U9、全量 backend、Harness、integration 移植、部署和完整 siege 仍未由本单元验证。
+
+### H-A-599 | B Morale reader 共享基线交付清单 | 待 B 交付 | 2026-12-08
+
+- B 已报告 Morale reader 定向验收，但 A 尚未在共享基线复核完整组合。B 不再需要 Organization qualification 事实输入。
+- B 下一次交付须提供正确远端/upstream、完整父链和最终组合 SHA，并在该组合上验证生产 WebSocket session/actor binding、delivery-aware principal propagation、Pool 完整事件流读取、Pool checkpoint + tail 与全量重放等价、历史 granted/revoked/expired/unknown、跨角色/跨阵营隔离、SQLite 重开、重复读取及拒绝零写入。
+- 证据须包含定向测试原始输出及冻结选择集 `24/12/87/56/990` 的 `selected/problems/improvements`。A 将按准确提交范围复核，不把 B 分支报告直接计入 M2-2/U7。
+- Presence 权威来源与时间合同、M5-5 H7、部署与生产环境验证不属于 B 本项交付。
+
+### H-A-600 | M5-5 H7 principal 强制边界审计 | 受存储核心边界阻塞 | 2026-12-08
+
+- 静态检查确认 `EventSchemaRegistration` 只有 `event_type`、`schema_version`、`schema_digest`，没有允许提交的 principal 声明。注册表启用时，`GameplayEventStore.append_batch` 仅要求事件类型/版本登记，未基于 EventSchema 校验 transaction principal。
+- Owner runtime 和 `OwnerCommitBuilder` 的固定 principal 可约束这些受控入口，不能证明直接调用 `append_batch` 的已登记事实事件均被授权。H7 的“只有 L3 principal 可提交事实事件”因此仍未动态证明。
+- 正式边界将 `event_store.py`、`models.py` 列为存储核心，两线程不得修改。H7 若要求原始提交入口 fail-closed，需在共同协议/claim 中明确由谁修改 append 校验与持久注册合同，再进行实现。A 本次不绕过该边界。
+- `event_schema_registry.py` 在 BOUNDARIES 中属于 A 独占，但仅扩展注册数据无法约束 `append_batch`。结论为仅静态、尚未实现、未运行新测试。
+
+### H-A-601 | M5-5 H11/H12 current A-tip 复验 | 定向已验证，待门禁 | 2026-12-08
+
+- 当前 A HEAD `2190b0fd1dd604a6f9cfd1acdea15a35c8dee86e`，Python 3.12.2、SQLite 3.43.1、A worktree import 已核验。replay/schema registry 与 Facility compensation 合并定向套件返回 `39 passed, 1 warning`，退出码 0。
+- 证据：`docs/verification/m5-5-h11-h12-current-a-20261208.md`；原始输出：`F:/paralls-verification/thread-a/m55-current-h11-h12-20261208-01/pytest.log`。
+- 这是 H11/H12 定向 current-tip 复验，不覆盖 H7、全域版本清单、全仓禁止删除语义、M5-5 整体、U7/U9、全量 backend、Harness all、部署、实时 Unreal 或完整 siege。
