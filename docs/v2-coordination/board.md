@@ -2328,3 +2328,11 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - Current A tip `e2eb345298438664809c03f57832ddc2042f612f` has seven registered M5-5 selection results `5/0/0`, `38/0/0`, `8/0/0`, `2/0/0`, `6/0/0`, `3/0/0`, `3/0/0` and frozen five results `24/0/0`, `12/0/0`, `87/0/0`, `56/0/0`, `990/0/0`.
 - Evidence `docs/verification/m5-5-current-tip-selections-20261208.md`; raw logs are under `F:/paralls-verification/thread-a/m55-current-tip-selections-20261208-02/` and `F:/paralls-verification/thread-a/m55-frozen-five-current-tip-20261208-01/`.
 - This selection evidence does not close H7, complete M5-5, U7/U9, full backend, Harness all, deployment, live Unreal or complete siege. B Morale remains pending a reachable combined delivery SHA.
+### H-A-581 | M2-2 Presence current A-tip verification | 定向与选集已验证，U7/U9 仍未完成 | 2026-12-08
+
+- Source `26fb92ff81b798fa96f3c9f4841b5d03a43661f9`. Focused Presence/Facility/WebSocket/Morale production suite returned `136 passed, 25 warnings`, exit 0.
+- Presence selections returned `29/0/0`, `1/0/0`, `112/0/0`, and `2/0/0`. Frozen ownership/modifier/equipment/inventory/shared-replay returned `24/0/0`, `12/0/0`, `87/0/0`, `56/0/0`, and `990/0/0`.
+- Evidence `docs/verification/m2-2-presence-current-a-tip-20261208.md`; raw output `F:/paralls-verification/thread-a/presence-current-a-tip-20261208-01/`. Python 3.12.2, SQLite 3.43.1 and current A import verified.
+- This is A-tip evidence. Full backend, Harness all, deployment, live Unreal, complete siege, complete U7/U9 and integration transplant remain unverified. B's Morale delivery still needs a reachable combined SHA and shared-baseline verification.
+
+\n
