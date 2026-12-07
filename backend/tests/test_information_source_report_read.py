@@ -105,6 +105,38 @@ def test_source_report_selects_earliest_visible_delivery_and_respects_expiry():
     assert store.export_snapshot() == before
 
 
+def test_source_read_reuses_event_snapshot_until_store_head_changes(monkeypatch):
+    store = GameplayEventStore(event_schema_registry=create_stormnight_event_schema_registry())
+    source = _source(store)
+    authority = _report_authority(store)
+    _publish(authority, source)
+
+    original_read_events = store.read_events
+    unfiltered_reads = 0
+
+    def counted_read_events(*args, **kwargs):
+        nonlocal unfiltered_reads
+        if kwargs.get("event_type") is None and not args:
+            unfiltered_reads += 1
+        return original_read_events(*args, **kwargs)
+
+    monkeypatch.setattr(store, "read_events", counted_read_events)
+    assert authority.read_report_for_source(
+        recipient_ref=RECIPIENT, source_event_id=source.event_id, as_of_tick=15,
+    ) is not None
+    assert authority.read_report_for_source(
+        recipient_ref=RECIPIENT, source_event_id=source.event_id, as_of_tick=15,
+    ) is not None
+    assert unfiltered_reads == 1
+
+    unfiltered_reads = 0
+    _publish(authority, source, name="newer")
+    assert authority.read_report_for_source(
+        recipient_ref=RECIPIENT, source_event_id=source.event_id, as_of_tick=20,
+    ) is not None
+    assert unfiltered_reads == 2
+
+
 def test_source_fanout_validates_only_the_first_visible_receipt_pair(report_store, monkeypatch):
     store, reopen = report_store
     source = _source(store)

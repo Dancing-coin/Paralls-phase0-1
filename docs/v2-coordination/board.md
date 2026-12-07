@@ -2234,3 +2234,9 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - A-tip focused command for Presence breach/passability and bound historical reads returned 6 passed, 22 deselected, 5 warnings in 3.16s, exit 0.
 - Evidence: docs/verification/m2-2-presence-a-tip-rerun-20261207.md; raw output: F:/paralls-verification/thread-a/m22-2-presence-a-tip-rerun-20261207-01/.
 - This confirms the existing narrow input path only. Complete Presence production routing, formal Gate values, M2-2/U7, U9, Harness, deployment and full siege remain open. No new B factual input is required for this rerun.
+
+### H-A-589 | M3-2 Information source snapshot reuse | 定向已验证，整体待门禁 | 2026-12-07
+
+- A-owned `InformationAuthority` now reuses the existing `StoreReadSnapshot` for source-report candidate discovery and visibility-revocation scans. Store/EventSchema/Owner and B files were untouched.
+- Focused command returned `44 passed, 1 warning`, exit 0. Evidence: `docs/verification/m3-2-information-source-snapshot-a-20261207.md`; raw output: `F:/paralls-verification/thread-a/m32-information-snapshot-20261207-01/pytest3`.
+- Registered/frozen selections, full backend, Harness all, production D6 budget, concurrent readers, 4096-event behavior and complete M2-2/U7 remain unverified. This is snapshot reuse only, not a durable result cache.

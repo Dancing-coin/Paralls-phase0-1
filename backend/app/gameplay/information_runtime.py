@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.models import AppendBatchResult, GameplayEvent, GameplayOutboxEntry
-from app.gameplay.owner_runtime_base import replay_duplicate
+from app.gameplay.owner_runtime_base import StoreReadSnapshot, replay_duplicate
 from app.gameplay.p5.social_delivery import SocialDeliveryAuthority, SocialDeliveryWindow
 from app.gameplay.settlement_plan import build_atomic_event_batch
 
@@ -141,6 +141,7 @@ class InformationAuthority:
         self._store = store
         self._delivery = SocialDeliveryAuthority(store=store)
         self._report_authority_secrets = dict(report_authority_secrets or {})
+        self._reads = StoreReadSnapshot(store)
 
     @staticmethod
     def report_stream_id(*, recipient_ref: str, report_ref: str) -> str:
@@ -383,7 +384,10 @@ class InformationAuthority:
             delivery_stream, event_type=_DELIVERY_EXPIRED_EVENT, limit=1,
         ):
             return None
-        revocations = self._store.read_events(event_type=_VISIBILITY_REVOKED_EVENT)
+        revocations = tuple(
+            event for event in self._reads.all_events()
+            if event.event_type == _VISIBILITY_REVOKED_EVENT
+        )
         if any(event.payload.get("recipient_ref") == recipient_ref and (
                 event.payload.get("source_event_id") == report.event_id
                 or (event.stream_id == report_stream
@@ -419,7 +423,9 @@ class InformationAuthority:
             return None
 
         candidates = []
-        for report in self._store.read_events(event_type=INFORMATION_REPORT_EVENT):
+        for report in self._reads.all_events():
+            if report.event_type != INFORMATION_REPORT_EVENT:
+                continue
             payload = report.payload
             if (payload.get("recipient_ref") != recipient_ref
                     or payload.get("source_event_id") != source.event_id

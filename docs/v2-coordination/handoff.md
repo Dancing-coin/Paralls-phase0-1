@@ -4154,3 +4154,7 @@ B 不需要再提供 Organization qualification 事实。B 仍需在共享基线
 - Evidence is docs/verification/m2-2-presence-a-tip-rerun-20261207.md, with raw output under F:/paralls-verification/thread-a/m22-2-presence-a-tip-rerun-20261207-01/.
 - The result is narrow-path evidence. It does not provide the missing formal production Gate configuration or complete Presence U7. Presence still needs its complete producer/Gateway/L5 and shared-baseline acceptance.
 - B has no further Organization qualification input dependency for Morale. B's remaining delivery is shared-baseline composition plus production session/actor binding, delivery-aware principal propagation, Pool full-stream and checkpoint+tail equivalence, and final selection evidence.
+
+### H-A-589 | M3-2 Information source snapshot reuse | 2026-12-07
+
+A added the existing `StoreReadSnapshot` to Information source discovery and visibility-revocation reads. The snapshot refreshes when the store global head changes. Focused source/siege tests passed `44 passed, 1 warning` at `F:/paralls-verification/thread-a/m32-information-snapshot-20261207-01/pytest3`. Registered and frozen selections, full backend, Harness all and production performance budgets remain unverified. B still owns session/actor binding, delivery-aware principal propagation and final Morale composition.
