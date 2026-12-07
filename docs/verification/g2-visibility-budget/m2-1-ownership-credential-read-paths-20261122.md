@@ -245,3 +245,13 @@ flowchart LR
 本次未做 runtime、schema、Owner 分类和存储变更。通用 selector、完整 U7、其他域消费方穷举、生产 Pool checkpoint reader、生产 child writer dispatch、部署、live Unreal、完整 siege 未覆盖。此前 `2fc0e3bf` 全量为 `5 failed, 11181 passed, 2 skipped, 2 xfailed`，Harness all 在 docs 失败，H-A-552 继续待处理。失败的精确父提交归因尚未核实。
 
 U1/U2/U3/U4/U6 为本次静态核对，U5/U8 实现未做，U7 仅四条限定读取路径，U9 沿用明确 SHA 的既有验收且本次未运行，U10 证据与 H-A-557 登记，U11 选择集变更未做。B 对已验收 Morale reader 无新增输入义务。M2-2 和 Architecture v2 仍待后续门禁。
+
+## 2026-12-08 current-tip refresh
+
+Code snapshot: A tip `75ab6c8230b06aa7f78bf80b8552c9e9d77132ad`. The only code-bearing ancestor of the prior read-boundary audit remains `ecfabc1b`, and the commits after that snapshot are coordination evidence only. A fresh AST scan traversed 1,136 Python files under `backend/app` and `scripts` and found 12 calls matching `read_as`, `qualification_at`, `read_report_for_recipient`, `read_knowledge_for_recipient`, `projection_at`, or `state_at`. The four principal-facing production routes remain `main.py:5586`, `5634`, `5689`, and `5741`, covering Information report, Information knowledge, Morale, and Presence. No additional principal-facing route was found.
+
+Environment was verified with Python `3.12.2`, SQLite `3.43.1`, and `app.__file__` at `F:/codex-temp/paralls-v2-thread-a-bond-20261121/backend/app/__init__.py`. The focused current-tip read contract run used `test_morale_read_as.py`, `test_morale_production_websocket.py`, `test_presence_production_websocket.py`, `test_information_production_wiring.py`, `test_information_source_report_read.py`, and `test_organization_qualification_runtime.py`. It returned `99 passed, 26 warnings`, exit `0`. The first invocation named a nonexistent `test_read_as.py` and exited `4`; that command error is retained in `pytest.log`, and the corrected invocation is retained in `pytest-corrected.log`.
+
+This refresh verifies the existing four-route read contract and the absence of a new caller. It does not close generic FactType-wide visibility, dynamic or external caller enumeration, production Pool automatic checkpoint scheduling, complete U7, U9, deployment, live Unreal, or full siege. M2-1 remains a bounded static audit with focused execution evidence, pending the project gate.
+
+Raw evidence: `F:/paralls-verification/thread-a/m21-read-boundary-refresh-20261208-01/scan.log`, `env-correct.log`, `pytest-corrected.log`.

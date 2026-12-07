@@ -4274,3 +4274,10 @@ B 当前不需要 A 再提供 Organization qualification 输入。B 报告的 Mo
 - 命令、原始输出与环境记录见 `docs/verification/m2-2-a-tip-compatibility-20261208.md` 和 `F:/paralls-verification/thread-a/morale-followup-20261208-01/pytest.log`。
 - 这是 A-owned 当前树证据。B 的 `5d5f2566` reader 与 `8600f7f3` 证据尚未以可复现的最终组合发布到当前远端，不能由本次运行代替。B 仍需提交正确 upstream、完整父链、最终组合 SHA，并验证生产 session/actor binding、delivery-aware principal、Pool 全事件流及 checkpoint + tail 等价。
 - 全量 backend、Harness all、部署、实时 Unreal、完整 siege、U7/U9 和 integration transplant 未运行或未验证。A 未修改 integration、main 或 B 分支。
+
+### H-A-610 | M2-1 current-tip read-boundary refresh | 聚焦已验证，通用门禁仍待处理 | 2026-12-08
+
+- A tip `75ab6c8230b06aa7f78bf80b8552c9e9d77132ad` was scanned across 1,136 Python files. The scan found 12 bounded candidates and the same four principal-facing `main.py` routes for Information report, Information knowledge, Morale, and Presence. No new principal-facing caller was found since the prior audit.
+- Focused current-tip read contract tests returned `99 passed, 26 warnings`, exit `0`, using Python `3.12.2`, SQLite `3.43.1`, and the A worktree `app.__file__`. Raw output is under `F:/paralls-verification/thread-a/m21-read-boundary-refresh-20261208-01/`.
+- One initial command referenced nonexistent `backend/tests/test_read_as.py` and exited `4`. It was corrected without changing source. Both the failed command and corrected result are retained in the evidence directory.
+- This is A-owned static reconciliation plus bounded runtime evidence. Generic selector enforcement, dynamic/external caller completeness, automatic Pool checkpoint scheduling, complete U7/U9, deployment, live Unreal, and full siege remain open. No integration, main, or B branch was modified.

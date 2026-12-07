@@ -2360,3 +2360,9 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 
 - Current A tip `ecfabc1b` focused Morale/Presence/Pool/Organization/M6-5 composition returned `179 passed, 25 warnings`, exit 0. Evidence `docs/verification/m2-2-a-tip-compatibility-20261208.md`, raw `F:/paralls-verification/thread-a/morale-followup-20261208-01/pytest.log`.
 - This is A-owned current-tree evidence only. B's reader report is still not a reachable final combined baseline. M2-2/U7, U9, full backend, Harness all, deployment, live Unreal, complete siege and integration transplant remain open.
+
+### H-A-610 | M2-1 current-tip read-boundary refresh | 2026-12-08
+
+- Scanned A tip `75ab6c8230b06aa7f78bf80b8552c9e9d77132ad` across 1,136 Python files. Found 12 bounded read candidates and no new principal-facing caller beyond the four existing `main.py` Information/Morale/Presence routes.
+- Current-tip focused read contract tests returned `99 passed, 26 warnings`, exit `0`. Evidence: `docs/verification/g2-visibility-budget/m2-1-ownership-credential-read-paths-20261122.md`; raw directory `F:/paralls-verification/thread-a/m21-read-boundary-refresh-20261208-01/`.
+- The first command had a nonexistent test path and is recorded as a command error. The corrected run passed. M2-1 remains pending its broader project gate. No integration/main/B changes.
