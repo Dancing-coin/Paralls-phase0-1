@@ -963,6 +963,13 @@
 | M7 第二真相收口 | A/B | 阻塞 | — | S-2、S-3 未决 | 11 |
 | M8 综合验收 | 负责人 | 待开工 | 逐条对照 | 全部里程碑完成 | 1–11 |
 
+### M3-1 current-tip evidence correction | 2026-12-08
+
+- Current A tip is `27e3b3887fb93897303a3d66fa0c18072390b3b3`.
+- Focused exact-tip result is `7 passed, 2 warnings`. Registered M3-1 selection is `selected=7 problems=0 improvements=0`.
+- The prior `59 passed` value had no matching raw log in its named evidence directory and is superseded by `docs/verification/m3-1-owner-commit-builder-current-a-tip-20261208.md`.
+- M3-1 remains `待门禁`. This correction does not change U7/U9, full backend, Harness all, deployment, live Unreal or complete siege status.
+
 ### M3-3 cross-owner replay finding (2026-11-28)
 
 - H-A-194 records a reproducible corrupt-receipt acceptance in B-owned `contract_runtime.py`, limited to public-milling fulfillment. A did not modify the file. The finding is handed to the owning thread; M3-3 remains in progress. Evidence: `docs/verification/m3-3-contract-fulfillment-replay-audit-20261128.md` and the raw reproduction under `F:/paralls-verification/thread-a/m3-3-contract-r2-static-repro-20261128-01/`.

@@ -9,7 +9,7 @@ M3-1, U7, U9, or Architecture v2 completion.
 
 - Worktree: `F:\\codex-temp\\paralls-v2-thread-a-bond-20261121`
 - Branch: `thread-a/ownership-bond-followup-20261121`
-- A tip: `8f0f15df09cec3f4336e195702c55c9fa990cb0b`
+- A tip: `27e3b3887fb93897303a3d66fa0c18072390b3b3`
 - Python: `3.12.2`, `F:\\codex-temp\\paralls-g0-py312\\Scripts\\python.exe`
 - SQLite: `3.43.1`
 - `PYTHONPATH`: `F:\\codex-temp\\paralls-v2-thread-a-bond-20261121\\backend`
@@ -19,18 +19,24 @@ M3-1, U7, U9, or Architecture v2 completion.
 
 The focused OwnerCommitBuilder and migrated-owner retry command was rerun in
 a detached temporary worktree at the exact A tip above. It returned
-`59 passed, 2 warnings in 1.84s`, exit code `0`. It covered event-batch and
+`7 passed, 2 warnings in 0.44s`, exit code `0`. It covered event-batch and
 revision preservation, optional fields, caller receipts, duplicate and
 wrong-holder zero-write behavior, Credential and Holdings retries, Pool retry,
 and Process runtime paths.
+
+The earlier `59 passed` value in the previous version of this document has no
+matching raw log in the named evidence directory and is not used as evidence
+for this A tip. Logs from other runs are not substituted.
 
 The registered manifest is
 `docs/verification/selection/m3-1-owner-commit-builder.json`. Its `head` is
 `working-tree`, so this remains current-tree selection evidence. The comparison
 returned `selected=7 problems=0 improvements=0`, exit code `0`.
 
-Raw output is retained at
-`F:\\paralls-verification\\thread-a\\m3-1-current-a-tip-20261208-01`.
+Focused raw output is retained at
+`F:\\paralls-verification\\thread-a\\m3-1-current-a-tip-27e3b388-20261208-01`.
+Selection raw output is retained at
+`F:\\paralls-verification\\thread-a\\m3-1-current-a-tip-27e3b388-20261208-02`.
 
 ## U1-U10 and uncovered scope
 
