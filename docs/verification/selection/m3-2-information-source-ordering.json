@@ -1,0 +1,46 @@
+{
+  "head": "725bfe6da1d4eeb540da6137c75f8901b6d75992",
+  "description": "Exact-source candidate ordering retains lexical ties, actual delivery time, expiry/revocation, current receipt authority and durable reopen. Real-store fanout counts two receipt validations for the selected report.",
+  "tests": [
+    {
+      "test_name": "tests/test_information_source_report_read.py::test_source_fanout_validates_only_the_first_visible_receipt_pair[memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_information_source_report_read.py::test_source_fanout_validates_only_the_first_visible_receipt_pair[sqlite]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_information_source_report_read.py::test_source_fanout_validates_only_the_first_visible_receipt_pair[reopen]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_information_source_report_read.py::test_source_ordering_observes_new_earlier_delivery_expiry_and_revocation[memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_information_source_report_read.py::test_source_ordering_observes_new_earlier_delivery_expiry_and_revocation[sqlite]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_information_source_report_read.py::test_source_ordering_observes_new_earlier_delivery_expiry_and_revocation[reopen]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_information_source_report_read.py::test_source_ordering_rereads_receipt_authority_at_the_same_head[report]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_information_source_report_read.py::test_source_ordering_rereads_receipt_authority_at_the_same_head[delivery]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

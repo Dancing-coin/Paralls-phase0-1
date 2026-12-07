@@ -418,7 +418,7 @@ class InformationAuthority:
         if source is None or source.event_time is None or source.event_time > as_of_tick:
             return None
 
-        visible = []
+        candidates = []
         for report in self._store.read_events(event_type=INFORMATION_REPORT_EVENT):
             payload = report.payload
             if (payload.get("recipient_ref") != recipient_ref
@@ -430,15 +430,28 @@ class InformationAuthority:
                         recipient_ref=recipient_ref, report_ref=payload["report_ref"],
                     )):
                 continue
+            delivery_ref = f"delivery:{payload['report_ref']}:{recipient_ref}"
+            delivery_stream = f"gameplay:social:delivery:{recipient_ref}:{delivery_ref}"
+            deliveries = self._store.read_stream(
+                delivery_stream, event_type=_DELIVERY_EVENT, limit=1,
+            )
+            if not deliveries:
+                continue
+            known_time = deliveries[0].payload.get("known_at_world_tick")
+            if type(known_time) is int:
+                candidates.append((known_time, payload["report_ref"], report.stream_revision))
+
+        # Delivery metadata orders validation. The recipient reader establishes authority.
+        for _, report_ref, report_revision in sorted(candidates):
             view = self.read_report_for_recipient(
                 recipient_ref=recipient_ref,
-                report_ref=payload["report_ref"],
+                report_ref=report_ref,
                 as_of_tick=as_of_tick,
             )
-            if (view is not None and report.stream_revision == view.source_revision
+            if (view is not None and report_revision == view.source_revision
                     and source.event_time <= view.known_time):
-                visible.append(view)
-        return min(visible, key=lambda view: (view.known_time, view.report_ref), default=None)
+                return view
+        return None
 
     def read_knowledge_for_recipient(
         self, *, recipient_ref: str, report_event_id: str, as_of_tick: int,

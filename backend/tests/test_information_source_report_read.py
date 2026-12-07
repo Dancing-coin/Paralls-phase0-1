@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import pytest
 
-from app.gameplay.event_schema_registry import create_stormnight_event_schema_registry
+from app.gameplay.event_schema_registry import (
+    EventSchemaRegistration, create_stormnight_event_schema_registry,
+)
 from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
 from app.gameplay.information_runtime import INFORMATION_REPORT_EVENT
 from app.gameplay.settlement_plan import build_atomic_event_batch
@@ -11,6 +13,30 @@ from test_siege_information_runtime import _report_authority, _signed_report_rec
 
 
 RECIPIENT = "character:defender-1"
+
+
+@pytest.fixture(params=["memory", "sqlite", "reopen"])
+def report_store(request, tmp_path):
+    schemas = create_stormnight_event_schema_registry()
+    schemas.register(EventSchemaRegistration(
+        "gameplay.social.visibility_revoked", 1, "sha256:test:visibility-revoked:v1",
+    ))
+    database = tmp_path / "ordered-reports.sqlite"
+    store = (GameplayEventStore(event_schema_registry=schemas) if request.param == "memory"
+             else DurableGameplayEventStore(database, event_schema_registry=schemas))
+
+    def reopen():
+        nonlocal store
+        if request.param == "reopen":
+            store.close()
+            store = DurableGameplayEventStore(database, event_schema_registry=schemas)
+        return store
+
+    try:
+        yield store, reopen
+    finally:
+        if request.param != "memory":
+            store.close()
 
 
 def _source(store, *, event_time=5):
@@ -76,6 +102,103 @@ def test_source_report_selects_earliest_visible_delivery_and_respects_expiry():
             recipient_ref=RECIPIENT, source_event_id=source.event_id, as_of_tick=tick,
         )
         assert (view.report_ref, view.known_time) == (f"report:{name}", known)
+    assert store.export_snapshot() == before
+
+
+def test_source_fanout_validates_only_the_first_visible_receipt_pair(report_store, monkeypatch):
+    store, reopen = report_store
+    source = _source(store)
+    authority = _report_authority(store)
+    for name in ("z-tie", "a-tie", *(f"later-{i}" for i in range(14))):
+        _publish(authority, source, name=name, tick=12 if name.endswith("tie") else 15)
+    store = reopen()
+    authority = _report_authority(store)
+    get_transaction = store.get_transaction
+    transaction_reads = []
+
+    def counted_transaction(transaction_id):
+        transaction_reads.append(transaction_id)
+        return get_transaction(transaction_id)
+
+    monkeypatch.setattr(store, "get_transaction", counted_transaction)
+    before = store.export_snapshot()
+    view = authority.read_report_for_source(
+        recipient_ref=RECIPIENT, source_event_id=source.event_id, as_of_tick=15,
+    )
+    assert (view.report_ref, view.known_time, view.freshness) == ("report:a-tie", 12, 3)
+    assert store.export_snapshot() == before
+    assert len(transaction_reads) == 2
+
+
+def test_source_ordering_observes_new_earlier_delivery_expiry_and_revocation(report_store):
+    store, reopen = report_store
+    source = _source(store)
+    authority = _report_authority(store)
+    _publish(authority, source, name="later", tick=15)
+    first = authority.read_report_for_source(
+        recipient_ref=RECIPIENT, source_event_id=source.event_id, as_of_tick=15,
+    )
+    assert first.report_ref == "report:later"
+    _publish(authority, source, name="earlier", tick=12, end=20)
+    store = reopen()
+    authority = _report_authority(store)
+    before = store.export_snapshot()
+    for tick, name in ((11, None), (12, "earlier"), (15, "earlier"), (20, "later")):
+        view = authority.read_report_for_source(
+            recipient_ref=RECIPIENT, source_event_id=source.event_id, as_of_tick=tick,
+        )
+        assert (view.report_ref if view else None) == (f"report:{name}" if name else None)
+    assert store.export_snapshot() == before
+    report = next(event for event in store.read_events(event_type=INFORMATION_REPORT_EVENT)
+                  if event.payload["report_ref"] == "report:earlier")
+    revoked = build_atomic_event_batch(
+        command_id="source-order:revoke", principal_ref="authority:p5:social",
+        stream_id="gameplay:social:visibility-revocations", expected_revision=0,
+        event_specs=(("gameplay.social.visibility_revoked", {
+            "source_event_id": report.event_id, "recipient_ref": RECIPIENT,
+        }),), idempotency_key="source-order:revoke", causation_id=report.event_id,
+        correlation_id="correlation:source-order",
+    )
+    assert store.append_batch(revoked).committed
+    store = reopen()
+    authority = _report_authority(store)
+    before = store.export_snapshot()
+    view = authority.read_report_for_source(
+        recipient_ref=RECIPIENT, source_event_id=source.event_id, as_of_tick=15,
+    )
+    assert (view.report_ref, view.known_time) == ("report:later", 15)
+    assert store.export_snapshot() == before
+
+
+@pytest.mark.parametrize("receipt_kind", ["report", "delivery"])
+def test_source_ordering_rereads_receipt_authority_at_the_same_head(receipt_kind):
+    store = GameplayEventStore(event_schema_registry=create_stormnight_event_schema_registry())
+    source = _source(store)
+    authority = _report_authority(store)
+    _publish(authority, source, name="earliest", tick=12)
+    _publish(authority, source, name="later", tick=15)
+    first = authority.read_report_for_source(
+        recipient_ref=RECIPIENT, source_event_id=source.event_id, as_of_tick=15,
+    )
+    assert first.report_ref == "report:earliest"
+    event_type = (INFORMATION_REPORT_EVENT if receipt_kind == "report"
+                  else "gameplay.social.delivery_recorded@2")
+    event = store.read_events(event_type=event_type)[0]
+    head = store.get_last_global_sequence()
+    index = next(i for i, batch in enumerate(store._transactions)
+                 if batch.transaction_id == event.transaction_id)
+    batch = store._transactions[index]
+    store._transactions[index] = batch.model_copy(update={
+        "idempotency_record": batch.idempotency_record.model_copy(update={
+            "principal_ref": "authority:untrusted",
+        }),
+    }, deep=True)
+    before = store.export_snapshot()
+    view = authority.read_report_for_source(
+        recipient_ref=RECIPIENT, source_event_id=source.event_id, as_of_tick=15,
+    )
+    assert (view.report_ref, view.known_time) == ("report:later", 15)
+    assert store.get_last_global_sequence() == head
     assert store.export_snapshot() == before
 
 
