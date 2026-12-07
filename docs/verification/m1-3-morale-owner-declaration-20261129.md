@@ -25,7 +25,7 @@ This increment registers and compiles the formal L3 declaration for the native M
 - `backend/tests/test_owner_declaration_registry.py`
 - `docs/verification/selection/m1-3-pool.json`
 - `docs/superpowers/specs/2026-11-29-architecture-v2-morale-owner-declaration-design.md`
-- `docs/superpowers/plans/2026-11-29-architecture-v2-morale-owner-declaration.md`
+- `docs/superpowers/plans/2026-11-29-architecture-v2-morale-owner-declaration-implementation-plan.md`
 - This evidence file and the coordination board, handoff, and daily record.
 
 ## Verification

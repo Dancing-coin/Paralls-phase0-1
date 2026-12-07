@@ -1,3 +1,7 @@
+### H-A-552 A-owned plan canonical filenames | 进行中 | 2026-12-07
+
+- Parent `679645a8`. Existing docs assertions reproduce `1 failed, 3 passed`. Rename six existing A plans byte-for-byte to the canonical checker convention and repair explicit repository path references. Plan `docs/verification/docs-plan-names-plan-a-20261207.md`. Shared checker and runtime unchanged. Exact-commit verification pending.
+
 ### M1-3 Pool checkpoint consumption | 定向与选集已验证，U9 阻塞 | 2026-12-07
 
 - Parent abe9d3ae. Add explicit stream-specific checkpoint creation, canonical prefix validation, checkpoint restoration and tail fold to Pool/Morale projection reads. Existing authority and historical qualification checks remain required. Prefix reconstruction remains part of validation. Plan `docs/verification/m1-3-pool-checkpoint-plan-a-20261207.md`. No additional B factual input required for this mechanism.
@@ -1397,7 +1401,7 @@
 
 ### M1-5 Production Process adapter | 进行中：@2 验证器修复后复跑 | 2026-12-03
 
-- Start after receipt repair `a89e015b`. Plan `docs/superpowers/plans/2026-12-02-production-process-adapter.md`. Domain-owned lifecycle batches, exact legacy/new receipts and durable replay are the current unit.
+- Start after receipt repair `a89e015b`. Plan `docs/superpowers/plans/2026-12-02-production-process-adapter-implementation-plan.md`. Domain-owned lifecycle batches, exact legacy/new receipts and durable replay are the current unit.
 
 - The project owner approved @2. Production code 17720946 passed the original immutable @1 assertion, with three downstream verifier regressions exposed by full backend. The reader repair 491c113e returned 76 passed on five targeted test files. The repaired frozen five (1,169) and 98 registered selections (742) returned zero differences. Full backend exited 1 with 19 failures. A short F temporary-root full run completed with 4 failures identical to the prior short-path run. H-A-374 records the remaining scope. M1-5 remains incomplete.
 

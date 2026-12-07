@@ -4,7 +4,7 @@
 
 User approved independent versioned contract and necessary family/descriptor wiring after the immutable @1 regression. Claim C-A-001 was committed and pushed as `2345bb04` before the repair. Original implementation base is `a89e015bb2958198aed4577b9829bf3005a90b95`. TDD and focused repair verification ran on the uncommitted worktree atop `2345bb04`. The first committed selection and full backend runs used `177209461c722751ebb51e3f01f005b74b6d0504`, with documentation updates outside the backend source set. M1-5 and Architecture v2 remain incomplete.
 
-Design and its architecture, sequence and data-flow diagrams are in `../superpowers/specs/2026-12-02-production-process-adapter-design.md`. Plan is `../superpowers/plans/2026-12-02-production-process-adapter.md`.
+Design and its architecture, sequence and data-flow diagrams are in `../superpowers/specs/2026-12-02-production-process-adapter-design.md`. Plan is `../superpowers/plans/2026-12-02-production-process-adapter-implementation-plan.md`.
 
 已验证 environment is Python 3.12.2, SQLite 3.43.1, and `app.__file__` under `F:/codex-temp/paralls-v2-thread-a-bond-20261121/backend/app/__init__.py`. Each runner sets worktree PYTHONPATH and checks interpreter/import before pytest. TEMP, TMP and basetemp use F. Raw directories are
 
