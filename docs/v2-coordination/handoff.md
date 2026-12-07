@@ -4261,4 +4261,3 @@ This is bounded current-A-tip verification. Full backend, Harness all, productio
 ### H-A-607 | B Morale reader next delivery contract | 2026-12-08
 
 B 当前不需要 A 再提供 Organization qualification 输入。B 报告的 Morale reader 结果尚未成为可复现共享基线，原因是报告 SHA 没有以最终组合引用发布，且 upstream 指向错误。B 下一次交付需提供正确 upstream、完整父链和最终组合 SHA，并在该组合验证生产 WebSocket session/actor binding、delivery-aware principal propagation、Pool 完整事件流读取、checkpoint + tail 与全量重放等价、历史 `granted/revoked/expired/unknown`、跨角色/跨阵营隔离、SQLite 重开、重复读取、拒绝和 unknown 零写入。证据必须包含定向 pytest 原始输出、冻结 `24/12/87/56/990` 选择集的 `selected/problems/improvements`，以及干净 checkout 的重放命令。A 不会整提交拣取旧 Pool 提交 `89e9e5f7`，因为它基于 checkpoint 前实现并与 A 当前投影冲突。Presence 来源与 M5-5 H7 仍独立跟踪，M2-2/U7、U9 尚未关闭。
-

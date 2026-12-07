@@ -2348,4 +2348,3 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - B 不需要再次提供 Organization qualification 输入。B 需要发布正确 upstream 下的完整父链和最终组合 SHA，并在同一组合上验证生产 WebSocket session/actor binding、delivery-aware principal propagation、Pool 完整事件流读取、checkpoint + tail 与全量重放等价、历史 `granted/revoked/expired/unknown`、跨角色/跨阵营隔离、SQLite 重开、重复读取、拒绝和 unknown 零写入。
 - 交付必须包含定向 pytest 原始输出、冻结选择集 `24/12/87/56/990` 的 `selected/problems/improvements`，以及可从干净 checkout 重放的命令。A 收到后只做范围核对和共享基线复验，不拣取旧 Pool 提交 `89e9e5f7`。
 - Presence 的 Facility/Production authority、`event_time`、source revision、Gateway/L5 证据与 M5-5 H7 存储核心归属仍是独立事项。此条不关闭 M2-2/U7 或 U9。
-
