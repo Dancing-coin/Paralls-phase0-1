@@ -208,6 +208,7 @@ class SimingRuntime:
             "character.activated", "population.activation.committed", "batch.completed",
             "continuity.merged", "conflict.detected", "gameplay.social.norm_conflict_recorded@1",
             "gameplay.government.inspection_recorded", "gameplay.economy.wage_accrued",
+            "gameplay.organization.commerce_commitment_accepted",
         ), 0)
         self.completed_population_batches = 0
         self.completed_population_members = 0
@@ -373,7 +374,7 @@ class SimingRuntime:
         for event_type in event_types:
             self._owner_event_cursors.setdefault(event_type, 0)
 
-    def _consume_owner_events(self) -> None:
+    def consume_committed_owner_events(self) -> None:
         if not isinstance(self._event_store, GameplayEventStore):
             return
         high_water = self._event_store.get_last_global_sequence()
@@ -401,15 +402,22 @@ class SimingRuntime:
             "conflict.detected": ("conflict_detected", 0.5),
             "gameplay.social.norm_conflict_recorded@1": ("conflict_detected", 0.5),
         }.get(event.event_type, (event.event_type, 0.3))
-        if event.event_type in {"gameplay.government.inspection_recorded", "gameplay.economy.wage_accrued"}:
+        if event.event_type in {
+            "gameplay.government.inspection_recorded", "gameplay.economy.wage_accrued",
+            "gameplay.organization.commerce_commitment_accepted",
+        }:
             if not event.command_id.startswith("merge:"):
                 return
             self.completed_population_batches += 1
             self.completed_population_members += 1
             kind = "continuity_merged"
         actor_ref = event.payload.get("actor_ref") or event.payload.get("profile_ref") or event.payload.get("worker_ref")
-        if isinstance(actor_ref, str) and actor_ref:
-            self.register_opportunity(f"owner-event:{event.event_id}", kind, [actor_ref], weight)
+        actors = [actor_ref] if isinstance(actor_ref, str) and actor_ref else []
+        if event.event_type == "gameplay.social.norm_conflict_recorded@1":
+            actors = [ref for ref in event.payload.get("subject_refs", [])
+                      if isinstance(ref, str) and ref.startswith("character:")]
+        if actors:
+            self.register_opportunity(f"owner-event:{event.event_id}", kind, actors, weight)
 
     def tick(self, inputs: list[SimingInput]) -> SimingTickResult:
         # 兼容工具入口；与异步入口共用下面的显式阶段，串行 drain。
@@ -418,7 +426,7 @@ class SimingRuntime:
             if self._siming_owner_thread is not None:
                 self._assert_siming_owner()
             if not inputs:
-                self._consume_owner_events()
+                self.consume_committed_owner_events()
             result = SimingTickResult()
             for siming_input in inputs:
                 frame = self._new_frame(siming_input, synchronous=True, result=result)
@@ -601,7 +609,7 @@ class SimingRuntime:
 
     def _start_tick(self, frame: SimingTurnFrame, effects=None) -> None:
         if effects is None:
-            self._consume_owner_events()
+            self.consume_committed_owner_events()
         siming_input, result = frame.siming_input, frame.result
         frame.stage = "completed"
         event = siming_input.source_event

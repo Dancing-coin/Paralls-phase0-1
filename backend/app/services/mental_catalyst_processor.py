@@ -29,6 +29,7 @@ class MentalCatalystProcessor:
         self._resistance_calculator = resistance_calculator
         self._command_store = command_store
         self._command_adapter = CatalystCommandAdapter()
+        self._pending_catalysts: dict[str, tuple[MentalCatalystRequest, MentalCatalystResponse]] = {}
 
     def process(
         self,
@@ -75,6 +76,8 @@ class MentalCatalystProcessor:
         )
         if stage_command:
             self._stage_command(request, response)
+        else:
+            self.restore_prepared_catalyst(request, response)
         self._receipts.append(response)
         self._request_index[request.request_id] = request
         if receipt in {CatalystReceipt.accepted, CatalystReceipt.resisted}:
@@ -87,8 +90,22 @@ class MentalCatalystProcessor:
     def stage_accepted_command(self, request_id: str) -> None:
         if self._command_store is None:
             return
-        response = next(item for item in reversed(self._receipts) if item.request_id == request_id)
-        self._stage_command(self._request_index[request_id], response)
+        request, response = self._pending_catalysts[request_id]
+        self._stage_command(request, response)
+
+    def prepared_catalyst(self, request_id: str) -> dict | None:
+        prepared = self._pending_catalysts.get(request_id)
+        if prepared is None:
+            return None
+        request, receipt = prepared
+        return {"request": request.model_dump(mode="json"), "receipt": receipt.model_dump(mode="json")}
+
+    def restore_prepared_catalyst(self, request: MentalCatalystRequest, receipt: MentalCatalystResponse) -> None:
+        if self._command_store is not None and receipt.receipt == CatalystReceipt.accepted:
+            self._pending_catalysts[request.request_id] = (request, receipt)
+
+    def discard_prepared_catalyst(self, request_id: str) -> None:
+        self._pending_catalysts.pop(request_id, None)
 
     def _stage_command(self, request: MentalCatalystRequest, response: MentalCatalystResponse) -> None:
         store = self._command_store

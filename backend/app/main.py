@@ -129,7 +129,9 @@ from app.services.behavior_turn_recorder import BehaviorTurnRecorder
 from app.services.authority_graph_projector import HeavenlyAuthorityEventProjector
 from app.services.owner_fact_query_impl import OwnerFactQueryImpl
 from app.services.json_snapshot_store import JsonSnapshotStore
-from app.services.json_grant_store import DEFAULT_GRANT_PATH
+from app.services.activation_grant_bridge import ActivationGrantBridge
+from app.services.gameplay_grant_pipeline import GameplayGrantPipeline
+from app.services.json_grant_store import DEFAULT_GRANT_PATH, JsonGrantStore
 from app.services.siming_data_layer import SimingDataLayer
 from app.services.state_tree_checkpoint_store import StateTreeCheckpointStore
 from app.character_agent.storage.graph_continuity_store import CharacterGraphContinuityStore
@@ -1968,11 +1970,18 @@ def _reset_runtime_state(*, restore_gameplay: bool = False) -> None:
     if runtime_execution is None:
         websocket_transport_closers = {}
     character_agent_runtime = runtime_state.character_agent_runtime
+    activation_grant_bridge = ActivationGrantBridge(world_ref=_bakery_population_mode().world_ref)
+    grant_pipeline = GameplayGrantPipeline(
+        grant_store=JsonGrantStore() if restore_gameplay and graph_path.name != ":memory:" else None,
+        activation_reader=activation_grant_bridge.is_activated,
+    )
     population_activation_authority = ProfileActivationAuthority(
         registry=character_agent_runtime._profile_registry,
         store=gameplay_event_store,
         grants=tuple(settings.population_activation_grants),
+        activation_grant_bridge=activation_grant_bridge,
     )
+    activation_grant_bridge.bind(authority=population_activation_authority, pipeline=grant_pipeline)
     character_agent_runtime.set_activation_authority(population_activation_authority)
     population_presence_authority = PopulationPresenceAuthority(
         store=gameplay_event_store,

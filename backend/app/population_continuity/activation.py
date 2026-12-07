@@ -15,6 +15,7 @@ from app.gameplay.settlement_plan import (
     build_atomic_event_batch,
 )
 from app.gameplay.shared_contracts import GameplayCommandEnvelope
+from app.services.activation_grant_bridge import ActivationGrantBridge
 
 from .models import ActivationGrant, ActivationLock, ActivationProposal, ActivationReceipt, PendingChange
 
@@ -169,10 +170,12 @@ class ProfileActivationAuthority:
         registry: CharacterProfileRegistry,
         store: GameplayEventStore,
         grants: tuple[ActivationGrant, ...] = (),
+        activation_grant_bridge: ActivationGrantBridge | None = None,
     ) -> None:
         self.registry = registry
         self.store = store
         self.grants = grants
+        self._activation_grant_bridge = activation_grant_bridge
         self._locks: dict[str, ActivationLock] = {}
         self._pending: dict[str, list[PendingChange]] = {}
         self._lock_projection_revisions: dict[str, int] = {}
@@ -275,6 +278,7 @@ class ProfileActivationAuthority:
             replayed = existing.model_copy(
                 update={"idempotency_status": "duplicate_replayed"}, deep=True
             )
+            self._notify_activation_grants(proposal)
             return self._receipt(proposal, replayed, "active", identity_digest)
         if self.store.get_stream_head(stream) != expected:
             return self._rejected(proposal, "revision_conflict")
@@ -309,7 +313,18 @@ class ProfileActivationAuthority:
                 proposal,
                 result.failure.error_code if result.failure else "append_rejected",
             )
+        self._notify_activation_grants(proposal)
         return self._receipt(proposal, result, "active", identity_digest)
+
+    def _notify_activation_grants(self, proposal: ActivationProposal) -> None:
+        if self._activation_grant_bridge is not None:
+            self._activation_grant_bridge.activation_committed(
+                world_ref=proposal.world_ref, profile_ref=proposal.profile_ref,
+            )
+
+    def is_activated(self, profile_ref: str, *, world_ref: str) -> bool:
+        state = self.projection(world_ref).get(profile_ref)
+        return state is not None and state["status"] in {"active", "locked"}
 
     def _existing_commit_matches(
         self,

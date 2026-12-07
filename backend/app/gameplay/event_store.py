@@ -501,7 +501,8 @@ class GameplayEventStore:
                 if limit is not None and len(ready) >= limit:
                     break
                 transaction = self.get_transaction(transaction_id)
-                if all(self._outbox_by_id[entry.outbox_id].delivery_state == "delivered" for entry in transaction.outbox_entries):
+                if all(entry.topic == "command" or self._outbox_by_id[entry.outbox_id].delivery_state == "delivered"
+                       for entry in transaction.outbox_entries):
                     ready.append(transaction)
             return ready
 
@@ -510,7 +511,8 @@ class GameplayEventStore:
             if transaction_id not in self._pending_projection_refresh:
                 return False
             transaction = self.get_transaction(transaction_id)
-            if any(self._outbox_by_id[entry.outbox_id].delivery_state != "delivered" for entry in transaction.outbox_entries):
+            if any(entry.topic != "command" and self._outbox_by_id[entry.outbox_id].delivery_state != "delivered"
+                   for entry in transaction.outbox_entries):
                 return False
             self._pending_projection_refresh.remove(transaction_id)
             return True
@@ -1362,7 +1364,7 @@ class DurableGameplayEventStore(GameplayEventStore):
             sql += " AND sequence<=?"
             parameters += (through_sequence,)
         sql += (" AND NOT EXISTS (SELECT 1 FROM outbox WHERE outbox.transaction_id=transactions.transaction_id"
-                " AND delivery_state <> 'delivered') ORDER BY sequence")
+                " AND topic <> 'command' AND delivery_state <> 'delivered') ORDER BY sequence")
         return self._models(AtomicEventBatch, sql, parameters, limit=limit)
 
     def mark_projection_refreshed(self, transaction_id: str) -> bool:
@@ -1372,7 +1374,7 @@ class DurableGameplayEventStore(GameplayEventStore):
                     updated = connection.execute(
                         "UPDATE transactions SET refresh_state='done' WHERE transaction_id=? AND refresh_state='pending'"
                         " AND NOT EXISTS (SELECT 1 FROM outbox WHERE outbox.transaction_id=transactions.transaction_id"
-                        " AND delivery_state <> 'delivered')", (transaction_id,))
+                        " AND topic <> 'command' AND delivery_state <> 'delivered')", (transaction_id,))
                     return updated.rowcount == 1
             except (OSError, sqlite3.Error) as exc:
                 raise GameplayEventStoreSnapshotError("gameplay_snapshot_write_failed") from exc

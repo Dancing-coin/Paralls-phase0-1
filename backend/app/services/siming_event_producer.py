@@ -18,6 +18,7 @@ from app.models.mental_catalyst_contract import (
     CatalystKind,
     CatalystReceipt,
     MentalCatalystRequest,
+    MentalCatalystResponse,
 )
 from app.services.mental_catalyst_processor import MentalCatalystProcessor
 from app.models.siming_influence_contract import (
@@ -168,6 +169,8 @@ class SimingEventProducer:
         )
         self._influence_receipts.append((event, receipt))
         if receipt.verdict == InfluenceVerdict.rejected:
+            if process_catalyst and kind in {InfluenceKind.impulse, InfluenceKind.opportunity, InfluenceKind.fact_reveal}:
+                self._catalyst_processor.discard_prepared_catalyst(payload["request_id"])
             return None
         if receipt.verdict == InfluenceVerdict.degraded:
             kept = [target for target in event.routing.target_ids
@@ -227,7 +230,22 @@ class SimingEventProducer:
     def _stage_catalyst_command(self, event: AuthorityEvent) -> None:
         if (event.event_type in {"siming.impulse", "siming.opportunity", "siming.fact_reveal"}
                 and event.payload.get("receipt") == CatalystReceipt.accepted.value):
-            self._catalyst_processor.stage_accepted_command(event.payload["request_id"])
+            request_id = event.payload["request_id"]
+            self._catalyst_processor.stage_accepted_command(request_id)
+            self._catalyst_processor.discard_prepared_catalyst(request_id)
+
+    def prepared_catalyst(self, event: AuthorityEvent) -> dict | None:
+        if event.event_id not in self._prepared_catalyst_event_ids:
+            return None
+        return self._catalyst_processor.prepared_catalyst(event.payload["request_id"])
+
+    def restore_prepared_catalyst(self, event: AuthorityEvent, payload: dict) -> None:
+        request = MentalCatalystRequest.model_validate(payload["request"])
+        receipt = MentalCatalystResponse.model_validate(payload["receipt"])
+        if request.request_id != receipt.request_id or request.request_id != event.payload["request_id"]:
+            raise ValueError("prepared_catalyst_request_mismatch")
+        self._catalyst_processor.restore_prepared_catalyst(request, receipt)
+        self._prepared_catalyst_event_ids.add(event.event_id)
 
     def _get_resistance(self, actor_ref: str, world_ts: int) -> float:
         """读取角色意志力作为催化剂抵抗力，失败时使用 0.3。"""

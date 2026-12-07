@@ -59,11 +59,15 @@ def test_processor_replays_atomic_admission_without_duplicate():
 def test_output_materialization_only_stages_after_accepted_publication():
     store = GameplayEventStore()
     bus = InMemoryAuthorityEventBus()
-    producer = SimingEventProducer(bus, resistance_resolver=lambda _: 0.0, catalyst_command_store=store)
-    events = producer.materialize_outputs([catalyst_output()])
+    producer = SimingEventProducer(bus, resistance_resolver=lambda _: 0.3, catalyst_command_store=store)
+    events = producer.materialize_outputs([catalyst_output(intensity=0.8)])
     assert events and store.list_outbox(topic="command") == []
-    assert producer.publish_events(events)
+    event, = events
+    recovered = SimingEventProducer(bus, resistance_resolver=lambda _: 0.3, catalyst_command_store=store)
+    recovered.restore_prepared_catalyst(event, producer.prepared_catalyst(event))
+    assert recovered.publish_events(events)
     entry, = store.list_outbox(topic="command")
     command = GameplayCommandEnvelope.model_validate(entry.payload_projection["command"])
     assert command.command_type == "survival.apply_impulse"
+    assert command.payload["effective_intensity"] == 0.5
     assert entry.delivery_state == "pending"

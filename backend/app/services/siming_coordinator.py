@@ -159,6 +159,7 @@ class SimingCoordinator:
             return self._reconcile_only(entry, head, now=now, reason=invalidation)
         pin = self._source_pin(source)
         inputs = SimingEventConsumer().handle_event(source)
+        self.runtime.consume_committed_owner_events()
         plan = self.runtime.plan_initial(inputs[0])
         if self._source_pin(source) != pin:
             raise ValueError("siming_stale_pin")
@@ -206,7 +207,12 @@ class SimingCoordinator:
                 effects.append(("dispatch_record", before.model_dump(mode="json")))
             if after is not None:
                 confirmed.append(("dispatch_record", after.model_dump(mode="json")))
-        effects.extend(("publish_event", {"event": event.model_dump(mode="json")}) for event in events)
+        for event in events:
+            payload = {"event": event.model_dump(mode="json")}
+            prepared_catalyst = pipeline._producer.prepared_catalyst(event)
+            if prepared_catalyst is not None:
+                payload["prepared_catalyst"] = prepared_catalyst
+            effects.append(("publish_event", payload))
         effects.extend(confirmed)
         adapter = pipeline._character_dispatch_adapter
         for event in events:
@@ -555,6 +561,8 @@ class SimingCoordinator:
                 # 原 publisher 未提供跨重启完整回执；先持久记录尝试，禁止不明结果重发。
                 entry = self._outstanding(entry, now=now, reason="publishing:" + effect.effect_key).entry
                 event = AuthorityEvent.model_validate(effect.payload["event"])
+                if "prepared_catalyst" in effect.payload:
+                    self.output_pipeline._producer.restore_prepared_catalyst(event, effect.payload["prepared_catalyst"])
                 if self.publish_event is None:
                     self.output_pipeline._producer.publish_events([event])
                 else:

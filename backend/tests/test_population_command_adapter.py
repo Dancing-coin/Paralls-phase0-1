@@ -94,6 +94,7 @@ def test_cadence_admission_stages_command_with_authoritative_anchor(tmp_path):
     dispatcher = GameplayOutboxDispatcher(store=world.store, bus=bus)
     dispatcher.dispatch_pending()
     assert world.store.get_outbox(entry.outbox_id) == entry
+    assert world.store.list_pending_projection_refresh() == []
 
 
 def test_retry_and_reopen_do_not_duplicate_commands(tmp_path):

@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Callable
 from typing import Protocol
 
 from app.models.gameplay_grant import (
@@ -24,11 +25,13 @@ class GameplayGrantPipeline:
         self, *, grant_store: JsonGrantStore | None = None,
         audit_logger: GrantAuditLogger | None = None,
         prerequisite_validator: PrerequisiteValidator | None = None,
+        activation_reader: Callable[[str], bool] | None = None,
     ) -> None:
         self._grants: dict[str, GameplayGrantInstance] = {}
         self._grant_store = grant_store
         self._audit_logger = audit_logger
         self._prerequisite_validator = prerequisite_validator
+        self._activation_reader = activation_reader
         if grant_store is not None:
             self._grants.update(
                 (grant.grant_id, grant) for grant in grant_store.list_all()
@@ -132,6 +135,10 @@ class GameplayGrantPipeline:
                 grant = self._grants.get(prerequisite)
                 if grant is None or grant.holder_ref != holder_ref or grant.status != GrantStatus.active:
                     unmet.append(prerequisite)
+            elif prerequisite.startswith("activation:"):
+                profile_ref = prerequisite.removeprefix("activation:")
+                if not profile_ref or self._activation_reader is None or not self._activation_reader(profile_ref):
+                    unmet.append(prerequisite)
             elif ":" in prerequisite:
                 try:
                     kind_value, capability_ref = prerequisite.split(":", 1)
@@ -201,11 +208,13 @@ class GameplayGrantPipeline:
                     continue
                 if self._check_prerequisites(grant.holder_ref, grant.prerequisites):
                     continue
-                grant.status = GrantStatus.active
+                next_grant = grant.model_copy(update={"status": GrantStatus.active})
                 if activated_at is not None:
-                    grant.granted_at = activated_at
+                    next_grant.granted_at = activated_at
                 if self._grant_store is not None:
-                    self._grant_store.save(grant)
+                    self._grant_store.save(next_grant)
+                grant.status = next_grant.status
+                grant.granted_at = next_grant.granted_at
                 if self._audit_logger is not None:
                     self._record_audit(grant, "activate", grant.granted_by,
                         activated_at if activated_at is not None else grant.granted_at,
@@ -227,6 +236,18 @@ class GameplayGrantPipeline:
             and grant.status == GrantStatus.suspended
             and (kind is None or grant.kind == kind)
         ]
+
+    def recheck_activation_prerequisite(self, profile_ref: str | None = None) -> None:
+        prerequisite = f"activation:{profile_ref}" if profile_ref is not None else None
+        holders = {
+            grant.holder_ref for grant in self._grants.values()
+            if grant.status == GrantStatus.suspended and any(
+                item == prerequisite if prerequisite is not None else item.startswith("activation:")
+                for item in grant.prerequisites
+            )
+        }
+        for holder_ref in sorted(holders):
+            self.activate_suspended(holder_ref)
 
     def revoke(
         self, grant_id: str, revoked_at: int, *, revoked_by: str | None = None,
