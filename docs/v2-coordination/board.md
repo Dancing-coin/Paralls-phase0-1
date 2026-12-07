@@ -2348,3 +2348,10 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - B 不需要再次提供 Organization qualification 输入。B 需要发布正确 upstream 下的完整父链和最终组合 SHA，并在同一组合上验证生产 WebSocket session/actor binding、delivery-aware principal propagation、Pool 完整事件流读取、checkpoint + tail 与全量重放等价、历史 `granted/revoked/expired/unknown`、跨角色/跨阵营隔离、SQLite 重开、重复读取、拒绝和 unknown 零写入。
 - 交付必须包含定向 pytest 原始输出、冻结选择集 `24/12/87/56/990` 的 `selected/problems/improvements`，以及可从干净 checkout 重放的命令。A 收到后只做范围核对和共享基线复验，不拣取旧 Pool 提交 `89e9e5f7`。
 - Presence 的 Facility/Production authority、`event_time`、source revision、Gateway/L5 证据与 M5-5 H7 存储核心归属仍是独立事项。此条不关闭 M2-2/U7 或 U9。
+
+### H-A-608 | M1-3 Facility/Production Pool checkpoint consumers — 2026-12-08
+
+- Code commit `e10de192` updates Facility integrity and layered gate initialization and signed-impact reads to use `PoolProjector.rebuild_from_store`, preserving checkpoint state and folding the tail.
+- Detached exact-commit focused verification: `62 passed, 5 warnings`. Registered Pool checkpoint selection: `selected=18 problems=0 improvements=0`.
+- Evidence: `docs/verification/m1-3-facility-pool-checkpoint-consumer-20261208.md`; raw selection output: `F:/paralls-verification/thread-a/m1-3-facility-pool-consumer-20261208-02/`.
+- This closes the identified A-side Facility checkpoint-consumer gap only. Full M1-3, U7/U9, frozen cross-domain selections, production scheduling/D6 budget, deployment, live Unreal, and complete siege remain open. No new B input is required for this unit.
