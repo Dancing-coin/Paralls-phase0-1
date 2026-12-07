@@ -2275,3 +2275,9 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - Registered selection returned `selected=7 problems=0 improvements=0`. The manifest uses `head: working-tree`, so this is current-tree evidence rather than an exact-commit slice claim.
 - Evidence `docs/verification/m3-1-owner-commit-builder-current-a-tip-20261208.md`; raw output `F:/paralls-verification/thread-a/m3-1-current-a-tip-20261208-01/`.
 - M3-1 remains subject to gate review. Full backend, Harness all, U7/U9, deployment, live Unreal, complete siege, production scheduling policy, Pool settlement and remaining lifecycle adoption remain open. No new B factual input is required.
+### H-A-595 | M1-3 Pool current-tip bounded verification | 2026-12-08
+
+- A tip `ec90764c1177571221c30e4ddcc95c8d7f6c4c17` ran the focused Pool, Pool checkpoint, Morale refold and Organization qualification suite with `81 passed, 1 warning` in 1.30s under Python 3.12.2, SQLite 3.43.1 and the A-worktree import.
+- Registered `m1-3-pool.json` returned `selected=51 problems=0 improvements=0`; `m1-3-pool-checkpoint.json` returned `selected=17 problems=0 improvements=0`. Raw outputs are under `F:/paralls-verification/thread-a/m13-pool-current-tip-20261208-02/`, `m13-pool-selection-20261208-03/` and `m13-pool-checkpoint-selection-20261208-03/`.
+- B does not need new Organization qualification input for Morale. B still needs a correct shared Morale composition SHA, production session/actor binding, delivery-aware principal propagation, complete Pool projection and checkpoint-tail evidence. Presence remains separately dependent on Facility/Production authority and timing.
+- This bounded evidence does not complete M1-3, U7, U9 or Architecture v2. Full backend, Harness all, production D6 budget, automatic scheduling, deployment and live Unreal remain unverified.
