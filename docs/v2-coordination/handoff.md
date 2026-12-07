@@ -4320,3 +4320,9 @@ B 当前不需要 A 再提供 Organization qualification 输入。B 报告的 Mo
 B 已发布 `origin/thread-b/morale-read-as-20261203`，tip 为 `8600f7f30b5cdaed94707ca2a6362a489633b5f0`。A 在该提交的 detached clean checkout 复跑九文件定向套件，结果 `176 passed, 5 warnings`，退出码 0。冻结 Ownership/Modifier/Equipment/Inventory/shared-replay 选择集为 `24/12/87/56/990`，全部 `problems=0 improvements=0`。详见 `docs/verification/m2-2-b-morale-clean-checkout-20261208.md`，原始日志和逐组选集结果位于 `F:/paralls-verification/thread-a/b-morale-clean-recheck-8600f7f3-20261208-01/`。
 
 因此，B 的代码组合与已报告定向结果现在可由远端 ref 重现。M2-2/U7 仍开放。B 自己的报告指出 Morale 生产 WebSocket session/actor binding 与 delivery-aware principal propagation 未覆盖，Pool projector 读取完整事件流且未消费 checkpoint。A 此次没有修改 B 代码、integration 或 main。U9、全量 backend、Harness all、部署、实时 Unreal 和完整 siege 仍未验证。
+
+### H-A-617 | M3-1 current A-tip targeted and selection recheck | 2026-12-08
+
+A 在 source HEAD `504b6cda1d1ee1621835c879d87c554eb272e61c` 对 M3-1 做当前分支复验。OwnerCommitBuilder 定向套件为 `64 passed, 2 warnings`。148 份登记选择集共 1092 节点，全部 `problems=0 improvements=0`。冻结五组选集 ownership/modifier/equipment/inventory/shared-replay 分别为 `24/12/87/56/990`，均零差异。环境为 Python `3.12.2`、SQLite `3.43.1`，`app.__file__` 位于 A worktree。
+
+证据 `docs/verification/m3-1-owner-commit-builder-current-a-tip-20261208-rerun.md`，原始输出目录为 `F:/paralls-verification/thread-a/m31-current-504b6cda-20261208-03/`、`F:/paralls-verification/thread-a/m31-all-registered-504b6cda-20261208-01/` 和 `F:/paralls-verification/thread-a/m31-frozen-504b6cda-20261208-01/`。全量 backend、Harness all、U9、部署、实时 Unreal、完整 siege 和 M3-1 整体门禁未验证。H7 的共同存储核心归属仍按 `C-A-003` 阻塞。此次不修改 integration、main 或 B 分支。

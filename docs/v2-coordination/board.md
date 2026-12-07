@@ -2404,3 +2404,10 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - 冻结选集 Ownership/Modifier/Equipment/Inventory/shared-replay 分别为 `24/12/87/56/990`，全部 `problems=0 improvements=0`。
 - 证据 `docs/verification/m2-2-b-morale-clean-checkout-20261208.md`，原始结果 `F:/paralls-verification/thread-a/b-morale-clean-recheck-8600f7f3-20261208-01/`。
 - B ref 现已可达，修正关于最终 SHA 未发布的历史状态。该复验仍不关闭 M2-2/U7。Morale 生产 WebSocket session/actor binding、delivery-aware principal propagation 未验证，Pool projector 未消费 checkpoint。U9、全量 backend、Harness all、部署、实时 Unreal 和完整 siege 也未运行。
+
+### H-A-617 | M3-1 current A-tip targeted and selection recheck | 有界验证完成，整体待门禁 | 2026-12-08
+
+- Source HEAD `504b6cda1d1ee1621835c879d87c554eb272e61c`。Python `3.12.2`、SQLite `3.43.1`、`app.__file__` 位于当前 A worktree。
+- OwnerCommitBuilder 定向套件 `64 passed, 2 warnings`，退出码 0。148 份登记选择集共 `selected=1092`，全部 `problems=0 improvements=0`。冻结五组选集为 ownership `24/0/0`、modifier `12/0/0`、equipment `87/0/0`、inventory `56/0/0`、shared-replay `990/0/0`。
+- 证据 `docs/verification/m3-1-owner-commit-builder-current-a-tip-20261208-rerun.md`。原始输出位于 `F:/paralls-verification/thread-a/m31-current-504b6cda-20261208-03/`、`F:/paralls-verification/thread-a/m31-all-registered-504b6cda-20261208-01/`、`F:/paralls-verification/thread-a/m31-frozen-504b6cda-20261208-01/`。
+- 这是定向和选择集证据，不关闭 M3-1 整体门禁、U7/U9、全量 backend、Harness all、部署、实时 Unreal 或完整 siege。H7 仍由 `C-A-003` 共同存储核心归属阻塞。M2-2/U7 也未由本次复验关闭。
