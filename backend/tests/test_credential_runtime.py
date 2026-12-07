@@ -597,3 +597,154 @@ def test_credential_stale_commit_rejects_without_partial_writes(kind: str, monke
     assert result.failure is not None
     assert result.failure.error_code == "revision_conflict"
     assert store.read_events() == before
+
+
+@pytest.mark.parametrize("checkpoint_stage", ["before-issue", "after-issue"])
+@pytest.mark.parametrize("schema_version", [1, 2, 3], ids=["legacy-v1", "right-v2", "bond-v3"])
+def test_credential_retry_and_presentation_across_checkpoint_tail(
+    tmp_path, monkeypatch, schema_version, checkpoint_stage,
+):
+    from app.gameplay.replay import GameplayProjectionReplay
+
+    database = tmp_path / "credential-recovery.sqlite"
+    store = DurableGameplayEventStore(database)
+    try:
+        _, registry, service = _setup(store)
+        command, issue_args = _credential_command(service, "issue")
+        if schema_version == 3:
+            bond_ref = "bond:observatory-recovery"
+            assert OwnershipAuthorityService(store=store).grant_bond(
+                command_id="cmd:recovery-bond", bond_ref=bond_ref,
+                subject_ref="actor:alice", target_ref=ASSET, bond_type="ownership",
+                scope="asset:title", term_expires_at=10,
+                source_event_ref=store.read_events()[0].event_id, world_tick=1,
+                expected_ownership_revision=store.get_stream_head("gameplay:ownership"),
+                idempotency_key=bond_ref, causation_id="cause", correlation_id="corr",
+            ).committed
+            issue_args.pop("right_id")
+            issue_args.update(bond_ref=bond_ref, world_tick=2)
+        if schema_version > 1:
+            service.activate_v2_authority()
+            # Match the existing provisioned-fence rejection contract.
+            for stream_id in (credential_link_stream_id(issue_args["credential_id"]),
+                              credential_holder_stream_id(issue_args["credential_item_ref"])):
+                store.register_authority_stream(
+                    stream_id, service._AUTHORITY_SCOPE, service._V2_AUTHORITY_EPOCH,
+                    service._V2_PRINCIPAL,
+                )
+        replay = GameplayProjectionReplay(
+            projector_id="credential:captured-read-recovery", projector_version="1",
+        )
+        if checkpoint_stage == "before-issue":
+            checkpoint = replay.create_checkpoint(store.read_events())
+            store.save_projection_checkpoint(checkpoint)
+
+        inventory = InventoryAuthorityService(store=store, registry=registry)
+        read_events = store.read_events
+        after_competing_commit = None
+
+        def read_during_inventory_update():
+            nonlocal after_competing_commit
+            events = read_events()
+            monkeypatch.setattr(store, "read_events", read_events)
+            assert inventory.create_container(
+                command_id="cmd:recovery-competing-bag", actor_ref="actor:alice",
+                spec=ContainerSpec("container:recovery-competing-bag", 1, 1, 2),
+                idempotency_key="recovery-competing-bag", causation_id="cause",
+                correlation_id="corr",
+            ).committed
+            after_competing_commit = store.export_snapshot()
+            return events
+
+        monkeypatch.setattr(store, "read_events", read_during_inventory_update)
+        rejected = command(**issue_args)
+        assert not rejected.committed
+        assert rejected.failure.error_code == "revision_conflict"
+        assert after_competing_commit is not None
+        assert store.export_snapshot() == after_competing_commit
+        store.close()
+        store = DurableGameplayEventStore(database)
+        assert store.export_snapshot() == after_competing_commit
+        service = CredentialAuthorityService(store=store, inventory_registry=registry)
+        if schema_version > 1:
+            service.activate_v2_authority()
+        assert store.export_snapshot() == after_competing_commit
+        issued = service.issue_credential(**issue_args)
+        assert issued.committed
+        assert store.get_transaction(issued.transaction_id).events[0].schema_version == schema_version
+        if checkpoint_stage == "after-issue":
+            checkpoint = replay.create_checkpoint(store.read_events())
+            store.save_projection_checkpoint(checkpoint)
+
+        active = CredentialProjector().rebuild(store.read_events())
+        assert active.links[issue_args["credential_id"]].status == "active"
+        validator = CredentialPresentationValidator(store=store, inventory_registry=registry)
+        presented = validator.verify_right_holder_presentation(
+            credential_id=issue_args["credential_id"], presenter_ref="actor:alice", world_tick=9,
+        )
+        assert presented.authorized
+        if schema_version == 3:
+            expired = validator.verify_right_holder_presentation(
+                credential_id=issue_args["credential_id"], presenter_ref="actor:alice", world_tick=10,
+            )
+            assert not expired.authorized
+            assert expired.error_code == "ownership_bond_expired"
+        active_snapshot = store.export_snapshot()
+        store.close()
+        store = DurableGameplayEventStore(database)
+        assert store.export_snapshot() == active_snapshot
+        assert CredentialProjector().rebuild(store.read_events()) == active
+        validator = CredentialPresentationValidator(store=store, inventory_registry=registry)
+        assert validator.verify_right_holder_presentation(
+            credential_id=issue_args["credential_id"], presenter_ref="actor:alice", world_tick=9,
+        ) == presented
+        assert store.export_snapshot() == active_snapshot
+
+        service = CredentialAuthorityService(store=store, inventory_registry=registry)
+        if schema_version > 1:
+            service.activate_v2_authority()
+        revoke, revoke_args = _credential_command(service, "revoke")
+        revoked = revoke(**revoke_args)
+        assert revoked.committed
+        events = store.read_events()
+        tail = [event for event in events if event.global_sequence > checkpoint.last_global_sequence]
+        assert tail
+        persisted = store.get_projection_checkpoint(checkpoint.checkpoint_id)
+        assert persisted == checkpoint
+        full = replay.full_replay(events)
+        resumed = replay.checkpoint_plus_tail_replay(persisted, tail)
+        assert full.succeeded and resumed.succeeded
+        assert resumed.state == full.state
+        assert resumed.source_revision_vector == full.source_revision_vector
+        assert resumed.applied_event_ids == full.applied_event_ids
+        assert resumed.last_global_sequence == full.last_global_sequence
+        assert resumed.projection_hash == full.projection_hash
+        projection = CredentialProjector().rebuild(events)
+        assert projection.links[issue_args["credential_id"]].status == "revoked"
+        committed = store.export_snapshot()
+        store.close()
+        store = DurableGameplayEventStore(database)
+        assert store.export_snapshot() == committed
+        assert CredentialProjector().rebuild(store.read_events()) == projection
+        validator = CredentialPresentationValidator(store=store, inventory_registry=registry)
+        denied = validator.verify_right_holder_presentation(
+            credential_id=issue_args["credential_id"], presenter_ref="actor:alice", world_tick=9,
+        )
+        assert not denied.authorized
+        assert denied.error_code == "credential_not_active"
+        service = CredentialAuthorityService(store=store, inventory_registry=registry)
+        if schema_version > 1:
+            service.activate_v2_authority()
+        assert service.issue_credential(**issue_args) == issued.model_copy(
+            update={"idempotency_status": "duplicate_replayed"}, deep=True,
+        )
+        assert service.revoke_credential(**revoke_args) == revoked.model_copy(
+            update={"idempotency_status": "duplicate_replayed"}, deep=True,
+        )
+        with pytest.raises(CredentialRuntimeError, match="^credential_not_active$"):
+            service.revoke_credential(**(revoke_args | {
+                "command_id": "cmd:recovery-fresh-revoke", "idempotency_key": "recovery-fresh-revoke",
+            }))
+        assert store.export_snapshot() == committed
+    finally:
+        store.close()
