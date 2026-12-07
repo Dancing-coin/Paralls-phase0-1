@@ -2208,4 +2208,4 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 
 - `RegistrationRejected.report()` now exposes formal structured report fields, suppression counts, and a deterministic 200-item visible cap while preserving `.violations` compatibility.
 - Focused validator set: `165 passed, 1 warning`. Evidence: `docs/verification/m5-5-structured-report-a-20261207.md`.
-- Frozen five selections were not rerun for this report-only unit. Full backend, Harness all, U7/U9, integration transplant, deployment and live Unreal remain open. No new B input is required.
+- Exact commit `34b729d6d530b947be11b164002a3c277f3216c6` frozen five selections rerun at `F:/paralls-verification/thread-a/m55-structured-report-frozen-20261207-01/`: ownership/modifier/equipment/inventory/shared-replay `24/12/87/56`, all `problems=0 improvements=0`. Full backend, Harness all, U7/U9, integration transplant, deployment and live Unreal remain open. No new B input is required.

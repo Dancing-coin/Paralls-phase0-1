@@ -2,7 +2,7 @@
 
 ## Baseline and environment
 
-- Baseline: `399e75aa041bb3bc1592b0013373d0e3f836d7de`.
+- Baseline: `34b729d6d530b947be11b164002a3c277f3216c6` (the structured-report commit under verification).
 - Python: `D:\python\python.exe`, 3.12.2.
 - SQLite: 3.43.1.
 - `PYTHONPATH=F:\codex-temp\paralls-v2-thread-a-bond-20261121\backend`.
@@ -33,7 +33,13 @@ The report tests cover an empty pack-resolution input, a suppressed diagnostic w
 ## Static-only and uncovered
 
 - Structured report consumers and JSON transport are static only. No existing report serializer was found, so the accessor is intentionally the smallest compatible API.
-- Frozen ownership/modifier/equipment/inventory/shared-replay selections were previously verified for the dependency-folding parent. They were not rerun for this report-only change.
+- Frozen selections for this exact commit were rerun with `docs/verification/absorb-main-3bf3418e/compare_selection.py` into `F:/paralls-verification/thread-a/m55-structured-report-frozen-20261207-01/`.
+  - ownership: `selected=24 problems=0 improvements=0`
+  - modifier: `selected=12 problems=0 improvements=0`
+  - equipment: `selected=87 problems=0 improvements=0`
+  - inventory: `selected=56 problems=0 improvements=0`
+  - shared-replay: `selected=990 problems=0 improvements=0`
+- These results are per the exact structured-report commit and are separate from the merged-state full backend evidence.
 - Full backend, Harness all, live Unreal, deployment, complete siege, U7, U9, and integration transplant remain unverified. Existing U9 environment/domain failures remain recorded in coordination handoff.
 - B does not need new code or facts for this validator unit. B still owns Morale reader publication and the remaining Morale session/Pool/checkpoint acceptance. Presence still requires its independent Facility/Production authority contract.
 
@@ -41,5 +47,6 @@ The report tests cover an empty pack-resolution input, a suppressed diagnostic w
 
 - **已验证**: report fields, suppression counts, 200-item cap, deterministic visible order, and existing validator compatibility through the focused test set.
 - **仅静态**: report consumers and external serialization callers.
-- **未核实**: frozen selections for this exact commit, full backend, Harness, integration transplant, live/deployment paths.
+- **已验证**: frozen selections for this exact commit, with `24/12/87/56/990` selected nodes and zero problems/improvements.
+- **未核实**: full backend, Harness, integration transplant, live/deployment paths.
 - This evidence does not claim M5-5, U7, U9, Architecture v2, or the full migration is complete.
