@@ -1,0 +1,69 @@
+import pytest
+
+from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.shared_contracts import GameplayCommandEnvelope
+from app.models.mental_catalyst_contract import CatalystKind, CatalystReceipt, MentalCatalystRequest
+from app.services.catalyst_command_adapter import CatalystCommandAdapter
+from app.services.mental_catalyst_processor import MentalCatalystProcessor
+
+from test_mental_catalyst_integration import catalyst_output
+from app.services.authority_event_bus import InMemoryAuthorityEventBus
+from app.services.siming_event_producer import SimingEventProducer
+
+
+def request(kind=CatalystKind.impulse):
+    return MentalCatalystRequest(
+        request_id="catalyst:test", target_ref="character:one", kind=kind,
+        intensity=0.8, issued_at=12, source_ref="siming", reason="test",
+    )
+
+
+@pytest.mark.parametrize(("kind", "command_type"), [
+    (CatalystKind.impulse, "survival.apply_impulse"),
+    (CatalystKind.opportunity, "morale.apply_opportunity"),
+    (CatalystKind.fact_reveal, "information.reveal_fact"),
+])
+def test_accepted_kind_maps_to_domain_command(kind, command_type):
+    stimulus = request(kind)
+    receipt = MentalCatalystProcessor().process(stimulus, 0.0, 12)
+    command = CatalystCommandAdapter().convert_catalyst_to_command(stimulus, receipt, {"owner:state": 4})
+    assert isinstance(command, GameplayCommandEnvelope)
+    assert command.command_type == command_type
+    assert command.actor_ref == stimulus.target_ref
+    assert command.payload["effective_intensity"] == receipt.effective_intensity
+    assert command.expected_revisions == {"owner:state": 4}
+
+
+def test_resisted_and_expired_requests_leave_no_command():
+    store = GameplayEventStore()
+    processor = MentalCatalystProcessor(command_store=store)
+    stimulus = request()
+    assert processor.process(stimulus, 0.6, 12).receipt == CatalystReceipt.resisted
+    assert processor.process(stimulus.model_copy(update={"expires_at": 12}), 0.0, 12).receipt == CatalystReceipt.immune
+    assert store.list_outbox(topic="command") == []
+
+
+def test_processor_replays_atomic_admission_without_duplicate():
+    store = GameplayEventStore()
+    processor = MentalCatalystProcessor(command_store=store)
+    stimulus = request()
+    processor.process(stimulus, 0.0, 12)
+    MentalCatalystProcessor(command_store=store).process(stimulus, 0.0, 12)
+    entry, = store.list_outbox(topic="command")
+    committed = store.get_event(entry.event_id)
+    assert committed.event_type == "siming.catalyst.command_admitted"
+    assert entry.transaction_id == committed.transaction_id
+    assert entry.payload_projection["command"]["idempotency_key"] == stimulus.request_id
+
+
+def test_output_materialization_only_stages_after_accepted_publication():
+    store = GameplayEventStore()
+    bus = InMemoryAuthorityEventBus()
+    producer = SimingEventProducer(bus, resistance_resolver=lambda _: 0.0, catalyst_command_store=store)
+    events = producer.materialize_outputs([catalyst_output()])
+    assert events and store.list_outbox(topic="command") == []
+    assert producer.publish_events(events)
+    entry, = store.list_outbox(topic="command")
+    command = GameplayCommandEnvelope.model_validate(entry.payload_projection["command"])
+    assert command.command_type == "survival.apply_impulse"
+    assert entry.delivery_state == "pending"

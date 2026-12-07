@@ -4,6 +4,7 @@ import math
 import os
 from collections.abc import Callable, Mapping
 
+from app.gameplay.event_store import GameplayEventStore
 from app.models.environment_proposal import EnvironmentProposal
 from app.services.siming_proposal_tracker import SimingProposalTracker
 from app.models.authority_event import (
@@ -54,13 +55,14 @@ class SimingEventProducer:
         resistance_resolver: Callable[[str], float] | None = None,
         owner_query: OwnerFactQuery | None = None,
         health_monitor: SimingHealthMonitor | None = None,
+        catalyst_command_store: GameplayEventStore | None = None,
     ) -> None:
         self._bus = bus or authority_event_bus
         if self._bus is None:
             raise ValueError("SimingEventProducer requires an authority event bus")
         self.proposal_tracker = proposal_tracker or SimingProposalTracker()
         self._influence_gate = influence_gate or InfluenceGate()
-        self._catalyst_processor = MentalCatalystProcessor()
+        self._catalyst_processor = MentalCatalystProcessor(command_store=catalyst_command_store)
         self._resistance_resolver = resistance_resolver
         self._owner_query = owner_query
         self.health_monitor = health_monitor
@@ -99,6 +101,7 @@ class SimingEventProducer:
                 proposal = EnvironmentProposal.model_validate(event.payload)
                 if not self.proposal_tracker.register_proposal(proposal.proposal_id, event):
                     continue
+            self._stage_catalyst_command(event)
             self._bus.publish(event)
             if self.health_monitor is not None:
                 self.health_monitor.record_event_produced()
@@ -202,7 +205,7 @@ class SimingEventProducer:
             payload=payload,
         )
         response = self._catalyst_processor.process(
-            request, self._get_resistance(target_ref, issued_at), issued_at
+            request, self._get_resistance(target_ref, issued_at), issued_at, stage_command=False
         )
         if self.health_monitor is not None:
             self.health_monitor.record_catalyst_receipt(response.receipt.value)
@@ -220,6 +223,11 @@ class SimingEventProducer:
             "effective_intensity": response.effective_intensity,
         })
         return event.model_copy(update={"payload": payload})
+
+    def _stage_catalyst_command(self, event: AuthorityEvent) -> None:
+        if (event.event_type in {"siming.impulse", "siming.opportunity", "siming.fact_reveal"}
+                and event.payload.get("receipt") == CatalystReceipt.accepted.value):
+            self._catalyst_processor.stage_accepted_command(event.payload["request_id"])
 
     def _get_resistance(self, actor_ref: str, world_ts: int) -> float:
         """读取角色意志力作为催化剂抵抗力，失败时使用 0.3。"""
@@ -360,6 +368,7 @@ class SimingEventProducer:
         if event is None:
             return None
         validate_siming_authority_event(event)
+        self._stage_catalyst_command(event)
         self._bus.publish(event)
         if self.health_monitor is not None:
             self.health_monitor.record_event_produced()

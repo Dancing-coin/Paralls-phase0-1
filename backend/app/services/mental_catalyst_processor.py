@@ -1,5 +1,9 @@
 import logging
 
+from app.gameplay.dispatcher import GameplayOutboxDispatcher
+from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.models import GameplayOutboxEntry
+from app.gameplay.settlement_plan import build_atomic_event_batch
 from app.models.mental_catalyst_contract import (
     CatalystKind,
     CatalystReceipt,
@@ -8,23 +12,31 @@ from app.models.mental_catalyst_contract import (
     intensity_from_label,
 )
 from app.services.catalyst_resistance_calculator import ResistanceCalculator
+from app.services.catalyst_command_adapter import CatalystCommandAdapter
 
 
 logger = logging.getLogger(__name__)
 
 
 class MentalCatalystProcessor:
-    def __init__(self, *, resistance_calculator: ResistanceCalculator | None = None) -> None:
+    def __init__(
+        self, *, resistance_calculator: ResistanceCalculator | None = None,
+        command_store: GameplayEventStore | None = None,
+    ) -> None:
         self._receipts: list[MentalCatalystResponse] = []
         self._request_index: dict[str, MentalCatalystRequest] = {}
         self._effective_history: list[tuple[str, int, float]] = []
         self._resistance_calculator = resistance_calculator
+        self._command_store = command_store
+        self._command_adapter = CatalystCommandAdapter()
 
     def process(
         self,
         request: MentalCatalystRequest,
         resistance: float | None = None,
         current_ts: int | None = None,
+        *,
+        stage_command: bool = True,
     ) -> MentalCatalystResponse:
         if current_ts is None:
             raise ValueError("current_ts_required")
@@ -61,6 +73,8 @@ class MentalCatalystProcessor:
             accepted_at=current_ts if receipt == CatalystReceipt.accepted else None,
             reason=reason,
         )
+        if stage_command:
+            self._stage_command(request, response)
         self._receipts.append(response)
         self._request_index[request.request_id] = request
         if receipt in {CatalystReceipt.accepted, CatalystReceipt.resisted}:
@@ -69,6 +83,49 @@ class MentalCatalystProcessor:
             )
         logger.info("mental_catalyst.request_id=%s receipt=%s", request.request_id, receipt.value)
         return response
+
+    def stage_accepted_command(self, request_id: str) -> None:
+        if self._command_store is None:
+            return
+        response = next(item for item in reversed(self._receipts) if item.request_id == request_id)
+        self._stage_command(self._request_index[request_id], response)
+
+    def _stage_command(self, request: MentalCatalystRequest, response: MentalCatalystResponse) -> None:
+        store = self._command_store
+        if store is None or response.receipt != CatalystReceipt.accepted:
+            return
+        revisions = {}
+        if request.kind == CatalystKind.impulse:
+            actor_ref = request.target_ref if request.target_ref.startswith("character:") else f"character:{request.target_ref}"
+            stream_id = f"gameplay:survival:{actor_ref}"
+            revisions[stream_id] = store.get_stream_head(stream_id)
+        command = self._command_adapter.convert_catalyst_to_command(request, response, revisions)
+        assert command is not None
+        command_payload = command.model_dump(mode="json")
+        existing = store.get_by_idempotency(command.principal_ref, command.idempotency_key)
+        if existing is not None:
+            entry = store.get_outbox(f"outbox:{command.command_id}")
+            previous = entry.payload_projection["command"]
+            # A retry keeps the version pins captured during first admission.
+            command_payload["expected_revisions"] = previous["expected_revisions"]
+            if previous != command_payload:
+                raise ValueError("catalyst_command_idempotency_conflict")
+            return
+        batch = build_atomic_event_batch(
+            command_id=command.command_id, principal_ref=command.principal_ref,
+            stream_id=command.command_id, expected_revision=0,
+            event_specs=[("siming.catalyst.command_admitted", {"request_id": request.request_id, "command": command_payload})],
+            idempotency_key=command.idempotency_key, causation_id=command.causation_id,
+            correlation_id=command.correlation_id,
+        )
+        batch.outbox_entries.append(GameplayOutboxEntry(
+            outbox_id=f"outbox:{command.command_id}", transaction_id=batch.transaction_id,
+            event_id=batch.events[0].event_id, global_sequence=0, topic=GameplayOutboxDispatcher.COMMAND_TOPIC,
+            audience="owner", payload_projection={"command": command_payload},
+        ))
+        result = store.append_batch(batch)
+        if not result.committed:
+            raise ValueError(result.failure.error_code if result.failure else "catalyst_command_admission_rejected")
 
     def get_accumulated_intensity(self, target_ref: str, since_ts: int) -> float:
         if not target_ref:
