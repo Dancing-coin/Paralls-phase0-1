@@ -1,6 +1,7 @@
 """Shared owner mechanics; domain validation and commit semantics remain local."""
 
 from collections.abc import Mapping, Sequence
+import json
 
 from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.models import AppendBatchResult, GameplayEvent, GameplayFailure
@@ -92,7 +93,8 @@ def replay_duplicate(
     if (
         event_ids != [event.event_id for event in transaction.events]
         or any(
-            actual != committed
+            json.dumps(actual.model_dump(mode="json"), sort_keys=True)
+            != json.dumps(committed.model_dump(mode="json"), sort_keys=True)
             or actual.transaction_id != transaction.transaction_id
             or actual.command_id != transaction.command_id
             for actual, committed in zip(resolved_events, transaction.events)

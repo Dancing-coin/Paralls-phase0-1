@@ -1,10 +1,17 @@
 from __future__ import annotations
 
 from decimal import Decimal
+import json
+import sqlite3
 
 import pytest
 
-from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.event_store import (
+    DurableGameplayEventStore,
+    GameplayEventStore,
+    decode_durable_json,
+    encode_durable_json,
+)
 from app.gameplay.ownership_runtime import OwnershipAuthorityService, OwnershipProjector, OwnershipRuntimeError
 from app.models.fact_type import FACT_TYPE_REGISTRY
 
@@ -66,6 +73,117 @@ def grant(ref, revision, **changes):
         "source_event_ref": "evt:source",
         "attributes": {"capacity": "10.0"},
     } | changes
+
+
+def _rewrite_bond_event_copy(store, path, receipt, location, payload):
+    event_id = receipt.committed_event_ids[0]
+    if isinstance(store, DurableGameplayEventStore):
+        store.close()
+        with sqlite3.connect(path) as connection:
+            if location == "transaction":
+                raw = connection.execute(
+                    "SELECT batch FROM transactions WHERE transaction_id=?",
+                    (receipt.transaction_id,),
+                ).fetchone()[0]
+                batch = json.loads(decode_durable_json(raw))
+                batch["events"][0]["payload"] = payload
+                connection.execute(
+                    "UPDATE transactions SET batch=? WHERE transaction_id=?",
+                    (encode_durable_json(json.dumps(batch)), receipt.transaction_id),
+                )
+            else:
+                raw = connection.execute(
+                    "SELECT full_value FROM events WHERE event_id=?", (event_id,),
+                ).fetchone()[0]
+                event = json.loads(decode_durable_json(raw))
+                event["payload"] = payload
+                connection.execute(
+                    "UPDATE events SET full_value=? WHERE event_id=?",
+                    (encode_durable_json(json.dumps(event)), event_id),
+                )
+        return DurableGameplayEventStore(path)
+    if location == "transaction":
+        transaction = next(
+            batch for batch in store._transactions
+            if batch.transaction_id == receipt.transaction_id
+        )
+        transaction.events[0] = transaction.events[0].model_copy(
+            update={"payload": payload}, deep=True,
+        )
+    else:
+        store._events_by_id[event_id] = store._events_by_id[event_id].model_copy(
+            update={"payload": payload}, deep=True,
+        )
+    return store
+
+
+@pytest.mark.parametrize("backend", ["memory", "sqlite"])
+@pytest.mark.parametrize("location", ["transaction", "index"])
+@pytest.mark.parametrize(
+    ("field", "original", "corrupt"),
+    [
+        pytest.param("term_expires_at", 10, 10.0, id="term-int-float"),
+        pytest.param("attribute", 1, 1.0, id="attribute-int-float"),
+        pytest.param("attribute", 1, True, id="attribute-int-bool"),
+        pytest.param("attribute", True, 1, id="attribute-bool-int"),
+    ],
+)
+def test_bond_retry_rejects_json_type_mismatch(
+    tmp_path, backend, location, field, original, corrupt,
+):
+    path = tmp_path / "r2-types.sqlite"
+    store = DurableGameplayEventStore(path) if backend == "sqlite" else GameplayEventStore()
+    try:
+        append_source_event(store)
+        args = grant("r2-types", 0, term_expires_at=10, attributes={"capacity": original})
+        first = OwnershipAuthorityService(store=store).grant_bond(**args)
+        assert first.committed
+        payload = store.get_event(first.committed_event_ids[0]).model_dump(mode="json")["payload"]
+        if field == "attribute":
+            payload["attributes"]["capacity"] = corrupt
+        else:
+            payload[field] = corrupt
+        store = _rewrite_bond_event_copy(store, path, first, location, payload)
+        before = json.dumps(store.export_snapshot(), sort_keys=True)
+        indexed_before = store.get_event(first.committed_event_ids[0]).model_dump_json()
+        assert json.dumps(
+            store.get_transaction(first.transaction_id).events[0].payload, sort_keys=True,
+        ) != json.dumps(store.get_event(first.committed_event_ids[0]).payload, sort_keys=True)
+
+        with pytest.raises(OwnershipRuntimeError, match="^ownership_replay_transaction_mismatch$"):
+            OwnershipAuthorityService(store=store).grant_bond(**args)
+
+        assert json.dumps(store.export_snapshot(), sort_keys=True) == before
+        assert store.get_event(first.committed_event_ids[0]).model_dump_json() == indexed_before
+    finally:
+        if isinstance(store, DurableGameplayEventStore):
+            store.close()
+
+
+@pytest.mark.parametrize("backend", ["memory", "sqlite"])
+@pytest.mark.parametrize("location", ["transaction", "index"])
+def test_bond_retry_accepts_reordered_json_object_keys(tmp_path, backend, location):
+    path = tmp_path / "r2-key-order.sqlite"
+    store = DurableGameplayEventStore(path) if backend == "sqlite" else GameplayEventStore()
+    try:
+        append_source_event(store)
+        args = grant("r2-order", 0, term_expires_at=10, bond_type="affiliation", attributes={"rank": 1, "slot": True})
+        first = OwnershipAuthorityService(store=store).grant_bond(**args)
+        assert first.committed
+        assert OwnershipAuthorityService(store=store).grant_bond(**args).idempotency_status == "duplicate_replayed"
+        original = store.get_event(first.committed_event_ids[0]).model_dump(mode="json")["payload"]
+        payload = dict(reversed(list(original.items())))
+        payload["attributes"] = dict(reversed(list(payload["attributes"].items())))
+        store = _rewrite_bond_event_copy(store, path, first, location, payload)
+        before = json.dumps(store.export_snapshot(), sort_keys=True)
+
+        replay = OwnershipAuthorityService(store=store).grant_bond(**args)
+
+        assert replay == first.model_copy(update={"idempotency_status": "duplicate_replayed"})
+        assert json.dumps(store.export_snapshot(), sort_keys=True) == before
+    finally:
+        if isinstance(store, DurableGameplayEventStore):
+            store.close()
 
 
 def test_scoped_bonds_coexist_and_do_not_grant_legacy_title():

@@ -1,0 +1,106 @@
+{
+  "head": "f252197269ce923ae11dbc2113841c2fea51cfc3",
+  "description": "Shared R2 persisted event-copy JSON numeric type mismatch rejection with zero writes, memory/SQLite reopen, transaction/index copies and valid reordered-key retry controls.",
+  "tests": [
+    {
+      "test_name": "tests/test_ownership_bond_lifecycle.py::test_bond_retry_rejects_json_type_mismatch[term-int-float-transaction-memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_bond_lifecycle.py::test_bond_retry_rejects_json_type_mismatch[term-int-float-transaction-sqlite]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_bond_lifecycle.py::test_bond_retry_rejects_json_type_mismatch[term-int-float-index-memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_bond_lifecycle.py::test_bond_retry_rejects_json_type_mismatch[term-int-float-index-sqlite]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_bond_lifecycle.py::test_bond_retry_rejects_json_type_mismatch[attribute-int-float-transaction-memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_bond_lifecycle.py::test_bond_retry_rejects_json_type_mismatch[attribute-int-float-transaction-sqlite]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_bond_lifecycle.py::test_bond_retry_rejects_json_type_mismatch[attribute-int-float-index-memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_bond_lifecycle.py::test_bond_retry_rejects_json_type_mismatch[attribute-int-float-index-sqlite]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_bond_lifecycle.py::test_bond_retry_rejects_json_type_mismatch[attribute-int-bool-transaction-memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_bond_lifecycle.py::test_bond_retry_rejects_json_type_mismatch[attribute-int-bool-transaction-sqlite]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_bond_lifecycle.py::test_bond_retry_rejects_json_type_mismatch[attribute-int-bool-index-memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_bond_lifecycle.py::test_bond_retry_rejects_json_type_mismatch[attribute-int-bool-index-sqlite]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_bond_lifecycle.py::test_bond_retry_rejects_json_type_mismatch[attribute-bool-int-transaction-memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_bond_lifecycle.py::test_bond_retry_rejects_json_type_mismatch[attribute-bool-int-transaction-sqlite]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_bond_lifecycle.py::test_bond_retry_rejects_json_type_mismatch[attribute-bool-int-index-memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_bond_lifecycle.py::test_bond_retry_rejects_json_type_mismatch[attribute-bool-int-index-sqlite]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_bond_lifecycle.py::test_bond_retry_accepts_reordered_json_object_keys[transaction-memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_bond_lifecycle.py::test_bond_retry_accepts_reordered_json_object_keys[transaction-sqlite]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_bond_lifecycle.py::test_bond_retry_accepts_reordered_json_object_keys[index-memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_bond_lifecycle.py::test_bond_retry_accepts_reordered_json_object_keys[index-sqlite]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
