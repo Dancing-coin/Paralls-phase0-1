@@ -4307,3 +4307,10 @@ B 当前不需要 A 再提供 Organization qualification 输入。B 报告的 Mo
 - 证据：`docs/verification/m5-5-diagnostic-current-a-tip-20261208.md`。原始输出：`F:/paralls-verification/thread-a/m55-current-tip-rerun-20261208-02/pytest.log`。
 - 该结果只覆盖规则包诊断链路。M5-5 H7、M5-5 整体、U7/U9、全量 backend、Harness all、integration 移植、部署、实时 Unreal 和完整 siege 未由本次验证证明。
 - B Morale reader 仍需按 H-A-613/H-A-607 提供正确远端 upstream 下的最终组合 SHA、完整父链、干净 checkout 重放命令及生产绑定、principal、Pool 全流/checkpoint-tail 和历史资格证据。A 不需要额外 Organization qualification 输入。
+
+### H-A-615 | M5-5 H7 principal fail-closed 共同边界升级 | 2026-12-08
+
+- 当前 A tip `db2706eb`。静态检查确认 `EventSchemaRegistration` 仅登记 `event_type`、`schema_version`、`schema_digest`，`GameplayEventStore.append_batch` 仅检查事件类型/版本是否登记，不能证明直接调用原始提交入口的事实事件均带有已登记 L3 principal。
+- 该缺口涉及共同存储核心 `backend/app/gameplay/event_store.py` 与 `backend/app/gameplay/models.py`。A 已追加 `C-A-003` 并在 `comms/2026-12-08-thread-a.md` 登记升级请求。当前没有修改共同禁区，也没有把静态审计写成动态通过。
+- 需要共同归属决定后，由获授权方明确持久注册字段、append fail-closed 校验、拒绝错误码、零写入和 replay 兼容测试。完成后 A 可按冻结选择集和定向套件复验。
+- 已验证：静态审计。仅静态：原始提交入口的所有动态/外部调用完整性。未验证：实现、动态拒绝、U7/U9、全量、Harness、部署和实时 Unreal。

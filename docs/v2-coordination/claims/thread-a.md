@@ -30,3 +30,12 @@
 - 节点为 closed generic family Harness、harvest-to-custody genericity gate、Construction/Government descriptor 快照。17720946 全量和定向均复现三项失败。它们均不在冻结失败节点清单。
 - 负责人授权的独立版本合同需要这三处 family/descriptor 验证接线。保留 12 项 foundation 矩阵及原有证据门槛，显式报告未计入 foundation 认证的后续版本。目录快照保留既有断言，@2 由独立合同断言覆盖。
 - 范围为 closed_generic_gameplay_families.py、verify_closed_generic_gameplay_families.py、对应 Harness/descriptor 断言及 Production 单元选集。Harvest 域代码和测试无需修改。对方登记状态未核实。
+
+## C-A-003 | 日期 2026-12-08
+
+- 节点：M5-5 H7 principal fail-closed 提交边界。
+- 当前失败原因：`EventSchemaRegistration` 只保存 `event_type`、`schema_version`、`schema_digest`，`GameplayEventStore.append_batch` 只检查事件类型和版本登记，不能证明直接调用原始提交入口的事实事件必须由已登记 L3 principal 提交。
+- 拟改方向：其他。先登记共同存储核心归属请求，再由获授权方设计并实现持久注册合同、append 校验和拒绝零写入测试。A 不在本条目后直接修改 `event_store.py` 或 `models.py`。
+- 依据：H-A-600、`docs/v2-coordination/BOUNDARIES.md` 共同禁区条款；当前 A tip `db2706eb`。
+- 涉及文件：潜在实现范围为 `backend/app/gameplay/event_store.py`、`backend/app/gameplay/models.py`、`backend/app/gameplay/event_schema_registry.py` 及其测试，当前仅登记，不修改代码。
+- 对方是否登记同一节点：未核实。

@@ -2390,3 +2390,10 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - 当前 A HEAD `4072a3d5a6cdc8942bbc67c023fa24ce659ef57c`。Python `3.12.2`、SQLite `3.43.1` 和 A worktree 的 `app.__file__` 已核验。
 - 规则包独立诊断、去重、依赖折叠、阶段排序和结构化报告定向套件返回 `21 passed, 1 warning`，退出码 `0`。证据：`docs/verification/m5-5-diagnostic-current-a-tip-20261208.md`。原始输出：`F:/paralls-verification/thread-a/m55-current-tip-rerun-20261208-02/pytest.log`。
 - 本次只复验规则包诊断链路。M5-5 H7、M5-5 整体、U7/U9、全量 backend、Harness all、integration 移植、部署、实时 Unreal 和完整 siege 仍未验证。A 未修改 integration、main 或 B 分支。
+
+### H-A-615 | M5-5 H7 principal fail-closed 共同边界升级 | 阻塞，待共同归属决定 | 2026-12-08
+
+- 当前 A tip `db2706eb` 的静态审计确认 `EventSchemaRegistration` 没有允许提交的 principal，`GameplayEventStore.append_batch` 只校验 event type/version 登记。Owner runtime 与 `OwnerCommitBuilder` 的固定 principal 约束不能覆盖直接调用原始 append 入口的路径。
+- 该项需要潜在修改共同存储核心 `backend/app/gameplay/event_store.py` 与 `backend/app/gameplay/models.py`，已登记 `C-A-003`。A 当前只提交升级记录，不绕过 BOUNDARIES 直接改代码。
+- 需要合并执行者/双方明确实现归属和持久注册合同。获授权后再补 fail-closed 拒绝、零写入、重放与选择集证据。
+- 已验证：静态文件与调用关系审计，见 H-A-600。未验证：实现、动态拒绝路径、全量/Harness、U7/U9。
