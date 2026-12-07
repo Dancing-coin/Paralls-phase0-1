@@ -2240,3 +2240,11 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - A-owned `InformationAuthority` now reuses the existing `StoreReadSnapshot` for source-report candidate discovery and visibility-revocation scans. Store/EventSchema/Owner and B files were untouched.
 - Focused command returned `44 passed, 1 warning`, exit 0. Evidence: `docs/verification/m3-2-information-source-snapshot-a-20261207.md`; raw output: `F:/paralls-verification/thread-a/m32-information-snapshot-20261207-01/pytest3`.
 - Registered/frozen selections, full backend, Harness all, production D6 budget, concurrent readers, 4096-event behavior and complete M2-2/U7 remain unverified. This is snapshot reuse only, not a durable result cache.
+
+### H-A-590 | M2-3 current-tip closure check | 部分验证，待门禁 | 2026-12-07
+
+- Current A HEAD `f51a3af4eeeb64fba38a10f095ff2bcc5d81029e` retains the M2-3 source-report, Morale source-revision and source-recovery implementations.
+- Focused M2-3 suite returned `75 passed, 1 warning` under Python 3.12.2 (`D:\python\python.exe`), SQLite 3.43.1 and the A worktree import.
+- Information source-report selection `13/0/0`, Morale source-revision selection `11/0/0`, and frozen Ownership/Modifier/Equipment/Inventory selections `24/12/87/56` all returned zero problems and improvements. Raw output: `F:/paralls-verification/thread-a/m23-current-tip-20261207-01/`.
+- Shared-replay was started but the live runner produced no result after approximately 90 seconds and was stopped. It is unverified for this run.
+- Evidence: `docs/verification/m2-3-current-tip-a-20261207.md`. B-owned session/actor binding and delivery-aware principal propagation, Pool full-stream consumption, complete U7/U9, production configuration, Presence direct authority, deployment and full siege remain open.

@@ -4158,3 +4158,11 @@ B 不需要再提供 Organization qualification 事实。B 仍需在共享基线
 ### H-A-589 | M3-2 Information source snapshot reuse | 2026-12-07
 
 A added the existing `StoreReadSnapshot` to Information source discovery and visibility-revocation reads. The snapshot refreshes when the store global head changes. Focused source/siege tests passed `44 passed, 1 warning` at `F:/paralls-verification/thread-a/m32-information-snapshot-20261207-01/pytest3`. Registered and frozen selections, full backend, Harness all and production performance budgets remain unverified. B still owns session/actor binding, delivery-aware principal propagation and final Morale composition.
+
+### H-A-590 | M2-3 current-tip closure check | 部分验证，待门禁 | 2026-12-07
+
+- Current A HEAD `f51a3af4eeeb64fba38a10f095ff2bcc5d81029e` retains the M2-3 source-report, Morale source-revision and source-recovery implementations.
+- Focused M2-3 suite returned `75 passed, 1 warning` under Python 3.12.2 (`D:\python\python.exe`), SQLite 3.43.1 and the A worktree import.
+- Information source-report selection `13/0/0`, Morale source-revision selection `11/0/0`, and frozen Ownership/Modifier/Equipment/Inventory selections `24/12/87/56` all returned zero problems and improvements. Raw output: `F:/paralls-verification/thread-a/m23-current-tip-20261207-01/`.
+- Shared-replay was started but the live runner produced no result after approximately 90 seconds and was stopped. It is unverified for this run.
+- Evidence: `docs/verification/m2-3-current-tip-a-20261207.md`. B-owned session/actor binding and delivery-aware principal propagation, Pool full-stream consumption, complete U7/U9, production configuration, Presence direct authority, deployment and full siege remain open.
