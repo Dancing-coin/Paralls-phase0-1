@@ -4231,3 +4231,11 @@ A 当前 tip `2190b0fd1dd604a6f9cfd1acdea15a35c8dee86e` 的 replay/schema-regist
 A 在 tip `e2eb345298438664809c03f57832ddc2042f612f` 运行七份登记 M5-5 选择集，结果分别为 `5/0/0`、`38/0/0`、`8/0/0`、`2/0/0`、`6/0/0`、`3/0/0`、`3/0/0`。冻结五组选集结果为 Ownership `24/0/0`、Modifier `12/0/0`、Equipment `87/0/0`、Inventory `56/0/0`、shared-replay `990/0/0`。Python 3.12.2、SQLite 3.43.1 和当前 A import 已核验。证据 `docs/verification/m5-5-current-tip-selections-20261208.md`，原始输出位于 `F:/paralls-verification/thread-a/m55-current-tip-selections-20261208-02/` 与 `F:/paralls-verification/thread-a/m55-frozen-five-current-tip-20261208-01/`。
 
 这只证明当前 tip 的登记/冻结选择集无新增差异，不关闭 H7、完整 M5-5、U7/U9、全量 backend、Harness all、部署、实时 Unreal 或完整 siege。B Morale 报告仍等待可达的组合提交 SHA，A 不需要额外 Organization qualification 输入。
+
+### H-A-603 | M2-2 Morale A-tip compatibility recheck | 2026-12-08
+
+A ran the focused Morale reader, production WebSocket route, Pool checkpoint and Organization qualification suites at tip `570cf04b`. Result `71 passed, 9 warnings`, exit `0`; Python `3.12.2`, SQLite `3.43.1`, and current A import were verified. Evidence is `docs/verification/m2-2-morale-a-tip-compatibility-20261208.md`, raw output `F:/paralls-verification/thread-a/morale-a-tip-combined-20261208-01/`.
+
+B's `89e9e5f7` cannot be cherry-picked wholesale because its Pool change is based on the pre-checkpoint implementation and conflicts with A's checkpoint-consuming projector. A already contains the equivalent event-time, hierarchical Organization-reference, and checkpoint-backed read behavior. This run does not publish B's branch or close M2-2/U7.
+
+B needs to supply a reachable combined SHA with the complete parent chain and correct upstream, and independently verify production WebSocket session/actor binding, delivery-aware principal propagation, full Pool event-stream plus checkpoint/tail equivalence, historical granted/revoked/expired/unknown qualification, cross-role/faction isolation, durable reopen, duplicate reads, zero writes on denied/unknown reads, and frozen `24/12/87/56/990` selection evidence. No additional Organization qualification input is required from A. Presence remains separately dependent on Facility/Production authority, event time, source revision and Gateway/L5 evidence.
