@@ -289,7 +289,7 @@ class CredentialPresentationValidator:
             )
         inventory = self._inventory_projector.rebuild(presenter_ref, events)
         credential_present = link.credential_item_ref in inventory.items and link.credential_item_ref in inventory.locations
-        ownership = self._ownership_projector.rebuild(events)
+        ownership = self._ownership_projector.rebuild_from_store(self._store, events=events)
         bond_ref = link.bond_ref if isinstance(link, BondCredentialLink) else None
         right_id = link.right_id if isinstance(link, CredentialLink) else None
         if bond_ref is None:
@@ -434,7 +434,7 @@ class CredentialAuthorityService:
             raise CredentialRuntimeError("credential_item_already_linked")
         if credential_kind not in self._credential_kinds or proves not in self._proves:
             raise CredentialRuntimeError("credential_invalid")
-        ownership = self._ownership_projector.rebuild(credential_events)
+        ownership = self._ownership_projector.rebuild_from_store(self._store, events=credential_events)
         if right_id is not None and right_id not in ownership.rights:
             raise CredentialRuntimeError("ownership_right_missing")
         bond = ownership.bonds.get(bond_ref) if bond_ref is not None else None

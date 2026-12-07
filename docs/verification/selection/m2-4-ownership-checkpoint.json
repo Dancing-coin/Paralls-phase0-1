@@ -1,0 +1,206 @@
+{
+  "head": "b31be1b501a025b3dafeca577377df6d1d6e9de2",
+  "description": "Ownership persisted domain checkpoint lifecycle including transfer/supersede interior cursors, legacy indexes, corruption and continuity rejection, historical captures, SQLite reopen, checkpoint deletion and real A consumers.",
+  "tests": [
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_restores_lifecycle_and_legacy_indexes[0-memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_restores_lifecycle_and_legacy_indexes[0-sqlite]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_restores_lifecycle_and_legacy_indexes[2-memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_restores_lifecycle_and_legacy_indexes[2-sqlite]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_restores_lifecycle_and_legacy_indexes[3-memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_restores_lifecycle_and_legacy_indexes[3-sqlite]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_restores_lifecycle_and_legacy_indexes[4-memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_restores_lifecycle_and_legacy_indexes[4-sqlite]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_restores_lifecycle_and_legacy_indexes[5-memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_restores_lifecycle_and_legacy_indexes[5-sqlite]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_restores_lifecycle_and_legacy_indexes[6-memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_restores_lifecycle_and_legacy_indexes[6-sqlite]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_restores_lifecycle_and_legacy_indexes[7-memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_restores_lifecycle_and_legacy_indexes[7-sqlite]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_restores_lifecycle_and_legacy_indexes[8-memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_restores_lifecycle_and_legacy_indexes[8-sqlite]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_restores_lifecycle_and_legacy_indexes[10-memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_restores_lifecycle_and_legacy_indexes[10-sqlite]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_rejects_conflicting_derived_state[state]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_rejects_conflicting_derived_state[source_revision_vector]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_rejects_conflicting_derived_state[applied_event_ids]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_rejects_conflicting_derived_state[projection_hash]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_rejects_conflicting_derived_state[projector_version]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_rejects_conflicting_derived_state[projection_schema_version]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_rejects_conflicting_derived_state[projector_id]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_rejects_conflicting_derived_state[last_global_sequence]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_rejects_conflicting_derived_state[checkpoint_id]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_rejects_discontinuous_source[prefix-gap]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_rejects_discontinuous_source[tail-gap]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_rejects_discontinuous_source[duplicate-position]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_historical_capture_excludes_future_snapshots",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_authority_consumes_checkpoint_before_writing",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_cannot_hide_incomplete_final_lifecycle",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_rejects_ambiguous_boundary_arguments",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_is_consumed_by_credential_issue_and_presentation[legacy-v1]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_is_consumed_by_credential_issue_and_presentation[right-v2]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_is_consumed_by_credential_issue_and_presentation[bond-v3]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_is_consumed_by_reference_chain_and_land_right",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_rejects_equal_values_with_corrupt_types[term_expires_at-True]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_checkpoint.py::test_ownership_checkpoint_rejects_equal_values_with_corrupt_types[capacity-10.0]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

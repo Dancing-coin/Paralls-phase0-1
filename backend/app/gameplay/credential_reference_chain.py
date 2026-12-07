@@ -111,7 +111,7 @@ class CredentialReferenceChain:
         values = {FACT: links, "command@1": dict(command) | {"kind": kind}}
         streams = ["gameplay:credentials"]
         if kind == "issue_credential":
-            ownership = OwnershipProjector().rebuild(events)
+            ownership = OwnershipProjector().rebuild_from_store(self._store, events=events)
             rights = ownership.rights
             values["ownership.rights@1"] = {key: dict(right_id=right.right_id,
                 asset_ref=right.asset_ref, holder_ref=right.holder_ref) for key, right in rights.items()}
