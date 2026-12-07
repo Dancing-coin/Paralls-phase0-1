@@ -2255,3 +2255,10 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - Coverage includes Pool checkpoint splits, conflict rejection, SQLite reopen, non-empty tail folding, post-reopen writer idempotency, exact Decimal preservation, Morale refold, read-as and the existing WebSocket reader contract.
 - Raw output: `F:/paralls-verification/thread-a/m2-3-pool-morale-current-20261207-01/`. Evidence: `docs/verification/m2-3-pool-morale-current-20261207.md`.
 - This is bounded current-tip evidence. It does not establish B shared-baseline session/actor binding, delivery-aware principal propagation, complete Pool reader integration, full U7/U9, Presence production authority, Gate configuration or Architecture v2 completion. No new B factual input is required for this A-owned validation.
+
+### H-A-592 | B Morale reader acceptance report | 待共享基线复核 | 2026-12-08
+
+- B reports compatibility input `a94f98bb10c0b3cb511ffbcf39d88ceb7182a19e`, reader delivery `5d5f2566`, and documentation/evidence commit `8600f7f30b5cdaed94707ca2a6362a489633b5f0`. B reports `176 passed, 6 warnings`, Morale selection `9` with zero problems, and frozen selections `24/12/87/56/990` with zero problems/improvements.
+- Reported coverage includes positive reads, cross-role/faction isolation, historical qualification, expiry/revocation, SQLite reopen, and generic checkpoint plus tail replay. A has not independently rerun this B branch composition.
+- B still reports M2-2/U7 incomplete for production WebSocket session/actor binding, delivery-aware principal propagation, complete Pool event-stream consumption, checkpoint-backed Pool projection, full U9, Harness all, deployment, live Unreal and complete siege. B also reports its upstream was misconfigured and the commits were not pushed to the intended remote.
+- No additional Organization qualification input is required from A for this Morale path. Presence remains independently blocked on Facility/Production breach authority, `event_time`, source revision and passability timing. This entry records B's report only and does not claim shared-baseline acceptance or Architecture v2 completion.

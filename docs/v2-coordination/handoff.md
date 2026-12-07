@@ -4173,3 +4173,9 @@ A added the existing `StoreReadSnapshot` to Information source discovery and vis
 - Coverage includes Pool checkpoint splits, conflict rejection, SQLite reopen, non-empty tail folding, post-reopen writer idempotency, exact Decimal preservation, Morale refold, read-as and the existing WebSocket reader contract.
 - Raw output: `F:/paralls-verification/thread-a/m2-3-pool-morale-current-20261207-01/`. Evidence: `docs/verification/m2-3-pool-morale-current-20261207.md`.
 - This is bounded current-tip evidence. It does not establish B shared-baseline session/actor binding, delivery-aware principal propagation, complete Pool reader integration, full U7/U9, Presence production authority, Gate configuration or Architecture v2 completion. No new B factual input is required for this A-owned validation.
+
+### H-A-592 | B Morale reader acceptance report | 2026-12-08
+
+B reports Morale reader acceptance at compatibility SHA `a94f98bb10c0b3cb511ffbcf39d88ceb7182a19e`, reader SHA `5d5f2566`, and evidence/documentation SHA `8600f7f30b5cdaed94707ca2a6362a489633b5f0`. The reported focused result is `176 passed, 6 warnings`, with a nine-node Morale selection and frozen `24/12/87/56/990` selections showing zero problems and improvements. The report covers positive reads, role/faction isolation, historical qualification, expiry/revocation, SQLite reopen, and generic checkpoint plus tail replay.
+
+A has not independently verified this B branch composition. B still needs production WebSocket session/actor binding, delivery-aware principal propagation, complete Pool event-stream and checkpoint-backed projection consumption, and the remaining U7/U9 evidence. B also reports an incorrect upstream and no push to the intended remote, so the reported SHA set is not yet a shared-baseline delivery. A does not require further Organization qualification facts for this path. Presence remains a separate Facility/Production authority and timing dependency.
