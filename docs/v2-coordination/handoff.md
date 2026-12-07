@@ -4314,3 +4314,9 @@ B 当前不需要 A 再提供 Organization qualification 输入。B 报告的 Mo
 - 该缺口涉及共同存储核心 `backend/app/gameplay/event_store.py` 与 `backend/app/gameplay/models.py`。A 已追加 `C-A-003` 并在 `comms/2026-12-08-thread-a.md` 登记升级请求。当前没有修改共同禁区，也没有把静态审计写成动态通过。
 - 需要共同归属决定后，由获授权方明确持久注册字段、append fail-closed 校验、拒绝错误码、零写入和 replay 兼容测试。完成后 A 可按冻结选择集和定向套件复验。
 - 已验证：静态审计。仅静态：原始提交入口的所有动态/外部调用完整性。未验证：实现、动态拒绝、U7/U9、全量、Harness、部署和实时 Unreal。
+
+### H-A-616 | B Morale reader clean-checkout 复验 | 2026-12-08
+
+B 已发布 `origin/thread-b/morale-read-as-20261203`，tip 为 `8600f7f30b5cdaed94707ca2a6362a489633b5f0`。A 在该提交的 detached clean checkout 复跑九文件定向套件，结果 `176 passed, 5 warnings`，退出码 0。冻结 Ownership/Modifier/Equipment/Inventory/shared-replay 选择集为 `24/12/87/56/990`，全部 `problems=0 improvements=0`。详见 `docs/verification/m2-2-b-morale-clean-checkout-20261208.md`，原始日志和逐组选集结果位于 `F:/paralls-verification/thread-a/b-morale-clean-recheck-8600f7f3-20261208-01/`。
+
+因此，B 的代码组合与已报告定向结果现在可由远端 ref 重现。M2-2/U7 仍开放。B 自己的报告指出 Morale 生产 WebSocket session/actor binding 与 delivery-aware principal propagation 未覆盖，Pool projector 读取完整事件流且未消费 checkpoint。A 此次没有修改 B 代码、integration 或 main。U9、全量 backend、Harness all、部署、实时 Unreal 和完整 siege 仍未验证。

@@ -2397,3 +2397,10 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - 该项需要潜在修改共同存储核心 `backend/app/gameplay/event_store.py` 与 `backend/app/gameplay/models.py`，已登记 `C-A-003`。A 当前只提交升级记录，不绕过 BOUNDARIES 直接改代码。
 - 需要合并执行者/双方明确实现归属和持久注册合同。获授权后再补 fail-closed 拒绝、零写入、重放与选择集证据。
 - 已验证：静态文件与调用关系审计，见 H-A-600。未验证：实现、动态拒绝路径、全量/Harness、U7/U9。
+
+### H-A-616 | B Morale reader clean-checkout 复验 | 组合可复现，M2-2/U7 待补生产路径 | 2026-12-08
+
+- `origin/thread-b/morale-read-as-20261203` 当前指向 `8600f7f30b5cdaed94707ca2a6362a489633b5f0`。A 在该 SHA 的 detached clean checkout 复跑九文件定向套件，结果 `176 passed, 5 warnings`，退出码 0。B 原报告为 6 warnings，测试结果与通过数一致。
+- 冻结选集 Ownership/Modifier/Equipment/Inventory/shared-replay 分别为 `24/12/87/56/990`，全部 `problems=0 improvements=0`。
+- 证据 `docs/verification/m2-2-b-morale-clean-checkout-20261208.md`，原始结果 `F:/paralls-verification/thread-a/b-morale-clean-recheck-8600f7f3-20261208-01/`。
+- B ref 现已可达，修正关于最终 SHA 未发布的历史状态。该复验仍不关闭 M2-2/U7。Morale 生产 WebSocket session/actor binding、delivery-aware principal propagation 未验证，Pool projector 未消费 checkpoint。U9、全量 backend、Harness all、部署、实时 Unreal 和完整 siege 也未运行。
