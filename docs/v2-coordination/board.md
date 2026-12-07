@@ -1,6 +1,8 @@
-### M3-2 Credential issuance captured Ownership revision | 进行中 | 2026-12-07
+### M3-2 Credential issuance captured Ownership revision | 定向与选集已验证，U9 阻塞 | 2026-12-07
 
 - Source `0baca959`. Investigate validated Ownership snapshot versus fresh commit revision through real title transfer, with v1/v2/v3, memory/SQLite, rejection, same-key retry and reopen. Plan `docs/verification/m3-2-credential-ownership-snapshot-a-20261207.md`. Preserve existing assertions and protected boundaries. No new B input required.
+
+- Acceptance `10c35d91a65e1f4e21a6c7d6e10eb80f420d557e` returned focused `216 passed, 6 warnings`, 138 registered manifests / 937 executions and frozen five `24/12/87/56/990`, all 143 comparisons zero problems/improvements. Full backend `5 failed, 11233 passed, 2 skipped, 2 xfailed`; signatures match prior evidence, current direct-parent attribution unexecuted. Harness all docs failed under H-A-552, later profiles unexecuted, cleanup passed. H-A-568 and evidence record limits. No additional B factual input required. U7 partial, U9 blocked.
 
 ### M3-2 Credential conflict reopen before retry | 定向与选集已验证，U9 阻塞 | 2026-12-07
 
