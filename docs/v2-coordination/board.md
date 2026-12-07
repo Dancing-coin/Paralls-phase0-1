@@ -1,3 +1,10 @@
+### M1-3 Pool checkpoint consumption | 定向与选集已验证，U9 阻塞 | 2026-12-07
+
+- Parent abe9d3ae. Add explicit stream-specific checkpoint creation, canonical prefix validation, checkpoint restoration and tail fold to Pool/Morale projection reads. Existing authority and historical qualification checks remain required. Prefix reconstruction remains part of validation. Plan `docs/verification/m1-3-pool-checkpoint-plan-a-20261207.md`. No additional B factual input required for this mechanism.
+
+
+- Source `e6702a1424ac4926f039c3be178fb9215f5f0d6c`. Fixed-source focused154 passed2warnings. Registered141 manifests /974 executions plus frozen five24/12/87/56/990 all problems0 improvements0,146 comparisons exit0. Full backend5 failed11270 passed2 skipped2 xfailed245warnings. Prior-run five signatures match, current direct-parent attribution unperformed. Harness all docs failed under H-A-552, later profiles unexecuted, Harness cleanup passed. Evidence `docs/verification/m1-3-pool-checkpoint-a-20261207.md`, H-A-571. Historical Morale consumes eligible checkpoints with qualification and zero-write checks. Full prefix reconstruction remains required, automatic snapshot scheduling unimplemented, U7 partial and U9 blocked. Owned-temp cleanup rejected before execution, both current directories retained on F.
+
 ### M3-2 Credential issuance captured Ownership revision | 定向与选集已验证，U9 阻塞 | 2026-12-07
 
 - Source `0baca959`. Investigate validated Ownership snapshot versus fresh commit revision through real title transfer, with v1/v2/v3, memory/SQLite, rejection, same-key retry and reopen. Plan `docs/verification/m3-2-credential-ownership-snapshot-a-20261207.md`. Preserve existing assertions and protected boundaries. No new B input required.
