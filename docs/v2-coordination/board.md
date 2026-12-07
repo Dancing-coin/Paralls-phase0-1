@@ -2385,3 +2385,8 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - B reports local branch tip `8600f7f30b5cdaed94707ca2a6362a489633b5f0`, with dependency `89e9e5f7` and reader `5d5f2566`. A inspected B's evidence file and raw-output location. Reported results are `176 passed, 6 warnings`, Morale selection `9/0/0`, and frozen selections `24/12/87/56/990`, all zero differences.
 - The commit chain is present in the local shared object database, but `8600f7f3` is not published on an origin B ref. The local B branch upstream points at A's branch and reports ahead 5/behind 333. The published B refs currently point to `e185cfa8` and `8e83b7c6`, neither of which is the reported final Morale composition. Treat the reported tests as B-owned evidence, pending clean-checkout reproduction from a correctly published ref.
 - This slice leaves production Morale WebSocket/session binding, U9, Pool checkpoint-backed projection, full backend, Harness all, deployment, live Unreal and full siege uncovered. A's production route and checkpoint consumer have separate A-side evidence. M2-2/U7 remains open until the combined composition is reproducible.
+### H-A-614 | M5-5 规则包诊断 current-tip 复验 | 定向已验证，整体门禁待处理 | 2026-12-08
+
+- 当前 A HEAD `4072a3d5a6cdc8942bbc67c023fa24ce659ef57c`。Python `3.12.2`、SQLite `3.43.1` 和 A worktree 的 `app.__file__` 已核验。
+- 规则包独立诊断、去重、依赖折叠、阶段排序和结构化报告定向套件返回 `21 passed, 1 warning`，退出码 `0`。证据：`docs/verification/m5-5-diagnostic-current-a-tip-20261208.md`。原始输出：`F:/paralls-verification/thread-a/m55-current-tip-rerun-20261208-02/pytest.log`。
+- 本次只复验规则包诊断链路。M5-5 H7、M5-5 整体、U7/U9、全量 backend、Harness all、integration 移植、部署、实时 Unreal 和完整 siege 仍未验证。A 未修改 integration、main 或 B 分支。

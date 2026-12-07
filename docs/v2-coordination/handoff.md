@@ -4301,3 +4301,9 @@ B 当前不需要 A 再提供 Organization qualification 输入。B 报告的 Mo
 - A inspected the local objects and branch refs. The reported tip is not published on an origin B ref. The local B branch has upstream `origin/thread-a/ownership-bond-followup-20261121` and reports ahead 5/behind 333. Origin currently exposes `thread-b/information-replay-20261127` at `e185cfa8` and `thread-b/m2-2-morale-read-20261129` at `8e83b7c6`, which do not reproduce the reported final composition. A therefore records this as B-owned reported evidence, not a shared-baseline acceptance.
 - B still needs to publish the final composition under the correct B upstream with its complete parent chain, then provide a clean-checkout replay command. The final composition must cover production WebSocket session/actor binding, delivery-aware principal propagation, Pool full-stream versus checkpoint-tail equivalence, historical `granted/revoked/expired/unknown`, cross-role/faction isolation, durable reopen, duplicate reads, and denied/unknown zero writes. A does not need additional Organization qualification input.
 - A-side current evidence remains separate. Production route and Pool checkpoint consumer are verified in their own A records, while U7/U9, full backend, Harness all, deployment, live Unreal and complete siege remain open.
+### H-A-614 | M5-5 规则包诊断 current-tip 复验 | 2026-12-08
+
+- A 当前 tip `4072a3d5a6cdc8942bbc67c023fa24ce659ef57c` 的规则包诊断定向套件为 `21 passed, 1 warning`，退出码 `0`。环境为 Python `3.12.2`、SQLite `3.43.1`，`app.__file__` 指向当前 A worktree。
+- 证据：`docs/verification/m5-5-diagnostic-current-a-tip-20261208.md`。原始输出：`F:/paralls-verification/thread-a/m55-current-tip-rerun-20261208-02/pytest.log`。
+- 该结果只覆盖规则包诊断链路。M5-5 H7、M5-5 整体、U7/U9、全量 backend、Harness all、integration 移植、部署、实时 Unreal 和完整 siege 未由本次验证证明。
+- B Morale reader 仍需按 H-A-613/H-A-607 提供正确远端 upstream 下的最终组合 SHA、完整父链、干净 checkout 重放命令及生产绑定、principal、Pool 全流/checkpoint-tail 和历史资格证据。A 不需要额外 Organization qualification 输入。
