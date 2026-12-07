@@ -114,6 +114,8 @@ class Violation:
     file: str
     line: int
     hint: str
+    suppressed: int = 0
+    suppressed_codes: tuple[str, ...] = ()
 
 
 class RegistrationRejected(ValueError):

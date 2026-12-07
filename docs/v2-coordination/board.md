@@ -2197,3 +2197,9 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
   - Evidence: `docs/verification/m5-5-phase-order-a-20261207.md`
   - Focused 15 passed and validator 144 passed. Frozen selections `24/12/87/56/990` all `problems=0 improvements=0`.
   - This advances M5-5 only. Dependency folding, structured report, 200-item cap/counts, full U7/U9 remain open.
+
+### M5-5 dependency folding | 待门禁 | 2026-12-07
+
+- A completed the dependency-folding unit after phase ordering. The implementation records deterministic `suppressed` and `suppressed_codes`, folds only explicit non-actionable downstream diagnostics, and keeps independent FactType identity diagnostics visible beside unknown event-schema references.
+- Focused tests: `162 passed, 1 warning`. Frozen selections `24/12/87/56/990` all have `problems=0 improvements=0`. Evidence: `docs/verification/m5-5-dependency-folding-a-20261207.md`.
+- This unit does not complete M5-5. Structured reports, 200-item cap/counts, full U7/U9, integration transplant, deployment, live Unreal, and complete siege remain open. No new B input is needed.

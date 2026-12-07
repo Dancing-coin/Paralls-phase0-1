@@ -4114,3 +4114,9 @@ Documentation checks report 4 passed. Automatic approval rejected the current-un
 - Diagnostics retain the earliest source for duplicate `(code, target)` and then sort by `parse`, `schema`, `reference`, `semantic`, `suggestion`.
 - Focused tests were `15 passed, 1 warning` and the existing validator suite was `144 passed, 1 warning`. Frozen selections `24/12/87/56/990` all reported `problems=0 improvements=0`.
 - This does not complete M5-5. Dependency folding, structured report, 200-item cap/counts, full U7/U9, and existing environment/domain failures remain open. No new B input is required for this unit.
+
+### H-A-583 | M5-5 dependency folding | 已完成本单元，待门禁 | 2026-12-07
+
+- Source changes are currently in the A worktree after `d8306b0f`. The unit adds backward-compatible `Violation.suppressed` and `suppressed_codes`, explicit dependency folding, and independent schema/identity diagnostics.
+- Focused validator set: `162 passed, 1 warning`. Frozen selections at `F:/paralls-verification/thread-a/m5-5-dependency-folding-20261207-01` are `24/12/87/56/990`, each `problems=0 improvements=0`.
+- Evidence: `docs/verification/m5-5-dependency-folding-a-20261207.md`. Full backend and Harness all were not rerun. M5-5 structured report and 200-item cap/counts remain open. No new B input is required.

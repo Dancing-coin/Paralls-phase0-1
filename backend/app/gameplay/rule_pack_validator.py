@@ -378,6 +378,21 @@ def _diagnostic_phase(code: str) -> str:
     return "semantic"
 
 
+def _can_suppress(root: Violation, candidate: Violation) -> bool:
+    """Return whether a root failure makes the later check non-actionable."""
+    if root.code == "pack_schema_invalid":
+        return candidate.code != "pack_defines_primitive"
+    if root.code == "facttype_schema_unknown":
+        return candidate.code not in {
+            "facttype_identity_missing",
+            "facttype_identity_invalid",
+            "facttype_identity_scope_mismatch",
+        }
+    if root.code.endswith("_unknown") or root.code.startswith("pack_parent_"):
+        return _diagnostic_phase(candidate.code) == "semantic"
+    return False
+
+
 def _reject_issues(issues: list[Violation]) -> None:
     if issues:
         # Source order determines which duplicate is retained. Phase order is
@@ -386,8 +401,46 @@ def _reject_issues(issues: list[Violation]) -> None:
         unique = {}
         for issue in sorted(issues, key=lambda v: (v.file, v.line, v.code, v.target)):
             unique.setdefault((issue.code, issue.target), issue)
+        folded = []
+        for target in sorted({issue.target for issue in unique.values()}):
+            target_issues = [issue for issue in unique.values() if issue.target == target]
+            # An inherited authority violation already explains the registry's
+            # follow-on owner-reference error for the same fact.
+            target_issues = [
+                issue for issue in target_issues
+                if not (
+                    issue.code == "facttype_owner_unknown"
+                    and any(other.code == "pack_overrides_fact_authority" for other in target_issues)
+                )
+            ]
+            suppressed_by: dict[int, list[Violation]] = {id(issue): [] for issue in target_issues}
+            for candidate in target_issues:
+                for root in target_issues:
+                    if root is candidate:
+                        continue
+                    root_phase = _DIAGNOSTIC_PHASE_ORDER[_diagnostic_phase(root.code)]
+                    candidate_phase = _DIAGNOSTIC_PHASE_ORDER[_diagnostic_phase(candidate.code)]
+                    if root_phase < candidate_phase and _can_suppress(root, candidate):
+                        suppressed_by[id(root)].append(candidate)
+                        break
+            suppressed_ids = {
+                id(candidate)
+                for candidates in suppressed_by.values()
+                for candidate in candidates
+            }
+            for issue in target_issues:
+                if id(issue) in suppressed_ids:
+                    continue
+                suppressed = sorted(suppressed_by[id(issue)], key=lambda value: value.code)
+                if suppressed:
+                    issue = Violation(
+                        issue.code, issue.target, issue.file, issue.line, issue.hint,
+                        issue.suppressed + len(suppressed),
+                        tuple(sorted(set(issue.suppressed_codes) | {value.code for value in suppressed})),
+                    )
+                folded.append(issue)
         ordered = sorted(
-            unique.values(),
+            folded,
             key=lambda v: (
                 _DIAGNOSTIC_PHASE_ORDER[_diagnostic_phase(v.code)],
                 v.file,
