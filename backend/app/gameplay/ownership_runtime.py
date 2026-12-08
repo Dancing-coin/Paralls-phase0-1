@@ -15,7 +15,14 @@ from pydantic import ConfigDict, Field
 from app.gameplay.contract_runtime import ContractProjector
 from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.governed_contract_catalog import GovernedAuthorityContractCatalog, GovernedAuthorityContractError
-from app.gameplay.models import AppendBatchResult, GameplayEvent, OwnerAuthorizedFragment, ProjectionCheckpoint, StrictGameplayModel
+from app.gameplay.models import (
+    AppendBatchResult,
+    GameplayEvent,
+    GameplayOutboxEntry,
+    OwnerAuthorizedFragment,
+    ProjectionCheckpoint,
+    StrictGameplayModel,
+)
 from app.gameplay.owner_runtime_base import OwnerCommitBuilder, StoreReadSnapshot, rejected_result, replay_duplicate
 from app.gameplay.settlement_plan import SettlementPlan as EventStoreSettlementPlan
 from app.gameplay.shared_contracts import GameplayCommandEnvelope
@@ -1235,7 +1242,26 @@ class OwnershipAuthorityService:
             }
             for index, (event_type, payload) in enumerate(events, start=1)
         ]
-        return self._store.append_batch(OwnerCommitBuilder.build(
+        outbox_entries = [
+            GameplayOutboxEntry(
+                outbox_id=f"outbox:{event_spec['event_id']}:ownership",
+                transaction_id=transaction_id,
+                event_id=str(event_spec["event_id"]),
+                global_sequence=0,
+                topic=str(event_spec["event_type"]),
+                audience="project",
+                payload_projection={
+                    "payload": {
+                        "owner_ref": "Ownership",
+                        "source_revision_vector": {
+                            stream_id: expected_revision + index,
+                        },
+                    },
+                },
+            )
+            for index, event_spec in enumerate(event_specs, start=1)
+        ]
+        batch = OwnerCommitBuilder.build(
             principal_ref=self._PRINCIPAL,
             command_id=command_id,
             transaction_id=transaction_id,
@@ -1245,7 +1271,9 @@ class OwnershipAuthorityService:
             expected_stream_revisions={stream_id: expected_revision},
             pinned_revisions={"ownership": expected_revision},
             result_digest=_digest(event_specs),
-        ))
+        )
+        batch["outbox_entries"] = outbox_entries
+        return self._store.append_batch(batch)
 
     def grant_municipal_drought_assessment_certificate(
         self, intent: MunicipalDroughtAssessmentCertificateIntentV1

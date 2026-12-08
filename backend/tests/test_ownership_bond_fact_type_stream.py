@@ -150,6 +150,96 @@ def test_bond_scope_streams_have_independent_revisions_and_replay_together():
     assert all(event.stream_id != "gameplay:ownership" for event in store.read_events())
 
 
+def test_committed_bond_event_reaches_registered_graph_projector():
+    from app.gameplay.dispatcher import GameplayOutboxDispatcher
+    from app.models.fact_type import FACT_TYPE_REGISTRY
+    from app.models.siming_heavenly_graph import HeavenlyGraphScope, HeavenlyNodeQuery
+    from app.services.authority_event_bus import InMemoryAuthorityEventBus
+    from app.services.authority_graph_projector import HeavenlyAuthorityEventProjector
+    from app.services.in_memory_heavenly_graph import InMemoryHeavenlyGraphAdapter
+
+    store = GameplayEventStore()
+    store.append_batch({
+        "transaction_id": "tx:bond-source",
+        "command_id": "cmd:bond-source",
+        "expected_stream_revisions": {"gameplay:test:sources": 0},
+        "events": [{
+            "event_id": "evt:bond-source",
+            "event_type": "gameplay.test.source_recorded",
+            "schema_version": 1,
+            "stream_id": "gameplay:test:sources",
+            "stream_revision": 0,
+            "global_sequence": 0,
+            "transaction_id": "tx:bond-source",
+            "command_id": "cmd:bond-source",
+            "causation_id": "evt:seed",
+            "correlation_id": "corr:bond-source",
+            "visibility_policy": "authority_only",
+            "payload": {},
+        }],
+        "idempotency_record": {
+            "principal_ref": "actor:test.source",
+            "idempotency_key": "bond-source",
+            "payload_digest": "sha256:bond-source",
+        },
+        "outbox_entries": [],
+        "result_digest": "sha256:bond-source",
+        "projection_refresh_hints": [],
+    })
+    result = OwnershipAuthorityService(store=store).grant_bond(
+        command_id="grant:north",
+        bond_ref="bond:north",
+        subject_ref="actor:alice",
+        target_ref="asset:north",
+        bond_type="custody",
+        scope="region:north",
+        term_expires_at=None,
+        source_event_ref="evt:bond-source",
+        world_tick=0,
+        expected_ownership_revision=0,
+        idempotency_key="bond:north",
+        causation_id="evt:bond-source",
+        correlation_id="corr:bond-graph",
+    )
+    assert result.committed
+
+    scope = HeavenlyGraphScope(
+        world_id="world:bond", session_id="session:bond", story_branch_id="branch:main"
+    )
+    graph = InMemoryHeavenlyGraphAdapter()
+    projector = HeavenlyAuthorityEventProjector(graph, scope_resolver=lambda _event: scope)
+    bus = InMemoryAuthorityEventBus()
+    for event_type in FACT_TYPE_REGISTRY.event_types():
+        if event_type.startswith("gameplay."):
+            bus.subscribe(event_type, projector.project)
+
+    expected_bond_event_types = {
+        "gameplay.ownership.bond_granted",
+        "gameplay.ownership.bond_revoked",
+        "gameplay.ownership.bond_transferred",
+        "gameplay.ownership.bond_expired",
+        "gameplay.ownership.bond_superseded",
+    }
+    assert expected_bond_event_types <= set(FACT_TYPE_REGISTRY.event_types())
+
+    dispatch = GameplayOutboxDispatcher(store=store, bus=bus).dispatch_pending()
+    retry = GameplayOutboxDispatcher(store=store, bus=bus).dispatch_pending()
+    nodes = graph.query_nodes(
+        HeavenlyNodeQuery(scope=scope, valid_at=100, node_types=["causal_event"])
+    )
+
+    assert dispatch.failed_count == 0
+    assert dispatch.published_count == 1
+    assert retry.published_count == 0
+    assert len(nodes) == 1
+    assert nodes[0].attributes["event_type"] == "gameplay.ownership.bond_granted"
+    assert nodes[0].attributes["domain"] == "ownership"
+    assert nodes[0].attributes["owner_ref"] == "Ownership"
+    assert nodes[0].attributes["source_revision_vector"] == {
+        "fact:ownership:s-region%3Anorth:bonds": 1,
+    }
+
+
 def test_legacy_bond_events_on_ownership_stream_remain_readable():
     event = GameplayEvent(
         event_id="evt:legacy-bond-granted",
