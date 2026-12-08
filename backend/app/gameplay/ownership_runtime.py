@@ -1183,21 +1183,17 @@ class OwnershipAuthorityService:
             }
             for index, (event_type, payload) in enumerate(events, start=1)
         ]
-        return self._store.append_batch({
-            "transaction_id": transaction_id,
-            "command_id": command_id,
-            "expected_stream_revisions": {stream_id: expected_revision},
-            "pinned_revisions": {"ownership": expected_revision},
-            "events": event_specs,
-            "idempotency_record": {
-                "principal_ref": self._PRINCIPAL,
-                "idempotency_key": idempotency_key,
-                "payload_digest": payload_digest,
-            },
-            "outbox_entries": [],
-            "result_digest": _digest(event_specs),
-            "projection_refresh_hints": [],
-        })
+        return self._store.append_batch(OwnerCommitBuilder.build(
+            principal_ref=self._PRINCIPAL,
+            command_id=command_id,
+            transaction_id=transaction_id,
+            idempotency_key=idempotency_key,
+            payload_digest=payload_digest,
+            events=event_specs,
+            expected_stream_revisions={stream_id: expected_revision},
+            pinned_revisions={"ownership": expected_revision},
+            result_digest=_digest(event_specs),
+        ))
 
     def grant_municipal_drought_assessment_certificate(
         self, intent: MunicipalDroughtAssessmentCertificateIntentV1
