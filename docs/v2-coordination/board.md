@@ -1,3 +1,11 @@
+### H-A-629 | M1-1 Bond current-tip focused replay verification | 有界验证完成，整体待门禁 | 2026-12-08
+
+- A source HEAD `b3e6521098551ffd66eb5fbffbe452dfbfa93ac4`. Python `3.12.2`, SQLite `3.43.1`, and the imported `app` path were verified in the A worktree. The focused Ownership/Bond/checkpoint/OwnerRuntimeBase/schema/replay suite returned `101 passed, 6 warnings`, exit `0`.
+- Bond expiry, frozen Ownership and frozen shared-replay selections returned `12/0/0`, `24/0/0` and `990/0/0`. Raw output is under `F:/paralls-verification/thread-a/m11-bond-u5-current-b3e65210-20261208-01/`.
+- The first test invocation referenced a nonexistent schema test path and exited `4` before collection. The corrected invocation used `test_gameplay_event_schema_registry.py` and passed. Both raw logs are retained.
+- The focused run verifies selected lifecycle, replay, checkpoint, duplicate receipt and event-visibility paths at the current A tip. It does not close M1-1 U1/U2/U4/U5/U7/U8, full backend, Harness all or Architecture v2. Formal Ownership is stewarded, but A has no Ownership-specific Bond FactType declaration or production rule pack. Evidence: `docs/verification/m1-1-bond-current-tip-u5-20261208.md`.
+- No runtime/test source, integration, main or B ref changed. Morale requires no additional A input from B. To continue toward complete M2-2/U7, B should provide an exact published composition SHA with production session/actor binding, delivery-aware principal propagation and Pool checkpoint-plus-tail equivalence verified together.
+
 ### H-A-628 | M2-2 B Morale selection 对账 | A 当前节点零差异，B 精确代码树未移植 | 2026-12-08
 
 - 复用 B 远端 `8600f7f30b5cdaed94707ca2a6362a489633b5f0` 发布的九节点 manifest，在当前 A checkout 中按相同 node IDs 执行：`selected=9 problems=0 improvements=0`。这些 node IDs 调用的是 A 当前测试定义，不是 B checkout 的代码。
