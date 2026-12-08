@@ -4376,3 +4376,10 @@ A 已完成本单元加强验证。实现提交为 `8e69e0ee43900c9d711c78841bb6
 - A source HEAD `aa45b88ba207ae2383b5f00bc450c1628a1e7c7a` resolves M6-5 package version `1.0.3` with Facility package `1.0.1` and Morale/Presence package `1.0.3`. The production profile test asserts integrity `0–100`, initial `100`, breach entry/exit `40/45`, and battering-ram impact `-20`.
 - `backend/tests/test_facility_gate_layered_runtime.py backend/tests/test_m6_5_siege_runtime.py` returned `71 passed, 6 warnings`, exit 0. Python `3.12.2`, SQLite `3.43.1`, A-worktree `app.__file__` verified. Evidence `docs/verification/m6-5-gate-content-a-current-tip-20261208.md`; raw output `F:/paralls-verification/thread-a/gate-content-a-current-tip-20261208-01/pytest.log`.
 - The earlier open note that production Gate values were unconfigured is superseded for this source revision. This does not establish deployment, live Unreal input, complete siege, full backend, Harness all, U7/U9 or M1-3 scheduling acceptance. No runtime, pack, integration, main or B source was changed.
+
+### H-A-624 | M1-3 current production scheduler boundary audit | 仅静态，域内容输入缺失 | 2026-12-08
+
+- Source code tip `a0c61a2290306b99ee5c73931749c6561ef91001`; later A commits through `f14f7ade` changed docs only in `backend/` and `packs/`.
+- Static `rg` searches find `PoolAuthorityService.integrate` only at its definition (`pool_runtime.py:538`), no production call site, no non-zero `rate_per_tick` in `packs/`, and no production caller for `temporal_process_work`. Current Pool content uses `integration: none`; the approved Gate profile is event-driven.
+- Evidence `docs/verification/m1-3-production-scheduler-boundary-current-audit-20261208.md`. No tests or selections were run. This does not change M1-3 status or close U1–U10.
+- Needed before a production schedule can be implemented: a domain time-varying Pool contract with FactType/Owner, rate source and units, authoritative interval, revision boundaries, and pause/handoff/version settlement rules. This input is not owned by B. No arbitrary rate or cadence was added.
