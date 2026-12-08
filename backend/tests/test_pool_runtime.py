@@ -403,6 +403,40 @@ def test_pool_rate_integrates_once_per_window_from_its_definition():
     assert projection.value == Decimal("45")
 
 
+def test_pool_rate_integration_pins_external_input_revisions():
+    store, service, _ = service_with_pool()
+    source_stream = "gameplay:organization:organization:garrison:east@1"
+    for revision in range(4):
+        store.append_batch(build_atomic_event_batch(
+            command_id=f"source:integrate:{revision}",
+            principal_ref="actor_gameplay.organization_domain",
+            stream_id=source_stream,
+            expected_revision=revision,
+            event_specs=(("gameplay.organization.qualification_recorded@1", {"revision": revision + 1}),),
+            idempotency_key=f"source:integrate:{revision}",
+            causation_id="cause:source",
+            correlation_id="corr:source",
+        ))
+    result = service.integrate(
+        fact_type=FACT_TYPE,
+        ticks=2,
+        window_ref="window:pool:pinned-input",
+        command_id="pool:integrate:pinned-input",
+        idempotency_key="pool:integrate:pinned-input",
+        expected_revision=1,
+        causation_id="evt:source",
+        correlation_id="corr:pool",
+        input_revision_vector={source_stream: 3},
+        read_stream_revisions={source_stream: 4},
+    )
+
+    assert result.committed
+    transaction = store.get_transaction(result.transaction_id)
+    assert transaction is not None
+    assert transaction.read_stream_revisions[source_stream] == 4
+    assert transaction.pinned_revisions[f"input:{source_stream}"] == 3
+
+
 def test_pool_rate_integration_persists_event_time_and_binds_it_to_retry(tmp_path):
     database_path = tmp_path / "pool-integration-event-time.db"
     store, service, definition = service_with_pool(

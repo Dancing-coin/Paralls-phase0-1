@@ -4334,3 +4334,11 @@ A 在 source HEAD `504b6cda1d1ee1621835c879d87c554eb272e61c` 对 M3-1 做当前�
 - U6 仓库内静态核对有界完成，外部与动态读取仍未核实。当前 adapter 保留全流读取与 canonical prefix 校验。自动调度、生产预算、完整 U7/U9 和 G5 仍开放。
 - B 后续需提供当前可获取的最终 reader ref，并验证生产 session/actor、principal 传播与 checkpoint-tail 组合。本轮实时 `ls-remote` 未返回 H-A-616 所述 `thread-b/morale-read-as-20261203`，历史定向证据继续绑定 `8600f7f3`。Organization 输入无需重做。
 - 平台/领域后续需落实 Pool 生产调度归属、窗口标识、边界结算及速率内容。正式规范已列出输入变化、阈值、暂停、交接和版本切窗要求，具体调度合同仍待确定。
+
+### H-A-619 | M1-3 Pool integrate 输入 revision 接线 | 有界验证完成，生产调度仍待合同 | 2026-12-08
+
+- `integrate` now accepts optional `model_ref`, `input_revision_vector` and `read_stream_revisions` and forwards them through the existing `adjust` and OwnerCommitBuilder path. No event type or persisted event semantics changed.
+- RED was the expected old-signature `TypeError`. GREEN returned `24 passed, 2 warnings`. Registered M1-3 returned `52/0/0`. Frozen selections returned `24/12/87/56/990`, all zero differences.
+- Evidence `docs/verification/m1-3-pool-integration-input-revisions-20261208.md`. Raw outputs are under `F:/paralls-verification/thread-a/m13-pool-input-revisions-20261208-01/` and `F:/paralls-verification/thread-a/m13-pool-input-revisions-frozen-20261208-01/`.
+- Static-only gaps remain production dispatcher, Owner, non-zero rate, world-window cadence and automatic scheduling. Full backend, Harness all, U7/U9, deployment, live Unreal and complete siege were not run. Integration, main and B were not modified.
+- B does not need additional Organization input for this unit. B still needs a reachable final Morale reader combination and production binding/principal/checkpoint evidence for its own acceptance.

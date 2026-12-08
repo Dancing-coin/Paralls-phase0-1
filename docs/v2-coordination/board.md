@@ -2419,3 +2419,9 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - U6 仓库内静态核对有界完成，外部与动态读取仍未核实。当前 adapter 保留全流读取与 canonical prefix 校验。自动调度、生产预算、完整 U7/U9 和 G5 仍开放。
 - B 后续需提供当前可获取的最终 reader ref，并验证生产 session/actor、principal 传播与 checkpoint-tail 组合。本轮实时 `ls-remote` 未返回 H-A-616 所述 `thread-b/morale-read-as-20261203`，历史定向证据继续绑定 `8600f7f3`。Organization 输入无需重做。
 - 平台/领域后续需落实 Pool 生产调度归属、窗口标识、边界结算及速率内容。正式规范已列出输入变化、阈值、暂停、交接和版本切窗要求，具体调度合同仍待确定。
+
+### M1-3 Pool integrate 输入 revision 接线 | 进行中（有界机制已完成） | 2026-12-08
+
+- 完成 bounded interface delivery in A. `PoolAuthorityService.integrate` now accepts and persists external input and read revision vectors through existing OwnerCommitBuilder contracts.
+- Evidence `docs/verification/m1-3-pool-integration-input-revisions-20261208.md`. Focused `24 passed, 2 warnings`; registered Pool `52/0/0`; frozen `24/12/87/56/990` all zero differences.
+- M1-3 remains open. Production dispatcher, Owner/rate/cadence/window contract, automatic scheduling, U7/U9, full backend, Harness all, deployment, live Unreal and complete siege remain unverified.

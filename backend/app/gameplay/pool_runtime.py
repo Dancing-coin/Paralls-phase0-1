@@ -537,12 +537,17 @@ class PoolAuthorityService:
 
     def integrate(self, *, fact_type: str, ticks: int, window_ref: str, command_id: str,
                   idempotency_key: str, expected_revision: int, causation_id: str,
-                  correlation_id: str, event_time: int | None = None) -> AppendBatchResult:
+                  correlation_id: str, model_ref: str | None = None,
+                  input_revision_vector: Mapping[str, int] | None = None,
+                  read_stream_revisions: Mapping[str, int] | None = None,
+                  event_time: int | None = None) -> AppendBatchResult:
         if type(ticks) is not int or ticks <= 0 or not window_ref:
             raise PoolError("pool_integration_invalid")
         delta = self._definition(fact_type).rate_per_tick * ticks
         return self.adjust(
             fact_type=fact_type, delta=delta, reason_code="integrate", window_ref=window_ref,
+            model_ref=model_ref, input_revision_vector=input_revision_vector,
+            read_stream_revisions=read_stream_revisions,
             command_id=command_id, idempotency_key=idempotency_key,
             expected_revision=expected_revision, causation_id=causation_id,
             correlation_id=correlation_id, event_time=event_time,
