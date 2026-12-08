@@ -1,0 +1,51 @@
+# M1-1 Bond formal-contract audit
+
+## Scope and source
+
+- A branch source: `b4b7b6f15c6590e192ba76281a22e8ae198cc6d3`.
+- Formal references were read from the read-only Paralls-docs repository: Bond primitive and EventSchema specifications, FactType definition and full schema, Owner definition and cross-fact invariants, and the 2026-11-22 migration plan.
+- Current A checkout: `F:/codex-temp/paralls-v2-thread-a-bond-20261121-independent`, branch `thread-a/ownership-bond-followup-20261121`.
+- Environment preflight reported Python `3.12.2`, SQLite `3.43.1`, and `app.__file__` at `F:/codex-temp/paralls-v2-thread-a-bond-20261121-independent/backend/app/__init__.py`.
+- This is a static contract audit. No pytest, selection, full-backend, or Harness run was performed for this documentation-only audit.
+- Raw `rg` and formal-source output is at `F:/paralls-verification/thread-a/m11-bond-contract-audit-b4b7-20261208-01/static-audit.log`.
+- P-1 scanned the four staged documentation files across five credential-pattern families: `patterns_scanned=5 credential_pattern_hits=0`. Raw output is at `F:/paralls-verification/thread-a/m11-bond-contract-audit-b4b7-20261208-01/p1-scan.log`.
+
+## Current implementation evidence
+
+`backend/app/gameplay/ownership_runtime.py` declares all five Bond event types and replays grant, revoke, transfer, expiry, and supersede events in `OwnershipProjector`. The authority service checks source-event existence, term bounds, competing active keys, and expected Ownership revision before appending. Bond event writes use the `OwnerCommitBuilder` path. They remain in the shared `gameplay:ownership` event stream.
+
+The immutable attribute allowlist is enforced by grant and supersede writers through `_bond_attributes(..., enforce_schema_keys=True)`. Replay calls `_bond_attributes` without that flag. This preserves readability of already-persisted payloads while new writes follow the formal closed key sets. The formal rule-pack requirement to reject unknown attributes at registration is not a reason to relax the writer allowlist.
+
+`backend/app/gameplay/ownership_event_schema.py` registers the existing event names and version 1 in the production EventSchema factory. It does not describe or validate payload fields. The current schema registration therefore does not establish the formal field-level Bond EventSchema contract.
+
+Direct Bond projection consumers include `credential_runtime.py`, `credential_reference_chain.py`, `land_right_runtime.py`, `adventure_basic_reference.py`, `adventure_basic_closure.py`, `gift_runtime.py`, `fixed_offer_purchase.py`, and the temporal expiry consumer. The credential Resolver declares `ownership.bonds@1` as an input and constructs it from `OwnershipProjector`. No current Ownership Bond FactType or Bond production rule package is present under `packs/`.
+
+## Formal-to-code alignment
+
+| Contract | Current evidence | Status |
+|---|---|---|
+| Five Bond kinds and directional subject/target | `ownership_runtime.py` validates five types and projects subject and target separately | Bounded runtime coverage exists in prior M1-1 evidence |
+| Scope and term | Grant persists `scope` and nullable `term_expires_at`; expiry appends an event at a confirmed world tick | Bounded runtime coverage exists; no Bond FactType scope identity/revision mapping is declared |
+| Source event traceability | Grant, transfer, and supersede paths require a stored `source_event_ref` | Bounded runtime coverage exists |
+| No conflicting active `(type, subject, target, scope)` | Grant, transfer, and supersede check the projected active key before append | Bounded runtime coverage exists |
+| Immutable, closed attributes | New grant and supersede writes enforce the per-type allowlist; replay remains permissive for historical payload readability | Write path aligns; historical payloads have not been inventoried here |
+| Revoke/expire/supersede preserve history | Lifecycle events are appended and projected from event history | Bounded replay coverage exists |
+| Event payload schema | Grant, revoke, expiry, and supersede payloads broadly match the formal field set. Transfer currently writes fields `{bond_ref, previous_subject, new_subject}` and a separate new `bond.granted` event in the same transaction. Formal EventSchema lists `new_bond_ref` on the transfer event itself. | Transaction-level effect is represented, but the persisted transfer event payload differs from the formal field contract |
+| Bond FactType and visibility | No Ownership Bond FactType package or read-as declaration exists. Current Bond events are marked `authority_only`, while generic event reads are not filtered by that field. | Missing; a subject-facing selector cannot be inferred from current event metadata |
+| FactType scope and revision stream | Bond writes use shared stream `gameplay:ownership`; existing readers expose `ownership.bonds@1` as a projection alias | Missing mapping between persisted shared-stream revisions and the formal FactType identity/revision contract |
+
+Formal Ownership is `stewarded` and lists `bond` as its primitive. Its cross-fact invariants are `inv_transfer_needs_authority` and `inv_distinct_rights_coexist`. The latter is partially reflected in the multi-type projection and legacy `active_right_by_asset` compatibility view. This audit did not establish a production package that declares the Owner invariants and the Bond FactType together.
+
+## Migration boundary
+
+The existing v1 event names and stored transfer shape have readers in the Ownership projector and downstream consumers. Changing those event names, fields, or semantics would require enumerating and migrating persisted readers. The migration plan says persistent event type, version, or payload changes require separate handling. This audit makes no such change.
+
+A package-only declaration would be incomplete until it identifies how the shared `gameplay:ownership` stream maps to the formal Bond FactType revision model, and supplies a justified `visibility.learnable_by` selector backed by an actual principal-bearing reader. Choosing a global scope or public selector without that evidence would create an unverified contract.
+
+## Conclusion and next action
+
+- Verified in this audit: current source locations, existing writer/projector event usage, downstream reader call sites, the closed write-time attribute check, and the absence of an Ownership Bond package.
+- Static-only: interpretation of formal spec alignment and the current shared-stream/projection mapping. No runtime behavior was tested in this audit.
+- Still open: a formally valid Bond FactType identity/scope and revision mapping, a subject-facing visibility selector and production `GameplayReadAs` contract, and the transfer event field alignment decision. M1-1 U1/U2/U7/U8 and unit-wide acceptance remain open.
+- No additional Organization input is needed from B for Morale. The reported B Morale results remain B-reported evidence and were not rerun from B's source tree in this audit.
+- No integration, main, or B ref was modified.

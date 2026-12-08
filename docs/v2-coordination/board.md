@@ -1,3 +1,13 @@
+### H-A-634 | M1-1 Bond formal-contract audit | 仅静态，FactType 合同待收敛 | 2026-12-08
+
+- At A source HEAD `b4b7b6f15c6590e192ba76281a22e8ae198cc6d3`, static comparison found the Ownership Bond FactType/package, read-as visibility selector, and mapping from `gameplay:ownership` revisions to a formal Bond FactType are not declared.
+- Current transfer persists a transfer event with `{bond_ref, previous_subject, new_subject}` and a new-grant event in the same transaction. The formal transfer schema also places `new_bond_ref` on the transfer event. Existing v1 event readers prevent a package-only change from resolving this mismatch.
+- Write-time grant/supersede enforce the closed attribute allowlist; replay retains historical payload readability. No runtime changes made.
+- Evidence: `docs/verification/m1-1-bond-formal-contract-audit-20261208.md`; raw static output `F:/paralls-verification/thread-a/m11-bond-contract-audit-b4b7-20261208-01/static-audit.log`. Python 3.12.2, SQLite 3.43.1 and A-worktree import verified. No pytest or selections run.
+- P-1 staged documentation scan: five credential-pattern families, zero hits. Raw output `F:/paralls-verification/thread-a/m11-bond-contract-audit-b4b7-20261208-01/p1-scan.log`.
+- No new B input is needed for Morale. B's reported reader results were not independently rerun from B's source.
+- M1-1 remains open for FactType identity/scope/revision, justified visibility/read-as, transfer event compatibility, U1/U2/U7/U8 and unit-wide gates. No integration, main or B ref changed.
+
 ### H-A-633 | B Morale report received | B 报告已收，A 未独立复验其代码树 | 2026-12-08
 
 - B reports local tip `8600f7f30b5cdaed94707ca2a6362a489633b5f0`, not pushed, with focused Morale `176 passed, 6 warnings`, Morale selection `9/0/0`, and frozen `24/12/87/56/990` selections at zero differences.
