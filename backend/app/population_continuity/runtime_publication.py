@@ -699,6 +699,11 @@ class RuntimeCadencePublisher:
             if decision_projections:
                 read_set = PopulationReadSet.from_inputs(cadence, decision_projections)
                 for envelope in PopulationCommandAdapter().convert_batch_plan_to_commands(read_set):
+                    if envelope.command_type == "population.activate_character":
+                        activation_stream = f"population:{cadence.world_ref}"
+                        revisions = dict(envelope.expected_revisions)
+                        revisions[activation_stream] = self.store.get_stream_head(activation_stream)
+                        envelope = envelope.model_copy(update={"expected_revisions": revisions})
                     batch.outbox_entries.append(GameplayOutboxEntry(
                         outbox_id=f"outbox:population-command:{envelope.command_id}",
                         transaction_id=batch.transaction_id,

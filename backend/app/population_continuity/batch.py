@@ -1145,6 +1145,7 @@ class ContinuityMergeAuthority:
         plan: PopulationWorldPlan,
         *,
         owner_request_digest: str | None = None,
+        command: GameplayCommandEnvelope | None = None,
     ) -> ContinuityMergeReceipt:
         if plan.world_ref != self.mode.world_ref or plan.policy_revision != self.mode.revision:
             return self._failed(plan, "stale_policy_revision")
@@ -1165,16 +1166,20 @@ class ContinuityMergeAuthority:
             if candidate.intent_kind == "supply"
             else None
         )
+        owner_command_id = command.command_id if command is not None else f"merge:{plan.batch_ref}"
+        owner_idempotency_key = command.idempotency_key if command is not None else f"merge:{plan.batch_ref}"
+        owner_causation_id = command.causation_id if command is not None else f"batch:{plan.batch_ref}"
+        owner_correlation_id = command.correlation_id if command is not None else plan.batch_ref
         if owner_principal_ref is not None:
             existing = self.store.get_by_idempotency(
-                owner_principal_ref, f"merge:{plan.batch_ref}"
+                owner_principal_ref, owner_idempotency_key
             )
             if existing is not None:
                 if (
                     not existing.committed
                     or not existing.committed_event_ids
                     or len(set(existing.committed_event_ids)) != len(existing.committed_event_ids)
-                    or existing.command_id != f"merge:{plan.batch_ref}"
+                    or existing.command_id != owner_command_id
                     or self.store.get_transaction(existing.transaction_id) is None
                     or tuple(event.event_id for event in self.store.get_transaction(existing.transaction_id).events)
                     != tuple(existing.committed_event_ids)
@@ -1265,6 +1270,12 @@ class ContinuityMergeAuthority:
         except (KeyError, TypeError, ValueError):
             return self._failed(plan, "owner_mapping_rejected")
         if owner_request_digest is not None:
+            owner_request_metadata = {"population_owner_request_digest": owner_request_digest}
+            if command is not None:
+                owner_request_metadata.update(
+                    source_command_id=command.command_id,
+                    command_expected_revisions=dict(command.expected_revisions),
+                )
             fragment = fragment.model_copy(
                 update={
                     "event_specs": {
@@ -1273,7 +1284,7 @@ class ContinuityMergeAuthority:
                                 event_type,
                                 {
                                     **payload,
-                                    "population_owner_request_digest": owner_request_digest,
+                                    **owner_request_metadata,
                                 },
                             )
                             for event_type, payload in specs
@@ -1284,11 +1295,11 @@ class ContinuityMergeAuthority:
                 deep=True,
             )
         batch = build_multi_stream_atomic_event_batch_from_fragments(
-            command_id=f"merge:{plan.batch_ref}",
+            command_id=owner_command_id,
             idempotency_principal_ref=fragment.owner_principal_ref,
-            idempotency_key=f"merge:{plan.batch_ref}",
-            causation_id=f"batch:{plan.batch_ref}",
-            correlation_id=plan.batch_ref,
+            idempotency_key=owner_idempotency_key,
+            causation_id=owner_causation_id,
+            correlation_id=owner_correlation_id,
             fragments=(fragment,),
         )
         # 只读来源在原 append 事务再次核验，不能让预检与提交之间的变化漏过。
@@ -1346,6 +1357,7 @@ class ContinuityMergeAuthority:
         household_input: HouseholdScheduleInput,
         organization_input: OrganizationScheduleInput,
         owner_request_digest: str | None = None,
+        command: GameplayCommandEnvelope | None = None,
     ) -> ContinuityMergeReceipt:
         """Recheck frozen existing-owner sources before the approved supply merge."""
         candidate = plan.candidates[0]
@@ -1368,10 +1380,13 @@ class ContinuityMergeAuthority:
         work_order_ref = candidate.payload.get("schedule_work_order_ref")
         if not isinstance(work_order_ref, str) or not any(row.get("work_order_ref") == work_order_ref for row in organization_input.work_orders):
             return self._failed(plan, "schedule_work_order_missing")
-        previous = self.store.get_by_idempotency(OrganizationAuthority._PRINCIPAL, f"merge:{plan.batch_ref}")
+        idempotency_key = command.idempotency_key if command is not None else f"merge:{plan.batch_ref}"
+        previous = self.store.get_by_idempotency(OrganizationAuthority._PRINCIPAL, idempotency_key)
         if previous is not None and owner_request_digest is not None:
             # 完整原请求摘要在原 Owner 事件中核对；已提交重放不要求旧 head 再次成为当前。
-            return self.merge_world_plan(plan, owner_request_digest=owner_request_digest)
+            return self.merge_world_plan(
+                plan, owner_request_digest=owner_request_digest, command=command,
+            )
         for source in (social_input, household_input, organization_input):
             validation = source.validate_against(store=self.store)
             if not validation.accepted:
@@ -1383,7 +1398,7 @@ class ContinuityMergeAuthority:
         ):
             return self._failed(plan, "schedule_source_vector_conflict")
         return self.merge_world_plan(
-            plan, owner_request_digest=owner_request_digest
+            plan, owner_request_digest=owner_request_digest, command=command,
         )
 
     def merge_released_schedule_gated_supply(
