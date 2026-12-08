@@ -4465,3 +4465,9 @@ A added and verified the code-registered `Ownership:credential_reference` native
 - Organization qualification was tested on integration candidate `95b649f7` with `94 passed, 2 warnings`, qualification selection `33/0/0`, and frozen selections `24/12/87/56/990`, all zero differences. Current integration is a documentation-only child of that code candidate. Full backend and Harness all were not run for this delivery.
 - A's `482969ad` Morale composition report is an ancestor of A `7a9ebd22`, not a test of that latest tip. B's Information full-backend result remains `10,769 passed, 22 failed, 2 skipped, 2 xfailed, 227 warnings`, exit 1, and is unrelated to Morale. Older notes that Gate values were unconfigured are superseded by H-A-623, which verifies approved versioned values in focused tests; deployment and full siege activation remain unverified.
 - Reconciliation and exact evidence pointers are centralized in `docs/verification/a-b-baseline-acceptance-reconciliation-20261208.md`. Raw ref and ancestry output is `F:/paralls-verification/thread-a/baseline-reconciliation-20261208-01/`. No B, integration, main or runtime code was changed.
+
+
+### H-A-639 | M1-1 Bond scoped FactType exact latest-tip rerun | bounded verification complete, unit gates remain open | 2026-12-09
+
+- Exact A source `8db04b050e647b19bd8dba01fd75ff3398ec6a21` was tested in a detached clean checkout on F. Focused suite: `372 passed, 6 warnings`; Bond U11 selection: `22/0/0`; frozen Ownership/shared-replay: `24/0/0` and `990/0/0`. Commands, environment, raw logs, status and limits are centralized in `docs/verification/m1-1-bond-current-tip-8db04b05-20261209.md`.
+- This is bounded branch-source evidence. No integration or Harness run was performed. It does not include B's Morale reader and does not close M1-1. The high-level Bond transfer direction still conflicts with the detailed EventSchema and remains open.

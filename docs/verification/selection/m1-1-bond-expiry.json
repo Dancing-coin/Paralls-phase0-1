@@ -1,6 +1,6 @@
 {
-  "head": "8bdf01dc4539b3f67898a9c4276fa941be90bdda",
-  "description": "Ownership Bond attribute schema and expiry lifecycle, including legacy attribute replay and scoped temporal grant validation",
+  "head": "8db04b050e647b19bd8dba01fd75ff3398ec6a21",
+  "description": "Ownership Bond declaration, scoped FactType streams, private subject/target reads, lifecycle, replay, and expiry",
   "tests": [
     {"test_name": "tests/test_ownership_bond_lifecycle.py::test_bond_attributes_reject_keys_outside_the_type_contract_without_write", "outcome": "passed", "failures": []},
     {"test_name": "tests/test_ownership_bond_lifecycle.py::test_bond_projection_preserves_legacy_extension_attributes", "outcome": "passed", "failures": []},
@@ -13,6 +13,16 @@
     {"test_name": "tests/test_temporal_mapping_contract.py::test_population_pin_match_allows_only_missing_ownership_grant", "outcome": "passed", "failures": []},
     {"test_name": "tests/test_population_durable_cadence_recovery.py::test_driver_persists_inventory_temporal_grant_in_durable_cadence_record", "outcome": "passed", "failures": []},
     {"test_name": "tests/test_population_durable_cadence_recovery.py::test_driver_restores_legacy_cadence_missing_only_ownership_grant", "outcome": "passed", "failures": []},
-    {"test_name": "tests/test_population_durable_cadence_recovery.py::test_driver_rejects_legacy_cadence_missing_an_existing_temporal_grant", "outcome": "passed", "failures": []}
+    {"test_name": "tests/test_population_durable_cadence_recovery.py::test_driver_rejects_legacy_cadence_missing_an_existing_temporal_grant", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_ownership_bond_fact_type_stream.py::test_ownership_bond_has_stewarded_owner_declaration", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_ownership_bond_fact_type_stream.py::test_active_stewarded_ownership_declaration_must_cover_bond_fact_type", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_ownership_bond_fact_type_stream.py::test_bond_fact_type_id_encodes_authority_scope_as_one_collection_segment", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_ownership_bond_fact_type_stream.py::test_bond_fact_type_id_rejects_ids_that_exceed_fact_type_limit", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_ownership_bond_fact_type_stream.py::test_ownership_bond_pack_registers_private_scope_fact_type_and_event_schema", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_ownership_bond_fact_type_stream.py::test_bond_scope_streams_have_independent_revisions_and_replay_together", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_ownership_bond_fact_type_stream.py::test_legacy_bond_events_on_ownership_stream_remain_readable", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_ownership_bond_read_as.py::test_read_as_bond_is_private_to_subject_or_target_and_historical", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_ownership_bond_read_as.py::test_read_as_bond_respects_expiration_at_historical_tick", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_ownership_bond_read_as.py::test_read_as_bond_survives_durable_reopen", "outcome": "passed", "failures": []}
   ]
 }
