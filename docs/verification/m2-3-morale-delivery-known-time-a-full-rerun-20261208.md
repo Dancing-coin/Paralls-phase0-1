@@ -53,5 +53,6 @@ Neither failed test file is part of this working diff. Prior A full-backend repo
 - `git diff --check` returned `0`; Git emitted only CRLF-to-LF normalization warnings for three test files.
 - Harness `all`, U9, deployment, live Unreal, complete siege, and an integration transplant were not run.
 - M6-5 Gate content is versioned and its focused current-tip tests are recorded in H-A-623. Deployment and a complete siege remain unverified.
-- No commit, push, integration update, main update, or B branch change was made in this verification pass.
+- No integration, main, or B branch change was made during verification.
 - The diff fingerprint above identifies the tested code/test diff. It predates and does not include the later evidence, board, handoff, or daily documentation edits.
+- The tested implementation and evidence were committed as `659b94ef82f7918252aa14dd409964e5f5328ec7` and pushed to `origin/thread-a/ownership-bond-followup-20261121`. The remote ref was queried after push and matched that SHA. No protected branch or B ref was updated.

@@ -2469,4 +2469,5 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - Final focused Morale/WebSocket/Presence plus Information fixture run returned `131 passed, 10 warnings`, exit `0`.
 - Full backend returned `2 failed, 11,404 passed, 2 skipped, 2 xfailed, 245 warnings`, exit `1`. Failures are the missing optional `tokenizers` package in the external calibration probe and Population `resource_bounds` assertion. No clean-parent attribution was run.
 - Evidence `docs/verification/m2-3-morale-delivery-known-time-a-full-rerun-20261208.md`; raw output `F:/paralls-verification/thread-a/full-backend-morale-delivery-20261208-01/` and `F:/paralls-verification/thread-a/m23-morale-delivery-selections-20261208-03/`.
-- M6-5 Gate content is versioned and its focused tests are verified per H-A-623. Deployment/full siege remain unverified. No commit or protected-ref change.
+- M6-5 Gate content is versioned and its focused tests are verified per H-A-623. Deployment/full siege remain unverified.
+- Delivery commit `659b94ef82f7918252aa14dd409964e5f5328ec7` is published on the A branch; integration, main and B refs were not updated.
