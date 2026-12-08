@@ -112,7 +112,7 @@ RG 全仓调用与 schema 搜索还覆盖测试和脚本。未发现除上述 pr
 | U7 主体读取分类 | 未做 | `read_as` 与 visibility 分类属于后续 M2 工作 |
 | U8 规则包设定及 Resolver | 仅静态 | Credential resolver 声明 Bond 输入；尚无 Ownership Bond 自有完整规则包 |
 | U9 探针及冻结基线对照 | 已验证但全量未通过 | 当前代码提交 `8bdf01dc` 的登记选择 `12/0/0`，冻结五组 `1,169` 节点零差异；完整 backend 全量有 5 项失败，均在代码父提交 `dbaae2c7` 定向复现 |
-| U10 证据文件完整 | 已记录 | 原始 Bond/Credential 代码 SHA、Population expiry、属性行为收敛提交与测试、文件路径、环境、父提交失败对照和未覆盖项均有记录；不含全量通过声明 |
+| U10 证据文件完整 | 有界回退验证（2026-12-08） | Builder 接线提交 `5b0b54cf` 在 detached worktree 实际 revert 到精确父 tree，并 revert-of-revert 恢复精确提交 tree；两侧 focused 均 `83 passed, 6 warnings`。不代表其他 M1-1 提交或单元整体可独立回退。详见 `docs/verification/m1-1-bond-current-tip-u5-20261208.md` |
 | U11 单元选集登记 | 已验证 | `docs/verification/selection/m1-1-bond-expiry.json` 包含 12 个 Bond 属性和 scheduler 回归节点；当前比较 `selected=12 problems=0 improvements=0`。这不关闭 Bond 单元其他 U 项 |
 
 ## 旧版转让入口混合账本兼容补测

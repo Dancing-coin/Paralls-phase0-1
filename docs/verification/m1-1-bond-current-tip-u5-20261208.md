@@ -73,3 +73,11 @@ The exact commit was tested in detached worktree `F:/codex-temp/a-bond-builder-u
 - The exact detached worktree was removed after verifying its Git worktree status was clean.
 
 Raw output: `F:/paralls-verification/thread-a/m11-bond-builder-u4-commit-5b0b54cf-20261208-01/`.
+
+## U10 scoped rollback check for `5b0b54cf`
+
+An isolated detached worktree was created at `5b0b54cf`. Temporary revert commit `65f4c49e1bf45801c35cf65c45d15e530afffc33` restored the exact parent tree (`396717445e3483c664c1888a20be67cf889bb5b9`), with no diff against `5b0b54cf`'s parent. The Ownership/Bond/checkpoint/OwnerRuntimeBase focused suite returned `83 passed, 6 warnings` on the reverted tree.
+
+Temporary revert-of-revert commit `4ea6245ba24e7af0a63068cd6f8265ee5010950b` restored the exact `5b0b54cf` tree (`e2351244669ab87fd786103cc0e334eefb8038dd`); the same focused suite returned `83 passed, 6 warnings`. Both temporary commits remained outside A branch history. The detached worktree was removed after its Git status showed no untracked or modified files.
+
+This verifies rollback and reapplication of the single Ownership source-path change in `5b0b54cf`. It does not verify reverting later coordination documents or the M1-1 migration as a whole. Raw outputs are under `F:/paralls-verification/thread-a/m11-bond-builder-u10-undo-5b0b54cf-20261208-01/` and `F:/paralls-verification/thread-a/m11-bond-builder-u10-reapply-5b0b54cf-20261208-01/`.
