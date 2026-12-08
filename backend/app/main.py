@@ -2929,6 +2929,7 @@ def _assemble_settlement_batch_runtime() -> None:
 def close_runtime_resources() -> None:
     """关闭进程持有的持久资源，成功收口后才释放存档锁。"""
     global _runtime_storage_lease
+    global gameplay_event_store
     _close_status_runtime()
     for session_ref, (connection_ref, sink) in tuple(_mirror_transport_routes.items()):
         sink.close("runtime_shutdown")
@@ -2953,6 +2954,7 @@ def close_runtime_resources() -> None:
     previous_gameplay = globals().get('gameplay_event_store')
     if isinstance(previous_gameplay, DurableGameplayEventStore):
         previous_gameplay.close()
+    gameplay_event_store = None
     previous_trace = globals().get("harness_execution_trace")
     if isinstance(previous_trace, HarnessExecutionTraceService):
         previous_trace.close()
