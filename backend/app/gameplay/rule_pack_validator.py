@@ -782,7 +782,11 @@ def load_pack(
         owner
         for owner, declaration in REGISTERED_OWNER_DECLARATIONS.items()
         if (registered_domains.get(owner) == declaration.domain
-            and any(resolver in sections["models"] for resolver in declaration.resolvers))
+            and (any(resolver in sections["models"] for resolver in declaration.resolvers)
+                 or declaration.kind == "stewarded" and any(
+                     spec.get("owner_ref") == owner and spec.get("primitive") == "bond"
+                     for spec in sections["fact_types"].values()
+                 )))
     )
     active_owner_subdomains = tuple(
         declaration

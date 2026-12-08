@@ -72,6 +72,27 @@ class OwnerNativeSubdomain:
 
 
 REGISTERED_OWNER_DECLARATIONS = MappingProxyType({
+    "Ownership": OwnerDeclaration(
+        owner_id="Ownership",
+        kind="stewarded",
+        domain="ownership",
+        writes=("fact:ownership:*:bonds",),
+        denies=(
+            "fact:inventory:*:*",
+            "fact:pool:*:*",
+            "fact:machine:*:*",
+            "fact:place:*:*",
+        ),
+        invariants=(
+            "inv_transfer_needs_authority",
+            "inv_distinct_rights_coexist",
+        ),
+        commands=(),
+        resolvers=(),
+        reads=("fact:organization:*:*", "fact:inventory:*:*"),
+        default_scope="world",
+        host="paralls",
+    ),
     "Morale": OwnerDeclaration(
         owner_id="Morale",
         kind="native",

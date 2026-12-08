@@ -13,6 +13,54 @@ from app.gameplay.ownership_runtime import (
 )
 
 
+def test_ownership_bond_has_stewarded_owner_declaration():
+    from app.gameplay.fact_type_registry import REGISTERED_OWNER_DECLARATIONS
+
+    declaration = REGISTERED_OWNER_DECLARATIONS["Ownership"]
+
+    assert declaration.kind == "stewarded"
+    assert declaration.domain == "ownership"
+    assert declaration.writes == ("fact:ownership:*:bonds",)
+    assert declaration.denies == (
+        "fact:inventory:*:*",
+        "fact:pool:*:*",
+        "fact:machine:*:*",
+        "fact:place:*:*",
+    )
+    assert declaration.invariants == (
+        "inv_transfer_needs_authority",
+        "inv_distinct_rights_coexist",
+    )
+    assert declaration.resolvers == ()
+    assert declaration.default_scope == "world"
+    assert declaration.host == "paralls"
+
+
+def test_active_stewarded_ownership_declaration_must_cover_bond_fact_type(monkeypatch):
+    from dataclasses import replace
+
+    from app.gameplay import fact_type_registry, rule_pack_validator
+    from app.gameplay.fact_type_registry import RegistrationRejected
+
+    declaration = replace(
+        fact_type_registry.REGISTERED_OWNER_DECLARATIONS["Ownership"],
+        writes=("fact:ownership:other:*",),
+    )
+    declarations = {"Ownership": declaration}
+    monkeypatch.setattr(fact_type_registry, "REGISTERED_OWNER_DECLARATIONS", declarations)
+    monkeypatch.setattr(rule_pack_validator, "REGISTERED_OWNER_DECLARATIONS", declarations)
+    root = Path(__file__).resolve().parents[2]
+
+    with pytest.raises(RegistrationRejected) as error:
+        load_pack(
+            root / "packs" / "ownership_bonds",
+            handlers={},
+            owner_domains={"Ownership": "ownership"},
+        )
+
+    assert "owner_fact_write_missing" in {violation.code for violation in error.value.violations}
+
+
 def test_bond_fact_type_id_encodes_authority_scope_as_one_collection_segment():
     assert bond_fact_type_id("region:north") == "fact:ownership:s-region%3Anorth:bonds"
     assert bond_fact_type_id("region-north") != bond_fact_type_id("region:north")
@@ -34,6 +82,7 @@ def test_ownership_bond_pack_registers_private_scope_fact_type_and_event_schema(
 
     fact_type = pack.registry.facts["fact:ownership:*:bonds"]
     assert fact_type.owner_ref == "Ownership"
+    assert pack.registry.owner_declarations["Ownership"].kind == "stewarded"
     assert fact_type.primitive == "bond"
     assert fact_type.visibility["class"] == "private"
     assert tuple(fact_type.visibility["learnable_by"]) == ("bond_party",)
