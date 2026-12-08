@@ -2425,3 +2425,12 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - 完成 bounded interface delivery in A. `PoolAuthorityService.integrate` now accepts and persists external input and read revision vectors through existing OwnerCommitBuilder contracts.
 - Evidence `docs/verification/m1-3-pool-integration-input-revisions-20261208.md`. Focused `24 passed, 2 warnings`; registered Pool `52/0/0`; frozen `24/12/87/56/990` all zero differences.
 - M1-3 remains open. Production dispatcher, Owner/rate/cadence/window contract, automatic scheduling, U7/U9, full backend, Harness all, deployment, live Unreal and complete siege remain unverified.
+
+### H-A-620 | M1-3 Pool integrate 输入 revision 最终门禁 | 有界验证完成，整体待门禁 | 2026-12-08
+
+- 实现与加强测试工作区基于 `43ca9ac49de206ed6b2afb0bbdc097cca8f752ca`，最终交付提交待本条证据变更后产生。
+- 定向 Pool/checkpoint/Morale 为 `43 passed, 2 warnings`。148 份登记选择集共 `selected=1093 problems=0 improvements=0`。冻结五组选集为 `24/12/87/56/990`，全部零差异。
+- 合并状态全量为 `11402 passed, 3 failed, 2 skipped, 2 xfailed, 245 warnings`，退出码 `1`。失败节点为 tokenizers 缺失、Population `resource_bounds` 缺失和嵌套 Git `GIT_CONFIG_VALUE_0` 配置错误。
+- Harness all 的 `harness-embodied-task` 以 assertion 失败，其他已执行 profile 通过，清理通过，整体退出码 `1`。P-1 五类规则扫描零命中。
+- 证据 `docs/verification/m1-3-pool-integration-input-revisions-20261208.md`，原始目录 `F:/paralls-verification/thread-a/m13-input-pins-gates-20261208-01/`。
+- 这些全量结果属于含未提交加强测试的合并状态工作区。M1-3 生产 dispatcher、Owner/rate/cadence/window 合同、U7、部署、实时 Unreal、完整 siege 和共同存储 H7 仍未完成。未修改 integration、main 或 B。

@@ -4343,3 +4343,15 @@ A 在 source HEAD `504b6cda1d1ee1621835c879d87c554eb272e61c` 对 M3-1 做当前�
 - Static-only gaps remain production dispatcher, Owner, non-zero rate, world-window cadence and automatic scheduling. Full backend, Harness all, U7/U9, deployment, live Unreal and complete siege were not run. Integration, main and B were not modified.
 - B does not need additional Organization input for this unit. B still needs a reachable final Morale reader combination and production binding/principal/checkpoint evidence for its own acceptance.
 - 实现提交 `8e69e0ee43900c9d711c78841bb6ff8ba029be83` 已推送 A 分支，未修改 integration、main 或 B 分支。
+
+### H-A-620 | M1-3 Pool integrate 输入 revision 最终门禁 | 2026-12-08
+
+A 已完成本单元加强验证。基线实现为 `43ca9ac49de206ed6b2afb0bbdc097cca8f752ca`，验证时工作区含未提交的 `backend/tests/test_pool_runtime.py` 加强测试和本证据更新，另有既有未跟踪产物。
+
+- 定向 Pool/checkpoint/Morale 为 `43 passed, 2 warnings`，退出码 `0`。
+- 148 份登记选择集为 `selected=1093 problems=0 improvements=0`。冻结 ownership/modifier/equipment/inventory/shared-replay 为 `24/12/87/56/990`，均 `problems=0 improvements=0`。
+- 合并状态全量为 `11402 passed, 3 failed, 2 skipped, 2 xfailed, 245 warnings`，退出码 `1`。失败节点分别为 `tokenizers` 缺失、Population `resource_bounds` 缺失和嵌套 Git `GIT_CONFIG_VALUE_0` 配置错误。
+- Harness all 中 `harness-embodied-task` 为 assertion 失败，其他已执行 profile 通过，清理通过，整体退出码 `1`。P-1 五类规则无命中。
+- 原始日志与选择集在 `F:/paralls-verification/thread-a/m13-input-pins-gates-20261208-01/`，证据为 `docs/verification/m1-3-pool-integration-input-revisions-20261208.md`。
+
+结论为有界机制验证完成，M1-3 整体仍待生产 dispatcher、Owner/rate/cadence/window 合同、U7、H7 共同存储归属、部署、实时 Unreal 与完整 siege。未修改 integration、main 或 B。全量/Harness 结果属于本次合并状态工作区，不能作为单独实现提交的验收。

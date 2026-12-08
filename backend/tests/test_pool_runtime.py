@@ -403,8 +403,11 @@ def test_pool_rate_integrates_once_per_window_from_its_definition():
     assert projection.value == Decimal("45")
 
 
-def test_pool_rate_integration_pins_external_input_revisions():
-    store, service, _ = service_with_pool()
+def test_pool_rate_integration_pins_external_input_revisions(tmp_path):
+    database_path = tmp_path / "pool-input-revisions.db"
+    store, service, definition = service_with_pool(
+        store=DurableGameplayEventStore(database_path)
+    )
     source_stream = "gameplay:organization:organization:garrison:east@1"
     for revision in range(4):
         store.append_batch(build_atomic_event_batch(
@@ -412,12 +415,12 @@ def test_pool_rate_integration_pins_external_input_revisions():
             principal_ref="actor_gameplay.organization_domain",
             stream_id=source_stream,
             expected_revision=revision,
-            event_specs=(("gameplay.organization.qualification_recorded@1", {"revision": revision + 1}),),
+            event_specs=(("gameplay.organization.membership_delegation_recorded@1", {"v": revision + 1}),),
             idempotency_key=f"source:integrate:{revision}",
             causation_id="cause:source",
             correlation_id="corr:source",
         ))
-    result = service.integrate(
+    request = dict(
         fact_type=FACT_TYPE,
         ticks=2,
         window_ref="window:pool:pinned-input",
@@ -428,13 +431,46 @@ def test_pool_rate_integration_pins_external_input_revisions():
         correlation_id="corr:pool",
         input_revision_vector={source_stream: 3},
         read_stream_revisions={source_stream: 4},
+        model_ref="test:pool-rate@1",
+        event_time=25,
     )
+    before = store.export_snapshot()
+    with pytest.raises(PoolError, match="^revision_conflict$"):
+        service.integrate(**(request | {"read_stream_revisions": {source_stream: 3}}))
+    assert store.export_snapshot() == before
 
+    result = service.integrate(**request)
     assert result.committed
     transaction = store.get_transaction(result.transaction_id)
     assert transaction is not None
     assert transaction.read_stream_revisions[source_stream] == 4
     assert transaction.pinned_revisions[f"input:{source_stream}"] == 3
+    before_retry = store.export_snapshot()
+    assert service.integrate(**request).idempotency_status == "duplicate_replayed"
+    for changes in (
+        {"input_revision_vector": {source_stream: 2}},
+        {"read_stream_revisions": {source_stream: 3}},
+        {"model_ref": "test:pool-rate@2"},
+    ):
+        with pytest.raises(PoolError, match="^idempotency_key_reused$"):
+            service.integrate(**(request | changes))
+        assert store.export_snapshot() == before_retry
+    store.close()
+
+    restored = DurableGameplayEventStore(database_path)
+    restored_service = PoolAuthorityService(
+        store=restored, definitions=(definition,), owner_ref=PRINCIPAL
+    )
+    before_retry = restored.export_snapshot()
+    assert restored.get_transaction(result.transaction_id) == transaction
+    assert restored_service.integrate(**request).idempotency_status == "duplicate_replayed"
+    assert restored.export_snapshot() == before_retry
+    projection = PoolProjector().rebuild(
+        restored.read_stream(FACT_TYPE), definitions={FACT_TYPE: definition}
+    )
+    assert projection.value == Decimal("49")
+    assert restored.read_stream(FACT_TYPE)[-1].event_time == 25
+    restored.close()
 
 
 def test_pool_rate_integration_persists_event_time_and_binds_it_to_retry(tmp_path):
