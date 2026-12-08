@@ -1,3 +1,11 @@
+### H-A-626 | M2-2 B Morale reader 当前 A 父包合同组合复核 | 待 B 重基线组合 | 2026-12-08
+
+- A 当前 HEAD `e2c0c878ffc6cf1946dc7e70bd7c219c9f28b6d6` 的 Morale/Presence/Pool/Organization/WebSocket 组合定向测试为 `196 passed, 10 warnings`。证据与原始输出位于 `F:/paralls-verification/thread-a/m22-a-current-e2c0-composition-20261208-01/`。
+- 将 B reader 测试差异叠加到 A 当前代码后，B 的 9 项 Morale reader 选择集为 `selected=9 problems=9 improvements=0`。九项均因 `pack_parent_unknown` 失败，测试仍要求 `county_siege_facility@1.0.0`，而 A 当前已登记的 `M6_5_PACK 1.0.3` 使用 `county_siege_facility@1.0.1`。这属于 B reader 与 A 当前规则包版本合同不一致，不是 A 当前运行时定向套件失败。
+- A 不为旧父包版本添加兼容分支，也不修改已登记的 `1.0.1` 合同。B 需要基于 A 当前父包完整链重新生成 reader 测试和选择集，并提供正确 upstream、完整父链、清洁检出重放命令及准确结果。
+- B 重基线交付至少应复验生产 WebSocket session/actor binding、delivery-aware principal propagation、Pool 全事件流与 checkpoint+tail 等价性、历史 `granted/revoked/expired/unknown`、跨角色/跨阵营隔离、持久重开、重复读取和拒绝/unknown 零写入。B 仍不需要新的 Organization qualification 输入。
+- 本次为 A 侧验证和协调文档更新。M2-2/U7、U9、全量 backend、Harness all、部署、实时 Unreal 和完整 siege 仍未完成或验证。未修改 integration、main 或 B 分支。
+
 ### H-A-580 | M3-3 shared R2 persisted JSON type consistency | 定向与选集已验证，U9 失败 | 2026-12-07
 
 - Ordered source pair cc3081c9ba2331fa12eb87dbd172af61983d0507 then a8d12a2e1f348f7ef04d7265db79f78b9bfdd05a. First-source Process missing-event regression was found by registered selection and corrected in the second commit. Deliver both together. Shared replay now rejects different persisted JSON numeric types through the existing mismatch error. Sixteen normal Bond writer corruption vectors and four compatibility controls cover memory, SQLite reopen and zero writes.

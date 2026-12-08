@@ -4295,6 +4295,14 @@ B 当前不需要 A 再提供 Organization qualification 输入。B 报告的 Mo
 - The first selection attempt pre-created the output directory and was rejected by the script. That diagnostic is retained separately and is excluded from the passing results.
 - This closes only the current-tip verification record. Full backend, Harness all, U7/U9, deployment, live Unreal, complete siege, automatic checkpoint scheduling and production D6 budget remain open. B Morale still needs a reachable combined delivery SHA and shared-baseline proof for production binding, principal propagation and Pool checkpoint-tail composition.
 
+### H-A-626 | B Morale reader 当前 A 父包合同复核 — 2026-12-08
+
+- A 当前 HEAD `e2c0c878ffc6cf1946dc7e70bd7c219c9f28b6d6` 的 Morale/Presence/Pool/Organization/WebSocket 组合定向测试为 `196 passed, 10 warnings`。原始输出位于 `F:/paralls-verification/thread-a/m22-a-current-e2c0-composition-20261208-01/`。
+- 将 B reader 测试差异叠加到 A 当前代码后，B 的 9 项 Morale reader 选择集为 `selected=9 problems=9 improvements=0`。全部失败根因是 `pack_parent_unknown`，因为 B 测试要求 `county_siege_facility@1.0.0`，A 当前 `M6_5_PACK 1.0.3` 已登记并使用 `county_siege_facility@1.0.1`。
+- 该结果说明 B reader 与 A 当前规则包版本合同尚未形成共享组合，不要求 A runtime 为旧父包回退或增加兼容分支。A 已登记的 `1.0.1` 合同保持不变。
+- 请 B 交付基于 A 当前 `county_siege_facility@1.0.1` 的 reader 测试和规则包完整父链，使用正确远端 upstream 发布，并提供清洁检出重放命令。复验需包含生产 WebSocket session/actor binding、delivery-aware principal propagation、Pool 全事件流与 checkpoint+tail 等价性、历史 `granted/revoked/expired/unknown`、跨角色/跨阵营隔离、持久重开、重复读取和拒绝/unknown 零写入。
+- A 当前已验证自身生产 route/session/actor/clock 和 Pool checkpoint 机制，但这些结果不能替代 B reader 的共享组合验收。M2-2/U7、U9、全量 backend、Harness all、部署、实时 Unreal 和完整 siege 仍未验证。未修改 integration、main 或 B 分支。
+
 ### H-A-613 | B Morale reader result reconciliation — 2026-12-08
 
 - B supplied a Morale reader report for local tip `8600f7f30b5cdaed94707ca2a6362a489633b5f0`, based on `89e9e5f7` and `5d5f2566`. The report states `176 passed, 6 warnings`, Morale selection `selected=9 problems=0 improvements=0`, and frozen selections `24/12/87/56/990`, all with zero problems and improvements. Evidence path supplied by B is `F:/codex-temp/paralls-v2-thread-b-information-replay-20261127/docs/verification/m2-2-b-morale-read-as-20261206.md`, with raw logs under `F:/paralls-verification/thread-b/m2-2-morale-read-as-acceptance-20261206-01/`.
