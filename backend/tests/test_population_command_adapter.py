@@ -90,7 +90,10 @@ def test_cadence_admission_stages_command_with_authoritative_anchor(tmp_path):
     assert entry.delivery_state == "pending"
     command = GameplayCommandEnvelope.model_validate(entry.payload_projection["command"])
     assert command.actor_ref == "character:one"
-    assert command.expected_revisions == projection.revision_vector
+    assert command.expected_revisions == {
+        **projection.revision_vector,
+        f"population:{cadence.world_ref}": 0,
+    }
     dispatcher = GameplayOutboxDispatcher(store=world.store, bus=bus)
     dispatcher.dispatch_pending()
     assert world.store.get_outbox(entry.outbox_id) == entry

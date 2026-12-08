@@ -116,6 +116,10 @@ class MentalCatalystProcessor:
             actor_ref = request.target_ref if request.target_ref.startswith("character:") else f"character:{request.target_ref}"
             stream_id = f"gameplay:survival:{actor_ref}"
             revisions[stream_id] = store.get_stream_head(stream_id)
+        elif request.kind == CatalystKind.opportunity:
+            actor_ref = request.target_ref if request.target_ref.startswith("character:") else f"character:{request.target_ref}"
+            stream_id = f"daily-rhythm:{actor_ref.removeprefix('character:')}"
+            revisions[stream_id] = store.get_stream_head(stream_id)
         command = self._command_adapter.convert_catalyst_to_command(request, response, revisions)
         assert command is not None
         command_payload = command.model_dump(mode="json")

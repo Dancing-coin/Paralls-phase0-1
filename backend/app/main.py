@@ -116,6 +116,7 @@ from app.gameplay.adventure_basic_mirror_runtime import (
 from app.gameplay.inventory_runtime import ContainerSpec, InventoryAuthorityService, InventoryDefinitionRegistry, ItemDefinition
 from app.gameplay.p5.social_knowledge import SocialFactAuthority
 from app.gameplay.organization_government_runtime import OrganizationAuthority
+from app.gameplay.survival_runtime import SurvivalAuthority
 from app.services.candidate_percept_service import compile_candidate_percepts
 from app.services.character_service import CharacterService
 from app.services.character_perceived_input_service import CharacterPerceivedInputService
@@ -132,6 +133,8 @@ from app.services.json_snapshot_store import JsonSnapshotStore
 from app.services.activation_grant_bridge import ActivationGrantBridge
 from app.services.gameplay_grant_pipeline import GameplayGrantPipeline
 from app.services.json_grant_store import DEFAULT_GRANT_PATH, JsonGrantStore
+from app.services.quest_reward_handler import QuestRewardHandler
+from app.services.population_command_settlement import PopulationCommandSettlement
 from app.services.siming_data_layer import SimingDataLayer
 from app.services.state_tree_checkpoint_store import StateTreeCheckpointStore
 from app.character_agent.storage.graph_continuity_store import CharacterGraphContinuityStore
@@ -308,6 +311,8 @@ _mirror_transport_generation = 0
 _mirror_transport_accepting = True
 _population_runtime_driver: PopulationCadenceDriver | None = None
 _population_mirror_source: PopulationMirrorSource | None = None
+population_command_settlement: PopulationCommandSettlement | None = None
+runtime_state = None
 runtime_execution: RuntimeExecution | None = None
 world_admin_credential_verifier = WorldAdminCredentialVerifier(tuple(settings.world_admin_credentials))
 status_tag_registry: StatusTagRegistry | None = None
@@ -768,6 +773,7 @@ def _build_population_driver() -> PopulationCadenceDriver | None:
     global _population_mirror_source
     global social_delivery_caller
     global resource_recovery_caller
+    global population_command_settlement
     if "authority_event_bus" not in globals() or "gameplay_event_store" not in globals():
         return None
     mode = _bakery_population_mode()
@@ -821,6 +827,18 @@ def _build_population_driver() -> PopulationCadenceDriver | None:
         wall_period_seconds=(None if settings.population_runtime_profile == "production" else
                              float(clock_profile["wall_period_seconds"]) / int(clock_profile["speed"])),
     )
+    population_command_settlement = PopulationCommandSettlement(
+        store=gameplay_event_store,
+        activation_authority=globals().get("population_activation_authority"),
+        survival_authority=SurvivalAuthority(store=gameplay_event_store),
+        daily_rhythm=world_runtime._daily_rhythm,
+        continuity_merger=ContinuityMergeAuthority(
+            store=gameplay_event_store,
+            registry=character_agent_runtime._profile_registry,
+            mode=world_runtime.mode,
+        ),
+        world_runtime=world_runtime,
+    )
     # Production consumers must prove admission from the durable cadence pins.
     driver.require_temporal_authorization = True
     # The existing Population driver is the sole source of confirmed temporal
@@ -849,6 +867,7 @@ def _build_population_driver() -> PopulationCadenceDriver | None:
     )
     def advance_confirmed(driver):
         resource_recovery_failures.clear()
+        population_command_settlement.process_pending(limit=256)
         status_temporal_consumer.advance(driver)
         ecology_temporal_consumer.advance(driver)
         economy_temporal_consumer.advance(driver)
@@ -1443,6 +1462,9 @@ class RuntimeState:
     character_agent_runtime: CharacterAgentRuntime
     siming_runtime: SimingRuntime
     siming_data_layer: SimingDataLayer
+    gameplay_grant_pipeline: GameplayGrantPipeline | None = None
+    activation_grant_bridge: ActivationGrantBridge | None = None
+    quest_reward_handler: QuestRewardHandler | None = None
 
     def close(self) -> None:
         try:
@@ -1814,6 +1836,7 @@ def _install_mirror_route(session_ref: str, connection_ref: str, sink: GameplayM
 
 
 def _reset_runtime_state(*, restore_gameplay: bool = False) -> None:
+    global runtime_state
     _close_status_runtime()
     global _dialogue_provider_slots
     if _dialogue_provider_slots is None:
@@ -1886,6 +1909,7 @@ def _reset_runtime_state(*, restore_gameplay: bool = False) -> None:
     global embodied_execution_ingress
     global embodied_realization_route_gate
     global gameplay_event_store
+    global population_command_settlement
     global population_activation_authority
     global population_presence_authority
     global population_activation_presence_service
@@ -1917,6 +1941,8 @@ def _reset_runtime_state(*, restore_gameplay: bool = False) -> None:
     global combat_threat_authority
     global physics_contact_receipt_authority
     global durable_embodied_combat_adapter
+    population_command_settlement = None
+    runtime_state = None
 
     checkpoint_close_failure = None
     try:
@@ -1975,6 +2001,9 @@ def _reset_runtime_state(*, restore_gameplay: bool = False) -> None:
         grant_store=JsonGrantStore() if restore_gameplay and graph_path.name != ":memory:" else None,
         activation_reader=activation_grant_bridge.is_activated,
     )
+    runtime_state.gameplay_grant_pipeline = grant_pipeline
+    runtime_state.activation_grant_bridge = activation_grant_bridge
+    runtime_state.quest_reward_handler = QuestRewardHandler(grant_pipeline)
     population_activation_authority = ProfileActivationAuthority(
         registry=character_agent_runtime._profile_registry,
         store=gameplay_event_store,
@@ -2929,6 +2958,7 @@ def _assemble_settlement_batch_runtime() -> None:
 def close_runtime_resources() -> None:
     """关闭进程持有的持久资源，成功收口后才释放存档锁。"""
     global _runtime_storage_lease
+    global gameplay_event_store
     _close_status_runtime()
     for session_ref, (connection_ref, sink) in tuple(_mirror_transport_routes.items()):
         sink.close("runtime_shutdown")
@@ -2953,6 +2983,7 @@ def close_runtime_resources() -> None:
     previous_gameplay = globals().get('gameplay_event_store')
     if isinstance(previous_gameplay, DurableGameplayEventStore):
         previous_gameplay.close()
+    gameplay_event_store = None
     previous_trace = globals().get("harness_execution_trace")
     if isinstance(previous_trace, HarnessExecutionTraceService):
         previous_trace.close()

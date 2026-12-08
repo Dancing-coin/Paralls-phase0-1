@@ -205,8 +205,7 @@ class SimingRuntime:
         self._narrative_conflict_generator = narrative_conflict_generator or ConflictGenerator()
         self._event_store = event_store
         self._owner_event_cursors = dict.fromkeys((
-            "character.activated", "population.activation.committed", "batch.completed",
-            "continuity.merged", "conflict.detected", "gameplay.social.norm_conflict_recorded@1",
+            "population.activation.committed", "gameplay.social.norm_conflict_recorded@1",
             "gameplay.government.inspection_recorded", "gameplay.economy.wage_accrued",
             "gameplay.organization.commerce_commitment_accepted",
         ), 0)
@@ -389,28 +388,19 @@ class SimingRuntime:
             self._owner_event_cursors[event_type] = high_water
 
     def _handle_owner_event(self, event: GameplayEvent) -> None:
-        if event.event_type == "batch.completed":
-            count = event.payload.get("completed_count")
-            if type(count) is int and count >= 0:
-                self.completed_population_batches += 1
-                self.completed_population_members += count
-            return
         kind, weight = {
-            "character.activated": ("character_activated", 0.5),
             "population.activation.committed": ("character_activated", 0.5),
-            "continuity.merged": ("continuity_merged", 0.3),
-            "conflict.detected": ("conflict_detected", 0.5),
             "gameplay.social.norm_conflict_recorded@1": ("conflict_detected", 0.5),
         }.get(event.event_type, (event.event_type, 0.3))
         if event.event_type in {
             "gameplay.government.inspection_recorded", "gameplay.economy.wage_accrued",
             "gameplay.organization.commerce_commitment_accepted",
         }:
-            if not event.command_id.startswith("merge:"):
+            if "population_owner_request_digest" not in event.payload:
                 return
             self.completed_population_batches += 1
             self.completed_population_members += 1
-            kind = "continuity_merged"
+            kind = "population_owner_intent_settled"
         actor_ref = event.payload.get("actor_ref") or event.payload.get("profile_ref") or event.payload.get("worker_ref")
         actors = [actor_ref] if isinstance(actor_ref, str) and actor_ref else []
         if event.event_type == "gameplay.social.norm_conflict_recorded@1":

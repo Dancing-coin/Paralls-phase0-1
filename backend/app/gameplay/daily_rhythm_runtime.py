@@ -5,6 +5,8 @@ from typing import Mapping
 from app.contracts.owner_registry import OWNER_REGISTRY
 from app.gameplay.event_schema_registry import EventSchemaRegistration, EventSchemaRegistry
 from app.gameplay.models import GameplayEvent
+from app.gameplay.shared_contracts import GameplayCommandEnvelope
+from app.population_continuity.daily_rhythm_projection import DailyRhythmProjection
 from app.gameplay.settlement_plan import build_atomic_event_batch, build_multi_stream_atomic_event_batch
 from app.gameplay.event_store import GameplayEventStore
 from app.models.authority_event import AuthorityEvent, AuthorityEventRouting, AuthorityEventSource
@@ -99,6 +101,75 @@ class DailyRhythmRuntime:
                 raise ValueError("daily_rhythm_revision_conflict")
         self._publish("daily_rhythm.state_updated", actor_id, payload, room_id, scene_id, zone_id,
                       expected_revision=expected_stream_revision)
+
+    def apply_opportunity_command(self, command: GameplayCommandEnvelope) -> GameplayEvent:
+        store = self._store
+        if (command.command_type != "morale.apply_opportunity"
+                or command.principal_ref != "system:siming" or not command.actor_ref):
+            raise ValueError("daily_rhythm_opportunity_command_invalid")
+        actor_id = command.actor_ref.removeprefix("character:")
+        stream_id = f"daily-rhythm:{actor_id}"
+        expected = command.expected_revisions.get(stream_id)
+        existing = store.get_by_idempotency(self.PRINCIPAL_REF, command.idempotency_key)
+        if existing is not None:
+            event, = (store.get_event(event_id) for event_id in existing.committed_event_ids)
+            if (not existing.committed or event.payload.get("source_command_id") != command.command_id
+                    or event.payload.get("command_expected_revisions") != command.expected_revisions
+                    or event.causation_id != command.causation_id):
+                raise ValueError("daily_rhythm_opportunity_idempotency_conflict")
+            return event
+        if expected is None or command.expected_revisions != {stream_id: expected}:
+            raise ValueError("revision_pin_missing")
+        if store.get_stream_head(stream_id) != expected:
+            raise ValueError("revision_conflict")
+        try:
+            intensity = command.payload["effective_intensity"]
+            tick = int(command.submitted_at)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("daily_rhythm_opportunity_payload_invalid") from exc
+        if isinstance(intensity, bool) or not isinstance(intensity, (int, float)) or not 0.0 <= intensity <= 1.0:
+            raise ValueError("daily_rhythm_opportunity_intensity_invalid")
+        projection = DailyRhythmProjection(store)
+        state = projection.read(actor_id, refresh=True)
+        previous = store.read_stream(stream_id)
+        previous_state = next(
+            (item for item in reversed(previous)
+             if item.event_type in {"daily_rhythm.initialized", "daily_rhythm.state_updated"}),
+            None,
+        )
+        if previous_state is None:
+            raise ValueError("daily_rhythm_actor_uninitialized")
+        state_revision = previous_state.payload.get("revision", 0)
+        if type(state_revision) is not int or state_revision < 0:
+            raise ValueError("daily_rhythm_revision_invalid")
+        revision = state_revision + 1
+        next_pressure = max(0.0, float(state["need_pressure"]) - float(intensity))
+        state = dict(previous_state.payload["state"])
+        state["need_pressure"] = next_pressure
+        event_payload = self._state_payload(actor_id, state, tick, revision)
+        event_payload.update(
+            source_command_id=command.command_id,
+            command_expected_revisions=dict(command.expected_revisions),
+        )
+        batch = build_atomic_event_batch(
+            command_id=command.command_id,
+            principal_ref=self.PRINCIPAL_REF,
+            stream_id=stream_id,
+            expected_revision=expected,
+            event_specs=(("daily_rhythm.state_updated", event_payload),),
+            idempotency_key=command.idempotency_key,
+            causation_id=command.causation_id,
+            correlation_id=command.correlation_id,
+        )
+        result = store.append_batch(batch)
+        if not result.committed:
+            raise ValueError(result.failure.error_code if result.failure else "daily_rhythm_opportunity_rejected")
+        event, = (store.get_event(event_id) for event_id in result.committed_event_ids)
+        self._publish_authority(
+            event.event_id, event.event_type, actor_id, event.payload,
+            "room:population", "scene:population", "zone:population",
+        )
+        return event
 
     @staticmethod
     def _state_payload(actor_id: str, values: Mapping[str, object], tick: int, revision: int) -> dict[str, object]:

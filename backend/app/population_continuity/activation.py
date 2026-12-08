@@ -282,6 +282,18 @@ class ProfileActivationAuthority:
             return self._receipt(proposal, replayed, "active", identity_digest)
         if self.store.get_stream_head(stream) != expected:
             return self._rejected(proposal, "revision_conflict")
+        event_payload = {
+            "profile_ref": proposal.profile_ref,
+            "identity_digest": identity_digest,
+            "world_ref": proposal.world_ref,
+            "package_revision": proposal.package_revision,
+            "policy_revision": proposal.policy_revision,
+            "scope_grant": list(proposal.scope_grant),
+            "cadence_class": proposal.cadence_class,
+            "activation_reason": proposal.activation_reason,
+        }
+        if proposal.causation_id is not None:
+            event_payload["command_expected_revisions"] = dict(proposal.expected_revisions)
         batch = build_atomic_event_batch(
             command_id=proposal.proposal_id,
             principal_ref=proposal.source_ref,
@@ -290,20 +302,11 @@ class ProfileActivationAuthority:
             event_specs=[
                 (
                     "population.activation.committed",
-                    {
-                        "profile_ref": proposal.profile_ref,
-                        "identity_digest": identity_digest,
-                        "world_ref": proposal.world_ref,
-                        "package_revision": proposal.package_revision,
-                        "policy_revision": proposal.policy_revision,
-                        "scope_grant": list(proposal.scope_grant),
-                        "cadence_class": proposal.cadence_class,
-                        "activation_reason": proposal.activation_reason,
-                    },
+                    event_payload,
                 )
             ],
             idempotency_key=proposal.idempotency_key,
-            causation_id=proposal.proposal_id,
+            causation_id=proposal.causation_id or proposal.proposal_id,
             correlation_id=proposal.correlation_id,
             pinned_revisions={"package": 1, "policy": 1},
         )
@@ -358,6 +361,9 @@ class ProfileActivationAuthority:
             "cadence_class": proposal.cadence_class,
             "activation_reason": proposal.activation_reason,
         }
+        expected_causation_id = proposal.causation_id or proposal.proposal_id
+        if proposal.causation_id is not None:
+            expected_payload["command_expected_revisions"] = dict(proposal.expected_revisions)
         return bool(
             batch is not None
             and batch.transaction_id == result.transaction_id
@@ -370,7 +376,7 @@ class ProfileActivationAuthority:
             and event.event_type == "population.activation.committed"
             and event.stream_id == stream
             and event.command_id == proposal.proposal_id
-            and event.causation_id == proposal.proposal_id
+            and event.causation_id == expected_causation_id
             and event.correlation_id == proposal.correlation_id
             and event.payload == expected_payload
             and result.resulting_stream_revisions == {stream: event.stream_revision}

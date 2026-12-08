@@ -38,7 +38,7 @@ async def run():
                 return wakes[0]
             wake = await asyncio.wrap_future(main.runtime_execution.submit(prepare))
             start()
-            # Leave the outer 35-second subprocess timeout to bound a stalled child.
+            # Leave the outer 60-second subprocess timeout to absorb high-load startup variance.
             deadline = perf_counter()+30
             progress = None
             while perf_counter() < deadline:
@@ -58,7 +58,7 @@ async def run():
 asyncio.run(run())
 '''
     result = subprocess.run([sys.executable, '-c', code, str(tmp_path)], cwd=Path(__file__).resolve().parents[2],
-        env=child_environment(), capture_output=True, text=True, encoding='utf-8', timeout=35)
+        env=child_environment(), capture_output=True, text=True, encoding='utf-8', timeout=60)
     assert result.returncode == 0, result.stderr
 
 

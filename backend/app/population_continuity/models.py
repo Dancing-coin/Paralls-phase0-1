@@ -32,6 +32,7 @@ class ActivationProposal(ContinuityModel):
     idempotency_key: str = Field(min_length=1)
     correlation_id: str = Field(min_length=1)
     source_ref: str = Field(min_length=1)
+    causation_id: str | None = None
 
     @model_validator(mode="after")
     def validate_profile_ref(self) -> "ActivationProposal":
