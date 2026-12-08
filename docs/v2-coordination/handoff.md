@@ -2647,3 +2647,12 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - A is advancing the shared temporal Process and Pool receipt contract. Status is the next family candidate. The Status domain lane needs its Owner writer and temporal consumer wired to that contract after the shared input is ready. The test entry points are the existing Status temporal consumer and replay tests.
 - Ecology legacy frost and drought obligations already use confirmed time and Ecology authority receipts. The v2 registered Owner list omits Ecology. Before Ecology can be commissioned as a Process family, the project owner needs to identify the registered Owner for those facts or approve the classification through D5. Both legacy expiry paths can continue as regression controls.
 - Static evidence and the sequence of implementation are recorded in [the temporal Process plan](../superpowers/plans/2026-12-03-temporal-process.md). Temporal implementation and its acceptance tests are pending.
+
+
+### H-B-MORALE-20261208 | Morale reader 复验与兼容提交对应关系
+
+- B 交付分支 `thread-b/morale-read-as-20261203`，测试 HEAD `8600f7f30b5cdaed94707ca2a6362a489633b5f0`。A 指定 `a94f98bb` 的兼容改动已在 B `89e9e5f7`，reader 接线为 `5d5f2566`。保留既有 cherry-pick 关系，A 原 SHA 仍非 B 祖先；本轮重复合并已撤回且源码保持原 HEAD。
+- 新鲜复验为九文件 `176 passed, 6 warnings`，Morale 9 项和冻结五组 24/12/87/56/990 项均零差异。正向 100/75、role/faction 隔离、历史/到期/撤销资格、SQLite reopen、generic checkpoint + tail/full replay 等价均有测试。R-B-002/R-B-003 对本 reader 的接口阻塞已解除。
+- Pool projection 仍读完整流。Morale main.py/session/actor/clock transport、认证 Organization 生产装配、checkpoint-backed Pool projection、Presence 正向 reader 和其余 M2-2/U7 项继续待做。U9、全量 backend、Harness all、部署与完整 siege 留待后续验证。
+- 已核对 A Presence 来源交付 `ad4cc2cd`，旧缺来源说法过时。Gate 参数按已批准版本化状态处理，部署激活留待验证。当前 Morale reader 测试无需 A 额外提供 Pool 或 Organization 数据结构。
+- A/合并执行者可消费上述 B 分支，按既定门禁核对依赖与共享 registry。后续 main.py 接线需路径通知和明确的认证会话/权威时钟输入。详细记录 `docs/verification/m2-2-b-morale-current-tip-20261208.md`；原始证据 `F:/paralls-verification/thread-b/morale-current-tip-revalidation-20261208-01/`。

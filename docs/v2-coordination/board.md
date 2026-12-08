@@ -6,11 +6,19 @@
 - Pending decision is versioned Process-enabled contract/descriptor plus admission/migration scope. AUTONOMY §二 escalation registered because the immutable family matrix/test are outside the notified scope. Adapter source/tests/selection remain uncommitted; only documentation evidence is being delivered. M1-5 and M2-2/U7 remain incomplete.
 # 迁移任务账本
 
+### M2-2 B Morale reader current-tip revalidation | 待门禁，U7 继续 | 2026-12-08
+
+- 已核对 HEAD `8600f7f30b5cdaed94707ca2a6362a489633b5f0`，A 兼容提交 `a94f98bb` 已由 B `89e9e5f7` 等价接入。保留 cherry-pick 关系，重复合并已撤回，本轮只更新文档。
+- Python 3.12.2 / SQLite 3.43.1 / 本 F 盘 worktree 导入已核验。九文件聚焦复验 `176 passed, 6 warnings`；Morale 登记选集 9 项、冻结五组 24/12/87/56/990 项，均 `problems=0 improvements=0`。
+- R-B-002/R-B-003 对该 Morale reader 的阻塞已解除。Morale transport/session binding、authenticated Organization command assembly、checkpoint-backed Pool projection、Presence reader 和其余 U7/U9 项继续待做。全量及 Harness all 留待后续验证。
+- A Presence 历史来源交付已核对至 `ad4cc2cd`，取消旧缺来源状态。production Gate 参数按负责人已批准版本化记录，integration 激活与部署仍待验证。
+- 证据 `docs/verification/m2-2-b-morale-current-tip-20261208.md`；原始输出 `F:/paralls-verification/thread-b/morale-current-tip-revalidation-20261208-01/`。交付分支 `thread-b/morale-read-as-20261203`。
+
 ### M2-2 B Morale reader acceptance slice | 已验证 reader 范围，U7 继续 | 2026-12-06
 
 - 兼容依赖 `a94f98bb10c0b3cb511ffbcf39d88ceb7182a19e` 已应用到 B 分支，B 侧对应提交 `89e9e5f7`。Morale initialization 将 `event_time` 透传到 Pool；M6-5 装配合并 Morale 与 Information FactType registry 并注入 Morale reader。B reader 实现提交为 `5d5f25660303ea785dae9bed4e3d20786180b07e`。
 - Morale `GameplayReadAs` 覆盖：有效资格读取 100、历史 Pool 调整 75、跨 role 与 faction 隔离、资格起效/到期/撤销、SQLite durable reopen，以及 checkpoint + tail 与 full replay 的 generic projection 等价。聚焦测试 `176 passed, 6 warnings`；Morale reader 选择 `selected=9 problems=0 improvements=0`；冻结五组选集 `24/12/87/56/990` 均 `problems=0 improvements=0`。
-- R-B-002 的 Pool event_time 输入及 R-B-003 的分层 Organization ID 已不再阻塞该 reader。完整 M2-2/U7 仍未完成：WebSocket `main.py` 只有 Information read 消息入口，Morale session/actor binding transport 未覆盖；Pool 历史投影仍从 EventStore 完整事件流重建，未实现 checkpoint-backed Pool projection。U9 probe、全量 backend、Harness all、部署、live Unreal 和完整 siege 未验证。Presence 仍等待独立权威来源/时间合同。
+- R-B-002 的 Pool event_time 输入及 R-B-003 的分层 Organization ID 已不再阻塞该 reader。完整 M2-2/U7 仍未完成：WebSocket `main.py` 只有 Information read 消息入口，Morale session/actor binding transport 未覆盖；Pool 历史投影仍从 EventStore 完整事件流重建，未实现 checkpoint-backed Pool projection。U9 probe、全量 backend、Harness all、部署、live Unreal 和完整 siege 未验证。Presence 的权威来源和时间合同已由 A 交付；B 正向 reader 仍待独立接入及验证。
 - 详细记录：`docs/verification/m2-2-b-morale-read-as-20261206.md`。原始日志：`F:/paralls-verification/thread-b/m2-2-morale-read-as-acceptance-20261206-01/`。
 
 ### M1-5 Process checkpoint unit | 待门禁 | 2026-12-02
