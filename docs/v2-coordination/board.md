@@ -2462,3 +2462,11 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - Static `rg` searches find `PoolAuthorityService.integrate` only at its definition (`pool_runtime.py:538`), no production call site, no non-zero `rate_per_tick` in `packs/`, and no production caller for `temporal_process_work`. Current Pool content uses `integration: none`; the approved Gate profile is event-driven.
 - Evidence `docs/verification/m1-3-production-scheduler-boundary-current-audit-20261208.md`. No tests or selections were run. This does not change M1-3 status or close U1–U10.
 - Needed before a production schedule can be implemented: a domain time-varying Pool contract with FactType/Owner, rate source and units, authoritative interval, revision boundaries, and pause/handoff/version settlement rules. This input is not owned by B. No arbitrary rate or cadence was added.
+
+### H-A-625 | M2-3 Morale delivery-known-time verification | 选择集通过，全量非绿 | 2026-12-08
+
+- A working-tree source HEAD `fb14e04da3bdc566cd8a0bc9d70b5d5626915fff`; 149 registered manifests and five frozen selections all returned zero problems/improvements.
+- Final focused Morale/WebSocket/Presence plus Information fixture run returned `131 passed, 10 warnings`, exit `0`.
+- Full backend returned `2 failed, 11,404 passed, 2 skipped, 2 xfailed, 245 warnings`, exit `1`. Failures are the missing optional `tokenizers` package in the external calibration probe and Population `resource_bounds` assertion. No clean-parent attribution was run.
+- Evidence `docs/verification/m2-3-morale-delivery-known-time-a-full-rerun-20261208.md`; raw output `F:/paralls-verification/thread-a/full-backend-morale-delivery-20261208-01/` and `F:/paralls-verification/thread-a/m23-morale-delivery-selections-20261208-03/`.
+- M6-5 Gate content is versioned and its focused tests are verified per H-A-623. Deployment/full siege remain unverified. No commit or protected-ref change.

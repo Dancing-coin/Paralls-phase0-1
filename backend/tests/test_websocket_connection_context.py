@@ -511,6 +511,7 @@ def test_morale_read_uses_bound_actor_scope_and_authoritative_world_clock(monkey
         QualificationCommand,
     )
     from app.gameplay.settlement_plan import build_atomic_event_batch
+    from test_siege_information_runtime import REPORT_AUTHORITY, REPORT_SECRET, _signed_report_receipt
 
     reset_runtime_state()
     organization_ref = "organization:garrison:east@1"
@@ -538,15 +539,27 @@ def test_morale_read_uses_bound_actor_scope_and_authoritative_world_clock(monkey
         store=store,
         morale_definitions=DEFAULT_MORALE_DEFINITIONS,
         world_tick_provider=lambda: 10,
+        information_report_authority_secrets={REPORT_AUTHORITY: REPORT_SECRET},
     )
     morale = runtime.morale
-    assert morale.initialize(
+    initialized = morale.initialize(
         organization_ref=organization_ref,
         role_ref=role_ref,
         command_id="morale:route:init",
         idempotency_key="morale:route:init",
         event_time=5,
-    ).committed
+    )
+    assert initialized.committed
+    source_event = store.get_event(initialized.committed_event_ids[0])
+    report_receipt = _signed_report_receipt(
+        source_event,
+        receipt_id="receipt:morale:route",
+        report_ref="report:morale:route",
+        recipient_ref=actor_ref,
+        effective_from=5,
+        effective_to=60,
+    )
+    assert runtime.information.publish_siege_report(receipt=report_receipt, world_now=7).committed
     assert OrganizationQualificationAuthority(store, current_tick=lambda: 5).record(
         QualificationCommand(
             command_id="morale:route:qualification",
@@ -605,8 +618,8 @@ def test_morale_read_uses_bound_actor_scope_and_authoritative_world_clock(monkey
             "source_owner_ref": "Morale",
             "source_revision": 1,
             "event_time": 5,
-            "known_time": 5,
-            "freshness": 3,
+            "known_time": 7,
+            "freshness": 1,
             "confidence": "full",
         }],
     }
@@ -683,6 +696,18 @@ def test_morale_read_uses_bound_actor_scope_and_authoritative_world_clock(monkey
     assert death_transaction is not None
     assert runtime.after_transaction_dispatched(death_transaction)[0].committed
     assert runtime.morale.projection(fact_type).value == 75
+    adjusted_event = store.read_stream(fact_type)[-1]
+    casualty_report = _signed_report_receipt(
+        adjusted_event,
+        receipt_id="receipt:morale:route:casualty",
+        report_ref="report:morale:route:casualty",
+        recipient_ref=actor_ref,
+        effective_from=7,
+        effective_to=60,
+    )
+    assert runtime.information.publish_siege_report(
+        receipt=casualty_report, world_now=8,
+    ).committed
 
     post_casualty = _handle_envelope(
         Envelope(message_type="morale_read", payload={**payload, "as_of_tick": 8}),

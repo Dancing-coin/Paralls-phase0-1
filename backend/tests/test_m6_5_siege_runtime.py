@@ -41,6 +41,7 @@ from app.gameplay.organization_qualification_runtime import (
     QualificationCommand,
 )
 from app.gameplay.settlement_plan import build_atomic_event_batch
+from test_siege_information_runtime import REPORT_AUTHORITY, REPORT_SECRET, _signed_report_receipt
 from app.gameplay.siege_physical_input_runtime import (
     GateImpactReceipt,
     GateImpactReceiptV2,
@@ -169,14 +170,26 @@ def test_m6_5_runtime_reads_morale_for_historically_qualified_faction():
     runtime = build_m6_5_siege_runtime(
         store=store,
         morale_definitions={(ORGANIZATION, ROLE): _morale_pool()},
+        information_report_authority_secrets={REPORT_AUTHORITY: REPORT_SECRET},
     )
-    assert runtime.morale.initialize(
+    initialized = runtime.morale.initialize(
         organization_ref=ORGANIZATION,
         role_ref=ROLE,
         command_id="morale:init:runtime-reader",
         idempotency_key="morale:init:runtime-reader",
         event_time=5,
-    ).committed
+    )
+    assert initialized.committed
+    source_event = store.get_event(initialized.committed_event_ids[0])
+    receipt = _signed_report_receipt(
+        source_event,
+        receipt_id="receipt:runtime-reader",
+        report_ref="report:runtime-reader",
+        recipient_ref="character:garrison-reader",
+        effective_from=5,
+        effective_to=60,
+    )
+    assert runtime.information.publish_siege_report(receipt=receipt, world_now=5).committed
     qualification = QualificationCommand(
         command_id="qualification:runtime-reader",
         idempotency_key="qualification:runtime-reader",

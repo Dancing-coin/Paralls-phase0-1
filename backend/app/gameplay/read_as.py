@@ -177,31 +177,44 @@ class GameplayReadAs:
                 )
                 if qualification.status != "allowed":
                     continue
-                historical = self._morale.projection_at(
-                    fact_type_ref,
-                    organization_ref=scope["organization_ref"],
-                    role_ref=scope["role_ref"],
-                    as_of_tick=as_of_tick,
-                )
-                if historical is None:
-                    continue
-                projection, event_time, source_revision_vector = historical
-                value = {
-                    "organization_ref": scope["organization_ref"],
-                    "role_ref": scope["role_ref"],
-                    "value": format(projection.value, "f"),
-                    "source_revision_vector": source_revision_vector,
-                }
-                facts.append(ScopedFact(
-                    fact_type_ref=fact_type_ref,
-                    value=value,
-                    source_owner_ref="Morale",
-                    source_revision=projection.source_revision,
-                    event_time=event_time,
-                    known_time=event_time,
-                    freshness=max(0, as_of_tick - event_time),
-                    confidence="full",
-                ))
+                for source_event in reversed(self._morale.store.read_stream(fact_type_ref)):
+                    report = self._authority.read_report_for_source(
+                        recipient_ref=principal,
+                        source_event_id=source_event.event_id,
+                        as_of_tick=as_of_tick,
+                    )
+                    if report is None:
+                        continue
+                    historical = self._morale.projection_at(
+                        fact_type_ref,
+                        organization_ref=scope["organization_ref"],
+                        role_ref=scope["role_ref"],
+                        as_of_tick=as_of_tick,
+                        source_revision=source_event.stream_revision,
+                    )
+                    if historical is None:
+                        continue
+                    projection, event_time, source_revision_vector = historical
+                    if (projection.source_revision != source_event.stream_revision
+                            or event_time != source_event.event_time):
+                        continue
+                    value = {
+                        "organization_ref": scope["organization_ref"],
+                        "role_ref": scope["role_ref"],
+                        "value": format(projection.value, "f"),
+                        "source_revision_vector": source_revision_vector,
+                    }
+                    facts.append(ScopedFact(
+                        fact_type_ref=fact_type_ref,
+                        value=value,
+                        source_owner_ref="Morale",
+                        source_revision=projection.source_revision,
+                        event_time=event_time,
+                        known_time=report.known_time,
+                        freshness=max(0, as_of_tick - report.known_time),
+                        confidence="full",
+                    ))
+                    break
                 continue
             elif fact_type_ref in presence_reads:
                 qualification = qualification_at(

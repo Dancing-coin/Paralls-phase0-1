@@ -17,6 +17,11 @@ from app.gameplay.m6_5_siege_runtime import (
     DEFAULT_MORALE_DEFINITIONS,
     build_m6_5_siege_runtime,
 )
+from test_siege_information_runtime import (
+    REPORT_AUTHORITY,
+    REPORT_SECRET,
+    _signed_report_receipt,
+)
 from app.gameplay.organization_qualification_runtime import (
     OrganizationQualificationAuthority,
     QualificationCommand,
@@ -45,14 +50,17 @@ def test_morale_production_spawn_enrollment_isolation_and_durable_reopen(monkeyp
         runtime = build_m6_5_siege_runtime(
             store=store,
             morale_definitions=DEFAULT_MORALE_DEFINITIONS,
+            information_report_authority_secrets={REPORT_AUTHORITY: REPORT_SECRET},
         )
-        assert runtime.morale.initialize(
+        initialized = runtime.morale.initialize(
             organization_ref=ORGANIZATION,
             role_ref=ROLE,
             command_id="morale:production-ws:init",
             idempotency_key="morale:production-ws:init",
             event_time=0,
-        ).committed
+        )
+        assert initialized.committed
+        _publish_morale_source(runtime, initialized, report_ref="report:production-ws:initial")
         authority = OrganizationQualificationAuthority(store, current_tick=lambda: 0)
         for actor, selector in (
             (ACTOR, "faction:zhaoling-garrison"),
@@ -77,6 +85,9 @@ def test_morale_production_spawn_enrollment_isolation_and_durable_reopen(monkeyp
 
     monkeypatch.setattr(main.settings, "heavenly_graph_path", str(graph_path))
     monkeypatch.setattr(main.settings, "gameplay_mirror_launcher_bootstrap_secret", "controlled-test-value")
+    monkeypatch.setattr(main.settings, "siege_information_report_authority_secrets", {
+        REPORT_AUTHORITY: REPORT_SECRET,
+    })
     monkeypatch.setattr(main.settings, "gameplay_mirror_trusted_local_launch_profiles", [
         GameplayMirrorTrustedLocalLaunchProfileSettings(
             profile_ref="morale-reader",
@@ -146,12 +157,18 @@ def test_morale_production_spawn_restores_historical_qualification_clock(
         )
         runtime = build_m6_5_siege_runtime(
             store=store, morale_definitions=DEFAULT_MORALE_DEFINITIONS,
+            information_report_authority_secrets={REPORT_AUTHORITY: REPORT_SECRET},
         )
-        assert runtime.morale.initialize(
+        initialized = runtime.morale.initialize(
             organization_ref=ORGANIZATION, role_ref=ROLE,
             command_id="morale:history:init", idempotency_key="morale:history:init",
             event_time=driver.current_tick,
-        ).committed
+        )
+        assert initialized.committed
+        _publish_morale_source(
+            runtime, initialized, report_ref="report:morale:history", tick=driver.current_tick,
+            effective_to=259200,
+        )
         authority = OrganizationQualificationAuthority(store, current_tick=lambda: driver.current_tick)
         grant = QualificationCommand(
             command_id="morale:history:grant", idempotency_key="morale:history:grant",
@@ -192,6 +209,9 @@ def test_morale_production_spawn_restores_historical_qualification_clock(
 
     monkeypatch.setattr(main.settings, "heavenly_graph_path", str(graph_path))
     monkeypatch.setattr(main.settings, "gameplay_mirror_launcher_bootstrap_secret", "controlled-test-value")
+    monkeypatch.setattr(main.settings, "siege_information_report_authority_secrets", {
+        REPORT_AUTHORITY: REPORT_SECRET,
+    })
     monkeypatch.setattr(main.settings, "gameplay_mirror_trusted_local_launch_profiles", [
         GameplayMirrorTrustedLocalLaunchProfileSettings(
             profile_ref="historical-morale-reader", principal_ref="principal:historical-morale-reader",
@@ -242,11 +262,14 @@ def test_morale_production_loopback_tcp_read_and_durable_reopen(monkeypatch, tmp
     try:
         runtime = build_m6_5_siege_runtime(
             store=store, morale_definitions=DEFAULT_MORALE_DEFINITIONS,
+            information_report_authority_secrets={REPORT_AUTHORITY: REPORT_SECRET},
         )
-        assert runtime.morale.initialize(
+        initialized = runtime.morale.initialize(
             organization_ref=ORGANIZATION, role_ref=ROLE,
             command_id="morale:tcp:init", idempotency_key="morale:tcp:init", event_time=0,
-        ).committed
+        )
+        assert initialized.committed
+        _publish_morale_source(runtime, initialized, report_ref="report:morale:tcp")
         authority = OrganizationQualificationAuthority(store, current_tick=lambda: 0)
         assert authority.record(QualificationCommand(
             command_id="morale:tcp:grant", idempotency_key="morale:tcp:grant",
@@ -261,6 +284,9 @@ def test_morale_production_loopback_tcp_read_and_durable_reopen(monkeypatch, tmp
 
     monkeypatch.setattr(main.settings, "heavenly_graph_path", str(graph_path))
     monkeypatch.setattr(main.settings, "gameplay_mirror_launcher_bootstrap_secret", "controlled-test-value")
+    monkeypatch.setattr(main.settings, "siege_information_report_authority_secrets", {
+        REPORT_AUTHORITY: REPORT_SECRET,
+    })
     monkeypatch.setattr(main.settings, "gameplay_mirror_trusted_local_launch_profiles", [
         GameplayMirrorTrustedLocalLaunchProfileSettings(
             profile_ref="tcp-morale-reader", principal_ref="principal:tcp-morale-reader",
@@ -396,3 +422,22 @@ def _request_read(socket, *, actor=ACTOR, role=ROLE, tick=0, freshness=0, error_
                 "confidence": "full",
             }],
         }
+
+
+def _publish_morale_source(runtime, result, *, report_ref, tick=0, effective_to=259200):
+    source_event = next(
+        runtime.morale.store.get_event(event_id)
+        for event_id in result.committed_event_ids
+        if runtime.morale.store.get_event(event_id).event_type == "gameplay.pool.initialized"
+    )
+    receipt = _signed_report_receipt(
+        source_event,
+        receipt_id=f"receipt:{report_ref}",
+        report_ref=report_ref,
+        recipient_ref=ACTOR,
+        summary="Garrison morale is reported to the defender.",
+        effective_from=0,
+        effective_to=effective_to,
+    )
+    publication = runtime.information.publish_siege_report(receipt=receipt, world_now=tick)
+    assert publication.committed, publication.error_code

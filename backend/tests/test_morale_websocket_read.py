@@ -12,6 +12,7 @@ from app.gameplay.organization_qualification_runtime import (
     OrganizationQualificationAuthority,
     QualificationCommand,
 )
+from test_siege_information_runtime import REPORT_AUTHORITY, REPORT_SECRET, _signed_report_receipt
 
 
 ORGANIZATION = "organization:garrison:east@1"
@@ -42,14 +43,26 @@ def test_morale_read_over_component_websocket(monkeypatch, case, as_of_tick, err
         store=store,
         morale_definitions=DEFAULT_MORALE_DEFINITIONS,
         world_tick_provider=lambda: 10,
+        information_report_authority_secrets={REPORT_AUTHORITY: REPORT_SECRET},
     )
-    assert runtime.morale.initialize(
+    initialized = runtime.morale.initialize(
         organization_ref=ORGANIZATION,
         role_ref=ROLE,
         command_id="morale:websocket:init",
         idempotency_key="morale:websocket:init",
         event_time=5,
-    ).committed
+    )
+    assert initialized.committed
+    source_event = store.get_event(initialized.committed_event_ids[0])
+    receipt = _signed_report_receipt(
+        source_event,
+        receipt_id="receipt:morale:websocket",
+        report_ref="report:morale:websocket",
+        recipient_ref=ACTOR,
+        effective_from=5,
+        effective_to=20,
+    )
+    assert runtime.information.publish_siege_report(receipt=receipt, world_now=5).committed
     if case != "missing":
         grant = OrganizationQualificationAuthority(store, current_tick=lambda: 5).record(
             QualificationCommand(

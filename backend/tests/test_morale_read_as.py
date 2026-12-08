@@ -23,6 +23,7 @@ from app.gameplay.organization_qualification_runtime import (
 from app.gameplay.replay import GameplayProjectionReplay
 from app.gameplay.rule_pack_validator import load_pack
 from app.gameplay.settlement_plan import build_atomic_event_batch
+from test_siege_information_runtime import _report_authority, _signed_report_receipt
 
 
 ORGANIZATION = "organization:garrison:east@1"
@@ -128,7 +129,22 @@ def _read_morale(reader: GameplayReadAs, *, as_of_tick: int, role_ref: str = ROL
     )
 
 
-def _append_morale_adjustment(store: GameplayEventStore) -> None:
+def _publish_morale_report(store, source_event, *, report_ref: str, tick: int, effective_to: int):
+    receipt = _signed_report_receipt(
+        source_event,
+        receipt_id=f"receipt:{report_ref}",
+        report_ref=report_ref,
+        recipient_ref=PRINCIPAL,
+        summary="Garrison morale report.",
+        effective_from=0,
+        effective_to=effective_to,
+    )
+    result = _report_authority(store).publish_siege_report(receipt=receipt, world_now=tick)
+    assert result.committed, result.error_code
+    return result
+
+
+def _append_morale_adjustment(store: GameplayEventStore, *, event_time: int = 11):
     source_stream = "gameplay:character:life:character:defender-0"
     source = build_atomic_event_batch(
         command_id="life:alive:morale-reader",
@@ -170,9 +186,66 @@ def _append_morale_adjustment(store: GameplayEventStore) -> None:
         model_ref="morale_refold@1",
         input_revision_vector={source_stream: 1},
         read_stream_revisions={source_stream: 1},
-        event_time=11,
+        event_time=event_time,
     )
     assert result.committed
+    return next(
+        store.get_event(event_id)
+        for event_id in result.committed_event_ids
+        if store.get_event(event_id).event_type == "gameplay.pool.adjusted"
+    )
+
+
+def test_morale_read_as_uses_latest_source_revision_delivered_to_principal():
+    store = GameplayEventStore(event_schema_registry=create_stormnight_event_schema_registry())
+    reader, morale = _reader(store)
+    initialized = morale.initialize(
+        organization_ref=ORGANIZATION,
+        role_ref=ROLE,
+        command_id="morale:init:delivery-aware-reader",
+        idempotency_key="morale:init:delivery-aware-reader",
+        event_time=5,
+    )
+    assert initialized.committed
+    grant = _record_qualification(store, effective_from_tick=10)
+    assert grant.committed
+    initial_source = store.get_event(initialized.committed_event_ids[0])
+    assert _read_morale(reader, as_of_tick=11).facts == ()
+
+    _publish_morale_report(
+        store, initial_source, report_ref="report:morale:revision-1", tick=12, effective_to=60,
+    )
+    adjusted_source = _append_morale_adjustment(store, event_time=42)
+    before_second_delivery = _read_morale(reader, as_of_tick=44)
+    assert len(before_second_delivery.facts) == 1
+    assert before_second_delivery.facts[0].value["value"] == "100"
+    assert before_second_delivery.facts[0].source_revision == 1
+    assert before_second_delivery.facts[0].event_time == 5
+    assert before_second_delivery.facts[0].known_time == 12
+    assert before_second_delivery.facts[0].freshness == 32
+
+    _publish_morale_report(
+        store, adjusted_source, report_ref="report:morale:revision-2", tick=45, effective_to=60,
+    )
+    after_second_delivery = _read_morale(reader, as_of_tick=49)
+    assert len(after_second_delivery.facts) == 1
+    assert after_second_delivery.facts[0].value["value"] == "75"
+    assert after_second_delivery.facts[0].source_revision == 2
+    assert after_second_delivery.facts[0].event_time == 42
+    assert after_second_delivery.facts[0].known_time == 45
+    assert after_second_delivery.facts[0].freshness == 4
+
+    assert _record_qualification(
+        store,
+        state="revoked",
+        effective_from_tick=50,
+        expected_revision=1,
+        supersedes_event_id=grant.committed_event_ids[0],
+        command_id="morale-qualification:delivery-aware-revoke",
+    ).committed
+    before_reads = store.export_snapshot()
+    assert _read_morale(reader, as_of_tick=50).facts == ()
+    assert store.export_snapshot() == before_reads
 
 
 def test_morale_read_as_returns_no_fact_without_historical_qualification():
@@ -222,17 +295,29 @@ def test_morale_read_as_returns_historical_pool_for_qualified_faction():
     assert initialized.committed
     grant = _record_qualification(store)
     assert grant.committed
-    _append_morale_adjustment(store)
-    before_reads = store.export_snapshot()
+    initial_source = store.get_event(initialized.committed_event_ids[0])
+    _publish_morale_report(
+        store, initial_source, report_ref="report:morale:qualified-reader", tick=8, effective_to=60,
+    )
+    adjusted_source = _append_morale_adjustment(store)
 
     before_adjustment = _read_morale(reader, as_of_tick=10)
     after_adjustment = _read_morale(reader, as_of_tick=11)
+    assert before_adjustment.facts[0].known_time == 8
+    assert after_adjustment.facts[0].value["value"] == "100"
+    _publish_morale_report(
+        store, adjusted_source, report_ref="report:morale:qualified-reader-revision-2",
+        tick=12, effective_to=60,
+    )
+    before_reads = store.export_snapshot()
+    after_delivery = _read_morale(reader, as_of_tick=12)
 
     assert before_adjustment.facts[0].value["value"] == "100"
     assert before_adjustment.facts[0].event_time == 5
-    assert after_adjustment.facts[0].value["value"] == "75"
-    assert after_adjustment.facts[0].event_time == 11
-    assert after_adjustment.facts[0].source_revision == 2
+    assert after_delivery.facts[0].value["value"] == "75"
+    assert after_delivery.facts[0].event_time == 11
+    assert after_delivery.facts[0].known_time == 12
+    assert after_delivery.facts[0].source_revision == 2
     assert store.export_snapshot() == before_reads
 
 
@@ -288,6 +373,11 @@ def test_morale_read_as_survives_durable_reopen_with_checkpoint_tail_replay(tmp_
     ).committed
     grant = _record_qualification(store, effective_to_tick=None)
     assert grant.committed
+    initial_source = store.get_event(store.read_stream(MORALE_FACT)[0].event_id)
+    _publish_morale_report(
+        store, initial_source, report_ref="report:morale:checkpoint-tail-revision-1",
+        tick=8, effective_to=60,
+    )
 
     replay = GameplayProjectionReplay(
         projector_id="test.morale-read-as",
@@ -295,7 +385,11 @@ def test_morale_read_as_survives_durable_reopen_with_checkpoint_tail_replay(tmp_
     )
     checkpoint = replay.create_checkpoint(store.read_events())
     store.save_projection_checkpoint(checkpoint)
-    _append_morale_adjustment(store)
+    adjusted_source = _append_morale_adjustment(store)
+    _publish_morale_report(
+        store, adjusted_source, report_ref="report:morale:checkpoint-tail-revision-2",
+        tick=12, effective_to=60,
+    )
     assert _record_qualification(
         store,
         state="revoked",
@@ -347,6 +441,11 @@ def test_morale_read_as_hides_expired_or_revoked_historical_qualification():
     ).committed
     grant = _record_qualification(store, effective_to_tick=30)
     assert grant.committed
+    initial_source = store.get_event(store.read_stream(MORALE_FACT)[0].event_id)
+    _publish_morale_report(
+        store, initial_source, report_ref="report:morale:qualification-expiry",
+        tick=10, effective_to=60,
+    )
     expired_or_revoked = _read_morale(reader, as_of_tick=30)
     still_active = _read_morale(reader, as_of_tick=29)
 
@@ -363,6 +462,11 @@ def test_morale_read_as_hides_expired_or_revoked_historical_qualification():
     ).committed
     perpetual_grant = _record_qualification(revoked_store, effective_to_tick=None)
     assert perpetual_grant.committed
+    revoked_source = revoked_store.get_event(revoked_store.read_stream(MORALE_FACT)[0].event_id)
+    _publish_morale_report(
+        revoked_store, revoked_source, report_ref="report:morale:qualification-revocation",
+        tick=10, effective_to=60,
+    )
     assert _record_qualification(
         revoked_store,
         state="revoked",
@@ -492,6 +596,12 @@ def test_morale_read_as_reopens_and_preserves_checkpoint_tail_qualification_hist
         )
         assert authority.record(grant).committed
 
+        initial_source = store.get_event(store.read_stream(MORALE_FACT)[0].event_id)
+        _publish_morale_report(
+            store, initial_source, report_ref="report:morale:qualification-checkpoint",
+            tick=8, effective_to=60,
+        )
+
         replay = GameplayProjectionReplay(
             projector_id="test.morale-read-as-qualification",
             projector_version="1",
@@ -583,7 +693,16 @@ def test_morale_reader_consumes_pool_checkpoint_at_eligible_history(tmp_path, mo
     projector = PoolProjector()
     early = projector.create_checkpoint(store.read_stream(MORALE_FACT))
     store.save_projection_checkpoint(early)
-    _append_morale_adjustment(store)
+    initial_source = store.get_event(store.read_stream(MORALE_FACT)[0].event_id)
+    _publish_morale_report(
+        store, initial_source, report_ref="report:morale:pool-checkpoint-revision-1",
+        tick=6, effective_to=60,
+    )
+    adjusted_source = _append_morale_adjustment(store)
+    _publish_morale_report(
+        store, adjusted_source, report_ref="report:morale:pool-checkpoint-revision-2",
+        tick=12, effective_to=60,
+    )
     late = projector.create_checkpoint(store.read_stream(MORALE_FACT))
     store.save_projection_checkpoint(late)
     assert _record_qualification(

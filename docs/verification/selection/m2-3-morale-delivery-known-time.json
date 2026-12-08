@@ -1,0 +1,45 @@
+{
+  "description": "Morale GameplayReadAs only exposes a Pool source revision after a matching recipient-private Information report is delivered, and preserves exact source revision, event_time, known_time, and checkpoint-tail behavior",
+  "tests": [
+    {
+      "test_name": "tests/test_morale_read_as.py::test_morale_read_as_uses_latest_source_revision_delivered_to_principal",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_read_as.py::test_morale_read_as_survives_durable_reopen_with_checkpoint_tail_replay",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_read_as.py::test_morale_reader_consumes_pool_checkpoint_at_eligible_history[memory]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_read_as.py::test_morale_reader_consumes_pool_checkpoint_at_eligible_history[sqlite]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_read_as.py::test_morale_reader_consumes_pool_checkpoint_at_eligible_history[reopen]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_production_websocket.py::test_morale_production_spawn_enrollment_isolation_and_durable_reopen",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_production_websocket.py::test_morale_production_loopback_tcp_read_and_durable_reopen",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_m6_5_siege_runtime.py::test_m6_5_runtime_reads_morale_for_historically_qualified_faction",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

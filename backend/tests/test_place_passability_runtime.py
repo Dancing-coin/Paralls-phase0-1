@@ -24,6 +24,7 @@ from app.gameplay.organization_qualification_runtime import (
 )
 from app.gameplay.read_as import GameplayReadAs
 from app.gameplay.replay import GameplayProjectionReplay
+from test_siege_information_runtime import REPORT_AUTHORITY, REPORT_SECRET, _signed_report_receipt
 
 
 GATE = "gate-03"
@@ -169,17 +170,28 @@ def test_presence_read_as_hides_legacy_untimed_event():
 @pytest.mark.parametrize("owner", ["Presence", "Morale"])
 def test_siege_runtime_reader_uses_both_registered_domain_fact_types(owner):
     store = _store()
-    runtime = build_m6_5_siege_runtime(store=store, morale_definitions=DEFAULT_MORALE_DEFINITIONS)
+    runtime = build_m6_5_siege_runtime(
+        store=store,
+        morale_definitions=DEFAULT_MORALE_DEFINITIONS,
+        information_report_authority_secrets={REPORT_AUTHORITY: REPORT_SECRET},
+    )
     _grant(store)
     if owner == "Presence":
         _commit_presence(store)
         scope = {"organization_ref": ORGANIZATION, "place_ref": GATE}
         fact_type = PLACE_FACT
     else:
-        assert runtime.morale.initialize(
+        initialized = runtime.morale.initialize(
             organization_ref=ORGANIZATION, role_ref="role:garrison-defender@1",
             command_id="morale:init:reader", idempotency_key="morale:init:reader", event_time=20,
-        ).committed
+        )
+        assert initialized.committed
+        source_event = store.get_event(initialized.committed_event_ids[0])
+        receipt = _signed_report_receipt(
+            source_event, receipt_id="receipt:runtime-reader", report_ref="report:runtime-reader",
+            recipient_ref=PRINCIPAL, effective_from=20, effective_to=60,
+        )
+        assert runtime.information.publish_siege_report(receipt=receipt, world_now=20).committed
         scope = {"organization_ref": ORGANIZATION, "role_ref": "role:garrison-defender@1"}
         fact_type = "fact:unit:garrison-east:morale"
     before = store.export_snapshot()
