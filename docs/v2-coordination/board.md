@@ -1,3 +1,8 @@
+### B | A 当前源码的 read-as 独立复验 | 2026-12-09
+
+- B 在独立分支以 A 源码 `8db04b050e647b19bd8dba01fd75ff3398ec6a21` 运行定向测试 `151 passed, 10 warnings`，两组 read-as 选择集分别 `34/0/0`、`29/0/0`。证据及范围见 `docs/verification/m2-2-b-a-tip-independent-check-20261209.md`。
+- B 原 reader `5d5f2566` 不在该源码父链。生产 WebSocket、delivery-aware principal 和 Pool checkpoint + tail 同一端到端链路的联合验证仍待核实。M2-2/U7、U9 与 integration 复验仍开放。
+
 ### H-A-637 | M1-1 Bond scoped FactType published-tip verification | 有界验证完成，整体待门禁 | 2026-12-08
 
 - Published A tip `61f6a3c8` (parent `465306c7`) was verified with `262 passed, 5 warnings`; the Bond subset was `224 passed, 5 warnings`.

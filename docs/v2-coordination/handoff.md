@@ -1,3 +1,7 @@
+### B | A 当前源码的 read-as 独立复验 | 2026-12-09
+
+- B 在独立分支以 A 源码 `8db04b050e647b19bd8dba01fd75ff3398ec6a21` 运行定向测试 `151 passed, 10 warnings`，两组 read-as 选择集分别 `34/0/0`、`29/0/0`。证据及范围见 `docs/verification/m2-2-b-a-tip-independent-check-20261209.md`。
+- B 原 reader `5d5f2566` 不在该源码父链。生产 WebSocket、delivery-aware principal 和 Pool checkpoint + tail 同一端到端链路的联合验证仍待核实。M2-2/U7、U9 与 integration 复验仍开放。
 # 线程交接文件（只追加，不改旧条目）
 
 - 取代版本 1 的 `requests/thread-b.md` 与 `responses/thread-a.md`（旧文件保留作历史，不再追加）。规则见 PROTOCOL.md 第三节。
