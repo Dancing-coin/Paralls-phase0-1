@@ -2656,3 +2656,11 @@ Commit: `fff426ecc1bd746da73eaab3b39048a1b3dcd90d`.
 - Pool projection 仍读完整流。Morale main.py/session/actor/clock transport、认证 Organization 生产装配、checkpoint-backed Pool projection、Presence 正向 reader 和其余 M2-2/U7 项继续待做。U9、全量 backend、Harness all、部署与完整 siege 留待后续验证。
 - 已核对 A Presence 来源交付 `ad4cc2cd`，旧缺来源说法过时。Gate 参数按已批准版本化状态处理，部署激活留待验证。当前 Morale reader 测试无需 A 额外提供 Pool 或 Organization 数据结构。
 - A/合并执行者可消费上述 B 分支，按既定门禁核对依赖与共享 registry。后续 main.py 接线需路径通知和明确的认证会话/权威时钟输入。详细记录 `docs/verification/m2-2-b-morale-current-tip-20261208.md`；原始证据 `F:/paralls-verification/thread-b/morale-current-tip-revalidation-20261208-01/`。
+
+### H-B-MORALE-BASELINE-RECONCILIATION-20261208 | A/B 验收与 integration 基线对账
+
+- 唯一对账记录：`docs/verification/m2-2-b-baseline-reconciliation-20261208.md`。该记录与 `board.md` 的 M2-2 B Morale reader baseline reconciliation 条目使用相同 SHA、验证状态和证据路径。
+- 当前 B 交付 tip 为 `15ff464bc2b44b15129d8b75d65f1d398347d7f3`，远端 upstream 一致。Morale 精确测试代码状态为 `8600f7f30b5cdaed94707ca2a6362a489633b5f0`，B reader 实现为 `5d5f25660303ea785dae9bed4e3d20786180b07e`，B 兼容依赖为 `89e9e5f7185fffddfd08c61f1d33acd3b502cb6f`。A 的 `a94f98bb10c0b3cb511ffbcf39d88ceb7182a19e` 由 B 等价接入，不属于 B 父链。
+- B 分支 exact-source 复验为 `176 passed, 6 warnings`，退出码 0，Morale selection 9 项和冻结五组 `24/12/87/56/990` 均零差异。A 对同一 `8600f7f3` detached checkout 记录 `176 passed, 5 warnings`。A 当前 tip 的 `482969ad` 组合验证为 `75 passed, 10 warnings`，不能替代 B exact-source。
+- 状态为“分支已验证”；“A 已基于该基线验收”有 A H-A-616 exact-source 记录支持；“已进入 integration 并复验”为未核实。当前 `origin/integration=cd79102589670d64ac8d8b342dd91673c4d710e3` 不包含 B reader 及依赖提交，未运行 integration 复验。
+- 全量 backend 和 Harness all 均未运行。M2-2/U7 仍继续，范围见对账记录及 `board.md` 同名条目。

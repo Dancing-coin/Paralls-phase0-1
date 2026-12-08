@@ -6,6 +6,16 @@
 - Pending decision is versioned Process-enabled contract/descriptor plus admission/migration scope. AUTONOMY §二 escalation registered because the immutable family matrix/test are outside the notified scope. Adapter source/tests/selection remain uncommitted; only documentation evidence is being delivered. M1-5 and M2-2/U7 remain incomplete.
 # 迁移任务账本
 
+### M2-2 B Morale reader baseline reconciliation | 分支已验证，integration 未核实，U7 继续 | 2026-12-08
+
+- 对账记录：`docs/verification/m2-2-b-baseline-reconciliation-20261208.md`。本条覆盖同日较早的 `8600f7f3` 摘要，保留其历史证据，不把文档 tip 误写成测试代码 tip。
+- 本次文档编辑前的 B HEAD 与 upstream 均为 `15ff464bc2b44b15129d8b75d65f1d398347d7f3`，分支为 `thread-b/morale-read-as-20261203`，当时工作区干净。复核 fetch 后 `origin/integration` 仍为 `cd79102589670d64ac8d8b342dd91673c4d710e3`。
+- 精确测试代码状态为 B 可达的 `8600f7f30b5cdaed94707ca2a6362a489633b5f0`。B 兼容依赖为 `89e9e5f7185fffddfd08c61f1d33acd3b502cb6f`，reader 实现为 `5d5f25660303ea785dae9bed4e3d20786180b07e`。A 指定的 `a94f98bb10c0b3cb511ffbcf39d88ceb7182a19e` 不是 B 父链成员，由 B 等价提交接入，不能把 A SHA 写成 B 祖先。
+- 精确 B 复验为 `176 passed, 6 warnings`，退出码 0，Morale 选择 `selected=9 problems=0 improvements=0`，冻结五组 `24/12/87/56/990` 均零差异。原始日志为 `F:/paralls-verification/thread-b/morale-current-tip-revalidation-20261208-01/`。
+- A detached exact-source 复验在 `8600f7f3` 为 `176 passed, 5 warnings`，因此状态为“**A 已基于该基线验收**”。A 当前 tip `482969ad` 的 `75 passed, 10 warnings` 是另一组合状态，单独保留在对账记录中。
+- `8600f7f3`、`5d5f2566`、`89e9e5f7` 均不是 `origin/integration` 的祖先，且 integration 树无 Morale reader 文件。状态“已进入 integration 并复验”为**未核实**，不得据聊天或 A 当前 tip 组合结果推断已合入。
+- 全量 backend、Harness all、integration 复验没有运行，状态均为未核实。Morale transport/session binding、认证 Organization 生产装配、checkpoint-backed Pool projection、Presence reader 和其余 U7/U9 仍未完成或未验证。
+
 ### M2-2 B Morale reader current-tip revalidation | 待门禁，U7 继续 | 2026-12-08
 
 - 已核对 HEAD `8600f7f30b5cdaed94707ca2a6362a489633b5f0`，A 兼容提交 `a94f98bb` 已由 B `89e9e5f7` 等价接入。保留 cherry-pick 关系，重复合并已撤回，本轮只更新文档。
