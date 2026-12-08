@@ -2428,7 +2428,7 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 
 ### H-A-620 | M1-3 Pool integrate 输入 revision 最终门禁 | 有界验证完成，整体待门禁 | 2026-12-08
 
-- 实现与加强测试工作区基于 `43ca9ac49de206ed6b2afb0bbdc097cca8f752ca`，最终交付提交待本条证据变更后产生。
+- 实现提交为 `8e69e0ee43900c9d711c78841bb6ff8ba029be83`，加强测试提交为 `13a192388bf067d5a6c0c1d00ae7a02dc25601d4`。测试提交后定向复跑 `43 passed, 2 warnings`。
 - 定向 Pool/checkpoint/Morale 为 `43 passed, 2 warnings`。148 份登记选择集共 `selected=1093 problems=0 improvements=0`。冻结五组选集为 `24/12/87/56/990`，全部零差异。
 - 合并状态全量为 `11402 passed, 3 failed, 2 skipped, 2 xfailed, 245 warnings`，退出码 `1`。失败节点为 tokenizers 缺失、Population `resource_bounds` 缺失和嵌套 Git `GIT_CONFIG_VALUE_0` 配置错误。
 - Harness all 的 `harness-embodied-task` 以 assertion 失败，其他已执行 profile 通过，清理通过，整体退出码 `1`。P-1 五类规则扫描零命中。

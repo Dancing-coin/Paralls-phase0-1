@@ -92,7 +92,7 @@ flowchart LR
 | U6 | 本域调用方与读向量仅静态枚举，实际测试路径已执行 |
 | U7 | 主体读取与生产 session 装配本单元未做 |
 | U8 | 新生产速率内容与调度本单元未做 |
-| U9 | 定向与 Pool 选集已验证，完整门禁执行中 |
+| U9 | 定向、148 份登记选择集、冻结五组选集已验证。合并状态全量已执行但有失败，Harness all 已执行但有 embodied-task 失败 |
 | U10 | 原始日志留存，实际 revert / 独立 transplant 未做 |
 | U11 | Pool 选择集已登记 52 节点并执行 |
 
@@ -120,6 +120,7 @@ flowchart LR
 - 冻结五组选集：ownership `24/0/0`、modifier `12/0/0`、equipment `87/0/0`、inventory `56/0/0`、shared-replay `990/0/0`。
 - 合并状态全量 backend：`11402 passed, 3 failed, 2 skipped, 2 xfailed, 245 warnings`，退出码 `1`。失败为 `tokenizers` 缺失、Population `resource_bounds` 缺失和嵌套 Git `GIT_CONFIG_VALUE_0` 配置错误，见 `full.log` 的失败节点。
 - Harness all：除 `harness-embodied-task` 外的已执行 profile 通过，`harness-embodied-task` 以 assertion 失败，清理通过，整体退出码 `1`。原始日志为 `harness.log`，导出目录为 `harness-export`。
-- P-1 扫描：5 类规则无命中，结果见 `p1-scan.json`。未发现需升级的密钥命中。
+- P-1 扫描：5 类规则无命中，结果见 `p1-scan-final.json`。未发现需升级的密钥命中。
+- 测试证据提交 `13a192388bf067d5a6c0c1d00ae7a02dc25601d4` 完成后复跑同一组合：`43 passed, 2 warnings`，退出码 `0`。原始输出记于同一运行目录下的 `post-commit-focused.log`。
 
 全量和 Harness 结果证明的是本次合并状态工作区的结果，不能归入单独实现提交的验证。失败项均位于本单元之外的既有环境或角色/Population路径，本单元没有修复或重分类它们。
