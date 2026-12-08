@@ -27,6 +27,13 @@
 - Focused Owner declaration, Credential reference, FactType registry, rejection, and rule-pack validator tests returned `208 passed, 1 warning`. Frozen Ownership/shared-replay selections returned `24/0/0` and `990/0/0`.
 - Evidence: `docs/verification/ownership-native-subdomain-a-20261208.md`. M1-1 Bond FactType, production package, visibility/read-as contract, U1/U2/U7/U8 and migration-wide acceptance remain open.
 
+### H-A-636 | A/B 基线与验收记录对账 | 2026-12-08
+
+- 当前远端 A tip 为 `7a9ebd22`，本地独立 A checkout 未推送的 HEAD 为 `465306c7`，integration 为 `cd791025`。一个 A 协调 checkout 仍在 `794a83a0`，相对 upstream 落后四个提交且工作区有未提交文档和未跟踪产物。详细 ref/worktree 状态统一见 [A/B 对账记录](../verification/a-b-baseline-acceptance-reconciliation-20261208.md)。
+- B Morale 最新远端 ref 为 `2c28721d`（父提交 `15ff464b`），文档提交的父级测试树为 `8600f7f3`，reader 为 `5d5f2566`，依赖为 `89e9e5f7`。A 已在干净 checkout 复验 `8600f7f3`。该 reader 尚未进入 integration，M2-2/U7 仍有未覆盖项。
+- Organization qualification 的 `95b649f7` integration 候选已定向和冻结选集复验，并是当前 integration 的父提交。B 的 Morale 报告、A 的 `482969ad` 组合报告、B 的 Information 全量失败结果均按各自测试 SHA 分开记录。
+- 本记录只对账，不改 B、integration、main 或运行时代码。
+
 ### H-A-630 | M1-1 Bond shared builder adoption and R1/R2/R3 evidence | 有界验证完成，整体待门禁 | 2026-12-08
 
 - Code commit `5b0b54cf` replaces the hand-built Bond lifecycle append batch with `OwnerCommitBuilder.build`, preserving caller-supplied principal, event specs, CAS/pins, and digest.
