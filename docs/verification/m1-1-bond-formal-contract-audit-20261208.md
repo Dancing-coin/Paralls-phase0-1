@@ -49,3 +49,11 @@ A package-only declaration would be incomplete until it identifies how the share
 - Still open: a formally valid Bond FactType identity/scope and revision mapping, a subject-facing visibility selector and production `GameplayReadAs` contract, and the transfer event field alignment decision. M1-1 U1/U2/U7/U8 and unit-wide acceptance remain open.
 - No additional Organization input is needed from B for Morale. The reported B Morale results remain B-reported evidence and were not rerun from B's source tree in this audit.
 - No integration, main, or B ref was modified.
+
+## Correction — transfer payload and specification mismatch
+
+A follow-up source check at A HEAD `0882c8205a062218abb8d9247e5a373f7675eaf3` supersedes the transfer-payload row above. Both production Bond transfer write paths include `new_bond_ref` in the persisted `gameplay.ownership.bond_transferred` payload (`ownership_runtime.py:838-842` and `:909-913`), and the projector requires and consumes that field (`:315-327`). The detailed EventSchema specification also lists `previous_subject`, `new_subject`, and `new_bond_ref` (`02-原语/04-事件schema规格.md:258-262`).
+
+A separate formal inconsistency remains. The high-level primitive summary lists `previous_target` and `new_target` (`02-原语/02-六原语规格.md:227`), while the detailed EventSchema uses subject replacement. The current implementation follows the detailed EventSchema and creates a replacement Bond in the same transaction. Treat the semantic direction as unresolved at the specification level before changing it.
+
+The earlier statement that the current persisted payload omits `new_bond_ref` was incorrect. The remaining implementation gap is the Bond FactType and its independent scope/revision mapping. This correction is static source/spec evidence only. No pytest or selection was run. Raw grep output: `F:/paralls-verification/thread-a/m11-bond-audit-correction-20261208-01/`.

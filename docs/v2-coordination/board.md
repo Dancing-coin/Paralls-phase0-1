@@ -1,3 +1,11 @@
+### H-A-635 | M1-1 transfer schema audit correction | 仅静态，Bond FactType 流映射待定 | 2026-12-08
+
+- At A HEAD `0882c8205a062218abb8d9247e5a373f7675eaf3`, both Bond transfer writers persist `new_bond_ref`, and the projector requires it. This supersedes H-A-634's incorrect transfer-payload omission claim.
+- The detailed EventSchema specifies subject replacement with `previous_subject`, `new_subject`, and `new_bond_ref`. The high-level Bond primitive summary instead says `previous_target`/`new_target`. This formal semantic conflict remains to resolve before changing transfer direction.
+- The unresolved implementation contract is the Bond FactType identity and mapping from existing `gameplay:ownership` history to independent scoped revision streams. The user approved private visibility limited to subject/target principals. B supplied no additional Morale input needed by A.
+- Evidence correction appended to `docs/verification/m1-1-bond-formal-contract-audit-20261208.md`. Static grep outputs are in `F:/paralls-verification/thread-a/m11-bond-audit-correction-20261208-01/`. No tests or selections run.
+- No runtime changes. No integration, main or B ref changed.
+
 ### H-A-634 | M1-1 Bond formal-contract audit | 仅静态，FactType 合同待收敛 | 2026-12-08
 
 - At A source HEAD `b4b7b6f15c6590e192ba76281a22e8ae198cc6d3`, static comparison found the Ownership Bond FactType/package, read-as visibility selector, and mapping from `gameplay:ownership` revisions to a formal Bond FactType are not declared.

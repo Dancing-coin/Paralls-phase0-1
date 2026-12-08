@@ -4449,3 +4449,11 @@ B reports that Morale reader acceptance completed at local commit `8600f7f30b5cd
 ### H-A-632 | Ownership native subdomain registry | 2026-12-08
 
 A added and verified the code-registered `Ownership:credential_reference` native subdomain for the existing `credential_command@1` Resolver. Ownership remains stewarded as the top-level Owner. The package remains under Owner `Ownership`; the registry now validates the registered Resolver and its `fact:credential:*:link` write pattern. Focused tests returned `208 passed, 1 warning`; frozen Ownership/shared-replay selections returned `24/0/0` and `990/0/0`. Evidence is `docs/verification/ownership-native-subdomain-a-20261208.md`. The Bond FactType, production Bond package, visibility/read-as contract, and full M1-1 remain open. No integration, main or B ref changed.
+
+### H-A-635 | M1-1 transfer schema audit correction | 2026-12-08
+
+- A 源码 `ownership_runtime.py:838-842` 与 `:909-913` 的两个 Bond transfer 写入路径都持久化 `new_bond_ref`。投影器 `:315-327` 读取并校验该字段。详细 EventSchema 在 `02-原语/04-事件schema规格.md:258-262` 也列出该字段。H-A-634 关于缺少 `new_bond_ref` 的结论错误，已由本条更正。
+- 正式文档存在语义方向冲突：高层 `02-原语/02-六原语规格.md:227` 写 `previous_target/new_target`，详细 EventSchema 写 `previous_subject/new_subject`。现有实现采用后者并在同一事务创建 replacement Bond。修改事件语义前应先统一规范。
+- 仍未解决的代码缺口是 Bond FactType identity、`gameplay:ownership` 历史与按 scope 独立 revision 流的兼容映射。用户已确认五种 Bond 统一 private，仅 subject/target principal 可读。
+- 修正证据见 `docs/verification/m1-1-bond-formal-contract-audit-20261208.md`；原始静态输出 `F:/paralls-verification/thread-a/m11-bond-audit-correction-20261208-01/`。本项仅静态，无 pytest 或选择集。
+- 未修改 runtime、integration、main 或 B 分支。
