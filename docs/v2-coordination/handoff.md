@@ -4326,3 +4326,11 @@ B 已发布 `origin/thread-b/morale-read-as-20261203`，tip 为 `8600f7f30b5cdae
 A 在 source HEAD `504b6cda1d1ee1621835c879d87c554eb272e61c` 对 M3-1 做当前分支复验。OwnerCommitBuilder 定向套件为 `64 passed, 2 warnings`。148 份登记选择集共 1092 节点，全部 `problems=0 improvements=0`。冻结五组选集 ownership/modifier/equipment/inventory/shared-replay 分别为 `24/12/87/56/990`，均零差异。环境为 Python `3.12.2`、SQLite `3.43.1`，`app.__file__` 位于 A worktree。
 
 证据 `docs/verification/m3-1-owner-commit-builder-current-a-tip-20261208-rerun.md`，原始输出目录为 `F:/paralls-verification/thread-a/m31-current-504b6cda-20261208-03/`、`F:/paralls-verification/thread-a/m31-all-registered-504b6cda-20261208-01/` 和 `F:/paralls-verification/thread-a/m31-frozen-504b6cda-20261208-01/`。全量 backend、Harness all、U9、部署、实时 Unreal、完整 siege 和 M3-1 整体门禁未验证。H7 的共同存储核心归属仍按 `C-A-003` 阻塞。此次不修改 integration、main 或 B 分支。
+
+### H-A-618 | M1-3 Pool 读取方与 checkpoint 清单 | 有界核对完成，整体待门禁 | 2026-12-08
+
+- Source HEAD `e9525266518b0512df08a5984980c3ec769c7f7a`。四个状态读取模块已调用 checkpoint store adapter，GameplayReadAs 通过 Morale 历史 projection 间接使用该路径。来源事件校验、恢复义务、版本化 Reaction、schema/图投影与声明消费者均列入静态清单。
+- 定向 `411 passed, 6 warnings`，补跑 Morale reader `14 passed, 2 warnings`。Pool 三组选集 `51/18/1` 与冻结五组 `24/12/87/56/990` 均为 `problems=0 improvements=0`。证据 `docs/verification/m1-3-pool-reader-checkpoint-inventory-20261208.md`，原始输出 `F:/paralls-verification/thread-a/m13-pool-reader-current-20261208-01/`。
+- U6 仓库内静态核对有界完成，外部与动态读取仍未核实。当前 adapter 保留全流读取与 canonical prefix 校验。自动调度、生产预算、完整 U7/U9 和 G5 仍开放。
+- B 后续需提供当前可获取的最终 reader ref，并验证生产 session/actor、principal 传播与 checkpoint-tail 组合。本轮实时 `ls-remote` 未返回 H-A-616 所述 `thread-b/morale-read-as-20261203`，历史定向证据继续绑定 `8600f7f3`。Organization 输入无需重做。
+- 平台/领域后续需落实 Pool 生产调度归属、窗口标识、边界结算及速率内容。正式规范已列出输入变化、阈值、暂停、交接和版本切窗要求，具体调度合同仍待确定。
