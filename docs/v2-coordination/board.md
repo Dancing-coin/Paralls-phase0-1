@@ -1,3 +1,9 @@
+### H-A-637 | M1-1 Bond scoped FactType published-tip verification | 有界验证完成，整体待门禁 | 2026-12-08
+
+- Published A tip `61f6a3c8` (parent `465306c7`) was verified with `262 passed, 5 warnings`; the Bond subset was `224 passed, 5 warnings`.
+- Bond expiry / Ownership / shared-replay selections returned `12/0/0`, `24/0/0`, and `990/0/0`. Evidence and raw output are centralized in `docs/verification/m1-1-bond-scoped-facttype-read-as-20261208.md` and `F:/paralls-verification/thread-a/bond-published-61f6a3c8-20261208-04/` plus the selection directories.
+- This is a published A branch check. M1-1 U1/U2/U7/U8, full registered selections, full backend, Harness all, U9, integration composition, deployment, live Unreal and complete siege remain open. No integration, main or B ref changed.
+
 ### H-A-635 | M1-1 transfer schema audit correction | 仅静态，Bond FactType 流映射待定 | 2026-12-08
 
 - At A HEAD `0882c8205a062218abb8d9247e5a373f7675eaf3`, both Bond transfer writers persist `new_bond_ref`, and the projector requires it. This supersedes H-A-634's incorrect transfer-payload omission claim.

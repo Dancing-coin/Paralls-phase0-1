@@ -37,3 +37,8 @@ The commit updates the v3 fixture to grant a distinct ownership Bond in the same
 - Static or partial: old-stream historical migration is safe only when stored event times exist; legacy no-time history is omitted from historical reads. Formal transfer direction still has a conflict between high-level Bond primitive text and detailed EventSchema, recorded in `m1-1-bond-formal-contract-audit-20261208.md`.
 - Not established: that all historical archives have the required times, complete Bond FactType declaration acceptance against the formal Owner tables, broad reader completeness, full U7/U8, U9, U10 rollback evidence for the whole slice, all registered selections, full backend, Harness all, integration, deployment, live Unreal, or complete siege.
 - M1-1 remains open. This commit is not a claim of complete Bond migration or Architecture v2 completion.
+
+
+## Published A-tip rerun
+
+The documentation reconciliation commit `61f6a3c8c994e8b33dd16ba431317b0ab14bde4a` has the same backend and packs tree as the Bond code commit `465306c7`. A fresh checkout-local run at the published tip returned `262 passed, 5 warnings` for the listed combined suite and `224 passed, 5 warnings` for the Bond-focused subset. Bond expiry, Ownership and shared-replay selections returned `12/0/0`, `24/0/0` and `990/0/0`. Raw output is under `F:/paralls-verification/thread-a/bond-published-61f6a3c8-20261208-04/`, `F:/paralls-verification/thread-a/bond-published-61f6a3c8-20261208-03/`, and `F:/paralls-verification/thread-a/bond-published-61f6a3c8-selections-20261208-01/` through `...-02/`. These are current published-tip bounded results and do not close the unit-wide gates listed above.
