@@ -521,6 +521,7 @@ def create_stormnight_event_schema_registry() -> EventSchemaRegistry:
     )
     from app.gameplay.information_event_schema import register_information_event_schemas
     from app.gameplay.organization_qualification_event_schema import register_organization_qualification_event_schemas
+    from app.gameplay.ownership_event_schema import register_ownership_event_schemas
     registry = EventSchemaRegistry()
     for registration in ECONOMY_RANDOM_COMMAND_SCHEMAS:
         registry.register(registration)
@@ -534,6 +535,7 @@ def create_stormnight_event_schema_registry() -> EventSchemaRegistry:
     register_social_delivery_event_schemas(registry)
     register_information_event_schemas(registry)
     register_organization_qualification_event_schemas(registry)
+    register_ownership_event_schemas(registry)
     registry.register(_ORGANIZATION_MEMBERSHIP_SCHEMA)
     for registration in PLATFORM_PACKAGE_MIGRATION_EVENT_SCHEMAS:
         registry.register(registration)

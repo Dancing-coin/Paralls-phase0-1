@@ -13,6 +13,8 @@ from app.gameplay.event_schema_registry import (
     require_event_schema_ref,
     resolve_event_schema_ref,
 )
+from app.gameplay.ownership_event_schema import OWNERSHIP_EVENT_TYPES
+from app.models.fact_type import FACT_TYPE_REGISTRY
 from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
 
 from test_gameplay_event_store_contract import _batch, _event, _outbox
@@ -58,6 +60,16 @@ def test_stormnight_case_schema_bundle_is_registered() -> None:
         "gameplay.p5.mystery.case_outcome_resolved@1",
     ):
         registry.require(event_type, 1)
+
+
+def test_ownership_event_schemas_are_registered_in_production_factory() -> None:
+    registry = create_stormnight_event_schema_registry()
+
+    for event_type in OWNERSHIP_EVENT_TYPES:
+        registry.require(event_type, 1)
+        fact_type = FACT_TYPE_REGISTRY.from_event_type(event_type)
+        assert fact_type is not None
+        assert FACT_TYPE_REGISTRY.domain_for(fact_type) == "ownership"
 
 
 def test_platform_package_migration_schema_is_registered_outside_gameplay_discovery() -> None:
