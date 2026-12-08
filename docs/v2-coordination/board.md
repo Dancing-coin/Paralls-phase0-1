@@ -1,3 +1,19 @@
+### H-A-628 | M2-2 B Morale selection 对账 | A 当前节点零差异，B 精确代码树未移植 | 2026-12-08
+
+- 复用 B 远端 `8600f7f30b5cdaed94707ca2a6362a489633b5f0` 发布的九节点 manifest，在当前 A checkout 中按相同 node IDs 执行：`selected=9 problems=0 improvements=0`。这些 node IDs 调用的是 A 当前测试定义，不是 B checkout 的代码。
+- 当前 A 四文件定向为 `75 passed, 10 warnings`，A 登记 read-as `34/0/0`，冻结五组 `24/12/87/56/990` 均零差异。旧 H-A-626 的 9 个 `pack_parent_unknown` 只描述当时将 B 测试源 overlay 到较早 A source 的结果，不描述当前 A tests/runtime。
+- B reader commit `5d5f2566` 不在 A 历史。B 无需补新的 Organization input；A 当前也不需增加 Facility `1.0.0` fallback。证据 `docs/verification/m2-2-morale-current-a-tip-482969ad-20261208.md`，原始输出 `F:/paralls-verification/thread-a/m22-morale-current-a-tip-c67f24f23acc4d0b81053820b1d6ef02/`。
+- 当前 A Morale 路径定向证据通过。B 提供的 reader 验收仍按 B 的精确提交树归档，本项不把 A node-ID replay 声称为 B 代码验证。M2-2/U7、U9、全量 backend、Harness all、部署、实时 Unreal 和完整 siege 仍未完成或验证。
+
+### H-A-627 | M2-2 Morale 当前 A-tip 组合复验 | A 侧通过，B 精确提交组合待对齐 | 2026-12-08
+
+- A source HEAD `482969adb1dbd97e5ba209b49f0edbd5f1194201`。Morale reader、M6-5 dispatch、production WebSocket/session/actor 和 connection context 定向套件 `75 passed, 10 warnings`，exit `0`；A 登记 read-as 选择 `34/0/0`。
+- 冻结 Ownership/Modifier/Equipment/Inventory/shared-replay 五组选集 `24/12/87/56/990` 均 `problems=0 improvements=0`。Python `3.12.2`、SQLite `3.43.1`、A worktree `app.__file__` 与 F 盘临时路径已核验。
+- 证据 `docs/verification/m2-2-morale-current-a-tip-482969ad-20261208.md`；原始日志与选集结果 `F:/paralls-verification/thread-a/m22-morale-current-a-tip-c67f24f23acc4d0b81053820b1d6ef02/`。
+- B 已发布 ref `origin/thread-b/morale-read-as-20261203` 为 `8600f7f3`。其 reader SHA `5d5f2566` 不在 A 当前提交历史。B 九节点 manifest 在 A 当前 tests/runtime 上为 `9/0/0`，但这不验证 B 精确代码树。A 当前 Facility `1.0.1` / Morale-Presence `1.0.3` 父链保持不变。
+- 不需要 B 新增 Organization 或其他 Morale 输入。若要将 B 实现本身计入共同基线，需在包含 A 当前父链的 clean checkout 上提交并验证明确 SHA；本项不要求 A 复制 B 已独立完成的实现。
+- M2-2/U7、U9、全量 backend、Harness all、部署、实时 Unreal 和完整 siege 仍未完成或验证。无 integration、main 或 B ref 变更。
+
 ### H-A-626 | M2-2 B Morale reader 当前 A 父包合同组合复核 | 待 B 重基线组合 | 2026-12-08
 
 - A 当前 HEAD `e2c0c878ffc6cf1946dc7e70bd7c219c9f28b6d6` 的 Morale/Presence/Pool/Organization/WebSocket 组合定向测试为 `196 passed, 10 warnings`。证据与原始输出位于 `F:/paralls-verification/thread-a/m22-a-current-e2c0-composition-20261208-01/`。
