@@ -40,4 +40,3 @@ The temporary worktree was removed after verification. Raw logs and per-run pyte
 ## M1-3 status
 
 U10 is verified for the implementation and test paths in this slice. M1-3 remains open for a production dispatcher and an authorized Owner, non-zero rate, world-window cadence, and scheduling contract. This run does not close U7, U9, deployment, live Unreal, or the full siege path. The full-backend and Harness results remain as reported in H-A-620.
-
