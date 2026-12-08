@@ -4363,3 +4363,10 @@ A 已完成本单元加强验证。实现提交为 `8e69e0ee43900c9d711c78841bb6
 - This verifies A's current production route/session/actor/clock coverage and checkpoint-backed Morale projection. It does not place B reader commit `5d5f2566` in A history or certify B's separate source composition.
 - Fresh remote inspection found `thread-b/m2-2-morale-read-20261129` at `8e83b7c6`, but no `thread-b/morale-read-as-20261203` at `8600f7f3`. This current observation supersedes H-A-616's historical remote-ref statement.
 - U7 remains partial. U9, full backend, Harness all, deployment, live Unreal and complete siege remain open. No integration, main or B ref changed.
+
+### H-A-622 | M1-3 Pool integrate revision scoped U10 rollback | 有界回退验证完成，M1-3 整体待门禁 | 2026-12-08
+
+- Evidence: `docs/verification/m1-3-pool-u10-rollback-a-20261208.md`. Original outputs: `F:/paralls-verification/thread-a/m13-pool-u10-20261208-01/`; fresh A-tip rerun: `F:/paralls-verification/thread-a/m13-pool-u10-20261208-02/`.
+- At `13a192388bf067d5a6c0c1d00ae7a02dc25601d4`, focused Pool tests returned `24 passed, 2 warnings`. Scoped inverse patch for `backend/app/gameplay/pool_runtime.py` and `backend/tests/test_pool_runtime.py` returned `23 passed, 2 warnings`; reapplication returned `24 passed, 2 warnings`. A fresh run at current A tip `8ea76c4d16699c06a2758af84316b9e464bee8cd` returned `24 passed, 2 warnings`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified.
+- A full commit revert was attempted in the isolated checkout, conflicted in later-edited coordination documentation, and was aborted. The verified scope is the two code/test paths only. This does not prove a conflict-free full-commit revert or independent rollback of the documentation.
+- U10 is verified for the implementation and test paths in this slice. U1-U9 and U11 were not assessed by this check. No registered/frozen selections, full backend, Harness all, integration transplant, deployment, live Unreal, or complete siege were run. M1-3 remains open for production dispatch, authorized Owner and rate, cadence/window contract, automatic scheduling, and broader gates. No integration, main, or B ref was changed.
