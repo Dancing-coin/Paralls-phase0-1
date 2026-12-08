@@ -2434,3 +2434,11 @@ A reproduced and corrected legacy issue/revoke races with real competing Credent
 - Harness all 的 `harness-embodied-task` 以 assertion 失败，其他已执行 profile 通过，清理通过，整体退出码 `1`。P-1 五类规则扫描零命中。
 - 证据 `docs/verification/m1-3-pool-integration-input-revisions-20261208.md`，原始目录 `F:/paralls-verification/thread-a/m13-input-pins-gates-20261208-01/`。
 - 这些全量结果属于含未提交加强测试的合并状态工作区。M1-3 生产 dispatcher、Owner/rate/cadence/window 合同、U7、部署、实时 Unreal、完整 siege 和共同存储 H7 仍未完成。未修改 integration、main 或 B。
+
+### H-A-621 | M2-2 Morale current A-tip composition verification | bounded verification complete, U7/U9 remain open | 2026-12-08
+
+- At A HEAD `a0c61a2290306b99ee5c73931749c6561ef91001`, Morale reader, component WebSocket, production spawn/loopback TCP, session context, Organization qualification, Pool and checkpoint focused tests returned `195 passed, 10 warnings`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import were verified.
+- The read-as selection returned `34/0/0`, Pool checkpoint `18/0/0`, and frozen five selections `24/12/87/56/990`, all with zero problems and improvements. Evidence `docs/verification/m2-2-morale-a-current-tip-composition-20261208.md`; raw output `F:/paralls-verification/thread-a/m2-2-morale-a-current-tip-20261208-01/`.
+- A current source verifies its production session/actor route and checkpoint-backed Morale projection. This is A-source evidence, not proof that B commit `5d5f2566` is in A history.
+- Current `git ls-remote` found `thread-b/m2-2-morale-read-20261129` at `8e83b7c6` and did not find `thread-b/morale-read-as-20261203` at `8600f7f3`. H-A-616's earlier publication observation is superseded by this current query.
+- U7 remains partial. U9, full backend, Harness all, deployment, live Unreal and complete siege remain unverified. No integration, main or B ref changed.

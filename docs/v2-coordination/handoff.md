@@ -4356,3 +4356,10 @@ A 已完成本单元加强验证。实现提交为 `8e69e0ee43900c9d711c78841bb6
 - 提交 `13a19238` 后定向组合复跑为 `43 passed, 2 warnings`。两个提交均推送到 A 分支，远端 tip 已核验为 `13a192388bf067d5a6c0c1d00ae7a02dc25601d4`。
 
 结论为有界机制验证完成，M1-3 整体仍待生产 dispatcher、Owner/rate/cadence/window 合同、U7、H7 共同存储归属、部署、实时 Unreal 与完整 siege。未修改 integration、main 或 B。全量/Harness 结果属于本次合并状态工作区，不能作为单独实现提交的验收。
+
+### H-A-621 | M2-2 Morale A current-tip composition recheck | 2026-12-08
+
+- A current HEAD `a0c61a2290306b99ee5c73931749c6561ef91001` passed the focused Morale/transport/Pool checkpoint suite: `195 passed, 10 warnings`. The A read-as selection was `34/0/0`, Pool checkpoint `18/0/0`, and frozen five `24/12/87/56/990`, all zero differences. Evidence is `docs/verification/m2-2-morale-a-current-tip-composition-20261208.md`; raw output is under `F:/paralls-verification/thread-a/m2-2-morale-a-current-tip-20261208-01/`.
+- This verifies A's current production route/session/actor/clock coverage and checkpoint-backed Morale projection. It does not place B reader commit `5d5f2566` in A history or certify B's separate source composition.
+- Fresh remote inspection found `thread-b/m2-2-morale-read-20261129` at `8e83b7c6`, but no `thread-b/morale-read-as-20261203` at `8600f7f3`. This current observation supersedes H-A-616's historical remote-ref statement.
+- U7 remains partial. U9, full backend, Harness all, deployment, live Unreal and complete siege remain open. No integration, main or B ref changed.
