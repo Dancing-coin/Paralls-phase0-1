@@ -106,8 +106,8 @@ RG 全仓调用与 schema 搜索还覆盖测试和脚本。未发现除上述 pr
 | U1 Owner 声明及分类 | 仅静态 | Ownership 已有 Owner/runtime；native/stewarded 分类尚无本单元新裁定证据 |
 | U2 FactType 与偏离登记 | 仅静态 | Bond projection 与 `ownership.bonds@1` 已声明；未完成正式偏离清单 |
 | U3 事件注册与 P-3 | 已验证 | Credential v3 event type 在 `gameplay_schema_event_types()` 内；五类 Bond 事件均注册且经事件总线投影 |
-| U4 共享机制采用 | 仅静态 | 使用现有 Owner/append/replay 机制；未完成逐项机制采用对照 |
-| U5 R1/R2/R3 | 未做 | 本 M1-1 分片没有运行完整 R1/R2/R3 验收 |
+| U4 共享机制采用 | 有界验证（2026-12-08） | `OwnershipAuthorityService` 使用 `OwnerCommitBuilder`、`replay_duplicate`、`rejected_result`、`StoreReadSnapshot`；Bond 事件批次构造在 `5b0b54cf` 改为调用共享 builder。迁移单元全项机制清单仍未完成 |
+| U5 R1/R2/R3 | 有界验证（2026-12-08） | R1 精确重试回执，R2 event ID / transaction / event count 损坏拒绝，R3 去除 checkpoint 后投影及 digest 一致。证据 `docs/verification/m1-1-bond-current-tip-u5-20261208.md`，准确提交 `5b0b54cf`；非完整全域回放验收 |
 | U6 读取方清单及专项测试 | 已验证 | 本节列出 v1/v2/v3 读写方；Credential detached 定向测试 44 passed |
 | U7 主体读取分类 | 未做 | `read_as` 与 visibility 分类属于后续 M2 工作 |
 | U8 规则包设定及 Resolver | 仅静态 | Credential resolver 声明 Bond 输入；尚无 Ownership Bond 自有完整规则包 |
@@ -146,6 +146,10 @@ RG 全仓调用与 schema 搜索还覆盖测试和脚本。未发现除上述 pr
 环境为 Python 3.12.2，`app.__file__` 为 A worktree 下的 `backend/app/__init__.py`，SQLite 3.43.1。`PYTHONPATH` 指向 A worktree；pytest 临时目录和验证输出位于 F 盘。解释器仍使用既有 D 盘虚拟环境路径，本次没有在 D 盘创建验证产物。比较器第一次调用因预先创建了它要求保持不存在的输出目录而在执行节点前退出，随后使用独立 run id 完成上述选集比较。
 
 此增量只验证 A 本机 Population cadence 到 Ownership expiry 的应用接线，不是 Unreal 实时世界时钟验证。M1-1 仍未完成门禁：Bond 属性白名单的任务卡行为与正式规格封闭属性集合存在差异，U1/U2/U4/U5/U7/U8 仍有未覆盖项，详见 H-A-196。
+
+## Current A-tip U4/U5 addendum — 2026-12-08
+
+At commit `5b0b54cf`, the Bond multi-event write path now uses the existing `OwnerCommitBuilder`. Exact-commit verification in a detached F-drive worktree returned `83 passed, 6 warnings`; Bond expiry, Ownership, and shared-replay selections returned `12/0/0`, `24/0/0`, and `990/0/0`. U4 and U5 are bounded verified for the exercised Ownership paths. Full migration-wide U4/U5 acceptance remains open. See `docs/verification/m1-1-bond-current-tip-u5-20261208.md` and raw output `F:/paralls-verification/thread-a/m11-bond-builder-u4-commit-5b0b54cf-20261208-01/`.
 
 ## Bond 属性类型约束收敛（2026-11-28）
 

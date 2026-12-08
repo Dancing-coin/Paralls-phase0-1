@@ -4417,3 +4417,9 @@ A 已完成本单元加强验证。实现提交为 `8e69e0ee43900c9d711c78841bb6
   - A does not need further Organization input for B's Morale reader. B's reported Morale suite is independent evidence. For B to close its remaining M2-2/U7 gaps, request one exact, published composition SHA and combined verification of production session/actor binding, delivery-aware principal propagation, and Pool checkpoint + tail equivalence. This request concerns validation evidence, not new domain facts from A.
   - M1-1 remains pending its migration-unit gates. Formal Owner documentation classifies Ownership as stewarded, while A has no Ownership-specific Bond FactType declaration or production Ownership rule pack. Do not infer those contracts from the credential pack's existing Ownership-owned FactType.
   - The initial focused command had a nonexistent test path and exited before test collection; the corrected command passed. Full backend, Harness all, U9, formal rule-pack coverage, and complete U1-U11 remain open. No integration, main, or B ref was changed.
+## H-A-630 | Bond shared builder and replay evidence | 2026-12-08
+
+- A committed `5b0b54cf` to replace the duplicated Bond lifecycle batch dictionary with the existing `OwnerCommitBuilder`. Exact detached-commit verification returned `83 passed, 6 warnings`; Bond expiry/Ownership/shared-replay selections were `12/0/0`, `24/0/0`, `990/0/0`.
+- U4 and U5 have bounded evidence for the tested Ownership paths. R1 exact receipt retry, R2 event/transaction reference rejection, and R3 checkpoint removal equivalence are mapped in `docs/verification/m1-1-bond-current-tip-u5-20261208.md`.
+- M1-1 still lacks a complete Ownership Bond FactType and production rule pack. Its U1/U2/U7/U8 and full migration gates remain open. No shared boundary or B-owned file changed.
+- Raw verification output: `F:/paralls-verification/thread-a/m11-bond-builder-u4-commit-5b0b54cf-20261208-01/`.

@@ -1,3 +1,10 @@
+### H-A-630 | M1-1 Bond shared builder adoption and R1/R2/R3 evidence | 有界验证完成，整体待门禁 | 2026-12-08
+
+- Code commit `5b0b54cf` replaces the hand-built Bond lifecycle append batch with `OwnerCommitBuilder.build`, preserving caller-supplied principal, event specs, CAS/pins, and digest.
+- Exact detached-commit focused tests returned `83 passed, 6 warnings`. M1-1 Bond expiry, frozen Ownership and frozen shared-replay selections returned `12/0/0`, `24/0/0`, `990/0/0`.
+- R1 exact retry receipt, R2 corrupt/missing event and transaction receipt rejection, and R3 checkpoint removal equivalence are mapped to concrete tests in `docs/verification/m1-1-bond-current-tip-u5-20261208.md`. U4/U5 are bounded verified for the exercised paths.
+- M1-1 remains open for U1/U2/U7/U8, full backend/Harness and broader migration acceptance. No integration, main or B ref changed. Raw output `F:/paralls-verification/thread-a/m11-bond-builder-u4-commit-5b0b54cf-20261208-01/`.
+
 ### H-A-629 | M1-1 Bond current-tip focused replay verification | 有界验证完成，整体待门禁 | 2026-12-08
 
 - A source HEAD `b3e6521098551ffd66eb5fbffbe452dfbfa93ac4`. Python `3.12.2`, SQLite `3.43.1`, and the imported `app` path were verified in the A worktree. The focused Ownership/Bond/checkpoint/OwnerRuntimeBase/schema/replay suite returned `101 passed, 6 warnings`, exit `0`.

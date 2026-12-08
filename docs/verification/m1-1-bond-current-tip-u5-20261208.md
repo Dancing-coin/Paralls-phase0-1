@@ -51,8 +51,25 @@ All commands exited `0`. Raw summaries and batch output are under the run direct
 
 - Verified dynamically at this source tip: Bond grant/revoke/transfer/expire/supersede lifecycle tests, legacy title compatibility, event-derived replay, checkpoint restoration and corruption rejection, OwnerRuntimeBase duplicate receipt validation, graph-visible event registration, and the M1-1 expiry selection.
 - Static only: Ownership is classified as `stewarded` by the read-only Owner definition. The current code has no Ownership-specific FactType declaration or production Ownership rule pack. The existing `credential_reference` pack declares its credential FactType under Ownership, which does not define a complete Ownership Bond FactType contract.
-- Still open: M1-1 U1/U2/U4/U5/U7/U8 are not closed by this focused run. In particular, this run does not provide a formal Ownership rule pack, a complete Bond FactType declaration and deviation register, complete R1/R2/R3 evidence, a subject-facing Bond read classification, or full backend/Harness acceptance. U9 full baseline and U10/U11 remain as recorded in the existing slice evidence.
+- Still open after the follow-up below: U1/U2/U7/U8 remain open. This report does not provide a formal Ownership rule pack, a complete Bond FactType declaration and deviation register, a subject-facing Bond read classification, or full backend/Harness acceptance. U9 full baseline and U10/U11 remain as recorded in the existing slice evidence.
 
-No runtime or test source changed for this verification. No integration, main, or B ref changed.
+For the initial 101-pass verification at `b3e65210`, no runtime or test source changed. No integration, main, or B ref changed.
 
-The five-pattern P-1 scan over the four documentation files to be committed returned `patterns-scanned=5 credential-pattern-hits=0`.
+The initial documentation commit's five-pattern P-1 scan over its four files returned `patterns-scanned=5 credential-pattern-hits=0`.
+
+## U4/U5 follow-up at commit `5b0b54cf`
+
+`backend/app/gameplay/ownership_runtime.py` now calls `OwnerCommitBuilder.build` from `_append_bond_events`. The previous hand-built batch had the same `principal_ref`, command/transaction IDs, event list, stream CAS, pinned revision, and result digest fields. Domain digest shape, `ownership` pin naming, event IDs, and payloads remain caller-defined.
+
+The exact commit was tested in detached worktree `F:/codex-temp/a-bond-builder-u4-verify-5b0b54cf` before that worktree was removed.
+
+- Focused `test_ownership_runtime.py`, `test_ownership_bond_lifecycle.py`, `test_ownership_bond_temporal_consumer.py`, `test_ownership_checkpoint.py`, and `test_owner_runtime_base.py`: `83 passed, 6 warnings`, exit `0`.
+- `m1-1-bond-expiry`, frozen Ownership, and frozen shared-replay selections: `12/0/0`, `24/0/0`, and `990/0/0`.
+- R1 coverage: exact duplicate Bond retry returns the original receipt shape, including durable SQLite cases in `test_bond_retry_accepts_reordered_json_object_keys`.
+- R2 coverage: missing committed event ID, event-count mismatch, missing transaction, and transaction/event JSON mismatch reject in `test_owner_runtime_base.py` and `test_bond_retry_rejects_json_type_mismatch`.
+- R3 coverage: `test_ownership_checkpoint_restores_lifecycle_and_legacy_indexes` compares checkpoint-backed and checkpoint-removed rebuilds across memory and SQLite cases, including the resulting projection digest.
+- U4 and U5 are bounded verified for these implemented paths. The migration-unit-wide gates remain open.
+- Python `3.12.2`, SQLite `3.43.1`, and `app.__file__` were verified at the resulting A source tree. The import resolved to `F:/codex-temp/paralls-v2-thread-a-bond-20261121/backend/app/__init__.py`.
+- The exact detached worktree was removed after verifying its Git worktree status was clean.
+
+Raw output: `F:/paralls-verification/thread-a/m11-bond-builder-u4-commit-5b0b54cf-20261208-01/`.
