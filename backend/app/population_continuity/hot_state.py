@@ -7,6 +7,7 @@ from threading import RLock
 from types import MappingProxyType
 from typing import Iterable, Mapping
 
+from app.gameplay.models import GameplayEvent
 from .daily_rhythm_projection import DailyRhythmProjection
 
 
@@ -66,6 +67,8 @@ class PopulationHotState:
         self._allowed_fields = HOT_FIELDS.union(normalized_fields)
         self._actor_ids = set(actor_ids)
         self._additional_rows: dict[str, dict[str, object]] = {}
+        self._owner_projection_rows: dict[str, dict[str, object]] = {}
+        self._owner_projection_revisions: dict[tuple[str, str], int] = {}
         self._lock = RLock()
 
     def register_fields(self, fields: Iterable[str]) -> None:
@@ -131,8 +134,48 @@ class PopulationHotState:
                 raise KeyError(actor_id)
             additional = dict(self._additional_rows.get(actor_id, {}))
             row, _revision, _source_revision, _bounded = self._snapshot_for(actor_id)
-        row.update(additional)
+            row.update(additional)
         return _ReadOnlyRow(row)
+
+    def update_from_owner_projection(self, event: GameplayEvent) -> bool:
+        payload = event.payload
+        actor_id = str(payload.get("actor_id") or payload.get("actor_ref") or "").removeprefix("character:")
+        stream_id = event.stream_id
+        if not actor_id:
+            raise ValueError("population_owner_projection_actor_missing")
+        if stream_id not in {f"daily-rhythm:{actor_id}", f"gameplay:survival:character:{actor_id}"}:
+            raise ValueError("population_owner_projection_stream_mismatch")
+        with self._lock:
+            if actor_id not in self._actor_ids:
+                raise KeyError(actor_id)
+            key = (actor_id, stream_id)
+            if event.stream_revision <= self._owner_projection_revisions.get(key, 0):
+                return False
+            if stream_id.startswith("daily-rhythm:"):
+                values = payload.get("state")
+                if not isinstance(values, Mapping):
+                    raise ValueError("daily_rhythm_state_invalid")
+                current_revision = self._projection.get_revision(actor_id)
+                logical_revision = payload.get("revision")
+                if type(logical_revision) is not int or logical_revision < current_revision:
+                    return False
+                fields = {name: values[name] for name in ("fatigue", "need_pressure", "starvation_credit")
+                          if name in values}
+            elif stream_id.startswith("gameplay:survival:") and event.event_type == "gameplay.survival.state_applied":
+                state = payload.get("state")
+                if not isinstance(state, Mapping) or state.get("state_ref") != "state:fatigued":
+                    self._owner_projection_revisions[key] = event.stream_revision
+                    return False
+                fields = {"fatigue": min(1.0, float(state["effective_magnitude"]) / 100.0)}
+            else:
+                return False
+            self._validate_values(fields)
+            self._owner_projection_rows[actor_id] = {
+                **self._owner_projection_rows.get(actor_id, {}),
+                **fields,
+            }
+            self._owner_projection_revisions[key] = event.stream_revision
+            return True
 
     def get_revision(self, actor_id: str) -> int:
         return self._projection.get_revision(actor_id)
@@ -142,6 +185,7 @@ class PopulationHotState:
             raise KeyError(actor_id)
         row, revision, source_revision, bounded = self._projection.snapshot(actor_id)
         row["revision"] = revision
+        row.update(self._owner_projection_rows.get(actor_id, {}))
         row.update(self._additional_rows.get(actor_id, {}))
         return row, revision, source_revision, bounded
 
@@ -149,6 +193,10 @@ class PopulationHotState:
         with self._lock:
             self._actor_ids.discard(actor_id)
             self._additional_rows.pop(actor_id, None)
+            self._owner_projection_rows.pop(actor_id, None)
+            for key in tuple(self._owner_projection_revisions):
+                if key[0] == actor_id:
+                    del self._owner_projection_revisions[key]
 
     def due_actor_ids(self, tick: int) -> tuple[str, ...]:
         due: list[tuple[int, str]] = []
