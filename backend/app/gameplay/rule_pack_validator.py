@@ -15,8 +15,8 @@ from yaml.nodes import MappingNode, ScalarNode, SequenceNode
 from yaml.tokens import AliasToken, AnchorToken, TagToken
 
 from app.gameplay.fact_type_registry import (
-    REGISTERED_FACT_TYPE_PRIMITIVES, REGISTERED_OWNER_DECLARATIONS, REGISTERED_OWNER_IDS, FactTypeRegistry,
-    RegistrationRejected, Violation, freeze,
+    REGISTERED_FACT_TYPE_PRIMITIVES, REGISTERED_OWNER_DECLARATIONS, REGISTERED_OWNER_IDS,
+    REGISTERED_OWNER_NATIVE_SUBDOMAINS, FactTypeRegistry, RegistrationRejected, Violation, freeze,
 )
 from app.gameplay.event_schema_registry import (
     EventSchemaRegistry, EventSchemaRegistryError, create_stormnight_event_schema_registry,
@@ -784,6 +784,11 @@ def load_pack(
         if (registered_domains.get(owner) == declaration.domain
             and any(resolver in sections["models"] for resolver in declaration.resolvers))
     )
+    active_owner_subdomains = tuple(
+        declaration
+        for (owner, domain), declaration in REGISTERED_OWNER_NATIVE_SUBDOMAINS.items()
+        if owner in owners and registered_domains.get(owner) == domain
+    )
     for target, spec in sections["command_catalog"].items():
         file, line = locations["command_catalog", target]
         for code, hint in _command_violations(target, spec, registered_domains, owners):
@@ -802,6 +807,7 @@ def load_pack(
             machines=sections["machine_defs"], owners=owners, resolve_order=order, handlers=handlers,
             pool_defs=sections["pool_defs"],
             owner_declarations=REGISTERED_OWNER_DECLARATIONS,
+            active_owner_subdomains=active_owner_subdomains,
             active_owner_ids=active_owner_ids,
             command_catalog=sections["command_catalog"],
             locations={target: location for (section, target), location in locations.items()

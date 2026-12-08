@@ -71,7 +71,11 @@ def credential_command_condition(inputs, params):
 
 
 def load_credential_pack(directory: Path) -> LoadedPack:
-    return load_pack(directory, handlers={MODEL: credential_command_condition})
+    return load_pack(
+        directory,
+        handlers={MODEL: credential_command_condition},
+        owner_domains={"Ownership": "credential_reference"},
+    )
 
 
 @dataclass(frozen=True)

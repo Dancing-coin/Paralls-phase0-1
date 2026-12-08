@@ -1,3 +1,14 @@
+### H-A-633 | B Morale report received | B 报告已收，A 未独立复验其代码树 | 2026-12-08
+
+- B reports local tip `8600f7f30b5cdaed94707ca2a6362a489633b5f0`, not pushed, with focused Morale `176 passed, 6 warnings`, Morale selection `9/0/0`, and frozen `24/12/87/56/990` selections at zero differences.
+- This report was supplied by the user. A did not rerun B's exact source tree. B says Morale session/actor binding, delivery-aware principal propagation, and Pool checkpoint + tail remain for its U7 verification. A does not need to provide more Organization qualification input.
+
+### H-A-632 | Ownership native subdomain registry | 有界验证完成，M1-1 整体待门禁 | 2026-12-08
+
+- A adds an explicit `Ownership:credential_reference` native subdomain declaration for the existing `credential_command@1` Resolver and `fact:credential:*:link` write set. It preserves Ownership's stewarded top-level classification and does not add a gameplay Owner or alter persisted events.
+- Focused Owner declaration, Credential reference, FactType registry, rejection, and rule-pack validator tests returned `208 passed, 1 warning`. Frozen Ownership/shared-replay selections returned `24/0/0` and `990/0/0`.
+- Evidence: `docs/verification/ownership-native-subdomain-a-20261208.md`. M1-1 Bond FactType, production package, visibility/read-as contract, U1/U2/U7/U8 and migration-wide acceptance remain open.
+
 ### H-A-630 | M1-1 Bond shared builder adoption and R1/R2/R3 evidence | 有界验证完成，整体待门禁 | 2026-12-08
 
 - Code commit `5b0b54cf` replaces the hand-built Bond lifecycle append batch with `OwnerCommitBuilder.build`, preserving caller-supplied principal, event specs, CAS/pins, and digest.

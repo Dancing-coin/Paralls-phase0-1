@@ -1,9 +1,11 @@
 from dataclasses import FrozenInstanceError, replace
 from pathlib import Path
+import shutil
 
 import pytest
 
 from app.gameplay import fact_type_registry
+from app.gameplay import rule_pack_validator
 from app.gameplay.fact_type_registry import RegistrationRejected
 from app.gameplay.m6_5_siege_runtime import (
     FACILITY_PACK,
@@ -13,6 +15,65 @@ from app.gameplay.m6_5_siege_runtime import (
     MORALE_OWNER_DOMAINS,
 )
 from app.gameplay.rule_pack_validator import load_pack
+from app.gameplay.credential_reference_chain import load_credential_pack
+
+
+def test_credential_pack_activates_registered_ownership_native_subdomain():
+    pack_dir = Path(__file__).resolve().parents[2] / "packs/credential_reference"
+    pack = load_credential_pack(pack_dir)
+
+    assert hasattr(fact_type_registry, "OwnerNativeSubdomain")
+    assert hasattr(fact_type_registry, "REGISTERED_OWNER_NATIVE_SUBDOMAINS")
+    declaration = pack.registry.owner_native_subdomains[("Ownership", "credential_reference")]
+    assert declaration.owner_id == "Ownership"
+    assert declaration.domain == "credential_reference"
+    assert declaration.resolvers == ("credential_command@1",)
+    assert declaration.writes == ("fact:credential:*:link",)
+    assert pack.registry.models["credential_command@1"].owner_ref == "Ownership"
+
+
+@pytest.mark.parametrize(
+    ("rewrite", "expected_code"),
+    [
+        ("resolver_ref", "owner_native_subdomain_resolver_missing"),
+        ("resolver_owner", "owner_native_subdomain_resolver_owner_mismatch"),
+    ],
+)
+def test_credential_native_subdomain_rejects_unregistered_resolver_contract(
+    tmp_path, rewrite, expected_code
+):
+    source = Path(__file__).resolve().parents[2] / "packs/credential_reference"
+    pack_dir = tmp_path / "credential_reference"
+    shutil.copytree(source, pack_dir)
+    model_path = pack_dir / "models/credential_command.yaml"
+    model = model_path.read_text(encoding="utf-8")
+    if rewrite == "resolver_ref":
+        model = model.replace('"credential_command@1":', '"renamed_command@1":', 1)
+    else:
+        model = model.replace('owner_ref: "Ownership"', 'owner_ref: "Credential"')
+    model_path.write_text(model, encoding="utf-8")
+
+    with pytest.raises(RegistrationRejected) as error:
+        load_credential_pack(pack_dir)
+
+    assert expected_code in {violation.code for violation in error.value.violations}
+
+
+def test_credential_native_subdomain_rejects_resolver_output_outside_registered_write_set(monkeypatch):
+    key = ("Ownership", "credential_reference")
+    declaration = fact_type_registry.REGISTERED_OWNER_NATIVE_SUBDOMAINS[key]
+    narrowed = replace(declaration, writes=("fact:credential:issued:link",))
+    registrations = {key: narrowed}
+    monkeypatch.setattr(fact_type_registry, "REGISTERED_OWNER_NATIVE_SUBDOMAINS", registrations)
+    monkeypatch.setattr(rule_pack_validator, "REGISTERED_OWNER_NATIVE_SUBDOMAINS", registrations)
+    pack_dir = Path(__file__).resolve().parents[2] / "packs/credential_reference"
+
+    with pytest.raises(RegistrationRejected) as error:
+        load_credential_pack(pack_dir)
+
+    assert "owner_native_subdomain_resolver_write_mismatch" in {
+        violation.code for violation in error.value.violations
+    }
 
 
 def _compile_declarations(declarations, owners, command_catalog=None, facts=None):

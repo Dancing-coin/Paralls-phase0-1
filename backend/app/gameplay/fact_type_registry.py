@@ -63,6 +63,14 @@ class OwnerDeclaration:
     host: str
 
 
+@dataclass(frozen=True)
+class OwnerNativeSubdomain:
+    owner_id: str
+    domain: str
+    writes: tuple[str, ...]
+    resolvers: tuple[str, ...]
+
+
 REGISTERED_OWNER_DECLARATIONS = MappingProxyType({
     "Morale": OwnerDeclaration(
         owner_id="Morale",
@@ -81,6 +89,16 @@ REGISTERED_OWNER_DECLARATIONS = MappingProxyType({
         reads=("fact:organization:*:roster", "fact:character:*:lifestate"),
         default_scope="garrison",
         host="paralls",
+    ),
+})
+
+
+REGISTERED_OWNER_NATIVE_SUBDOMAINS = MappingProxyType({
+    ("Ownership", "credential_reference"): OwnerNativeSubdomain(
+        owner_id="Ownership",
+        domain="credential_reference",
+        writes=("fact:credential:*:link",),
+        resolvers=("credential_command@1",),
     ),
 })
 
@@ -284,6 +302,7 @@ class FactTypeRegistry:
         self, facts: Mapping[str, FactType], models: Mapping[str, Model],
         machines: Mapping[str, Any],
         owner_declarations: Mapping[str, OwnerDeclaration] | None = None,
+        owner_native_subdomains: Mapping[tuple[str, str], OwnerNativeSubdomain] | None = None,
     ):
         self.facts = MappingProxyType(dict(facts))
         by_schema_ref: dict[str, list[FactType]] = {}
@@ -309,6 +328,7 @@ class FactTypeRegistry:
         self.models = MappingProxyType(dict(models))
         self.machines = freeze(machines)
         self.owner_declarations = MappingProxyType(dict(owner_declarations or {}))
+        self.owner_native_subdomains = MappingProxyType(dict(owner_native_subdomains or {}))
 
     @classmethod
     def compile(cls, *, facts: Mapping[str, Any], models: Mapping[str, Any],
@@ -316,6 +336,7 @@ class FactTypeRegistry:
                 handlers: Mapping[str, Callable], locations: Mapping[str, tuple[str, int]] | None = None,
                 pool_defs: Mapping[str, Any] | None = None,
                 owner_declarations: Mapping[str, OwnerDeclaration] | None = None,
+                active_owner_subdomains: Sequence[OwnerNativeSubdomain] = (),
                 active_owner_ids: Sequence[str] = (),
                 command_catalog: Mapping[str, Any] | None = None) -> FactTypeRegistry:
         issues: list[Violation] = []
@@ -566,6 +587,64 @@ class FactTypeRegistry:
             compiled_models[target] = Model(target, spec["owner_ref"], kind, tuple(spec.get("reads", [])),
                 tuple(writes), spec.get("input_schema", ""), spec.get("output_schema", ""),
                 freeze(policy), freeze(spec.get("params", {})), handler)
+        active_subdomains: dict[tuple[str, str], OwnerNativeSubdomain] = {}
+        for subdomain in active_owner_subdomains:
+            if not isinstance(subdomain, OwnerNativeSubdomain):
+                reject("owner_native_subdomain_invalid", "owner_native_subdomain", "use a registered native subdomain declaration")
+                continue
+            key = (subdomain.owner_id, subdomain.domain)
+            target = f"owner:{subdomain.owner_id}:{subdomain.domain}"
+            if key in active_subdomains:
+                reject("owner_native_subdomain_duplicate", target, "activate each registered Owner subdomain once")
+            active_subdomains[key] = subdomain
+            if REGISTERED_OWNER_NATIVE_SUBDOMAINS.get(key) != subdomain:
+                reject("owner_native_subdomain_unregistered", target, "activate a native subdomain registered in code")
+            if subdomain.owner_id not in REGISTERED_OWNER_IDS or subdomain.owner_id == "Credential":
+                reject("owner_native_subdomain_owner_unknown", target, "use a registered v2 Owner identity")
+            if subdomain.owner_id not in owners:
+                reject("owner_native_subdomain_owner_missing", target, "declare the parent Owner in the package")
+            if not _FACT_TYPE_DOMAIN_PATTERN.fullmatch(subdomain.domain):
+                reject("owner_native_subdomain_domain_invalid", target, "use a registered short subdomain name")
+            for field_name in ("writes", "resolvers"):
+                values = getattr(subdomain, field_name)
+                if not isinstance(values, tuple) or any(not isinstance(value, str) or not value for value in values):
+                    reject("owner_native_subdomain_field_invalid", f"{target}:{field_name}", "use a tuple of nonempty strings")
+                    continue
+                if len(set(values)) != len(values):
+                    reject("owner_native_subdomain_field_duplicate", f"{target}:{field_name}", "remove duplicate entries")
+            if not subdomain.resolvers:
+                reject("owner_native_subdomain_resolver_missing", target, "declare at least one registered native Resolver")
+            if not subdomain.writes:
+                reject("owner_native_subdomain_writes_missing", target, "declare at least one FactType write pattern")
+            for pattern in subdomain.writes:
+                if not _valid_fact_type_pattern(pattern):
+                    reject("owner_native_subdomain_pattern_invalid", f"{target}:{pattern}", "use fact:domain:scope:name with whole-segment wildcards")
+            for fact_type, fact_spec in facts.items():
+                if any(_valid_fact_type_pattern(pattern) and _fact_type_pattern_matches(pattern, fact_type)
+                       for pattern in subdomain.writes):
+                    if fact_spec.get("owner_ref") != subdomain.owner_id:
+                        reject("owner_native_subdomain_fact_owner_mismatch", fact_type, "a native subdomain cannot cover another Owner's FactType")
+                if fact_spec.get("owner_ref") == subdomain.owner_id and not any(
+                    _valid_fact_type_pattern(pattern) and _fact_type_pattern_matches(pattern, fact_type)
+                    for pattern in subdomain.writes
+                ):
+                    reject("owner_native_subdomain_fact_write_missing", fact_type, "include each package FactType in the active subdomain write set")
+            declared_resolvers = set(subdomain.resolvers)
+            for resolver_ref in subdomain.resolvers:
+                model = models.get(resolver_ref)
+                if model is None:
+                    reject("owner_native_subdomain_resolver_missing", resolver_ref, "register each declared native Resolver in the loaded package")
+                    continue
+                if model.get("owner_ref") != subdomain.owner_id:
+                    reject("owner_native_subdomain_resolver_owner_mismatch", resolver_ref, "the Resolver must retain the parent Owner identity")
+                for fact_type in model.get("writes_fact_types", []):
+                    if not any(_valid_fact_type_pattern(pattern) and _fact_type_pattern_matches(pattern, fact_type)
+                               for pattern in subdomain.writes):
+                        reject("owner_native_subdomain_resolver_write_mismatch", resolver_ref, "Resolver outputs must be covered by the native subdomain write set")
+            for model_ref, model in models.items():
+                if model.get("owner_ref") == subdomain.owner_id and model_ref not in declared_resolvers:
+                    reject("owner_native_subdomain_resolver_undeclared", model_ref, "include each package Resolver for this Owner in the active subdomain")
+
         if issues:
             unique = {(v.code, v.target): v for v in issues}
             raise RegistrationRejected(sorted(unique.values(), key=lambda v: (v.file, v.line, v.code, v.target)))
@@ -577,7 +656,7 @@ class FactTypeRegistry:
             owner_id: declaration for owner_id, declaration in declarations.items()
             if isinstance(declaration, OwnerDeclaration)
         }
-        return cls(compiled, compiled_models, machines, valid_declarations)
+        return cls(compiled, compiled_models, machines, valid_declarations, active_subdomains)
 
     def evaluate(self, model_ref: str, values: Mapping[str, Any]) -> Any:
         model = self.models[model_ref]
