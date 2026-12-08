@@ -4424,3 +4424,11 @@ A 已完成本单元加强验证。实现提交为 `8e69e0ee43900c9d711c78841bb6
 - M1-1 still lacks a complete Ownership Bond FactType and production rule pack. Its U1/U2/U7/U8 and full migration gates remain open. No shared boundary or B-owned file changed.
 - Raw verification output: `F:/paralls-verification/thread-a/m11-bond-builder-u4-commit-5b0b54cf-20261208-01/`.
 - A separately performed scoped U10 check reverted `5b0b54cf` to exact parent tree hash `396717445e3483c664c1888a20be67cf889bb5b9`, then reapplied it to exact source tree hash `e2351244669ab87fd786103cc0e334eefb8038dd`. Both focused suites returned `83 passed, 6 warnings`. Temporary verification commits `65f4c49e` and `4ea6245b` are not in A branch history. This evidence does not cover the commit's documentation or other M1-1 slices.
+
+### H-A-631 | M1-1 Ownership EventSchema factory registration | 有界验证完成，声明与可见性仍待处理 | 2026-12-08
+
+- Code commit `794a83a0f91ca07a224e5ade53cdecdcc241360c` registers the existing Ownership v1 event types in the production EventSchema factory without changing event names, payloads, or versions.
+- Exact detached-commit schema tests returned `17 passed, 1 warning`. Frozen Ownership and shared-replay selections returned `24/0/0` and `990/0/0`.
+- P-1 scanned the code commit and staged documentation additions across the five credential-pattern families and returned zero hits.
+- U3 is bounded verified for factory registration and `ownership` graph-domain mapping. Actual graph projection delivery is static-only. The Owner declaration, Bond FactType contract, visibility contract, U1/U2/U7/U8 and whole-unit acceptance remain open. Evidence: `docs/verification/m1-1-ownership-event-schema-factory-20261208.md`.
+- The first red-test environment probe temporarily used the default Python temp directory on D because `TMPDIR` was not redirected. Python removed the probe immediately. Pytest basetemp and all subsequent verification outputs used F. No integration, main, or B ref changed.
