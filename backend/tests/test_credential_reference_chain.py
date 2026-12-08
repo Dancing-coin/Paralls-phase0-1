@@ -2,7 +2,7 @@ import pytest
 
 from app.gameplay.credential_runtime import CredentialProjector, CredentialRuntimeError
 from app.gameplay.fact_type_registry import ResolverInputError, RestrictedInputs
-from app.gameplay.ownership_runtime import OwnershipAuthorityService
+from app.gameplay.ownership_runtime import OwnershipAuthorityService, bond_fact_type_id
 from g3_credential_fixture import command, lifecycle, setup_reference
 
 
@@ -70,7 +70,7 @@ def test_qualification_rejection_cannot_write_and_retry_is_owned():
         term_expires_at=20,
         source_event_ref=store.read_events()[0].event_id,
         world_tick=1,
-        expected_ownership_revision=store.get_stream_head("gameplay:ownership"),
+        expected_ownership_revision=store.get_stream_head(bond_fact_type_id("asset:title")),
         idempotency_key=bond_ref,
         causation_id="cause:g3",
         correlation_id="corr:g3",
@@ -87,6 +87,7 @@ def test_qualification_rejection_cannot_write_and_retry_is_owned():
     }
     bond_frame = chain.freeze_inputs("issue_credential", bond_args)
     assert "ownership.bonds@1" in bond_frame.values
+    assert bond_frame.source_revision_vector[bond_fact_type_id("asset:title")] == 1
     assert chain.evaluate(bond_frame) is None
     without_tick = bond_args.copy()
     del without_tick["world_tick"]

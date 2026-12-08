@@ -137,6 +137,7 @@ def test_registry_rejects_state_set_on_non_machine_primitive():
     "owner_of(fact:organization:*:roster)",
     "holder_of(bond:gate:owner)",
     "recipient_of(subject)",
+    "bond_party",
 ])
 def test_registry_accepts_supported_learnable_by_selectors(selector):
     data = declarations()

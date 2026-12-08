@@ -17,24 +17,24 @@ def _history(store):
         right_id="right:title", idempotency_key="title", causation_id="cause",
         correlation_id="corr",
     ).committed
-    assert service.grant_bond(**grant("north", 1, term_expires_at=10)).committed
+    assert service.grant_bond(**grant("north", 0, term_expires_at=10)).committed
     assert service.transfer_bond(
-        **command("transfer", 2), bond_ref="bond:north", new_bond_ref="bond:bob",
+        **command("transfer", 1), bond_ref="bond:north", new_bond_ref="bond:bob",
         new_subject="actor:bob", source_event_ref="evt:source",
     ).committed
     assert service.supersede_bond(
-        **command("supersede", 4), old_bond_ref="bond:bob",
+        **command("supersede", 3), old_bond_ref="bond:bob",
         new_bond_ref="bond:replacement", subject_ref="actor:bob",
         target_ref=TARGET, bond_type="custody", scope="region:north",
         source_event_ref="evt:source", term_expires_at=11,
         attributes={"capacity": "20.0"},
     ).committed
     assert service.expire_bond(
-        **(command("expire", 6) | {"world_tick": 11}), bond_ref="bond:replacement",
+        **(command("expire", 5) | {"world_tick": 11}), bond_ref="bond:replacement",
     ).committed
-    assert service.grant_bond(**grant("revoke-me", 7, target_ref="item:evidence")).committed
+    assert service.grant_bond(**grant("revoke-me", 6, target_ref="item:evidence")).committed
     assert service.revoke_bond(
-        **command("revoke", 8), bond_ref="bond:revoke-me", reason_code="party_requested",
+        **command("revoke", 7), bond_ref="bond:revoke-me", reason_code="party_requested",
     ).committed
     return service
 

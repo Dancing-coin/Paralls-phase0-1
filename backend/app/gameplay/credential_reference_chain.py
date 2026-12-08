@@ -16,7 +16,7 @@ from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.fact_type_registry import freeze
 from app.gameplay.inventory_runtime import InventoryDefinitionRegistry, InventoryProjector
 from app.gameplay.models import AppendBatchResult
-from app.gameplay.ownership_runtime import OwnershipProjector
+from app.gameplay.ownership_runtime import OwnershipProjector, bond_fact_type_id
 from app.gameplay.rule_pack_validator import LoadedPack, load_pack
 
 FACT = "fact:credential:*:link"
@@ -131,7 +131,11 @@ class CredentialReferenceChain:
                 }
                 for key, bond in ownership.bonds.items()
             }
-            streams.append("gameplay:ownership")
+            bond = ownership.bonds.get(command.get("bond_ref"))
+            ownership_stream = (
+                bond_fact_type_id(bond.scope) if bond is not None else "gameplay:ownership"
+            )
+            streams.append(ownership_stream)
         if kind != "revoke_credential":
             holder = command["credential_holder_ref"] if kind == "issue_credential" else command["replacement_holder_ref"]
             inventory = InventoryProjector(self._inventory_registry).rebuild(holder, events)

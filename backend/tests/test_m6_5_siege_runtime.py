@@ -18,6 +18,7 @@ from app.gameplay.m6_5_siege_runtime import (
     FACILITY_PACK,
     FACILITY_V1_0_1_PACK,
     INFORMATION_PACK,
+    OWNERSHIP_BOND_PACK,
     M6_5_LEGACY_PACK,
     M6_5_PACK,
     M6_5_RESOLVER_HANDLERS,
@@ -224,6 +225,7 @@ def _m6_5_archive():
     legacy_morale_ref = PackageRef("county_siege_morale_presence", "1.0.0")
     prior_morale_ref = PackageRef("county_siege_morale_presence", "1.0.1")
     information_ref = PackageRef("county_siege_information", "1.0.0")
+    ownership_bonds_ref = PackageRef("ownership_bonds", "1.0.0")
     facility_pack = load_pack(FACILITY_PACK, handlers={})
     facility_v1_0_1_pack = load_pack(FACILITY_V1_0_1_PACK, handlers={})
     legacy_morale_pack = load_pack(
@@ -263,6 +265,11 @@ def _m6_5_archive():
             "information.update_knowledge": {"fact:information:knowledge"},
         },
     )
+    ownership_bonds_pack = load_pack(
+        OWNERSHIP_BOND_PACK,
+        handlers={},
+        owner_domains={"Ownership": "ownership"},
+    )
     formal_morale_ref = PackageRef("county_siege_morale_presence", "1.0.3")
     formal_morale_pack = load_pack(
         M6_5_PACK,
@@ -276,7 +283,7 @@ def _m6_5_archive():
     )
     return PackageArchive(
         (facility_pack, facility_v1_0_1_pack, legacy_morale_pack, prior_morale_pack,
-         morale_pack, formal_morale_pack, information_pack),
+         morale_pack, formal_morale_pack, information_pack, ownership_bonds_pack),
         expected_content_hashes={
             PackageRef("county_siege_facility", "1.0.0"): facility_pack.content_hash,
             PackageRef("county_siege_facility", "1.0.1"): facility_v1_0_1_pack.content_hash,
@@ -285,11 +292,13 @@ def _m6_5_archive():
             morale_ref: morale_pack.content_hash,
             formal_morale_ref: formal_morale_pack.content_hash,
             information_ref: information_pack.content_hash,
+            ownership_bonds_ref: ownership_bonds_pack.content_hash,
         },
     ), {
         "morale_presence": morale_ref,
         "legacy_morale_presence": legacy_morale_ref,
         "information": information_ref,
+        "ownership_bonds": ownership_bonds_ref,
     }
 
 
@@ -330,6 +339,7 @@ def test_m6_5_runtime_keeps_legacy_package_pin_without_compiled_pipeline():
         package_refs={
             "morale_presence": refs["legacy_morale_presence"],
             "information": refs["information"],
+            "ownership_bonds": refs["ownership_bonds"],
         },
     )
 
@@ -365,6 +375,11 @@ def test_m6_5_runtime_can_bootstrap_from_deployment_manifest():
             "information.update_knowledge": {"fact:information:knowledge"},
         },
     ).content_hash
+    ownership_bonds_hash = load_pack(
+        OWNERSHIP_BOND_PACK,
+        handlers={},
+        owner_domains={"Ownership": "ownership"},
+    ).content_hash
     facility_hash = load_pack(FACILITY_PACK, handlers={}).content_hash
     archive = load_deployment_package_archive(
         {
@@ -375,6 +390,7 @@ def test_m6_5_runtime_can_bootstrap_from_deployment_manifest():
             "county_siege_morale_presence@1.0.2": "packs/county_siege_morale_presence_1_0_2",
             "county_siege_morale_presence@1.0.3": "packs/county_siege_morale_presence_1_0_3",
             "county_siege_information@1.0.0": "packs/county_siege_information",
+            "ownership_bonds@1.0.0": "packs/ownership_bonds",
         },
         {
             "county_siege_facility@1.0.0": facility_hash,
@@ -401,6 +417,7 @@ def test_m6_5_runtime_can_bootstrap_from_deployment_manifest():
             "county_siege_morale_presence@1.0.2": morale_1_0_2_hash,
             "county_siege_morale_presence@1.0.3": morale_1_0_3_hash,
             "county_siege_information@1.0.0": information_hash,
+            "ownership_bonds@1.0.0": ownership_bonds_hash,
         },
         base_directory=M6_5_PACK.parents[1],
         handlers=M6_5_RESOLVER_HANDLERS,
@@ -418,6 +435,7 @@ def test_m6_5_runtime_can_bootstrap_from_deployment_manifest():
         package_refs={
             "morale_presence": PackageRef("county_siege_morale_presence", "1.0.3"),
             "information": PackageRef("county_siege_information", "1.0.0"),
+            "ownership_bonds": PackageRef("ownership_bonds", "1.0.0"),
         },
         world_ref="world:siege",
     )
@@ -1103,14 +1121,20 @@ def test_rule_pack_deployment_contract_requires_all_manifest_inputs():
                 "pack_id": "county_siege_information",
                 "pack_version": "1.0.0",
             },
+            "ownership_bonds": {
+                "pack_id": "ownership_bonds",
+                "pack_version": "1.0.0",
+            },
         },
         "archive_directories": {
             "county_siege_morale_presence@1.0.0": "packs/county_siege_morale_presence",
             "county_siege_information@1.0.0": "packs/county_siege_information",
+            "ownership_bonds@1.0.0": "packs/ownership_bonds",
         },
         "trusted_content_hashes": {
             "county_siege_morale_presence@1.0.0": "sha256:morale",
             "county_siege_information@1.0.0": "sha256:information",
+            "ownership_bonds@1.0.0": "sha256:ownership-bonds",
         },
     })
 

@@ -7,7 +7,7 @@ from app.gameplay.credential_runtime import (
     CredentialRuntimeError,
 )
 from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
-from app.gameplay.ownership_runtime import OwnershipAuthorityService
+from app.gameplay.ownership_runtime import OwnershipAuthorityService, bond_fact_type_id
 from test_credential_runtime import ASSET, _credential_command, _setup
 
 
@@ -20,7 +20,7 @@ def _configured(store, version):
             subject_ref="actor:alice", target_ref=ASSET, bond_type="ownership",
             scope="asset:title", term_expires_at=10,
             source_event_ref=store.read_events()[0].event_id, world_tick=1,
-            expected_ownership_revision=store.get_stream_head("gameplay:ownership"),
+            expected_ownership_revision=store.get_stream_head(bond_fact_type_id("asset:title")),
             idempotency_key="bond:checkpoint", causation_id="cause", correlation_id="corr",
         ).committed
         issue.pop("right_id")

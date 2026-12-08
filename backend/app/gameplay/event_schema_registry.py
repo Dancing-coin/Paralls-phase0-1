@@ -297,6 +297,7 @@ def resolve_event_schema_ref(schema_ref: object) -> tuple[tuple[str, int], ...]:
 
     holdings_entries = tuple((event_type, 1) for event_type in HOLDINGS_EVENT_TYPES)
     from app.gameplay.place_event_schema import PLACE_EVENT_SCHEMAS
+    from app.gameplay.ownership_event_schema import OWNERSHIP_BOND_EVENT_TYPES
 
     place_entries = tuple(
         (registration.event_type, registration.schema_version)
@@ -316,6 +317,7 @@ def resolve_event_schema_ref(schema_ref: object) -> tuple[tuple[str, int], ...]:
         "gameplay.information.knowledge_updated@1": (
             ("gameplay.information.knowledge_updated@1", 1),
         ),
+        "ownership.bond@1": tuple((event_type, 1) for event_type in OWNERSHIP_BOND_EVENT_TYPES),
     }
     if schema_ref == "credential_link_legacy_v1":
         from app.gameplay.credential_v2_event_schema import CREDENTIAL_V1_EVENT_TYPES

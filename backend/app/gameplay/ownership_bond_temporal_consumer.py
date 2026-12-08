@@ -2,7 +2,11 @@
 from __future__ import annotations
 
 from app.gameplay.event_store import GameplayEventStore
-from app.gameplay.ownership_runtime import OwnershipAuthorityService, OwnershipProjector
+from app.gameplay.ownership_runtime import (
+    OwnershipAuthorityService,
+    OwnershipProjector,
+    bond_fact_type_id,
+)
 from app.world_runtime.temporal_contracts import verify_temporal_authorization
 
 
@@ -55,7 +59,9 @@ class OwnershipBondExpiryConsumer:
                     command_id=command_id,
                     bond_ref=bond_ref,
                     world_tick=driver.current_tick,
-                    expected_ownership_revision=projection.source_revision_vector.get("gameplay:ownership", 0),
+                    expected_ownership_revision=projection.source_revision_vector.get(
+                        bond_fact_type_id(bond.scope), 0
+                    ),
                     idempotency_key=command_id,
                     causation_id=cadence_id,
                     correlation_id=cadence_id,

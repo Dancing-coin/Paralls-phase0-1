@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
+from urllib.parse import unquote
 
 from app.gameplay.fact_type_registry import FactTypeRegistry
 from app.gameplay.information_runtime import (
@@ -13,6 +14,12 @@ from app.gameplay.information_runtime import (
 )
 from app.gameplay.morale_refold_runtime import MoraleRefoldAuthority
 from app.gameplay.organization_qualification_runtime import qualification_at
+from app.gameplay.ownership_event_schema import OWNERSHIP_BOND_EVENT_TYPES
+from app.gameplay.ownership_runtime import (
+    OwnershipProjector,
+    OwnershipRuntimeError,
+    bond_fact_type_id,
+)
 from app.gameplay.pool_event_schema import POOL_EVENT_TYPES
 from app.gameplay.place_passability_runtime import PlacePassabilityAuthority
 
@@ -61,11 +68,13 @@ class GameplayReadAs:
         registry: FactTypeRegistry,
         morale: MoraleRefoldAuthority | None = None,
         presence: PlacePassabilityAuthority | None = None,
+        ownership_store=None,
     ) -> None:
         self._authority = authority
         self._registry = registry
         self._morale = morale
         self._presence = presence
+        self._ownership_store = ownership_store
 
     def read_as(
         self,
@@ -89,8 +98,39 @@ class GameplayReadAs:
         information_reads = set()
         morale_reads = set()
         presence_reads = set()
+        ownership_bond_reads: dict[str, str] = {}
         for fact_type_ref in fact_types:
             declaration = self._registry.facts.get(fact_type_ref)
+            bond_scope = _ownership_bond_scope(fact_type_ref)
+            if declaration is None and bond_scope is not None:
+                matching = {
+                    instance.fact_type.fact_type_id: instance.fact_type
+                    for event_type in OWNERSHIP_BOND_EVENT_TYPES
+                    if (instance := self._registry.resolve_event_fact_type(
+                        event_type=event_type,
+                        schema_version=1,
+                        stream_id=fact_type_ref,
+                        payload={},
+                    )) is not None
+                }
+                if len(matching) == 1:
+                    declaration = next(iter(matching.values()))
+            if bond_scope is not None:
+                if declaration is None:
+                    raise GameplayReadAsError("read_as_fact_type_mapping_invalid")
+                if (declaration.owner_ref != "Ownership"
+                        or declaration.primitive != "bond"
+                        or declaration.event_schema_ref != "ownership.bond@1"
+                        or declaration.visibility.get("class") != "private"
+                        or tuple(declaration.visibility.get("learnable_by", ())) != ("bond_party",)):
+                    raise GameplayReadAsError("read_as_qualification_unavailable")
+                if any(
+                    declaration not in self._registry.fact_types_for_event(event_type, 1)
+                    for event_type in OWNERSHIP_BOND_EVENT_TYPES
+                ):
+                    raise GameplayReadAsError("read_as_fact_type_mapping_invalid")
+                ownership_bond_reads[fact_type_ref] = bond_scope
+                continue
             if declaration is None:
                 raise GameplayReadAsError("read_as_fact_type_unknown")
             if any(declaration.visibility.get(key) is not None for key in (
@@ -152,8 +192,85 @@ class GameplayReadAs:
             or as_of_tick > authoritative_tick
         ):
             raise GameplayReadAsError("read_as_scope_invalid")
+        if ownership_bond_reads and (
+            self._ownership_store is None
+            or type(authoritative_tick) is not int
+            or authoritative_tick < 0
+            or as_of_tick > authoritative_tick
+        ):
+            raise GameplayReadAsError("read_as_scope_invalid")
+
+        current_bond_projection = (
+            OwnershipProjector().rebuild_from_store(self._ownership_store)
+            if ownership_bond_reads and as_of_tick == authoritative_tick
+            else None
+        )
 
         for fact_type_ref in fact_types:
+            if fact_type_ref in ownership_bond_reads:
+                scope_ref = ownership_bond_reads[fact_type_ref]
+                if as_of_tick == authoritative_tick:
+                    projection = current_bond_projection
+                else:
+                    all_events = self._ownership_store.read_events()
+                    legacy_scope_events = [
+                        event for event in all_events
+                        if event.stream_id == "gameplay:ownership"
+                        and event.event_type in OWNERSHIP_BOND_EVENT_TYPES
+                        and event.payload.get("scope") == scope_ref
+                    ]
+                    if any("world_tick" not in event.payload for event in legacy_scope_events):
+                        continue
+                    historical_events = []
+                    for event in all_events:
+                        if event.stream_id == "gameplay:ownership" and event.event_type in {
+                            *OWNERSHIP_BOND_EVENT_TYPES,
+                            "gameplay.ownership.right_granted",
+                            "gameplay.ownership.right_transferred",
+                        }:
+                            if (event.event_type in OWNERSHIP_BOND_EVENT_TYPES
+                                    and event.payload.get("scope") == scope_ref
+                                    and event.payload["world_tick"] > as_of_tick):
+                                continue
+                            historical_events.append(event)
+                        elif (event.stream_id == fact_type_ref
+                              and event.event_type in OWNERSHIP_BOND_EVENT_TYPES):
+                            event_tick = event.payload.get("world_tick")
+                            if (type(event_tick) is not int or event_tick < 0):
+                                raise GameplayReadAsError("read_as_fact_type_mapping_invalid")
+                            if event_tick <= as_of_tick:
+                                historical_events.append(event)
+                    projection = OwnershipProjector().rebuild(historical_events)
+                for bond in projection.bonds.values():
+                    if (bond.status != "active"
+                            or bond.scope != scope_ref
+                            or principal not in (bond.subject_ref, bond.target_ref)
+                            or bond.term_expires_at is not None and bond.term_expires_at <= as_of_tick):
+                        continue
+                    source_event = self._ownership_store.get_event(bond.source_event_id)
+                    event_time = source_event.payload.get("world_tick")
+                    if type(event_time) is not int:
+                        continue
+                    facts.append(ScopedFact(
+                        fact_type_ref=fact_type_ref,
+                        value={
+                            "bond_ref": bond.bond_ref,
+                            "subject_ref": bond.subject_ref,
+                            "target_ref": bond.target_ref,
+                            "bond_type": bond.bond_type,
+                            "scope": bond.scope,
+                            "term_expires_at": bond.term_expires_at,
+                            "attributes": dict(bond.attributes),
+                            "status": bond.status,
+                        },
+                        source_owner_ref="Ownership",
+                        source_revision=projection.source_revision_vector.get(fact_type_ref, 0),
+                        event_time=event_time,
+                        known_time=event_time,
+                        freshness=max(0, as_of_tick - event_time),
+                        confidence="full",
+                    ))
+                continue
             if fact_type_ref in information_reads and fact_type_ref == INFORMATION_REPORT_FACT_TYPE:
                 view = self._authority.read_report_for_recipient(
                     recipient_ref=principal,
@@ -255,3 +372,22 @@ class GameplayReadAs:
                 ))
 
         return ScopedProjection(principal_ref=principal, as_of_tick=as_of_tick, facts=tuple(facts))
+
+
+def _ownership_bond_scope(fact_type_ref: str) -> str | None:
+    prefix = "fact:ownership:s-"
+    suffix = ":bonds"
+    if not fact_type_ref.startswith(prefix) or not fact_type_ref.endswith(suffix):
+        return None
+    encoded_scope = fact_type_ref[len(prefix):-len(suffix)]
+    try:
+        scope = unquote(encoded_scope, errors="strict")
+    except UnicodeDecodeError:
+        raise GameplayReadAsError("read_as_scope_invalid") from None
+    try:
+        canonical_ref = bond_fact_type_id(scope)
+    except OwnershipRuntimeError:
+        raise GameplayReadAsError("read_as_scope_invalid") from None
+    if canonical_ref != fact_type_ref:
+        raise GameplayReadAsError("read_as_scope_invalid")
+    return scope

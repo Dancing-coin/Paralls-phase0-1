@@ -106,7 +106,7 @@ REGISTERED_OWNER_NATIVE_SUBDOMAINS = MappingProxyType({
 def _principal_selector_error(selector: Any) -> str | None:
     if not isinstance(selector, str) or not selector or selector != selector.strip():
         return "facttype_selector_invalid"
-    if selector in ("world", "self", "recipient_of(subject)"):
+    if selector in ("world", "self", "recipient_of(subject)", "bond_party"):
         return None
     for prefix in ("faction:", "role:"):
         if selector.startswith(prefix):

@@ -8,7 +8,7 @@ from pathlib import Path
 from app.gameplay import credential_reference_chain, credential_runtime
 from app.gameplay.credential_runtime import CredentialProjector
 from app.gameplay.event_store import GameplayEventStore
-from app.gameplay.ownership_runtime import OwnershipAuthorityService
+from app.gameplay.ownership_runtime import OwnershipAuthorityService, bond_fact_type_id
 from app.gameplay.replay import GameplayProjectionReplay
 from g3_credential_fixture import PACK, command, lifecycle, setup_reference
 
@@ -70,7 +70,7 @@ def checkpoint_removal_witness():
         term_expires_at=30,
         source_event_ref=bond_store.read_events()[0].event_id,
         world_tick=1,
-        expected_ownership_revision=bond_store.get_stream_head("gameplay:ownership"),
+        expected_ownership_revision=bond_store.get_stream_head(bond_fact_type_id("asset:title")),
         idempotency_key=bond_ref,
         causation_id="cause:g3",
         correlation_id="corr:g3",

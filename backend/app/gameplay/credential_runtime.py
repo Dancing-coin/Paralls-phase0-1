@@ -12,7 +12,7 @@ from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.inventory_runtime import InventoryDefinitionRegistry, InventoryProjector
 from app.gameplay.models import AppendBatchResult, GameplayEvent, ProjectionCheckpoint
 from app.gameplay.owner_runtime_base import OwnerCommitBuilder, StoreReadSnapshot, replay_duplicate
-from app.gameplay.ownership_runtime import OwnershipProjector
+from app.gameplay.ownership_runtime import OwnershipProjector, bond_fact_type_id
 from app.gameplay.credential_v2_event_schema import (
     CredentialV2EventSchemaError,
     credential_holder_stream_id,
@@ -445,6 +445,9 @@ class CredentialAuthorityService:
             or (bond.term_expires_at is not None and world_tick >= bond.term_expires_at)
         ):
             raise CredentialRuntimeError("ownership_bond_unqualified")
+        ownership_stream = (
+            bond_fact_type_id(bond.scope) if bond is not None else self._OWNERSHIP_STREAM
+        )
         holder_inventory = self._inventory_projector.rebuild(credential_holder_ref, credential_events)
         if credential_item_ref not in holder_inventory.items or credential_item_ref not in holder_inventory.locations:
             raise CredentialRuntimeError("credential_item_not_present")
@@ -481,11 +484,11 @@ class CredentialAuthorityService:
                 holder_stream: max((event.stream_revision for event in credential_events if event.stream_id == holder_stream), default=0),
                 inventory_stream: inventory_revision,
             }
-            revisions[self._OWNERSHIP_STREAM] = ownership.source_revision_vector.get(self._OWNERSHIP_STREAM, 0)
+            revisions[ownership_stream] = ownership.source_revision_vector.get(ownership_stream, 0)
             return self._append(command_id, idempotency_key, digest, [event, claimed], revisions,
                                 principal=principal, v2_streams=(link_stream, holder_stream))
         event = self._event(command_id, 1, "gameplay.credential.issued", {"credential_id": credential_id, "credential_item_ref": credential_item_ref, "issued_holder_ref": credential_holder_ref, "issued_holder_inventory_revision": inventory_revision, "right_id": right_id, "credential_kind": credential_kind, "proves": proves, "issuer_ref": issuer_ref}, causation_id, correlation_id)
-        return self._append(command_id, idempotency_key, digest, [event], {self._STREAM: projection.source_revision_vector.get(self._STREAM, 0), self._OWNERSHIP_STREAM: ownership.source_revision_vector.get(self._OWNERSHIP_STREAM, 0), inventory_stream: inventory_revision})
+        return self._append(command_id, idempotency_key, digest, [event], {self._STREAM: projection.source_revision_vector.get(self._STREAM, 0), ownership_stream: ownership.source_revision_vector.get(ownership_stream, 0), inventory_stream: inventory_revision})
 
     def revoke_credential(self, *, command_id: str, credential_id: str, issuer_ref: str, reason: str, idempotency_key: str, causation_id: str, correlation_id: str) -> AppendBatchResult:
         command = {"kind": "revoke_credential", "command_id": command_id, "credential_id": credential_id, "issuer_ref": issuer_ref, "reason": reason}

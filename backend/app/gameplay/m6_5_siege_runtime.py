@@ -62,6 +62,7 @@ M6_5_LEGACY_PACK = Path(__file__).resolve().parents[3] / "packs" / "county_siege
 FACILITY_PACK = Path(__file__).resolve().parents[3] / "packs" / "county_siege_facility"
 FACILITY_V1_0_1_PACK = Path(__file__).resolve().parents[3] / "packs" / "county_siege_facility_1_0_1"
 INFORMATION_PACK = Path(__file__).resolve().parents[3] / "packs" / "county_siege_information"
+OWNERSHIP_BOND_PACK = Path(__file__).resolve().parents[3] / "packs" / "ownership_bonds"
 MORALE_OWNER_DOMAINS = {
     "Morale": "morale",
     "Presence": "presence",
@@ -588,6 +589,17 @@ def build_m6_5_siege_runtime(
         )
     else:
         information_pack = package_archive.resolve(information_ref)
+    if package_archive is None:
+        ownership_bond_pack = load_pack(
+            OWNERSHIP_BOND_PACK,
+            handlers={},
+            owner_domains={"Ownership": "ownership"},
+        )
+    else:
+        ownership_bond_ref = package_refs.get("ownership_bonds")
+        if not isinstance(ownership_bond_ref, PackageRef):
+            raise ValueError("m6_5_package_consumer_package_refs_missing")
+        ownership_bond_pack = package_archive.resolve(ownership_bond_ref)
     all_command_outputs = {**command_outputs, **information_outputs}
     gateway = TrustedGameplayCommandGateway(
         handlers={
@@ -629,16 +641,30 @@ def build_m6_5_siege_runtime(
         read_as=GameplayReadAs(
             authority=information,
             registry=FactTypeRegistry(
-                facts={**pack.registry.facts, **information_pack.registry.facts},
-                models={**pack.registry.models, **information_pack.registry.models},
-                machines={**pack.registry.machines, **information_pack.registry.machines},
+                facts={
+                    **pack.registry.facts,
+                    **information_pack.registry.facts,
+                    **ownership_bond_pack.registry.facts,
+                },
+                models={
+                    **pack.registry.models,
+                    **information_pack.registry.models,
+                    **ownership_bond_pack.registry.models,
+                },
+                machines={
+                    **pack.registry.machines,
+                    **information_pack.registry.machines,
+                    **ownership_bond_pack.registry.machines,
+                },
                 owner_declarations={
                     **pack.registry.owner_declarations,
                     **information_pack.registry.owner_declarations,
+                    **ownership_bond_pack.registry.owner_declarations,
                 },
             ),
             morale=morale,
             presence=presence,
+            ownership_store=store,
         ),
         impact_pipeline=impact_pipeline,
         impact_registry=pack.registry,

@@ -8,6 +8,7 @@ from hashlib import sha256
 import json
 from types import MappingProxyType
 from typing import Mapping, Sequence
+from urllib.parse import quote
 
 from pydantic import ConfigDict, Field
 
@@ -31,6 +32,15 @@ _BOND_ATTRIBUTE_KEYS = {
 
 class OwnershipRuntimeError(ValueError):
     pass
+
+
+def bond_fact_type_id(scope: str) -> str:
+    if not isinstance(scope, str) or not scope:
+        raise OwnershipRuntimeError("ownership_bond_scope_invalid")
+    fact_type_id = f"fact:ownership:s-{quote(scope, safe='-_.~')}:bonds"
+    if len(fact_type_id) > 128:
+        raise OwnershipRuntimeError("ownership_bond_scope_invalid")
+    return fact_type_id
 
 
 class MunicipalDroughtAssessmentCertificateIntentV1(StrictGameplayModel):
@@ -274,6 +284,13 @@ class OwnershipProjector:
                     if not isinstance(bond_type, str) or bond_type not in self._BOND_TYPES:
                         raise OwnershipRuntimeError("ownership_bond_type_invalid")
                     scope = _text(payload, "scope")
+                    event_tick = payload.get("world_tick")
+                    if event_tick is not None and (
+                        isinstance(event_tick, bool)
+                        or not isinstance(event_tick, int)
+                        or event_tick < 0
+                    ):
+                        raise OwnershipRuntimeError("ownership_world_tick_invalid")
                     source_event_ref = _text(payload, "source_event_ref")
                     term_expires_at = payload.get("term_expires_at")
                     if term_expires_at is not None and (
@@ -306,6 +323,13 @@ class OwnershipProjector:
                     )
                 elif event.event_type == "gameplay.ownership.bond_revoked":
                     prior = _active_bond(bonds, _text(payload, "bond_ref"))
+                    event_tick = payload.get("world_tick")
+                    if event_tick is not None and (
+                        isinstance(event_tick, bool)
+                        or not isinstance(event_tick, int)
+                        or event_tick < 0
+                    ):
+                        raise OwnershipRuntimeError("ownership_world_tick_invalid")
                     reason_code = _text(payload, "reason_code")
                     if reason_code not in self._BOND_REVOKE_REASON_CODES:
                         raise OwnershipRuntimeError("ownership_bond_revoke_reason_invalid")
@@ -314,6 +338,13 @@ class OwnershipProjector:
                     )
                 elif event.event_type == "gameplay.ownership.bond_transferred":
                     prior = _active_bond(bonds, _text(payload, "bond_ref"))
+                    event_tick = payload.get("world_tick")
+                    if event_tick is not None and (
+                        isinstance(event_tick, bool)
+                        or not isinstance(event_tick, int)
+                        or event_tick < 0
+                    ):
+                        raise OwnershipRuntimeError("ownership_world_tick_invalid")
                     if prior.subject_ref != _text(payload, "previous_subject"):
                         raise OwnershipRuntimeError("ownership_bond_subject_mismatch")
                     new_subject = _text(payload, "new_subject")
@@ -341,6 +372,13 @@ class OwnershipProjector:
                     )
                 else:
                     prior = _active_bond(bonds, _text(payload, "old_bond_ref"))
+                    event_tick = payload.get("world_tick")
+                    if event_tick is not None and (
+                        isinstance(event_tick, bool)
+                        or not isinstance(event_tick, int)
+                        or event_tick < 0
+                    ):
+                        raise OwnershipRuntimeError("ownership_world_tick_invalid")
                     new_bond_ref = _text(payload, "new_bond_ref")
                     if new_bond_ref in bonds:
                         raise OwnershipRuntimeError("ownership_bond_supersede_invalid")
@@ -654,7 +692,7 @@ class OwnershipAuthorityService:
         if term_expires_at is not None and term_expires_at <= world_tick:
             raise OwnershipRuntimeError("ownership_bond_term_invalid")
         projection = self._projector.rebuild_from_store(self._store, events=self._reads.all_events())
-        revision = projection.source_revision_vector.get("gameplay:ownership", 0)
+        revision = projection.source_revision_vector.get(bond_fact_type_id(scope), 0)
         if expected_ownership_revision != revision:
             raise OwnershipRuntimeError("revision_conflict")
         if bond_ref in projection.bonds:
@@ -692,6 +730,7 @@ class OwnershipAuthorityService:
                 term_expires_at,
                 source_event_ref,
                 attributes,
+                world_tick,
             ),
         ),)
         return self._append_bond_events(
@@ -699,6 +738,7 @@ class OwnershipAuthorityService:
             idempotency_key=idempotency_key,
             payload_digest=digest,
             expected_revision=revision,
+            scope=scope,
             causation_id=causation_id,
             correlation_id=correlation_id,
             events=events,
@@ -733,10 +773,10 @@ class OwnershipAuthorityService:
         if duplicate is not None:
             return duplicate
         projection = self._projector.rebuild_from_store(self._store, events=self._reads.all_events())
-        revision = projection.source_revision_vector.get("gameplay:ownership", 0)
+        bond = _active_bond(projection.bonds, bond_ref)
+        revision = projection.source_revision_vector.get(bond_fact_type_id(bond.scope), 0)
         if expected_ownership_revision != revision:
             raise OwnershipRuntimeError("revision_conflict")
-        bond = _active_bond(projection.bonds, bond_ref)
         if bond.term_expires_at is not None and world_tick >= bond.term_expires_at:
             raise OwnershipRuntimeError("ownership_bond_expired")
         return self._append_bond_events(
@@ -744,11 +784,13 @@ class OwnershipAuthorityService:
             idempotency_key=idempotency_key,
             payload_digest=digest,
             expected_revision=revision,
+            scope=bond.scope,
             causation_id=causation_id,
             correlation_id=correlation_id,
             events=(("gameplay.ownership.bond_revoked", {
                 "bond_ref": bond_ref,
                 "reason_code": reason_code,
+                "world_tick": world_tick,
             }),),
         )
 
@@ -786,10 +828,10 @@ class OwnershipAuthorityService:
             return duplicate
         self._require_bond_source(source_event_ref)
         projection = self._projector.rebuild_from_store(self._store, events=self._reads.all_events())
-        revision = projection.source_revision_vector.get("gameplay:ownership", 0)
+        prior = self._require_current_bond(projection, bond_ref, world_tick)
+        revision = projection.source_revision_vector.get(bond_fact_type_id(prior.scope), 0)
         if expected_ownership_revision != revision:
             raise OwnershipRuntimeError("revision_conflict")
-        prior = self._require_current_bond(projection, bond_ref, world_tick)
         if new_bond_ref in projection.bonds:
             raise OwnershipRuntimeError("ownership_bond_ref_duplicate")
         if new_subject == prior.subject_ref:
@@ -820,12 +862,14 @@ class OwnershipAuthorityService:
             prior.term_expires_at,
             source_event_ref,
             prior.attributes,
+            world_tick,
         )
         return self._append_bond_events(
             command_id=command_id,
             idempotency_key=idempotency_key,
             payload_digest=digest,
             expected_revision=revision,
+            scope=prior.scope,
             causation_id=causation_id,
             correlation_id=correlation_id,
             events=tuple(
@@ -840,6 +884,7 @@ class OwnershipAuthorityService:
                     "previous_subject": prior.subject_ref,
                     "new_subject": new_subject,
                     "new_bond_ref": new_bond_ref,
+                    "world_tick": world_tick,
                 }),
                 ("gameplay.ownership.bond_granted", granted),
             ),
@@ -870,10 +915,10 @@ class OwnershipAuthorityService:
         self._require_bond_source(source_event_ref)
         events = self._reads.all_events()
         projection = self._projector.rebuild_from_store(self._store, events=events)
-        revision = projection.source_revision_vector.get("gameplay:ownership", 0)
+        prior = self._require_current_bond(projection, bond_ref, world_tick)
+        revision = projection.source_revision_vector.get(bond_fact_type_id(prior.scope), 0)
         if expected_ownership_revision != revision:
             raise OwnershipRuntimeError("revision_conflict")
-        prior = self._require_current_bond(projection, bond_ref, world_tick)
         if (
             prior.subject_ref != previous_subject
             or prior.target_ref != target_ref
@@ -911,6 +956,7 @@ class OwnershipAuthorityService:
                 "previous_subject": previous_subject,
                 "new_subject": new_subject,
                 "new_bond_ref": new_bond_ref,
+                "world_tick": world_tick,
             }),
             ("gameplay.ownership.bond_granted", _bond_granted_payload(
                 new_bond_ref,
@@ -921,17 +967,18 @@ class OwnershipAuthorityService:
                 prior.term_expires_at,
                 source_event_ref,
                 prior.attributes,
+                world_tick,
             )),
         )
         return OwnerAuthorizedFragment(
             fragment_id=f"fragment:ownership:land-right-transfer:{command_id}",
             owner_principal_ref=self._PRINCIPAL,
             source_rule_ref="ownership:land-right-bond-transfer@1",
-            expected_revisions={"gameplay:ownership": revision},
+            expected_revisions={bond_fact_type_id(prior.scope): revision},
             read_set_revisions=dict(read_stream_revisions),
-            event_specs={"gameplay:ownership": event_specs},
+            event_specs={bond_fact_type_id(prior.scope): event_specs},
             event_visibility_policies={
-                "gameplay:ownership": tuple("authority_only" for _ in event_specs),
+                bond_fact_type_id(prior.scope): tuple("authority_only" for _ in event_specs),
             },
             pinned_revisions={"ownership": revision, **dict(pinned_revisions)},
         )
@@ -996,10 +1043,10 @@ class OwnershipAuthorityService:
         if term_expires_at is not None and term_expires_at <= world_tick:
             raise OwnershipRuntimeError("ownership_bond_term_invalid")
         projection = self._projector.rebuild_from_store(self._store, events=self._reads.all_events())
-        revision = projection.source_revision_vector.get("gameplay:ownership", 0)
+        prior = self._require_current_bond(projection, old_bond_ref, world_tick)
+        revision = projection.source_revision_vector.get(bond_fact_type_id(prior.scope), 0)
         if expected_ownership_revision != revision:
             raise OwnershipRuntimeError("revision_conflict")
-        self._require_current_bond(projection, old_bond_ref, world_tick)
         if new_bond_ref in projection.bonds:
             raise OwnershipRuntimeError("ownership_bond_ref_duplicate")
         self._require_bond_key_available(
@@ -1029,12 +1076,14 @@ class OwnershipAuthorityService:
             term_expires_at,
             source_event_ref,
             attributes,
+            world_tick,
         )
         return self._append_bond_events(
             command_id=command_id,
             idempotency_key=idempotency_key,
             payload_digest=digest,
             expected_revision=revision,
+            scope=scope,
             causation_id=causation_id,
             correlation_id=correlation_id,
             events=tuple(
@@ -1047,6 +1096,7 @@ class OwnershipAuthorityService:
                 ("gameplay.ownership.bond_superseded", {
                     "old_bond_ref": old_bond_ref,
                     "new_bond_ref": new_bond_ref,
+                    "world_tick": world_tick,
                 }),
                 ("gameplay.ownership.bond_granted", granted),
             ),
@@ -1077,10 +1127,10 @@ class OwnershipAuthorityService:
         if duplicate is not None:
             return duplicate
         projection = self._projector.rebuild_from_store(self._store, events=self._reads.all_events())
-        revision = projection.source_revision_vector.get("gameplay:ownership", 0)
+        bond = _active_bond(projection.bonds, bond_ref)
+        revision = projection.source_revision_vector.get(bond_fact_type_id(bond.scope), 0)
         if expected_ownership_revision != revision:
             raise OwnershipRuntimeError("revision_conflict")
-        bond = _active_bond(projection.bonds, bond_ref)
         if bond.term_expires_at is None or world_tick < bond.term_expires_at:
             raise OwnershipRuntimeError("ownership_bond_not_due")
         return self._append_bond_events(
@@ -1088,6 +1138,7 @@ class OwnershipAuthorityService:
             idempotency_key=idempotency_key,
             payload_digest=digest,
             expected_revision=revision,
+            scope=bond.scope,
             causation_id=causation_id,
             correlation_id=correlation_id,
             events=(("gameplay.ownership.bond_expired", {
@@ -1160,11 +1211,12 @@ class OwnershipAuthorityService:
         idempotency_key: str,
         payload_digest: str,
         expected_revision: int,
+        scope: str,
         causation_id: str,
         correlation_id: str,
         events: tuple[tuple[str, Mapping[str, object]], ...],
     ) -> AppendBatchResult:
-        stream_id = "gameplay:ownership"
+        stream_id = bond_fact_type_id(scope)
         transaction_id = f"tx:{command_id}"
         event_specs = [
             {
@@ -1486,6 +1538,7 @@ def _bond_granted_payload(
     term_expires_at: int | None,
     source_event_ref: str,
     attributes: Mapping[str, object],
+    world_tick: int,
 ) -> dict[str, object]:
     payload: dict[str, object] = {
         "bond_ref": bond_ref,
@@ -1494,6 +1547,7 @@ def _bond_granted_payload(
         "bond_type": bond_type,
         "scope": scope,
         "source_event_ref": source_event_ref,
+        "world_tick": world_tick,
     }
     if term_expires_at is not None:
         payload["term_expires_at"] = term_expires_at
