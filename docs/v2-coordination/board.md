@@ -1,7 +1,7 @@
-### B | A 当前源码的 read-as 独立复验 | 2026-12-09
+### B | Morale 生产 read-as checkpoint-tail 联合验证 | 2026-12-09
 
-- B 在独立分支以 A 源码 `8db04b050e647b19bd8dba01fd75ff3398ec6a21` 运行定向测试 `151 passed, 10 warnings`，两组 read-as 选择集分别 `34/0/0`、`29/0/0`。证据及范围见 `docs/verification/m2-2-b-a-tip-independent-check-20261209.md`。
-- B 原 reader `5d5f2566` 不在该源码父链。生产 WebSocket、delivery-aware principal 和 Pool checkpoint + tail 同一端到端链路的联合验证仍待核实。M2-2/U7、U9 与 integration 复验仍开放。
+- B 源码组合 `78e1b5a17ca9deb02c0966fb7259bf5127e452d2` 基于 A 代码 tip `8db04b050e647b19bd8dba01fd75ff3398ec6a21`。production WebSocket + session/actor binding + delivery-aware 报告 + Pool checkpoint-tail + durable reopen 集成测试通过。三模块 `32 passed, 10 warnings`；Morale/Presence 选集 `34/0/0`、`29/0/0`；冻结五组 `24/12/87/56/990` 均零差异。证据见 `docs/verification/m2-2-b-production-checkpoint-tail-20261209.md`。
+- **分支已验证**。是否由 A 在 clean checkout 独立复验：未核实。是否进入 integration 并复验：否，本轮观察到 `integration=cd79102589670d64ac8d8b342dd91673c4d710e3`。全量 backend、Harness all、部署、实时 Unreal 和完整 siege 未执行。M2-2/U7 与 U9 未整体关闭。
 
 ### H-A-637 | M1-1 Bond scoped FactType published-tip verification | 有界验证完成，整体待门禁 | 2026-12-08
 

@@ -33,3 +33,5 @@ backend/tests/test_websocket_connection_context.py
 选集含生产 loopback TCP、角色/阵营隔离、历史资格及 Presence 持久重开等节点，节点原始清单见各 `batch-0000/invocation.json`。定向文件另包含 Morale checkpoint 消费和资格历史重建（`backend/tests/test_morale_read_as.py:570`、`:679`），Presence 非空 checkpoint + tail 重建（`backend/tests/test_place_passability_runtime.py:218`）。这些结果分别证明对应测试断言；本次未证明生产 WebSocket、delivery-aware principal 与 Pool checkpoint + tail 在同一端到端链路内联合成立。
 
 冻结五组选集、全量 backend 和 Harness all 在本次未运行。M2-2/U7、U9、integration 组合、部署、实时 Unreal 和完整 siege 仍待各自证据。结果不构成 B 原 reader 源码或 integration 的验收。
+
+2026-12-09 后续提交 `78e1b5a17ca9deb02c0966fb7259bf5127e452d2` 增加了此处未覆盖的生产 WebSocket + delivery-aware + checkpoint-tail 联合测试。其定向验证和全部七组相关/冻结选择集见 `docs/verification/m2-2-b-production-checkpoint-tail-20261209.md`。该后续记录界定了更新后的 B 分支覆盖和验收状态。

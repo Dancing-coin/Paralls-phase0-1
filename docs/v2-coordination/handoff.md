@@ -4469,3 +4469,10 @@ A added and verified the code-registered `Ownership:credential_reference` native
 - Organization qualification was tested on integration candidate `95b649f7` with `94 passed, 2 warnings`, qualification selection `33/0/0`, and frozen selections `24/12/87/56/990`, all zero differences. Current integration is a documentation-only child of that code candidate. Full backend and Harness all were not run for this delivery.
 - A's `482969ad` Morale composition report is an ancestor of A `7a9ebd22`, not a test of that latest tip. B's Information full-backend result remains `10,769 passed, 22 failed, 2 skipped, 2 xfailed, 227 warnings`, exit 1, and is unrelated to Morale. Older notes that Gate values were unconfigured are superseded by H-A-623, which verifies approved versioned values in focused tests; deployment and full siege activation remain unverified.
 - Reconciliation and exact evidence pointers are centralized in `docs/verification/a-b-baseline-acceptance-reconciliation-20261208.md`. Raw ref and ancestry output is `F:/paralls-verification/thread-a/baseline-reconciliation-20261208-01/`. No B, integration, main or runtime code was changed.
+
+## B 交付 | Morale production read-as checkpoint-tail | 2026-12-09
+
+- B 源码组合 `78e1b5a17ca9deb02c0966fb7259bf5127e452d2` 基于 A 代码 tip `8db04b050e647b19bd8dba01fd75ff3398ec6a21`。production WebSocket + session/actor binding + delivery-aware 报告 + Pool checkpoint-tail + durable reopen 的联合测试通过。定向三模块 `32 passed, 10 warnings`；Morale/Presence 选择集 `34/0/0`、`29/0/0`；冻结五组 `24/12/87/56/990` 均零差异。
+- **分支已验证**：是。**A 已基于此测试组合独立验收**：未核实。**已进入 integration 并复验**：否，远端 integration 当时为 `cd79102589670d64ac8d8b342dd91673c4d710e3`。
+- B 验证记录：`docs/verification/m2-2-b-production-checkpoint-tail-20261209.md`。上一份 A-tip 独立复验记录中“同链路联合验证未覆盖”的状态由本记录更新。
+- M2-2/U7 和 U9 未整体关闭；全量 backend、Harness all、部署、实时 Unreal 和完整 siege 未验证。
