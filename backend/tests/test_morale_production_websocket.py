@@ -26,6 +26,8 @@ from app.gameplay.organization_qualification_runtime import (
     OrganizationQualificationAuthority,
     QualificationCommand,
 )
+from app.gameplay.pool_runtime import PoolProjector
+from test_morale_read_as import _append_morale_adjustment
 from app.population_continuity.runtime_publication import RuntimeCadencePublisher
 from app.population_continuity.roster import load_population_roster
 from app.population_continuity.world import WorldContinuityRuntime
@@ -266,10 +268,18 @@ def test_morale_production_loopback_tcp_read_and_durable_reopen(monkeypatch, tmp
         )
         initialized = runtime.morale.initialize(
             organization_ref=ORGANIZATION, role_ref=ROLE,
-            command_id="morale:tcp:init", idempotency_key="morale:tcp:init", event_time=0,
+            command_id="morale:tcp:init", idempotency_key="morale:tcp:init", event_time=5,
         )
         assert initialized.committed
-        _publish_morale_source(runtime, initialized, report_ref="report:morale:tcp")
+        definition = DEFAULT_MORALE_DEFINITIONS[(ORGANIZATION, ROLE)]
+        checkpoint = PoolProjector().create_checkpoint(
+            store.read_stream(FACT), definitions={FACT: definition},
+        )
+        store.save_projection_checkpoint(checkpoint)
+        _publish_morale_source(
+            runtime, initialized, report_ref="report:morale:tcp:revision-1", tick=12,
+            effective_to=60,
+        )
         authority = OrganizationQualificationAuthority(store, current_tick=lambda: 0)
         assert authority.record(QualificationCommand(
             command_id="morale:tcp:grant", idempotency_key="morale:tcp:grant",
@@ -277,6 +287,18 @@ def test_morale_production_loopback_tcp_read_and_durable_reopen(monkeypatch, tmp
             selector="faction:zhaoling-garrison", qualification_state="granted",
             effective_from_tick=0, expected_revision=0,
         )).committed
+        adjusted_source = _append_morale_adjustment(store, event_time=42)
+        receipt = _signed_report_receipt(
+            adjusted_source,
+            receipt_id="receipt:report:morale:tcp:revision-2",
+            report_ref="report:morale:tcp:revision-2",
+            recipient_ref=ACTOR,
+            summary="Updated garrison morale report.",
+            effective_from=0,
+            effective_to=60,
+        )
+        publication = runtime.information.publish_siege_report(receipt=receipt, world_now=45)
+        assert publication.committed, publication.error_code
         seeded = store.read_events()
         protected_streams = {event.stream_id for event in seeded}
     finally:
@@ -320,7 +342,13 @@ def test_morale_production_loopback_tcp_read_and_durable_reopen(monkeypatch, tmp
                     assert instance.lifespan.startup_failed is False
                     assert instance.lifespan.shutdown_failed is False
 
-        async def read(ws, *, actor=ACTOR, role=ROLE, tick=0, error_code=None):
+        async def read(
+            ws, *, actor=ACTOR, role=ROLE, tick=0, error_code=None,
+            value="100", source_revision=1, event_time=0, known_time=0, freshness=0,
+            source_revision_vector=None,
+        ):
+            if source_revision_vector is None:
+                source_revision_vector = {FACT: source_revision}
             await ws.send(json.dumps({"message_type": "morale_read", "payload": {
                 "actor_ref": actor, "organization_ref": ORGANIZATION,
                 "role_ref": role, "as_of_tick": tick,
@@ -333,9 +361,10 @@ def test_morale_production_loopback_tcp_read_and_durable_reopen(monkeypatch, tmp
                 assert response["payload"] == {"accepted": True, "facts": [{
                     "fact_type_ref": FACT,
                     "value": {"organization_ref": ORGANIZATION, "role_ref": ROLE,
-                              "value": "100", "source_revision_vector": {FACT: 1}},
-                    "source_owner_ref": "Morale", "source_revision": 1,
-                    "event_time": 0, "known_time": 0, "freshness": 0, "confidence": "full",
+                              "value": value, "source_revision_vector": source_revision_vector},
+                    "source_owner_ref": "Morale", "source_revision": source_revision,
+                    "event_time": event_time, "known_time": known_time,
+                    "freshness": freshness, "confidence": "full",
                 }]}
 
         child_pids = []
@@ -361,11 +390,31 @@ def test_morale_production_loopback_tcp_read_and_durable_reopen(monkeypatch, tmp
                         ack = json.loads(await asyncio.wait_for(ws.recv(), 5))
                         assert ack["message_type"] == "ack" and ack["payload"]["accepted"], ack
                         assert json.loads(await asyncio.wait_for(ws.recv(), 5))["message_type"] == "websocket_session_bound"
-                        await read(ws)
-                        await read(ws, actor=OTHER_ACTOR, error_code="morale_read_unavailable")
-                        await read(ws, role="role:other@1", error_code="morale_read_unavailable")
+                        await read(
+                            ws, tick=44, value="100", source_revision=1,
+                            event_time=5, known_time=12, freshness=32,
+                        )
+                        await read(
+                            ws, actor=OTHER_ACTOR, tick=44,
+                            error_code="morale_read_unavailable",
+                        )
+                        await read(
+                            ws, role="role:other@1", tick=44,
+                            error_code="morale_read_unavailable",
+                        )
                         await read(ws, tick=10**18, error_code="morale_read_unavailable")
-                        await read(ws)
+                        await read(
+                            ws, tick=44, value="100", source_revision=1,
+                            event_time=5, known_time=12, freshness=32,
+                        )
+                        await read(
+                            ws, tick=49, value="75", source_revision=2,
+                            event_time=42, known_time=45, freshness=4,
+                            source_revision_vector={
+                                "gameplay:character:life:character:defender-0": 1,
+                                FACT: 2,
+                            },
+                        )
                 assert host.process.exitcode == 0 and not host.process.is_alive()
                 assert host.snapshot()["execution_credit"]["current"] == 0
                 reopened = DurableGameplayEventStore(store_path)
