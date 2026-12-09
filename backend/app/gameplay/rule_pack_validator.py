@@ -58,6 +58,25 @@ class LoadedPack:
     facility_gate_profiles: Mapping[str, Mapping[str, Any]] = field(default_factory=lambda: MappingProxyType({}))
 
 
+def _machine_definition_error(spec: Mapping[str, Any]) -> str | None:
+    states = spec["states"]
+    terminal_states = spec["terminal_states"]
+    transitions = spec["transitions"]
+
+    if not states or any(not state for state in states) or len(states) != len(set(states)):
+        return "declare unique, nonempty machine states"
+    if len(terminal_states) != len(set(terminal_states)) or not set(terminal_states).issubset(states):
+        return "terminal states must be unique members of the declared state set"
+
+    transition_pairs = [tuple(transition) for transition in transitions]
+    declared_states = set(states)
+    if (len(transition_pairs) != len(set(transition_pairs))
+            or any(source not in declared_states or target not in declared_states
+                   for source, target in transition_pairs)):
+        return "transitions must be unique edges between declared states"
+    return None
+
+
 def _validate_pool_definition(target: str, spec: Any) -> None:
     fields = {
         "bound_lower", "bound_upper", "initial", "decimals", "integration", "hysteresis",
@@ -636,6 +655,11 @@ def _read_pack(directory: Path, *, running: bool = False) -> _PackSource:
                 valid = (isinstance(spec.get("states"), list) and all(isinstance(s, str) for s in spec["states"])
                     and isinstance(spec.get("terminal_states"), list) and all(isinstance(s, str) for s in spec["terminal_states"])
                     and isinstance(spec.get("transitions"), list) and all(isinstance(e, list) and len(e) == 2 and all(isinstance(s, str) for s in e) for e in spec["transitions"]))
+                if valid:
+                    error_hint = _machine_definition_error(spec)
+                    if error_hint:
+                        reject("machine_definition_invalid", target, file, line, error_hint)
+                        continue
             if valid and section == "models":
                 valid = (isinstance(spec.get("implementation"), str) and spec["implementation"] in ("code", "data")
                     and all(isinstance(spec.get(key), str) and spec[key] for key in ("input_schema", "output_schema"))

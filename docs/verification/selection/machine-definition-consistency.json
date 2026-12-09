@@ -1,0 +1,71 @@
+{
+  "head": "38dd50f7d5cd73a689de4c186462cfd5217c1f30",
+  "description": "Architecture v2 generic Machine declaration consistency: declared states, terminal states, and legal transition graph references",
+  "tests": [
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_rejects_machine_definition_with_inconsistent_state_graph[empty-states]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_rejects_machine_definition_with_inconsistent_state_graph[empty-state-name]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_rejects_machine_definition_with_inconsistent_state_graph[duplicate-state]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_rejects_machine_definition_with_inconsistent_state_graph[unknown-terminal]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_rejects_machine_definition_with_inconsistent_state_graph[duplicate-terminal]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_rejects_machine_definition_with_inconsistent_state_graph[unknown-transition-source]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_rejects_machine_definition_with_inconsistent_state_graph[unknown-transition-target]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_rejects_machine_definition_with_inconsistent_state_graph[duplicate-transition]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_preserves_valid_machine_transition_tables[empty-transition-table]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_preserves_valid_machine_transition_tables[self-transition]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_facility_gate_pack_registers_pool_and_machine_fact_types",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_information_production_wiring.py::test_information_pack_declares_recipient_private_report_before_knowledge",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_m6_5_siege_runtime.py::test_versioned_facility_content_supplies_the_production_gate_profile",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

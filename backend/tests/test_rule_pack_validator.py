@@ -19,6 +19,61 @@ HANDLERS = {"credential_command@1": declared_kind_condition}
 FACILITY_PACK = Path(__file__).resolve().parents[2] / "packs/county_siege_facility"
 
 
+@pytest.mark.parametrize(("original", "replacement"), [
+    pytest.param('states: ["secured", "damaged", "broken"]', 'states: []', id="empty-states"),
+    pytest.param('states: ["secured", "damaged", "broken"]', 'states: ["", "damaged", "broken"]', id="empty-state-name"),
+    pytest.param('states: ["secured", "damaged", "broken"]', 'states: ["secured", "secured", "broken"]', id="duplicate-state"),
+    pytest.param('terminal_states: ["broken"]', 'terminal_states: ["missing"]', id="unknown-terminal"),
+    pytest.param('terminal_states: ["broken"]', 'terminal_states: ["broken", "broken"]', id="duplicate-terminal"),
+    pytest.param('transitions:\n    - ["secured", "damaged"]', 'transitions:\n    - ["missing", "damaged"]', id="unknown-transition-source"),
+    pytest.param('transitions:\n    - ["secured", "damaged"]', 'transitions:\n    - ["secured", "missing"]', id="unknown-transition-target"),
+    pytest.param(
+        '    - ["damaged", "broken"]',
+        '    - ["damaged", "broken"]\n    - ["damaged", "broken"]',
+        id="duplicate-transition",
+    ),
+])
+def test_pack_rejects_machine_definition_with_inconsistent_state_graph(tmp_path, original, replacement):
+    destination = shutil.copytree(FACILITY_PACK, tmp_path / "invalid-machine-definition")
+    machine_def_path = destination / "machine_defs/gate_latch.yaml"
+    machine_def = machine_def_path.read_text(encoding="utf-8")
+    assert original in machine_def
+    machine_def_path.write_text(machine_def.replace(original, replacement, 1), encoding="utf-8")
+
+    with pytest.raises(RegistrationRejected) as error:
+        load_pack(destination, handlers={})
+
+    matching = [violation for violation in error.value.violations
+                if violation.code == "machine_definition_invalid"]
+    assert [violation.target for violation in matching] == ["machine_def/gate_latch@1"]
+
+
+@pytest.mark.parametrize(("original", "replacement"), [
+    pytest.param(
+        'transitions:\n    - ["secured", "damaged"]\n    - ["secured", "broken"]\n    - ["damaged", "broken"]',
+        "transitions: []",
+        id="empty-transition-table",
+    ),
+    pytest.param(
+        '    - ["damaged", "broken"]',
+        '    - ["damaged", "broken"]\n    - ["damaged", "damaged"]',
+        id="self-transition",
+    ),
+])
+def test_pack_preserves_valid_machine_transition_tables(tmp_path, original, replacement):
+    destination = shutil.copytree(FACILITY_PACK, tmp_path / "valid-machine-definition")
+    machine_def_path = destination / "machine_defs/gate_latch.yaml"
+    machine_def = machine_def_path.read_text(encoding="utf-8")
+    assert original in machine_def
+    machine_def_path.write_text(machine_def.replace(original, replacement, 1), encoding="utf-8")
+
+    loaded = load_pack(destination, handlers={})
+
+    assert loaded.registry.machines["machine_def/gate_latch@1"]["states"] == (
+        "secured", "damaged", "broken",
+    )
+
+
 def test_registered_owner_ids_match_v2_short_names_and_legacy_credential():
     assert len(REGISTERED_OWNER_IDS) == 23
     assert "Credential" in REGISTERED_OWNER_IDS
