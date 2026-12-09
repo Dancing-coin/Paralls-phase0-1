@@ -32,7 +32,7 @@
       "failures": []
     },
     {
-      "test_name": "tests/test_morale_production_websocket.py::test_morale_production_loopback_tcp_read_and_durable_reopen",
+      "test_name": "tests/test_morale_production_websocket.py::test_morale_production_loopback_tcp_historical_qualification_and_durable_reopen[granted]",
       "outcome": "passed",
       "failures": []
     },

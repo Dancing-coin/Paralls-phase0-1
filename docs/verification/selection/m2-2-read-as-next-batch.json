@@ -1,6 +1,6 @@
 {
   "head": "working-tree",
-  "description": "M2-2 current A-side read_as acceptance: Information recipient-private, Morale and Presence qualified historical readers, durable reopen, checkpoint-tail and session/clock routes. Includes component WebSocket cases and Morale production spawn-child HTTP enrollment, binding, isolation and durable reopen. Production child history now spans persisted world cadence windows with revoked, expired and unknown qualification boundaries. Includes actual loopback TCP Uvicorn HTTP/WebSocket enrollment and Morale reads across two production lifespans. Includes Presence signed authority inputs and actual loopback TCP session/isolation reads across two production lifespans.",
+  "description": "M2-2 current A-side read_as acceptance: Information recipient-private, Morale and Presence qualified historical readers, durable reopen, checkpoint-tail and session/clock routes. Morale historical grant, revoke, expiry and unknown states now traverse production loopback TCP after persisted cadence advancement and two durable service lifespans. Includes component WebSocket cases, Morale production spawn-child HTTP enrollment and Presence signed authority/session routes.",
   "tests": [
     {
       "test_name": "tests/test_presence_production_websocket.py::test_presence_production_spawn_signed_source_isolation_and_durable_reopen",
@@ -148,7 +148,22 @@
       "failures": []
     },
     {
-      "test_name": "tests/test_morale_production_websocket.py::test_morale_production_loopback_tcp_read_and_durable_reopen",
+      "test_name": "tests/test_morale_production_websocket.py::test_morale_production_loopback_tcp_historical_qualification_and_durable_reopen[granted]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_production_websocket.py::test_morale_production_loopback_tcp_historical_qualification_and_durable_reopen[revoked]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_production_websocket.py::test_morale_production_loopback_tcp_historical_qualification_and_durable_reopen[expired]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_production_websocket.py::test_morale_production_loopback_tcp_historical_qualification_and_durable_reopen[unknown]",
       "outcome": "passed",
       "failures": []
     },

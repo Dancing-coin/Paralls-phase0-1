@@ -253,32 +253,75 @@ def test_morale_production_spawn_restores_historical_qualification_clock(
 
 
 
-def test_morale_production_loopback_tcp_read_and_durable_reopen(monkeypatch, tmp_path):
+@pytest.mark.parametrize("qualification_state", ["granted", "revoked", "expired", "unknown"])
+def test_morale_production_loopback_tcp_historical_qualification_and_durable_reopen(
+    monkeypatch, tmp_path, qualification_state,
+):
     from app.services import runtime_asgi
 
     graph_path = tmp_path / "graph.sqlite3"
     store_path = graph_path.with_name(f"{graph_path.name}.gameplay.json")
     store = DurableGameplayEventStore(store_path)
     try:
+        world = WorldContinuityRuntime(
+            store=store, mode=main._bakery_population_mode(),
+            roster=load_population_roster(main.settings.population_roster_path),
+        )
+        assert world.resume().committed
+        publisher = RuntimeCadencePublisher(
+            world_runtime=world, event_bus=InMemoryAuthorityEventBus(),
+            room_id="room:bakery", scene_id="scene:bakery", zone_id="zone:bakery",
+        )
+        driver = PopulationCadenceDriver(
+            world_runtime=world, publish_window=publisher,
+            window_size=86400, catch_up_limit=2,
+        )
         runtime = build_m6_5_siege_runtime(
             store=store, morale_definitions=DEFAULT_MORALE_DEFINITIONS,
             information_report_authority_secrets={REPORT_AUTHORITY: REPORT_SECRET},
         )
         initialized = runtime.morale.initialize(
             organization_ref=ORGANIZATION, role_ref=ROLE,
-            command_id="morale:tcp:init", idempotency_key="morale:tcp:init", event_time=0,
+            command_id="morale:tcp-history:init", idempotency_key="morale:tcp-history:init",
+            event_time=driver.current_tick,
         )
         assert initialized.committed
-        _publish_morale_source(runtime, initialized, report_ref="report:morale:tcp")
-        authority = OrganizationQualificationAuthority(store, current_tick=lambda: 0)
-        assert authority.record(QualificationCommand(
-            command_id="morale:tcp:grant", idempotency_key="morale:tcp:grant",
+        _publish_morale_source(
+            runtime, initialized, report_ref="report:morale:tcp-history", tick=driver.current_tick,
+        )
+        authority = OrganizationQualificationAuthority(store, current_tick=lambda: driver.current_tick)
+        grant = QualificationCommand(
+            command_id="morale:tcp-history:grant", idempotency_key="morale:tcp-history:grant",
             organization_ref=ORGANIZATION, subject_ref=ACTOR,
             selector="faction:zhaoling-garrison", qualification_state="granted",
-            effective_from_tick=0, expected_revision=0,
-        )).committed
+            effective_from_tick=0,
+            effective_to_tick=86400 if qualification_state == "expired" else None,
+            expected_revision=0,
+        )
+        granted = authority.record(grant)
+        assert granted.committed
+        first_window = driver.tick(86400)
+        assert first_window.published_cadence_ids == ("cadence:world:bakery-district:0",)
+        assert first_window.rejected_windows == ()
+        if qualification_state in {"revoked", "unknown"}:
+            assert authority.record(grant.model_copy(update={
+                "command_id": "morale:tcp-history:transition",
+                "idempotency_key": "morale:tcp-history:transition",
+                "qualification_state": qualification_state,
+                "effective_from_tick": driver.current_tick,
+                "expected_revision": 1,
+                "supersedes_event_id": granted.committed_event_ids[0],
+            })).committed
+        second_window = driver.tick(172800)
+        assert second_window.published_cadence_ids == ("cadence:world:bakery-district:86400",)
+        assert second_window.rejected_windows == ()
+        assert publisher.confirmed_tick == driver.current_tick == 172800
+        assert publisher.confirmed_time_pins["window_start"] == 86400
         seeded = store.read_events()
-        protected_streams = {event.stream_id for event in seeded}
+        protected_streams = {
+            event.stream_id for event in seeded
+            if event.event_type.startswith(("gameplay.pool.", "gameplay.organization."))
+        }
     finally:
         store.close()
 
@@ -335,7 +378,7 @@ def test_morale_production_loopback_tcp_read_and_durable_reopen(monkeypatch, tmp
                     "value": {"organization_ref": ORGANIZATION, "role_ref": ROLE,
                               "value": "100", "source_revision_vector": {FACT: 1}},
                     "source_owner_ref": "Morale", "source_revision": 1,
-                    "event_time": 0, "known_time": 0, "freshness": 0, "confidence": "full",
+                    "event_time": 0, "known_time": 0, "freshness": tick, "confidence": "full",
                 }]}
 
         child_pids = []
@@ -362,16 +405,36 @@ def test_morale_production_loopback_tcp_read_and_durable_reopen(monkeypatch, tmp
                         assert ack["message_type"] == "ack" and ack["payload"]["accepted"], ack
                         assert json.loads(await asyncio.wait_for(ws.recv(), 5))["message_type"] == "websocket_session_bound"
                         await read(ws)
+                        await read(ws, tick=86399)
+                        if qualification_state == "granted":
+                            await read(ws, tick=86400)
+                            await read(ws, tick=172800)
+                        else:
+                            await read(ws, tick=86400, error_code="morale_read_unavailable")
+                            await read(ws, tick=172800, error_code="morale_read_unavailable")
                         await read(ws, actor=OTHER_ACTOR, error_code="morale_read_unavailable")
                         await read(ws, role="role:other@1", error_code="morale_read_unavailable")
                         await read(ws, tick=10**18, error_code="morale_read_unavailable")
-                        await read(ws)
+                        await read(ws, tick=86399)
                 assert host.process.exitcode == 0 and not host.process.is_alive()
                 assert host.snapshot()["execution_credit"]["current"] == 0
                 reopened = DurableGameplayEventStore(store_path)
                 try:
-                    assert [event for event in reopened.read_events()
-                            if event.stream_id in protected_streams] == seeded
+                    events = reopened.read_events()
+                    assert [event for event in events if event.stream_id in protected_streams] == [
+                        event for event in seeded if event.stream_id in protected_streams
+                    ]
+                    events_by_id = {event.event_id: event for event in events}
+                    assert all(events_by_id[event.event_id] == event for event in seeded)
+                    restored_world = WorldContinuityRuntime(
+                        store=reopened, mode=main._bakery_population_mode(),
+                        roster=load_population_roster(main.settings.population_roster_path),
+                    )
+                    restored_publisher = RuntimeCadencePublisher(
+                        world_runtime=restored_world, event_bus=InMemoryAuthorityEventBus(),
+                        room_id="room:bakery", scene_id="scene:bakery", zone_id="zone:bakery",
+                    )
+                    assert restored_publisher.confirmed_tick >= 259200 + _ * 86400
                 finally:
                     reopened.close()
         assert len(set(child_pids)) == 2
