@@ -1,0 +1,96 @@
+{
+  "head": "38dd50f7d5cd73a689de4c186462cfd5217c1f30",
+  "description": "A-owned Owner replay preserves receipt integrity and original command results across Ownership/Bond, Credential/Land-right, Adventure, Holdings, Pool, and package migration paths",
+  "tests": [
+    {
+      "test_name": "tests/test_owner_runtime_base.py::test_owner_duplicate_rejects_unresolvable_committed_event_id",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_owner_runtime_base.py::test_owner_duplicate_rejects_committed_event_count_mismatch",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_owner_runtime_base.py::test_owner_duplicate_rejects_missing_transaction",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_runtime.py::test_duplicate_or_wrong_holder_does_not_change_title",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_bond_lifecycle.py::test_bond_decimal_attributes_round_trip_and_replay_deterministically",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_bond_lifecycle.py::test_bond_lifecycle_rebuilds_all_history_after_snapshot_restore",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_credential_replay_integrity.py::test_normal_retry_returns_original_receipt[issue_credential]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_credential_replay_integrity.py::test_normal_retry_returns_original_receipt[revoke_credential]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_credential_replay_integrity.py::test_normal_retry_returns_original_receipt[supersede_credential]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_credential_reference_v2_retry.py::test_v2_reference_replays_declared_kind_and_revokes",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_credential_checkpoint.py::test_credential_checkpoint_is_consumed_by_reference_chain_and_land_right",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_credential_v2_land_right_revision_vector.py::test_fenced_v1_read_pin_does_not_reject_land_right_transfer",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_credential_v2_land_right_revision_vector.py::test_land_right_commits_against_the_complete_v2_credential_read_vector",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_adventure_basic_closure_evidence.py::test_duplicate_authority_command_keeps_atomic_transaction_evidence_stable",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_adventure_basic_closure_evidence.py::test_checkpoint_tail_facade_records_the_checkpoint_provenance_event_sequence",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_holdings_runtime.py::test_exact_create_retry_returns_original_receipt_without_another_event",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pool_runtime.py::test_pool_window_adjustment_rejects_duplicate_and_exact_retry_replays",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_package_migration_runtime.py::test_durable_migration_reopens_and_replays_at_historical_sequence",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
