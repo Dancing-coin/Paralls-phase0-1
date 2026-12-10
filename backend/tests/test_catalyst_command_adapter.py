@@ -43,6 +43,40 @@ def test_resisted_and_expired_requests_leave_no_command():
     assert store.list_outbox(topic="command") == []
 
 
+def test_impulse_command_gets_default_expiry_and_preserves_explicit_expiry():
+    processor = MentalCatalystProcessor()
+    adapter = CatalystCommandAdapter()
+    no_expiry = request()
+    accepted = processor.process(no_expiry, 0.0, no_expiry.issued_at)
+    command = adapter.convert_catalyst_to_command(no_expiry, accepted, {})
+    assert command.payload["expires_at"] == no_expiry.issued_at + 86_400
+
+    explicit = no_expiry.model_copy(update={"request_id": "catalyst:explicit", "expires_at": 500})
+    explicit_receipt = processor.process(explicit, 0.0, explicit.issued_at)
+    explicit_command = adapter.convert_catalyst_to_command(explicit, explicit_receipt, {})
+    assert explicit_command.payload["expires_at"] == 500
+
+
+def test_impulse_without_expiry_settles_with_default_owner_expiry():
+    from app.gameplay.daily_rhythm_runtime import DailyRhythmRuntime
+    from app.gameplay.survival_runtime import SurvivalAuthority
+    from app.services.population_command_settlement import PopulationCommandSettlement
+
+    store = GameplayEventStore()
+    processor = MentalCatalystProcessor(command_store=store)
+    stimulus = request()
+    processor.process(stimulus, 0.0, stimulus.issued_at)
+    entry, = store.list_outbox(topic="command")
+    settlement = PopulationCommandSettlement(
+        store=store, activation_authority=None, survival_authority=SurvivalAuthority(store=store),
+        daily_rhythm=DailyRhythmRuntime(None, store=store),
+    )
+
+    assert settlement.process_pending() == [(entry.outbox_id, "delivered")]
+    event, = store.read_events(event_type="gameplay.survival.state_applied")
+    assert event.payload["state"]["expiry_obligation_id"]
+
+
 def test_processor_replays_atomic_admission_without_duplicate():
     store = GameplayEventStore()
     processor = MentalCatalystProcessor(command_store=store)

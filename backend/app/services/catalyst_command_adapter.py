@@ -7,6 +7,8 @@ from app.models.mental_catalyst_contract import (
 
 
 class CatalystCommandAdapter:
+    DEFAULT_IMPULSE_TTL = 86_400
+
     _TYPES = {
         CatalystKind.impulse: "survival.apply_impulse",
         CatalystKind.opportunity: "morale.apply_opportunity",
@@ -24,6 +26,9 @@ class CatalystCommandAdapter:
         if receipt.request_id != request.request_id or receipt.accepted_at is None:
             raise ValueError("catalyst_command_receipt_mismatch")
         key = request.request_id
+        expires_at = request.expires_at
+        if request.kind == CatalystKind.impulse and expires_at is None:
+            expires_at = request.issued_at + self.DEFAULT_IMPULSE_TTL
         return GameplayCommandEnvelope(
             command_id=f"siming-command:{key}",
             command_type=self._TYPES[request.kind],
@@ -41,7 +46,7 @@ class CatalystCommandAdapter:
                 "catalyst_kind": request.kind.value,
                 "effective_intensity": receipt.effective_intensity,
                 "reason": request.reason,
-                "expires_at": request.expires_at,
+                "expires_at": expires_at,
                 "stimulus": dict(request.payload),
             },
         )
