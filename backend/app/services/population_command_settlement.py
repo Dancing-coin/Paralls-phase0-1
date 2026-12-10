@@ -5,6 +5,7 @@ import json
 
 from app.gameplay.daily_rhythm_runtime import DailyRhythmRuntime
 from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.information_runtime import InformationAuthority
 from app.gameplay.semantic_effects import EffectApplication, ResistanceProfile
 from app.gameplay.semantic_registry import SemanticRegistry
 from app.gameplay.shared_contracts import GameplayCommandEnvelope
@@ -34,6 +35,7 @@ class PopulationCommandSettlement:
         hot_state=None,
     ) -> None:
         self.store = store
+        self.information_authority = InformationAuthority(store=store)
         self.activation_authority = activation_authority
         self.survival_authority = survival_authority
         self.daily_rhythm = daily_rhythm
@@ -78,6 +80,8 @@ class PopulationCommandSettlement:
         if command.command_type == "morale.apply_opportunity":
             event = self.daily_rhythm.apply_opportunity_command(command)
             return (event,)
+        if command.command_type == "information.reveal_fact":
+            return (self.information_authority.reveal_fact(command),)
         return None
 
     def _settle_activation(self, command: GameplayCommandEnvelope):

@@ -120,6 +120,10 @@ class MentalCatalystProcessor:
             actor_ref = request.target_ref if request.target_ref.startswith("character:") else f"character:{request.target_ref}"
             stream_id = f"daily-rhythm:{actor_ref.removeprefix('character:')}"
             revisions[stream_id] = store.get_stream_head(stream_id)
+        elif request.kind == CatalystKind.fact_reveal:
+            actor_ref = request.target_ref if request.target_ref.startswith("character:") else f"character:{request.target_ref}"
+            stream_id = f"information:{actor_ref.removeprefix('character:')}"
+            revisions[stream_id] = store.get_stream_head(stream_id)
         command = self._command_adapter.convert_catalyst_to_command(request, response, revisions)
         assert command is not None
         command_payload = command.model_dump(mode="json")
@@ -133,7 +137,7 @@ class MentalCatalystProcessor:
                 raise ValueError("catalyst_command_idempotency_conflict")
             return
         batch = build_atomic_event_batch(
-            command_id=command.command_id, principal_ref=command.principal_ref,
+            command_id=f"admission:{command.command_id}", principal_ref=command.principal_ref,
             stream_id=command.command_id, expected_revision=0,
             event_specs=[("siming.catalyst.command_admitted", {"request_id": request.request_id, "command": command_payload})],
             idempotency_key=command.idempotency_key, causation_id=command.causation_id,
