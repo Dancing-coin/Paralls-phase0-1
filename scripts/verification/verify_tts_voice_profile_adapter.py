@@ -52,7 +52,9 @@ def main() -> int:
     evidence_dir = verification_dir(project_root)
     python_exe = resolve_python_exe(args.python_exe)
     pytest_log = evidence_dir / "tts-voice-profile-adapter-pytest.log"
-    pytest_result = run_command([python_exe, "-m", "pytest", "-q", *TEST_FILES], project_root, pytest_log)
+    pytest_result = run_command(
+        [python_exe, "-m", "pytest", "-q", "--dist=loadfile", *TEST_FILES], project_root, pytest_log,
+    )
     tracked_errors = _tracked_tts_safety_errors(project_root)
     results = [
         _result(
