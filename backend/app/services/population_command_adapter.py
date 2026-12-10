@@ -36,6 +36,7 @@ class PopulationCommandAdapter:
                 "intent_payload": dict(intent.payload),
                 "cadence": cadence.model_dump(mode="json"),
                 "scope": intent.scope,
+                "temporal_pins": dict(intent.temporal_pins),
             },
         )
 

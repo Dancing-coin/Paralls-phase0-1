@@ -1077,6 +1077,7 @@ class PopulationSimulationCapability:
                     candidate_ref=str(bound.get("candidate_ref", "")), actor_ref=str(bound.get("actor_ref", "")),
                     intent_kind=str(bound.get("intent_kind", "")), scope=str(bound.get("scope", "")),
                     payload=dict(bound.get("payload") or {}), source_revision_vector=dict(bound.get("source_revision_vector") or {}),
+                    temporal_pins=dict(bound.get("temporal_pins") or {}),
                 )
             if not isinstance(bound, PopulationOwnerBoundIntent) or (
                 bound.intent_kind != "schedule_gated_supply"

@@ -837,6 +837,7 @@ def _build_population_driver() -> PopulationCadenceDriver | None:
             registry=character_agent_runtime._profile_registry,
             mode=world_runtime.mode,
         ),
+        inventory_authority=globals().get("inventory_authority_service"),
         world_runtime=world_runtime,
     )
     # Production consumers must prove admission from the durable cadence pins.

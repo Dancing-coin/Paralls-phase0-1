@@ -455,3 +455,66 @@ def test_schedule_intent_reaches_existing_organization_owner_and_replays_once():
     second = _queue(store, command, "duplicate")
     assert settlement.process_pending() == [(second, "delivered")]
     assert len(store.read_events(event_type="gameplay.organization.commerce_commitment_accepted")) == 1
+
+
+def _inventory_output_schedule_setup():
+    from app.population_continuity.inventory_owner_adapter import InventoryOutputCustodyOwnerExecutor
+    from app.population_continuity.batch import PopulationOwnerBoundIntent
+    from app.services.population_command_adapter import PopulationCommandAdapter
+    from test_inventory_cadence_revocation_commit import _context
+
+    store, inventory, _, read_set = _context()
+    projection = read_set.projections[0]
+    projection = projection.model_copy(update={
+        "payload": {**projection.payload, "actor_ref": ACTOR},
+    }, deep=True)
+    bound_intent = PopulationOwnerBoundIntent(
+        projection.ref, ACTOR, "inventory_output_custody", projection.scope,
+        dict(projection.payload), dict(projection.revision_vector), dict(read_set.temporal_pins),
+    )
+    command = PopulationCommandAdapter().convert_owner_intent_to_command(
+        bound_intent, read_set.cadence,
+    )
+    return store, inventory, command
+
+
+def test_inventory_output_schedule_command_reaches_inventory_owner():
+    from app.population_continuity.inventory_owner_adapter import InventoryOutputCustodyOwnerExecutor
+
+    store, inventory, command = _inventory_output_schedule_setup()
+    outbox_id = _queue(store, command)
+    settlement = PopulationCommandSettlement(
+        store=store, activation_authority=None, survival_authority=SurvivalAuthority(store=store),
+        daily_rhythm=DailyRhythmRuntime(None, store=store), inventory_authority=inventory,
+    )
+
+    assert settlement.process_pending() == [(outbox_id, "delivered")]
+    assert store.read_events(event_type=InventoryOutputCustodyOwnerExecutor.EVENT_FAMILY)
+
+
+def test_inventory_output_schedule_command_replay_does_not_repeat_owner_event():
+    from app.population_continuity.inventory_owner_adapter import InventoryOutputCustodyOwnerExecutor
+
+    store, inventory, command = _inventory_output_schedule_setup()
+    first_outbox = _queue(store, command)
+    settlement = PopulationCommandSettlement(
+        store=store, activation_authority=None, survival_authority=SurvivalAuthority(store=store),
+        daily_rhythm=DailyRhythmRuntime(None, store=store), inventory_authority=inventory,
+    )
+    assert settlement.process_pending() == [(first_outbox, "delivered")]
+    received = store.read_events(event_type=InventoryOutputCustodyOwnerExecutor.EVENT_FAMILY)
+    second_outbox = _queue(store, command, "duplicate")
+    assert settlement.process_pending() == [(second_outbox, "delivered")]
+    assert len(store.read_events(event_type=InventoryOutputCustodyOwnerExecutor.EVENT_FAMILY)) == len(received)
+
+
+def test_schedule_command_with_unregistered_owner_kind_is_explicitly_retryable():
+    store = GameplayEventStore()
+    command = _command(
+        "population.schedule_intent", request_id="schedule:patrol",
+        payload={"intent_kind": "schedule_patrol", "intent_payload": {}},
+    )
+    outbox_id = _queue(store, command)
+
+    assert _settlement(store).process_pending() == [(outbox_id, "retryable:population_intent_unsupported")]
+    assert store.get_outbox(outbox_id).last_error == "population_intent_unsupported"
