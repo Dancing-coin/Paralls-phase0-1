@@ -868,7 +868,7 @@ def _build_population_driver() -> PopulationCadenceDriver | None:
     )
     def advance_confirmed(driver):
         resource_recovery_failures.clear()
-        population_command_settlement.process_pending(limit=256)
+        population_command_settlement.process_pending(limit=256, current_tick=driver.current_tick)
         status_temporal_consumer.advance(driver)
         ecology_temporal_consumer.advance(driver)
         economy_temporal_consumer.advance(driver)

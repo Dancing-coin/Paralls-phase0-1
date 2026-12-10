@@ -53,14 +53,25 @@ class PopulationCommandSettlement:
         self.world_runtime = world_runtime
         self.hot_state = hot_state or getattr(world_runtime, "population_hot_state", None)
 
-    def process_pending(self, *, limit: int | None = None) -> list[tuple[str, str]]:
+    def process_pending(
+        self, *, limit: int | None = None, current_tick: int | None = None,
+    ) -> list[tuple[str, str]]:
         if limit is not None and limit < 0:
             raise ValueError("command_settlement_limit_invalid")
+        if current_tick is not None and (type(current_tick) is not int or current_tick < 0):
+            raise ValueError("command_settlement_tick_invalid")
         entries = self.store.list_outbox(include_delivered=False, topic="command", limit=limit)
         results = []
         for entry in entries:
             try:
                 command = GameplayCommandEnvelope.model_validate(entry.payload_projection["command"])
+                expires_at = command.payload.get("expires_at")
+                if command.command_type == "survival.apply_impulse" and type(expires_at) is int:
+                    observed_tick = current_tick if current_tick is not None else int(command.submitted_at)
+                    if observed_tick >= expires_at:
+                        self.store.mark_outbox_delivered(entry.outbox_id)
+                        results.append((entry.outbox_id, "expired"))
+                        continue
                 owner_events = self._settle(command)
                 if owner_events is None:
                     error = f"owner_not_registered:{command.command_type}"

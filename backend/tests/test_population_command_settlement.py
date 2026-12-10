@@ -169,6 +169,28 @@ def test_impulse_command_replay_does_not_add_duplicate_fatigue():
     assert len(store.read_stream(f"gameplay:survival:{ACTOR}", event_type="gameplay.survival.state_applied")) == 1
 
 
+def test_expired_impulse_command_is_terminal_without_survival_fact():
+    store = GameplayEventStore()
+    command = _accepted_impulse(store, request_id="impulse:expired-terminal", expires_at=300)
+    outbox_id = _queue(store, command)
+
+    result = _settlement(store).process_pending(current_tick=300)
+
+    assert result == [(outbox_id, "expired")]
+    assert store.get_outbox(outbox_id).delivery_state == "delivered"
+    assert store.get_outbox(outbox_id).attempt_count == 0
+    assert store.read_stream(f"gameplay:survival:{ACTOR}", event_type="gameplay.survival.state_applied") == []
+
+
+def test_unexpired_impulse_command_uses_survival_owner():
+    store = GameplayEventStore()
+    command = _accepted_impulse(store, request_id="impulse:valid-terminal", expires_at=300)
+    outbox_id = _queue(store, command)
+
+    assert _settlement(store).process_pending(current_tick=299) == [(outbox_id, "delivered")]
+    assert len(store.read_stream(f"gameplay:survival:{ACTOR}", event_type="gameplay.survival.state_applied")) == 1
+
+
 def test_revision_conflict_keeps_command_retryable_without_world_fact():
     store = GameplayEventStore()
     command = _accepted_impulse(store, request_id="impulse:stale")
