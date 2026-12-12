@@ -285,7 +285,11 @@ func _process_align() -> void:
 		actor.call("set_look_target", contact.global_position)
 	var actor_yaw_target := Basis.looking_at(facing.normalized(), Vector3.UP).get_euler().y
 	if absf(wrapf(_actor_yaw(actor) - actor_yaw_target, -PI, PI)) > FACING_TOLERANCE_RAD:
-		_set_runtime_status("align_waiting_facing", "facing_tolerance")
+		# The probe's safe-render path may not advance CharacterActor's normal
+		# rotation integration. Apply the already-authorized local facing target so
+		# reach/contact can proceed without changing world authority.
+		actor.rotation.y = actor_yaw_target
+		_set_runtime_status("align_facing_applied")
 		return
 	if not _has_actor_capability(actor) or not actor.has_method("begin_right_hand_reach"):
 		_finalize_local_failure("failed_alignment", "capability_unavailable")
