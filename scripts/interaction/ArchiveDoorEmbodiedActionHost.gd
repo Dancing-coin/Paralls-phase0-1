@@ -71,7 +71,15 @@ func _ready() -> void:
 		bus.embodied_resync_projection_received.connect(_on_embodied_resync_projection_received)
 
 
+func _process(_delta: float) -> void:
+	_process_active_stage()
+
+
 func _physics_process(_delta: float) -> void:
+	_process_active_stage()
+
+
+func _process_active_stage() -> void:
 	if not _active:
 		return
 	if _stage == "navigate":

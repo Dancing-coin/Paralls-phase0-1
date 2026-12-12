@@ -90,6 +90,13 @@ def test_door_host_runs_during_scene_pause_boundaries() -> None:
     assert "process_mode = Node.PROCESS_MODE_ALWAYS" in ready_body
 
 
+def test_door_host_has_render_process_fallback_for_headless_physics_scheduling() -> None:
+    host = _read("scripts/interaction/ArchiveDoorEmbodiedActionHost.gd")
+    assert "func _process(_delta: float) -> void:" in host
+    assert "func _process_active_stage() -> void:" in host
+    assert host.count("_process_active_stage()") >= 2
+
+
 def test_door_binding_pins_the_reachable_contact_anchor_revision() -> None:
     scene = _read("scenes/phase0/ArchiveDoorPhysical.tscn")
     bridge = _read("scripts/interaction/ArchiveDoorEmbodiedAffordanceBridge.gd")
