@@ -281,6 +281,8 @@ func _process_align() -> void:
 	var player_bridge := _player_bridge()
 	if player_bridge != null:
 		player_bridge.set_forced_look_target(contact.global_position)
+	if actor.has_method("set_look_target"):
+		actor.call("set_look_target", contact.global_position)
 	var actor_yaw_target := Basis.looking_at(facing.normalized(), Vector3.UP).get_euler().y
 	if absf(wrapf(_actor_yaw(actor) - actor_yaw_target, -PI, PI)) > FACING_TOLERANCE_RAD:
 		_set_runtime_status("align_waiting_facing", "facing_tolerance")

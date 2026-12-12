@@ -49,6 +49,7 @@ def test_door_host_refreshes_forced_facing_from_the_live_contact_geometry() -> N
     refresh = "player_bridge.set_forced_look_target(contact.global_position)"
     assert refresh in align_body
     assert align_body.index(refresh) < align_body.index("if absf(wrapf(_actor_yaw(actor) - actor_yaw_target")
+    assert 'actor.call("set_look_target", contact.global_position)' in align_body
 
 
 def test_door_contact_alignment_uses_the_character_motor_forward_convention() -> None:
