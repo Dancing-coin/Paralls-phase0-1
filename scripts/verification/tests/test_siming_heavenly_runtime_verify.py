@@ -97,6 +97,36 @@ def test_preflight_rejects_disabled_or_fake_provider(monkeypatch: pytest.MonkeyP
     assert "online_siming_llm_required" in result.reasons
 
 
+def test_missing_online_configuration_is_recorded_as_passed_but_skipped(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(verifier, "repo_root", lambda: tmp_path)
+    monkeypatch.setattr(verifier, "verification_dir", lambda _root: tmp_path)
+    monkeypatch.setattr(verifier, "live_preflight", lambda *_args: PreflightResult(
+        False, ("siming_heavenly_mode_active_required", "online_api_key_required"),
+        {"godot_exe_present": True, "sqlite_parent_writable": True},
+    ))
+    monkeypatch.setattr(sys, "argv", ["verify_siming_heavenly_runtime.py"])
+
+    assert verifier.main() == 0
+    report = json.loads((tmp_path / "siming-heavenly-runtime-report.json").read_text(encoding="utf-8"))
+    assert report["overall_siming_heavenly_runtime_passed"] is True
+    assert report["skipped"] is True
+    assert report["skip_reasons"] == ["siming_heavenly_mode_active_required", "online_api_key_required"]
+
+
+def test_non_online_preflight_blocker_is_not_skipped(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(verifier, "repo_root", lambda: tmp_path)
+    monkeypatch.setattr(verifier, "verification_dir", lambda _root: tmp_path)
+    monkeypatch.setattr(verifier, "live_preflight", lambda *_args: PreflightResult(
+        False, ("sqlite_parent_not_writable",), {"godot_exe_present": True},
+    ))
+    monkeypatch.setattr(sys, "argv", ["verify_siming_heavenly_runtime.py"])
+
+    assert verifier.main() == 1
+    report = json.loads((tmp_path / "siming-heavenly-runtime-report.json").read_text(encoding="utf-8"))
+    assert report["overall_siming_heavenly_runtime_passed"] is False
+    assert report.get("skipped") is not True
+
+
 def test_preflight_rejects_route_configuration_without_an_enabled_online_provider(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

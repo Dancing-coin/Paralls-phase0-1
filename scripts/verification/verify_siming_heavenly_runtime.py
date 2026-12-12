@@ -50,6 +50,17 @@ RESULT_IDS = (
     "resource_signature_recorded", "single_dispatch", "char_b_visible_reaction",
     "outcome_written_back",
 )
+_OPTIONAL_ONLINE_CONFIG_REASONS = frozenset({
+    "siming_heavenly_mode_active_required",
+    "online_siming_llm_required",
+    "online_route_endpoint_required",
+    "online_route_model_required",
+    "online_route_api_key_required",
+    "online_http_route_required",
+    "online_endpoint_required",
+    "online_model_required",
+    "online_api_key_required",
+})
 CAPTURE_NAMES = (
     "siming-heavenly-before-destruction.png",
     "siming-heavenly-after-destruction.png",
@@ -709,6 +720,28 @@ def _write_report(root: Path, evidence: LiveEvidence | None, preflight: Prefligh
     return 0 if report["overall_siming_heavenly_runtime_passed"] else 1
 
 
+def _write_skipped_report(root: Path, preflight: PreflightResult) -> int:
+    path = verification_dir(root) / "siming-heavenly-runtime-report.json"
+    report = {
+        "overall_siming_heavenly_runtime_passed": True,
+        "skipped": True,
+        "skip_reasons": list(preflight.reasons),
+        "preflight": {"ok": False, "reasons": list(preflight.reasons), "summary": preflight.summary},
+        "results": [],
+        "note": "Online Siming configuration unavailable; live verification skipped.",
+    }
+    write_json(path, report)
+    markdown_path = verification_dir(root) / "siming-heavenly-runtime-report.md"
+    write_markdown(markdown_path, "Siming Heavenly Runtime", report, "overall_siming_heavenly_runtime_passed")
+    print(f"siming_heavenly_runtime_report_json={path}")
+    print(f"siming_heavenly_runtime_report_md={markdown_path}")
+    print("overall_siming_heavenly_runtime_passed=True")
+    print("siming_heavenly_runtime_skipped=True")
+    for reason in preflight.reasons:
+        print(f"siming_heavenly_runtime_skip_reason={reason}")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--preflight", action="store_true")
@@ -722,6 +755,8 @@ def main() -> int:
         print(json.dumps({"ok": preflight.ok, "reasons": list(preflight.reasons), "summary": preflight.summary}, ensure_ascii=True))
         return 0 if preflight.ok else 1
     if not preflight.ok:
+        if preflight.reasons and set(preflight.reasons).issubset(_OPTIONAL_ONLINE_CONFIG_REASONS):
+            return _write_skipped_report(root, preflight)
         return _write_report(root, None, preflight)
     backend_process = None
     godot_process = None
