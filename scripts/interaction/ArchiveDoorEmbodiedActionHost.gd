@@ -50,6 +50,8 @@ var _episode_ref := ""
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_physics_process(true)
 	ACTION_ATOM_CATALOG.register_into(_action_asset_registry)
 	_playback_adapter.configure_playback_host(_character_actor())
 	var bus := _get_bus()

@@ -84,6 +84,12 @@ def test_door_host_reenables_physics_processing_when_attempt_starts() -> None:
     assert "set_physics_process(true)" in start_body
 
 
+def test_door_host_runs_during_scene_pause_boundaries() -> None:
+    host = _read("scripts/interaction/ArchiveDoorEmbodiedActionHost.gd")
+    ready_body = host.split("func _ready()", maxsplit=1)[1].split("func _physics_process", maxsplit=1)[0]
+    assert "process_mode = Node.PROCESS_MODE_ALWAYS" in ready_body
+
+
 def test_door_binding_pins_the_reachable_contact_anchor_revision() -> None:
     scene = _read("scenes/phase0/ArchiveDoorPhysical.tscn")
     bridge = _read("scripts/interaction/ArchiveDoorEmbodiedAffordanceBridge.gd")
