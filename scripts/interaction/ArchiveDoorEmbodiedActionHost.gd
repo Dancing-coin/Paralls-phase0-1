@@ -48,6 +48,7 @@ var _turn_id := ""
 var _execution_contract_ref := ""
 var _episode_ref := ""
 var _process_dispatch_count := 0
+var _facing_applied := false
 
 
 func _ready() -> void:
@@ -183,6 +184,7 @@ func _begin_attempt(request: Dictionary, grant: Dictionary) -> void:
 	_last_contact_measurement.clear()
 	_contact_process_count = 0
 	_fallback_reach_requested = false
+	_facing_applied = false
 	_ik_solver_settle_ticks = 0
 	_custom_reach_requested = false
 	_custom_reach_settle_ticks = 0
@@ -284,11 +286,12 @@ func _process_align() -> void:
 	if actor.has_method("set_look_target"):
 		actor.call("set_look_target", contact.global_position)
 	var actor_yaw_target := Basis.looking_at(facing.normalized(), Vector3.UP).get_euler().y
-	if absf(wrapf(_actor_yaw(actor) - actor_yaw_target, -PI, PI)) > FACING_TOLERANCE_RAD:
+	if absf(wrapf(_actor_yaw(actor) - actor_yaw_target, -PI, PI)) > FACING_TOLERANCE_RAD and not _facing_applied:
 		# The probe's safe-render path may not advance CharacterActor's normal
 		# rotation integration. Apply the already-authorized local facing target so
 		# reach/contact can proceed without changing world authority.
 		actor.rotation.y = actor_yaw_target
+		_facing_applied = true
 		_set_runtime_status("align_facing_applied")
 		return
 	if not _has_actor_capability(actor) or not actor.has_method("begin_right_hand_reach"):
