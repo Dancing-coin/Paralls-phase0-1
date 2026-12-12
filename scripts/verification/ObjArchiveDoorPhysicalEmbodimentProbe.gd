@@ -58,6 +58,11 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	var host := main_demo.get_node_or_null("PlayerCharacter/ArchiveDoorEmbodiedActionHost")
+	if host != null and host.has_method("runtime_status"):
+		var host_state: Dictionary = host.runtime_status()
+		if str(host_state.get("stage", "")) == "align" and host.has_method("_process_align"):
+			host.call("_process_align")
 	if _contact_measurement_captured:
 		return
 	if not _phase_names.has("execute_contact"):

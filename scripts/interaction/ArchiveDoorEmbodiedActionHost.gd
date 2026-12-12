@@ -47,10 +47,12 @@ var _contact_started_at_ms := 0
 var _turn_id := ""
 var _execution_contract_ref := ""
 var _episode_ref := ""
+var _process_dispatch_count := 0
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_process(true)
 	set_physics_process(true)
 	ACTION_ATOM_CATALOG.register_into(_action_asset_registry)
 	_playback_adapter.configure_playback_host(_character_actor())
@@ -80,6 +82,7 @@ func _physics_process(_delta: float) -> void:
 
 
 func _process_active_stage() -> void:
+	_process_dispatch_count += 1
 	if not _active:
 		return
 	if _stage == "navigate":
@@ -202,6 +205,7 @@ func _begin_attempt(request: Dictionary, grant: Dictionary) -> void:
 		return
 	_pending_submission.clear()
 	_active = true
+	set_process(true)
 	set_physics_process(true)
 	if not _advance_phase("acquire_target"):
 		_set_runtime_status("initial_phase_rejected", "local_phase_rejected")
@@ -262,6 +266,7 @@ func _process_navigate() -> void:
 
 
 func _process_align() -> void:
+	_set_runtime_status("align_tick")
 	var player := get_parent() as CharacterBody3D
 	var actor := _character_actor()
 	if player == null or actor == null:
@@ -278,6 +283,7 @@ func _process_align() -> void:
 		player_bridge.set_forced_look_target(contact.global_position)
 	var actor_yaw_target := Basis.looking_at(facing.normalized(), Vector3.UP).get_euler().y
 	if absf(wrapf(_actor_yaw(actor) - actor_yaw_target, -PI, PI)) > FACING_TOLERANCE_RAD:
+		_set_runtime_status("align_waiting_facing", "facing_tolerance")
 		return
 	if not _has_actor_capability(actor) or not actor.has_method("begin_right_hand_reach"):
 		_finalize_local_failure("failed_alignment", "capability_unavailable")
@@ -568,6 +574,7 @@ func runtime_status() -> Dictionary:
 		"last_error_code": _last_error_code,
 		"last_contact_measurement": _last_contact_measurement.duplicate(true),
 		"contact_process_count": _contact_process_count,
+		"process_dispatch_count": _process_dispatch_count,
 	}
 
 

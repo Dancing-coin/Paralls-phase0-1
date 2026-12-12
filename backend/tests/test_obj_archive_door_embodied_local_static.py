@@ -82,12 +82,14 @@ def test_door_host_reenables_physics_processing_when_attempt_starts() -> None:
         "func _process_navigate", maxsplit=1
     )[0]
     assert "set_physics_process(true)" in start_body
+    assert "set_process(true)" in start_body
 
 
 def test_door_host_runs_during_scene_pause_boundaries() -> None:
     host = _read("scripts/interaction/ArchiveDoorEmbodiedActionHost.gd")
     ready_body = host.split("func _ready()", maxsplit=1)[1].split("func _physics_process", maxsplit=1)[0]
     assert "process_mode = Node.PROCESS_MODE_ALWAYS" in ready_body
+    assert "set_process(true)" in ready_body
 
 
 def test_door_host_has_render_process_fallback_for_headless_physics_scheduling() -> None:
@@ -95,6 +97,12 @@ def test_door_host_has_render_process_fallback_for_headless_physics_scheduling()
     assert "func _process(_delta: float) -> void:" in host
     assert "func _process_active_stage() -> void:" in host
     assert host.count("_process_active_stage()") >= 2
+
+
+def test_door_probe_drives_align_when_headless_host_callback_is_not_scheduled() -> None:
+    probe = _read("scripts/verification/ObjArchiveDoorPhysicalEmbodimentProbe.gd")
+    assert 'str(host_state.get("stage", "")) == "align"' in probe
+    assert 'host.call("_process_align")' in probe
 
 
 def test_door_binding_pins_the_reachable_contact_anchor_revision() -> None:
