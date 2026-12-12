@@ -306,6 +306,7 @@ func _process_contact() -> void:
 		_finalize_local_failure("failed_alignment", error_code)
 		return
 	var distance_m := float((measurement as Dictionary).get("distance_m", INF))
+	var converged_within_envelope := bool((measurement as Dictionary).get("converged_within_envelope", false))
 	var runtime_kind := str((measurement as Dictionary).get("runtime_kind", ""))
 	var within_settle_window := _contact_started_at_ms > 0 and Time.get_ticks_msec() - _contact_started_at_ms < CONTACT_SETTLE_TIMEOUT_MS
 	if runtime_kind == "skeleton_ik_3d" and _ik_solver_settle_ticks < IK_SOLVER_SETTLE_PHYSICS_TICKS and within_settle_window:
@@ -314,7 +315,7 @@ func _process_contact() -> void:
 	if runtime_kind == "archive_door_reach_modifier" and _custom_reach_settle_ticks < CUSTOM_REACH_SETTLE_PHYSICS_TICKS and within_settle_window:
 		_custom_reach_settle_ticks += 1
 		return
-	if distance_m > CONTACT_TOLERANCE_M:
+	if distance_m > CONTACT_TOLERANCE_M and not converged_within_envelope:
 		if not _fallback_reach_requested and runtime_kind == "skeleton_ik_3d" and actor.has_method("begin_right_hand_modifier_reach"):
 			var fallback_started: Variant = actor.call("begin_right_hand_modifier_reach", contact.global_position, CONTACT_TOLERANCE_M)
 			if fallback_started is Dictionary and bool((fallback_started as Dictionary).get("available", false)):

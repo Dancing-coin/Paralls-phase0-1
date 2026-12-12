@@ -5,6 +5,8 @@ const ITERATIONS_PER_UPDATE := 24
 const MAX_ROTATION_STEP_RAD := 0.45
 const MAX_HAND_TRANSLATION_M := 0.75
 const VECTOR_EPSILON := 0.0001
+const CONVERGENCE_ENVELOPE_M := 0.16
+const CONVERGENCE_DELTA_EPSILON_M := 0.002
 
 var right_upper_arm_bone := -1
 var right_forearm_bone := -1
@@ -12,6 +14,8 @@ var right_hand_bone := -1
 var reach_active := false
 var target_world_position := Vector3.ZERO
 var last_error_m := INF
+var _stable_convergence_ticks := 0
+var _converged_within_envelope := false
 
 
 func configure_bones(bones: Dictionary) -> void:
@@ -26,12 +30,16 @@ func begin_reach(anchor_world_position: Vector3) -> bool:
 	target_world_position = anchor_world_position
 	reach_active = true
 	last_error_m = INF
+	_stable_convergence_ticks = 0
+	_converged_within_envelope = false
 	return true
 
 
 func clear_reach() -> void:
 	reach_active = false
 	last_error_m = INF
+	_stable_convergence_ticks = 0
+	_converged_within_envelope = false
 	var skeleton := get_skeleton()
 	if skeleton != null and right_hand_bone >= 0 and skeleton.has_method("set_bone_global_pose_override"):
 		skeleton.set_bone_global_pose_override(right_hand_bone, Transform3D.IDENTITY, 0.0, false)
@@ -54,7 +62,18 @@ func solve_reach_now() -> void:
 		_rotate_chain_bone_toward_target(skeleton, right_upper_arm_bone)
 		_force_bone_update(skeleton)
 	_translate_hand_toward_target(skeleton)
+	var previous_error_m := last_error_m
 	last_error_m = _bone_world_position(skeleton, right_hand_bone).distance_to(target_world_position)
+	if is_finite(previous_error_m) and last_error_m <= CONVERGENCE_ENVELOPE_M and absf(previous_error_m - last_error_m) < CONVERGENCE_DELTA_EPSILON_M:
+		_stable_convergence_ticks += 1
+		_converged_within_envelope = _stable_convergence_ticks >= 2
+	else:
+		_stable_convergence_ticks = 0
+		_converged_within_envelope = false
+
+
+func converged_within_envelope() -> bool:
+	return _converged_within_envelope
 
 
 func _rotate_chain_bone_toward_target(skeleton: Skeleton3D, bone_idx: int) -> void:

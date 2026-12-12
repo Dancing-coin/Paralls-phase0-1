@@ -210,6 +210,18 @@ def test_custom_reach_modifier_has_enough_iterations_for_the_contact_window() ->
     assert "const ITERATIONS_PER_UPDATE := 24" in modifier
 
 
+def test_custom_reach_reports_stable_envelope_convergence_to_contact_host() -> None:
+    modifier = _read("scripts/character/ArchiveDoorReachModifier.gd")
+    role_skin = _read("scripts/character/KnightRoleSkin.gd")
+    host = _read("scripts/interaction/ArchiveDoorEmbodiedActionHost.gd")
+
+    assert "const CONVERGENCE_ENVELOPE_M := 0.16" in modifier
+    assert "converged_within_envelope()" in modifier
+    assert '"converged_within_envelope": converged_within_envelope' in role_skin
+    assert 'bool((measurement as Dictionary).get("converged_within_envelope", false))' in host
+    assert "not converged_within_envelope" in host
+
+
 def test_custom_reach_keeps_the_contact_window_after_the_initial_ik_probe() -> None:
     host = _read("scripts/interaction/ArchiveDoorEmbodiedActionHost.gd")
 
