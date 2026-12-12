@@ -273,11 +273,23 @@ func _process_align() -> void:
 		return
 	var reach_started: Variant = actor.call("begin_right_hand_reach", contact.global_position, CONTACT_TOLERANCE_M)
 	if not (reach_started is Dictionary) or not bool((reach_started as Dictionary).get("available", false)):
-		var error_code := "ik_chain_unavailable"
-		if reach_started is Dictionary:
-			error_code = str((reach_started as Dictionary).get("error_code", error_code))
-		_finalize_local_failure("failed_alignment", error_code)
-		return
+		if actor.has_method("begin_right_hand_modifier_reach"):
+			var fallback_started: Variant = actor.call("begin_right_hand_modifier_reach", contact.global_position, CONTACT_TOLERANCE_M)
+			if fallback_started is Dictionary and bool((fallback_started as Dictionary).get("available", false)):
+				_fallback_reach_requested = true
+				reach_started = fallback_started
+		if not (reach_started is Dictionary) or not bool((reach_started as Dictionary).get("available", false)):
+			if actor.has_method("begin_archive_door_reach_modifier"):
+				var custom_started: Variant = actor.call("begin_archive_door_reach_modifier", contact.global_position, CONTACT_TOLERANCE_M)
+				if custom_started is Dictionary and bool((custom_started as Dictionary).get("available", false)):
+					_custom_reach_requested = true
+					reach_started = custom_started
+		if not (reach_started is Dictionary) or not bool((reach_started as Dictionary).get("available", false)):
+			var error_code := "ik_chain_unavailable"
+			if reach_started is Dictionary:
+				error_code = str((reach_started as Dictionary).get("error_code", error_code))
+			_finalize_local_failure("failed_alignment", error_code)
+			return
 	if not _advance_phase("prepare") or not _advance_phase("execute_contact"):
 		_finalize_local_failure("failed_precondition", "local_phase_rejected")
 		return

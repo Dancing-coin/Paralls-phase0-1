@@ -66,6 +66,16 @@ def test_door_contact_alignment_uses_the_character_motor_forward_convention() ->
     assert "player_bridge.clear_forced_look_target()" in host
 
 
+def test_door_align_enters_modifier_fallback_before_terminal_ik_failure() -> None:
+    host = _read("scripts/interaction/ArchiveDoorEmbodiedActionHost.gd")
+    align_body = host.split("func _process_align() -> void:", maxsplit=1)[1].split(
+        "func _process_contact()", maxsplit=1
+    )[0]
+
+    assert align_body.index("begin_right_hand_modifier_reach") < align_body.index("begin_archive_door_reach_modifier")
+    assert align_body.index("begin_archive_door_reach_modifier") < align_body.index("_finalize_local_failure(\"failed_alignment\", error_code)")
+
+
 def test_door_binding_pins_the_reachable_contact_anchor_revision() -> None:
     scene = _read("scenes/phase0/ArchiveDoorPhysical.tscn")
     bridge = _read("scripts/interaction/ArchiveDoorEmbodiedAffordanceBridge.gd")
