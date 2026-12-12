@@ -192,6 +192,7 @@ func _begin_attempt(request: Dictionary, grant: Dictionary) -> void:
 		return
 	_pending_submission.clear()
 	_active = true
+	set_physics_process(true)
 	if not _advance_phase("acquire_target"):
 		_set_runtime_status("initial_phase_rejected", "local_phase_rejected")
 		_finalize_local_failure("failed_precondition", "local_phase_rejected")
@@ -271,7 +272,9 @@ func _process_align() -> void:
 	if not _has_actor_capability(actor) or not actor.has_method("begin_right_hand_reach"):
 		_finalize_local_failure("failed_alignment", "capability_unavailable")
 		return
+	_set_runtime_status("align_reach_attempt")
 	var reach_started: Variant = actor.call("begin_right_hand_reach", contact.global_position, CONTACT_TOLERANCE_M)
+	_set_runtime_status("align_reach_result", str(reach_started))
 	if not (reach_started is Dictionary) or not bool((reach_started as Dictionary).get("available", false)):
 		if actor.has_method("begin_right_hand_modifier_reach"):
 			var fallback_started: Variant = actor.call("begin_right_hand_modifier_reach", contact.global_position, CONTACT_TOLERANCE_M)
