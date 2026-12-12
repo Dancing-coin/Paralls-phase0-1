@@ -169,6 +169,28 @@ def test_impulse_command_replay_does_not_add_duplicate_fatigue():
     assert len(store.read_stream(f"gameplay:survival:{ACTOR}", event_type="gameplay.survival.state_applied")) == 1
 
 
+def test_expired_impulse_command_is_terminal_without_survival_fact():
+    store = GameplayEventStore()
+    command = _accepted_impulse(store, request_id="impulse:expired-terminal", expires_at=300)
+    outbox_id = _queue(store, command)
+
+    result = _settlement(store).process_pending(current_tick=300)
+
+    assert result == [(outbox_id, "expired")]
+    assert store.get_outbox(outbox_id).delivery_state == "delivered"
+    assert store.get_outbox(outbox_id).attempt_count == 0
+    assert store.read_stream(f"gameplay:survival:{ACTOR}", event_type="gameplay.survival.state_applied") == []
+
+
+def test_unexpired_impulse_command_uses_survival_owner():
+    store = GameplayEventStore()
+    command = _accepted_impulse(store, request_id="impulse:valid-terminal", expires_at=300)
+    outbox_id = _queue(store, command)
+
+    assert _settlement(store).process_pending(current_tick=299) == [(outbox_id, "delivered")]
+    assert len(store.read_stream(f"gameplay:survival:{ACTOR}", event_type="gameplay.survival.state_applied")) == 1
+
+
 def test_revision_conflict_keeps_command_retryable_without_world_fact():
     store = GameplayEventStore()
     command = _accepted_impulse(store, request_id="impulse:stale")
@@ -234,17 +256,113 @@ def test_opportunity_command_replay_does_not_lower_pressure_twice():
     assert events_after[-1].payload["state"]["need_pressure"] == events_before[-1].payload["state"]["need_pressure"]
 
 
-def test_fact_reveal_without_information_owner_stays_in_outbox():
+def test_fact_reveal_without_fact_ref_stays_in_outbox():
     store = GameplayEventStore()
     command = _command("information.reveal_fact", payload={"effective_intensity": 0.8})
     outbox_id = _queue(store, command)
 
     result = _settlement(store).process_pending()
 
-    assert result == [(outbox_id, "retryable:owner_not_registered")]
+    assert result == [(outbox_id, "retryable:information_fact_ref_missing")]
     assert len(result) == 1
     assert store.get_outbox(outbox_id).delivery_state == "retryable"
     assert store.read_events(event_type="information.fact_revealed") == []
+
+
+def _accepted_fact_reveal(store, *, request_id="fact-reveal:k1"):
+    actor_id = ACTOR.removeprefix("character:")
+    stream_id = f"information:{actor_id}"
+    request = MentalCatalystRequest(
+        request_id=request_id, kind=CatalystKind.fact_reveal, target_ref=ACTOR,
+        intensity=0.8, issued_at=120, source_ref="siming", reason="witnessed_evidence",
+        payload={"fact_ref": "fact:bell:heard", "evidence_refs": ["evidence:bell"]},
+    )
+    response = MentalCatalystProcessor().process(request, 0.0, 120)
+    command = CatalystCommandAdapter().convert_catalyst_to_command(
+        request, response, {stream_id: store.get_stream_head(stream_id)}
+    )
+    return command
+
+
+def test_fact_reveal_command_commits_information_owner_event_and_delivers():
+    store = GameplayEventStore()
+    command = _accepted_fact_reveal(store)
+    outbox_id = _queue(store, command)
+
+    result = _settlement(store).process_pending()
+
+    assert result == [(outbox_id, "delivered")]
+    event, = store.read_events(event_type="information.fact_revealed")
+    assert event.payload["actor_ref"] == ACTOR
+    assert event.payload["fact_ref"] == "fact:bell:heard"
+    assert event.causation_id == command.causation_id
+
+
+def test_fact_reveal_command_replay_does_not_duplicate_fact():
+    store = GameplayEventStore()
+    command = _accepted_fact_reveal(store, request_id="fact-reveal:replay")
+    first = _queue(store, command, "first")
+    settlement = _settlement(store)
+    settlement.process_pending()
+    second = _queue(store, command, "duplicate")
+
+    assert settlement.process_pending() == [(second, "delivered")]
+    assert store.get_outbox(first).delivery_state == "delivered"
+    assert len(store.read_events(event_type="information.fact_revealed")) == 1
+
+
+def test_fact_reveal_catalyst_command_is_queryable_after_owner_settlement():
+    store = GameplayEventStore()
+    request = MentalCatalystRequest(
+        request_id="fact-reveal:query", kind=CatalystKind.fact_reveal, target_ref=ACTOR,
+        intensity=0.8, issued_at=120, source_ref="siming", reason="witnessed_evidence",
+        payload={"fact_ref": "fact:bell:heard"},
+    )
+    response = MentalCatalystProcessor().process(request, 0.0, 120)
+    command = CatalystCommandAdapter().convert_catalyst_to_command(
+        request, response, {f"information:{ACTOR.removeprefix('character:')}": 0}
+    )
+    outbox_id = _queue(store, command)
+
+    assert _settlement(store).process_pending() == [(outbox_id, "delivered")]
+    assert [event.payload["fact_ref"] for event in store.read_stream(
+        f"information:{ACTOR.removeprefix('character:')}", event_type="information.fact_revealed"
+    )] == ["fact:bell:heard"]
+
+
+def test_fact_reveal_catalyst_admission_settles_through_information_owner():
+    store = GameplayEventStore()
+    processor = MentalCatalystProcessor(command_store=store)
+    request = MentalCatalystRequest(
+        request_id="fact-reveal:admitted", kind=CatalystKind.fact_reveal, target_ref=ACTOR,
+        intensity=0.8, issued_at=120, source_ref="siming", reason="witnessed_evidence",
+        payload={"fact_ref": "fact:bell:heard"},
+    )
+
+    receipt = processor.process(request, 0.0, 120)
+    outbox, = store.list_outbox(topic="command")
+    settlement = _settlement(store)
+    result = settlement.process_pending()
+
+    assert receipt.receipt == CatalystReceipt.accepted
+    assert result == [(outbox.outbox_id, "delivered")]
+    assert settlement.information_authority.list_revealed_facts(ACTOR)[0].payload["fact_ref"] == "fact:bell:heard"
+
+
+def test_fact_reveal_without_fact_ref_remains_retryable():
+    store = GameplayEventStore()
+    request = MentalCatalystRequest(
+        request_id="fact-reveal:missing", kind=CatalystKind.fact_reveal, target_ref=ACTOR,
+        intensity=0.8, issued_at=120, source_ref="siming", reason="witnessed_evidence",
+    )
+    response = MentalCatalystProcessor().process(request, 0.0, 120)
+    command = CatalystCommandAdapter().convert_catalyst_to_command(
+        request, response, {f"information:{ACTOR.removeprefix('character:')}": 0}
+    )
+    outbox_id = _queue(store, command)
+
+    assert _settlement(store).process_pending() == [(outbox_id, "retryable:information_fact_ref_missing")]
+    assert store.get_outbox(outbox_id).delivery_state == "retryable"
 
 
 def test_opportunity_without_daily_rhythm_revision_pin_stays_in_outbox():
@@ -359,3 +477,66 @@ def test_schedule_intent_reaches_existing_organization_owner_and_replays_once():
     second = _queue(store, command, "duplicate")
     assert settlement.process_pending() == [(second, "delivered")]
     assert len(store.read_events(event_type="gameplay.organization.commerce_commitment_accepted")) == 1
+
+
+def _inventory_output_schedule_setup():
+    from app.population_continuity.inventory_owner_adapter import InventoryOutputCustodyOwnerExecutor
+    from app.population_continuity.batch import PopulationOwnerBoundIntent
+    from app.services.population_command_adapter import PopulationCommandAdapter
+    from test_inventory_cadence_revocation_commit import _context
+
+    store, inventory, _, read_set = _context()
+    projection = read_set.projections[0]
+    projection = projection.model_copy(update={
+        "payload": {**projection.payload, "actor_ref": ACTOR},
+    }, deep=True)
+    bound_intent = PopulationOwnerBoundIntent(
+        projection.ref, ACTOR, "inventory_output_custody", projection.scope,
+        dict(projection.payload), dict(projection.revision_vector), dict(read_set.temporal_pins),
+    )
+    command = PopulationCommandAdapter().convert_owner_intent_to_command(
+        bound_intent, read_set.cadence,
+    )
+    return store, inventory, command
+
+
+def test_inventory_output_schedule_command_reaches_inventory_owner():
+    from app.population_continuity.inventory_owner_adapter import InventoryOutputCustodyOwnerExecutor
+
+    store, inventory, command = _inventory_output_schedule_setup()
+    outbox_id = _queue(store, command)
+    settlement = PopulationCommandSettlement(
+        store=store, activation_authority=None, survival_authority=SurvivalAuthority(store=store),
+        daily_rhythm=DailyRhythmRuntime(None, store=store), inventory_authority=inventory,
+    )
+
+    assert settlement.process_pending() == [(outbox_id, "delivered")]
+    assert store.read_events(event_type=InventoryOutputCustodyOwnerExecutor.EVENT_FAMILY)
+
+
+def test_inventory_output_schedule_command_replay_does_not_repeat_owner_event():
+    from app.population_continuity.inventory_owner_adapter import InventoryOutputCustodyOwnerExecutor
+
+    store, inventory, command = _inventory_output_schedule_setup()
+    first_outbox = _queue(store, command)
+    settlement = PopulationCommandSettlement(
+        store=store, activation_authority=None, survival_authority=SurvivalAuthority(store=store),
+        daily_rhythm=DailyRhythmRuntime(None, store=store), inventory_authority=inventory,
+    )
+    assert settlement.process_pending() == [(first_outbox, "delivered")]
+    received = store.read_events(event_type=InventoryOutputCustodyOwnerExecutor.EVENT_FAMILY)
+    second_outbox = _queue(store, command, "duplicate")
+    assert settlement.process_pending() == [(second_outbox, "delivered")]
+    assert len(store.read_events(event_type=InventoryOutputCustodyOwnerExecutor.EVENT_FAMILY)) == len(received)
+
+
+def test_schedule_command_with_unregistered_owner_kind_is_explicitly_retryable():
+    store = GameplayEventStore()
+    command = _command(
+        "population.schedule_intent", request_id="schedule:patrol",
+        payload={"intent_kind": "schedule_patrol", "intent_payload": {}},
+    )
+    outbox_id = _queue(store, command)
+
+    assert _settlement(store).process_pending() == [(outbox_id, "retryable:population_intent_unsupported")]
+    assert store.get_outbox(outbox_id).last_error == "population_intent_unsupported"

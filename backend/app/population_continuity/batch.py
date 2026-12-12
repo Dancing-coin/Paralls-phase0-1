@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 
 from app.character_agent.profile.registry import CharacterProfileRegistry
 from app.gameplay.event_store import GameplayEventStore
@@ -62,6 +62,7 @@ class PopulationOwnerBoundIntent:
     scope: str
     payload: dict[str, object]
     source_revision_vector: dict[str, int]
+    temporal_pins: dict[str, object] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -243,7 +244,7 @@ class PopulationPlanner:
                     continue
                 selected.append(projection.ref)
                 budget_used += 1
-                intents.append(PopulationOwnerBoundIntent(projection.ref, actor, "supply", projection.scope, owner_payload, dict(projection.revision_vector)))
+                intents.append(PopulationOwnerBoundIntent(projection.ref, actor, "supply", projection.scope, owner_payload, dict(projection.revision_vector), dict(read_set.temporal_pins)))
             elif actor == actors[1]:
                 selected.append(projection.ref)
                 budget_used += 1
@@ -362,10 +363,10 @@ class PopulationPlanner:
                         )
                     )
                     continue
-                owner_intents.append(PopulationOwnerBoundIntent(projection.ref, actor_ref, kind, scope, owner_payload, source_vector))
+                owner_intents.append(PopulationOwnerBoundIntent(projection.ref, actor_ref, kind, scope, owner_payload, source_vector, dict(read_set.temporal_pins)))
                 budget_used += cost
             elif kind == "inventory_output_custody":
-                owner_intents.append(PopulationOwnerBoundIntent(projection.ref, actor_ref, kind, scope, dict(payload), source_vector))
+                owner_intents.append(PopulationOwnerBoundIntent(projection.ref, actor_ref, kind, scope, dict(payload), source_vector, dict(read_set.temporal_pins)))
                 budget_used += cost
             elif kind in {"relationship_negotiation", "high_value_event", "b3_event"} or str(payload.get("behavior_tier", "")).upper() in {"B2", "B3"}:
                 activations.append(PopulationActivationCandidate(

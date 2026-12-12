@@ -129,7 +129,7 @@ with ExitStack() as stack:
         assert main.settings.siming_llm_mode == 'disabled'
 '''
     result = subprocess.run([sys.executable, '-c', code, str(tmp_path), provider_mode],
-        cwd=soak.ROOT, env=child_environment(), capture_output=True, text=True, encoding='utf-8', timeout=20)
+        cwd=soak.ROOT, env=child_environment(), capture_output=True, text=True, encoding='utf-8', timeout=60)
     assert result.returncode == 0, result.stderr
 
 

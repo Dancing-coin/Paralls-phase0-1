@@ -5,6 +5,8 @@ import json
 
 from app.gameplay.daily_rhythm_runtime import DailyRhythmRuntime
 from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.information_runtime import InformationAuthority
+from app.gameplay.inventory_runtime import InventoryAuthorityService
 from app.gameplay.semantic_effects import EffectApplication, ResistanceProfile
 from app.gameplay.semantic_registry import SemanticRegistry
 from app.gameplay.shared_contracts import GameplayCommandEnvelope
@@ -12,11 +14,18 @@ from app.gameplay.survival_runtime import SurvivalAuthority
 from app.population_continuity.activation import ProfileActivationAuthority
 from app.population_continuity.batch import ContinuityMergeAuthority
 from app.population_continuity.models import (
+    BatchIntentCandidate,
     ActivationProposal,
     PopulationWorldPlan,
 )
 from app.population_continuity.social_input import FrozenSocialPlanningInput
 from app.population_continuity.source_inputs import HouseholdScheduleInput, OrganizationScheduleInput
+from app.population_continuity.siming_contracts import (
+    PopulationCadenceInput,
+    PopulationProjection,
+    PopulationReadSet,
+)
+from app.population_continuity.inventory_owner_adapter import InventoryOutputCustodyOwnerExecutor
 
 
 class PopulationCommandSettlement:
@@ -30,25 +39,39 @@ class PopulationCommandSettlement:
         survival_authority: SurvivalAuthority,
         daily_rhythm: DailyRhythmRuntime,
         continuity_merger: ContinuityMergeAuthority | None = None,
+        inventory_authority: InventoryAuthorityService | None = None,
         world_runtime=None,
         hot_state=None,
     ) -> None:
         self.store = store
+        self.information_authority = InformationAuthority(store=store)
         self.activation_authority = activation_authority
         self.survival_authority = survival_authority
         self.daily_rhythm = daily_rhythm
         self.continuity_merger = continuity_merger
+        self.inventory_authority = inventory_authority
         self.world_runtime = world_runtime
         self.hot_state = hot_state or getattr(world_runtime, "population_hot_state", None)
 
-    def process_pending(self, *, limit: int | None = None) -> list[tuple[str, str]]:
+    def process_pending(
+        self, *, limit: int | None = None, current_tick: int | None = None,
+    ) -> list[tuple[str, str]]:
         if limit is not None and limit < 0:
             raise ValueError("command_settlement_limit_invalid")
+        if current_tick is not None and (type(current_tick) is not int or current_tick < 0):
+            raise ValueError("command_settlement_tick_invalid")
         entries = self.store.list_outbox(include_delivered=False, topic="command", limit=limit)
         results = []
         for entry in entries:
             try:
                 command = GameplayCommandEnvelope.model_validate(entry.payload_projection["command"])
+                expires_at = command.payload.get("expires_at")
+                if command.command_type == "survival.apply_impulse" and type(expires_at) is int:
+                    observed_tick = current_tick if current_tick is not None else int(command.submitted_at)
+                    if observed_tick >= expires_at:
+                        self.store.mark_outbox_delivered(entry.outbox_id)
+                        results.append((entry.outbox_id, "expired"))
+                        continue
                 owner_events = self._settle(command)
                 if owner_events is None:
                     error = f"owner_not_registered:{command.command_type}"
@@ -78,6 +101,8 @@ class PopulationCommandSettlement:
         if command.command_type == "morale.apply_opportunity":
             event = self.daily_rhythm.apply_opportunity_command(command)
             return (event,)
+        if command.command_type == "information.reveal_fact":
+            return (self.information_authority.reveal_fact(command),)
         return None
 
     def _settle_activation(self, command: GameplayCommandEnvelope):
@@ -163,11 +188,19 @@ class PopulationCommandSettlement:
         return tuple(self.store.get_event(event_id) for event_id in result.committed_event_ids)
 
     def _settle_population_intent(self, command: GameplayCommandEnvelope):
-        if command.payload.get("intent_kind") != "schedule_gated_supply" or self.continuity_merger is None:
-            return None
-        context = command.payload.get("intent_payload", {}).get("schedule_gated_supply_owner_context")
+        intent_kind = command.payload.get("intent_kind")
+        if intent_kind == "inventory_output_custody":
+            return self._settle_inventory_output_custody(command)
+        if intent_kind != "schedule_gated_supply":
+            raise ValueError("population_intent_unsupported")
+        if self.continuity_merger is None:
+            raise ValueError("schedule_gated_supply_owner_unavailable")
+        intent_payload = command.payload.get("intent_payload")
+        if not isinstance(intent_payload, dict):
+            raise ValueError("schedule_gated_supply_context_invalid")
+        context = intent_payload.get("schedule_gated_supply_owner_context")
         if not isinstance(context, dict):
-            return None
+            raise ValueError("schedule_gated_supply_context_invalid")
         try:
             plan = PopulationWorldPlan.model_validate(context["plan"])
             social_input = FrozenSocialPlanningInput.model_validate(context["social_input"])
@@ -190,3 +223,39 @@ class PopulationCommandSettlement:
         if not receipt.committed:
             raise ValueError(receipt.stop_reason or "schedule_gated_supply_rejected")
         return tuple(self.store.get_event(event_id) for event_id in receipt.committed_event_ids)
+
+    def _settle_inventory_output_custody(self, command: GameplayCommandEnvelope):
+        if self.inventory_authority is None or command.actor_ref is None or command.project_ref is None:
+            raise ValueError("inventory_output_authority_unavailable")
+        try:
+            cadence = PopulationCadenceInput.model_validate(command.payload["cadence"])
+            intent_payload = command.payload["intent_payload"]
+            candidate_ref = str(command.payload["candidate_ref"])
+            scope = str(command.payload["scope"])
+            temporal_pins = command.payload["temporal_pins"]
+            if (not isinstance(intent_payload, dict) or not isinstance(temporal_pins, dict)
+                    or cadence.world_ref != command.project_ref or not candidate_ref or not scope):
+                raise ValueError("population_inventory_context_invalid")
+            projection = PopulationProjection(
+                ref=candidate_ref, scope=scope,
+                revision_vector=dict(command.expected_revisions), payload=intent_payload,
+            )
+            read_set = PopulationReadSet.from_inputs(cadence, (projection,), temporal_pins=temporal_pins)
+            intent = BatchIntentCandidate(
+                intent_ref=command.command_id, profile_ref=command.actor_ref,
+                intent_kind="inventory_output_custody", payload=intent_payload,
+                expected_revisions=dict(command.expected_revisions),
+                policy_revision=cadence.policy_revision,
+                package_revision=InventoryOutputCustodyOwnerExecutor.CAPABILITY_ID,
+                idempotency_key=command.idempotency_key,
+                correlation_id=command.correlation_id, source_ref=candidate_ref,
+                privacy_scope=scope,
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("population_inventory_context_invalid") from exc
+        receipt = InventoryOutputCustodyOwnerExecutor(authority=self.inventory_authority).submit(
+            intent, read_set=read_set,
+        )
+        if not receipt.committed:
+            raise ValueError(receipt.reason or "inventory_output_custody_rejected")
+        return (self.store.get_event(receipt.receipt_ref),)

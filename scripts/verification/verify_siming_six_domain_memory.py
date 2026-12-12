@@ -87,6 +87,9 @@ def _entries() -> list[SimingHeavenlyMemoryEntry]:
             world_anchor_id="obj_letter",
             state_key="surface_state",
             state_value="removed_from_surface",
+            fact_type_ref="esm_result_event",
+            source_owner="esm",
+            source_revision=1,
             authority_result_ref="authority:letter:removed",
             evidence_refs=["visual:letter:removed"],
         ),
@@ -160,60 +163,67 @@ def main() -> int:
     with tempfile.TemporaryDirectory(dir=log_dir) as temporary_directory:
         sqlite_path = Path(temporary_directory) / "siming-heavenly.sqlite3"
         graph = SQLiteHeavenlyGraphAdapter(sqlite_path)
-        service = SimingHeavenlyMemoryService(graph)
-        for index, entry in enumerate(entries):
-            _write(service, scope, entry, index)
-        for index, state in enumerate(("heard", "not_heard"), start=len(entries)):
-            _write(
-                service,
-                scope,
-                WorldFactMemoryEntry(
-                    entry_id=f"claim:bell:{state}",
-                    world_anchor_id="obj_bell",
-                    state_key="heard",
-                    state_value=state,
-                    authority_result_ref=f"authority:bell:{state}",
-                ),
-                index,
-            )
-        graph.close()
+        try:
+            service = SimingHeavenlyMemoryService(graph)
+            for index, entry in enumerate(entries):
+                _write(service, scope, entry, index)
+            for index, state in enumerate(("heard", "not_heard"), start=len(entries)):
+                _write(
+                    service,
+                    scope,
+                    WorldFactMemoryEntry(
+                        entry_id=f"claim:bell:{state}",
+                        world_anchor_id="obj_bell",
+                        state_key="heard",
+                        state_value=state,
+                        authority_result_ref=f"authority:bell:{state}",
+                        fact_type_ref="esm_result_event",
+                        source_owner="esm",
+                        source_revision=1,
+                    ),
+                    index,
+                )
+        finally:
+            graph.close()
 
         reopened = SQLiteHeavenlyGraphAdapter(sqlite_path)
-        restored = SimingHeavenlyMemoryService(reopened)
-        domain_counts = {
-            entry.domain: len(restored.list_domain(scope, entry.domain, valid_at=20))
-            for entry in entries
-        }
-        request = SimingContextRequest(
-            scope=scope,
-            valid_at=20,
-            recorded_at=20,
-            seed_node_ids=[entry.entry_id for entry in entries],
-            relevant_actor_ids=["char_b"],
-        )
-        first = SimingContextCompiler(reopened).compile(request)
-        second = SimingContextCompiler(reopened).compile(request)
-        projection = SimingStoryProjection().project(second)
-        claims = {
-            entry.entry_id
-            for entry in restored.list_domain(scope, "world_fact", valid_at=20)
-            if entry.entry_id.startswith("claim:bell:")
-        }
-        trace = {
-            "domain_counts": domain_counts,
-            "first_context_hash": first.context_hash,
-            "second_context_hash": second.context_hash,
-            "context_equal": first == second,
-            "claim_ids": sorted(claims),
-            "projection": {
-                "read_model_basis": projection.read_model.derived_from_snapshot_ref,
-                "environment_authority": projection.state_tree.environment.authority,
-                "character_authority": projection.state_tree.character.authority,
-                "storyline_owner": projection.state_tree.storyline.owner_system,
-                "storyline_authority": projection.state_tree.storyline.authority,
-            },
-        }
-        reopened.close()
+        try:
+            restored = SimingHeavenlyMemoryService(reopened)
+            domain_counts = {
+                entry.domain: len(restored.list_domain(scope, entry.domain, valid_at=20))
+                for entry in entries
+            }
+            request = SimingContextRequest(
+                scope=scope,
+                valid_at=20,
+                recorded_at=20,
+                seed_node_ids=[entry.entry_id for entry in entries],
+                relevant_actor_ids=["char_b"],
+            )
+            first = SimingContextCompiler(reopened).compile(request)
+            second = SimingContextCompiler(reopened).compile(request)
+            projection = SimingStoryProjection().project(second)
+            claims = {
+                entry.entry_id
+                for entry in restored.list_domain(scope, "world_fact", valid_at=20)
+                if entry.entry_id.startswith("claim:bell:")
+            }
+            trace = {
+                "domain_counts": domain_counts,
+                "first_context_hash": first.context_hash,
+                "second_context_hash": second.context_hash,
+                "context_equal": first == second,
+                "claim_ids": sorted(claims),
+                "projection": {
+                    "read_model_basis": projection.read_model.derived_from_snapshot_ref,
+                    "environment_authority": projection.state_tree.environment.authority,
+                    "character_authority": projection.state_tree.character.authority,
+                    "storyline_owner": projection.state_tree.storyline.owner_system,
+                    "storyline_authority": projection.state_tree.storyline.authority,
+                },
+            }
+        finally:
+            reopened.close()
 
     trace_path = log_dir / "siming-six-domain-memory-trace.json"
     write_json(trace_path, trace)

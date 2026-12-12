@@ -353,7 +353,7 @@ func set_motion_profile(state_name: String, profile_name: String) -> void:
 	_apply_motion_profile(profile_name)
 
 
-func resolve_motion_realization(semantic_action_id: String, _claims: Array[StringName] = []) -> Dictionary:
+func resolve_motion_realization(semantic_action_id: String, claims: Array[StringName] = []) -> Dictionary:
 	var clip_name := ""
 	match semantic_action_id:
 		"action:melee.sword_slash":

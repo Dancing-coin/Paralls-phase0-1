@@ -837,6 +837,7 @@ def _build_population_driver() -> PopulationCadenceDriver | None:
             registry=character_agent_runtime._profile_registry,
             mode=world_runtime.mode,
         ),
+        inventory_authority=globals().get("inventory_authority_service"),
         world_runtime=world_runtime,
     )
     # Production consumers must prove admission from the durable cadence pins.
@@ -867,7 +868,7 @@ def _build_population_driver() -> PopulationCadenceDriver | None:
     )
     def advance_confirmed(driver):
         resource_recovery_failures.clear()
-        population_command_settlement.process_pending(limit=256)
+        population_command_settlement.process_pending(limit=256, current_tick=driver.current_tick)
         status_temporal_consumer.advance(driver)
         ecology_temporal_consumer.advance(driver)
         economy_temporal_consumer.advance(driver)
@@ -1942,6 +1943,7 @@ def _reset_runtime_state(*, restore_gameplay: bool = False) -> None:
     global physics_contact_receipt_authority
     global durable_embodied_combat_adapter
     population_command_settlement = None
+    previous_runtime_state = runtime_state
     runtime_state = None
 
     checkpoint_close_failure = None
@@ -1950,12 +1952,17 @@ def _reset_runtime_state(*, restore_gameplay: bool = False) -> None:
     except BaseException as exc:
         checkpoint_close_failure = exc
     _close_failed_runtime_resources()
-    previous_character = globals().get("character_agent_runtime")
-    if isinstance(previous_character, CharacterAgentRuntime):
-        previous_character.close()
-    previous_graph = globals().get("heavenly_graph")
-    if isinstance(previous_graph, SQLiteHeavenlyGraphAdapter):
-        previous_graph.close()
+    if isinstance(previous_runtime_state, RuntimeState):
+        previous_runtime_state.close()
+        character_agent_runtime = None
+        heavenly_graph = None
+    else:
+        previous_character = globals().get("character_agent_runtime")
+        if isinstance(previous_character, CharacterAgentRuntime):
+            previous_character.close()
+        previous_graph = globals().get("heavenly_graph")
+        if isinstance(previous_graph, SQLiteHeavenlyGraphAdapter):
+            previous_graph.close()
     previous_audit = globals().get("siming_audit_writer")
     if isinstance(previous_audit, SqliteSimingAuditWriter):
         previous_audit.close()
@@ -2959,6 +2966,7 @@ def close_runtime_resources() -> None:
     """关闭进程持有的持久资源，成功收口后才释放存档锁。"""
     global _runtime_storage_lease
     global gameplay_event_store
+    global runtime_state, character_agent_runtime, heavenly_graph, siming_audit_writer, siming_event_pipeline
     _close_status_runtime()
     for session_ref, (connection_ref, sink) in tuple(_mirror_transport_routes.items()):
         sink.close("runtime_shutdown")
@@ -2971,15 +2979,22 @@ def close_runtime_resources() -> None:
     except BaseException as exc:
         checkpoint_close_failure = exc
     _close_failed_runtime_resources()
-    previous_character = globals().get("character_agent_runtime")
-    if isinstance(previous_character, CharacterAgentRuntime):
-        previous_character.close()
-    previous_graph = globals().get("heavenly_graph")
-    if isinstance(previous_graph, SQLiteHeavenlyGraphAdapter):
-        previous_graph.close()
+    previous_runtime_state = runtime_state
+    runtime_state = None
+    if isinstance(previous_runtime_state, RuntimeState):
+        previous_runtime_state.close()
+    else:
+        previous_character = globals().get("character_agent_runtime")
+        if isinstance(previous_character, CharacterAgentRuntime):
+            previous_character.close()
+        previous_graph = globals().get("heavenly_graph")
+        if isinstance(previous_graph, SQLiteHeavenlyGraphAdapter):
+            previous_graph.close()
     previous_audit = globals().get("siming_audit_writer")
     if isinstance(previous_audit, SqliteSimingAuditWriter):
         previous_audit.close()
+    siming_audit_writer = None
+    siming_event_pipeline = None
     previous_gameplay = globals().get('gameplay_event_store')
     if isinstance(previous_gameplay, DurableGameplayEventStore):
         previous_gameplay.close()

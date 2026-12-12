@@ -188,6 +188,9 @@ def main() -> int:
         state_key="surface_state",
         state_value="removed_from_surface",
         authority_result_ref="authority:letter:destroyed",
+        fact_type_ref="esm_result_event",
+        source_owner="esm",
+        source_revision=1,
     )
     memory.write_entry(
         scope=scope,
