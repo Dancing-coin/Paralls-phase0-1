@@ -49,6 +49,9 @@ def test_door_host_refreshes_forced_facing_from_the_live_contact_geometry() -> N
     refresh = "player_bridge.set_forced_look_target(contact.global_position)"
     assert refresh in align_body
     assert align_body.index(refresh) < align_body.index("if absf(wrapf(_actor_yaw(actor) - actor_yaw_target")
+    assert 'actor.call("set_look_target", contact.global_position)' in align_body
+    assert "actor.rotation.y = actor_yaw_target" in align_body
+    assert "if not _facing_applied:" in align_body
 
 
 def test_door_contact_alignment_uses_the_character_motor_forward_convention() -> None:
@@ -64,6 +67,45 @@ def test_door_contact_alignment_uses_the_character_motor_forward_convention() ->
     assert "func set_forced_look_target(world_target: Vector3) -> void:" in bridge
     assert "if forced_look_target_active:" in bridge
     assert "player_bridge.clear_forced_look_target()" in host
+
+
+def test_door_align_enters_modifier_fallback_before_terminal_ik_failure() -> None:
+    host = _read("scripts/interaction/ArchiveDoorEmbodiedActionHost.gd")
+    align_body = host.split("func _process_align() -> void:", maxsplit=1)[1].split(
+        "func _process_contact()", maxsplit=1
+    )[0]
+
+    assert align_body.index("begin_right_hand_modifier_reach") < align_body.index("begin_archive_door_reach_modifier")
+    assert align_body.index("begin_archive_door_reach_modifier") < align_body.index("_finalize_local_failure(\"failed_alignment\", error_code)")
+
+
+def test_door_host_reenables_physics_processing_when_attempt_starts() -> None:
+    host = _read("scripts/interaction/ArchiveDoorEmbodiedActionHost.gd")
+    start_body = host.split("func _begin_attempt", maxsplit=1)[1].split(
+        "func _process_navigate", maxsplit=1
+    )[0]
+    assert "set_physics_process(true)" in start_body
+    assert "set_process(true)" in start_body
+
+
+def test_door_host_runs_during_scene_pause_boundaries() -> None:
+    host = _read("scripts/interaction/ArchiveDoorEmbodiedActionHost.gd")
+    ready_body = host.split("func _ready()", maxsplit=1)[1].split("func _physics_process", maxsplit=1)[0]
+    assert "process_mode = Node.PROCESS_MODE_ALWAYS" in ready_body
+    assert "set_process(true)" in ready_body
+
+
+def test_door_host_has_render_process_fallback_for_headless_physics_scheduling() -> None:
+    host = _read("scripts/interaction/ArchiveDoorEmbodiedActionHost.gd")
+    assert "func _process(_delta: float) -> void:" in host
+    assert "func _process_active_stage() -> void:" in host
+    assert host.count("_process_active_stage()") >= 2
+
+
+def test_door_probe_drives_align_when_headless_host_callback_is_not_scheduled() -> None:
+    probe = _read("scripts/verification/ObjArchiveDoorPhysicalEmbodimentProbe.gd")
+    assert 'str(host_state.get("stage", "")) == "align"' in probe
+    assert 'host.call("_process_align")' in probe
 
 
 def test_door_binding_pins_the_reachable_contact_anchor_revision() -> None:
@@ -208,6 +250,18 @@ def test_custom_reach_modifier_has_enough_iterations_for_the_contact_window() ->
     modifier = _read("scripts/character/ArchiveDoorReachModifier.gd")
 
     assert "const ITERATIONS_PER_UPDATE := 24" in modifier
+
+
+def test_custom_reach_reports_stable_envelope_convergence_to_contact_host() -> None:
+    modifier = _read("scripts/character/ArchiveDoorReachModifier.gd")
+    role_skin = _read("scripts/character/KnightRoleSkin.gd")
+    host = _read("scripts/interaction/ArchiveDoorEmbodiedActionHost.gd")
+
+    assert "const CONVERGENCE_ENVELOPE_M := 0.16" in modifier
+    assert "converged_within_envelope()" in modifier
+    assert '"converged_within_envelope": converged_within_envelope' in role_skin
+    assert 'bool((measurement as Dictionary).get("converged_within_envelope", false))' in host
+    assert "not converged_within_envelope" in host
 
 
 def test_custom_reach_keeps_the_contact_window_after_the_initial_ik_probe() -> None:

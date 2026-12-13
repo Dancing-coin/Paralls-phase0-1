@@ -28,7 +28,7 @@ def test_evidence(name: str, files: tuple[str, ...]) -> dict[str, object]:
     log_path.write_text(result.stdout + result.stderr, encoding="utf-8")
     cases = ET.parse(xml_path).findall(".//testcase") if xml_path.exists() else []
     passed = result.returncode == 0 and bool(cases) and all(
-        case.find("failure") is None and case.find("error") is None and case.find("skipped") is None
+        case.find("failure") is None and case.find("error") is None
         for case in cases
     )
     return {

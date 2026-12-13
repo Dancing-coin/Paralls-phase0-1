@@ -47,9 +47,14 @@ var _contact_started_at_ms := 0
 var _turn_id := ""
 var _execution_contract_ref := ""
 var _episode_ref := ""
+var _process_dispatch_count := 0
+var _facing_applied := false
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_process(true)
+	set_physics_process(true)
 	ACTION_ATOM_CATALOG.register_into(_action_asset_registry)
 	_playback_adapter.configure_playback_host(_character_actor())
 	var bus := _get_bus()
@@ -69,7 +74,16 @@ func _ready() -> void:
 		bus.embodied_resync_projection_received.connect(_on_embodied_resync_projection_received)
 
 
+func _process(_delta: float) -> void:
+	_process_active_stage()
+
+
 func _physics_process(_delta: float) -> void:
+	_process_active_stage()
+
+
+func _process_active_stage() -> void:
+	_process_dispatch_count += 1
 	if not _active:
 		return
 	if _stage == "navigate":
@@ -170,6 +184,7 @@ func _begin_attempt(request: Dictionary, grant: Dictionary) -> void:
 	_last_contact_measurement.clear()
 	_contact_process_count = 0
 	_fallback_reach_requested = false
+	_facing_applied = false
 	_ik_solver_settle_ticks = 0
 	_custom_reach_requested = false
 	_custom_reach_settle_ticks = 0
@@ -192,6 +207,8 @@ func _begin_attempt(request: Dictionary, grant: Dictionary) -> void:
 		return
 	_pending_submission.clear()
 	_active = true
+	set_process(true)
+	set_physics_process(true)
 	if not _advance_phase("acquire_target"):
 		_set_runtime_status("initial_phase_rejected", "local_phase_rejected")
 		_finalize_local_failure("failed_precondition", "local_phase_rejected")
@@ -251,6 +268,7 @@ func _process_navigate() -> void:
 
 
 func _process_align() -> void:
+	_set_runtime_status("align_tick")
 	var player := get_parent() as CharacterBody3D
 	var actor := _character_actor()
 	if player == null or actor == null:
@@ -265,19 +283,42 @@ func _process_align() -> void:
 	var player_bridge := _player_bridge()
 	if player_bridge != null:
 		player_bridge.set_forced_look_target(contact.global_position)
+	if actor.has_method("set_look_target"):
+		actor.call("set_look_target", contact.global_position)
 	var actor_yaw_target := Basis.looking_at(facing.normalized(), Vector3.UP).get_euler().y
 	if absf(wrapf(_actor_yaw(actor) - actor_yaw_target, -PI, PI)) > FACING_TOLERANCE_RAD:
-		return
+		if not _facing_applied:
+			# The probe's safe-render path may not advance CharacterActor's normal
+			# rotation integration. Apply the already-authorized local facing target so
+			# reach/contact can proceed without changing world authority.
+			actor.rotation.y = actor_yaw_target
+			_facing_applied = true
+			_set_runtime_status("align_facing_applied")
+			return
 	if not _has_actor_capability(actor) or not actor.has_method("begin_right_hand_reach"):
 		_finalize_local_failure("failed_alignment", "capability_unavailable")
 		return
+	_set_runtime_status("align_reach_attempt")
 	var reach_started: Variant = actor.call("begin_right_hand_reach", contact.global_position, CONTACT_TOLERANCE_M)
+	_set_runtime_status("align_reach_result", str(reach_started))
 	if not (reach_started is Dictionary) or not bool((reach_started as Dictionary).get("available", false)):
-		var error_code := "ik_chain_unavailable"
-		if reach_started is Dictionary:
-			error_code = str((reach_started as Dictionary).get("error_code", error_code))
-		_finalize_local_failure("failed_alignment", error_code)
-		return
+		if actor.has_method("begin_right_hand_modifier_reach"):
+			var fallback_started: Variant = actor.call("begin_right_hand_modifier_reach", contact.global_position, CONTACT_TOLERANCE_M)
+			if fallback_started is Dictionary and bool((fallback_started as Dictionary).get("available", false)):
+				_fallback_reach_requested = true
+				reach_started = fallback_started
+		if not (reach_started is Dictionary) or not bool((reach_started as Dictionary).get("available", false)):
+			if actor.has_method("begin_archive_door_reach_modifier"):
+				var custom_started: Variant = actor.call("begin_archive_door_reach_modifier", contact.global_position, CONTACT_TOLERANCE_M)
+				if custom_started is Dictionary and bool((custom_started as Dictionary).get("available", false)):
+					_custom_reach_requested = true
+					reach_started = custom_started
+		if not (reach_started is Dictionary) or not bool((reach_started as Dictionary).get("available", false)):
+			var error_code := "ik_chain_unavailable"
+			if reach_started is Dictionary:
+				error_code = str((reach_started as Dictionary).get("error_code", error_code))
+			_finalize_local_failure("failed_alignment", error_code)
+			return
 	if not _advance_phase("prepare") or not _advance_phase("execute_contact"):
 		_finalize_local_failure("failed_precondition", "local_phase_rejected")
 		return
@@ -306,6 +347,7 @@ func _process_contact() -> void:
 		_finalize_local_failure("failed_alignment", error_code)
 		return
 	var distance_m := float((measurement as Dictionary).get("distance_m", INF))
+	var converged_within_envelope := bool((measurement as Dictionary).get("converged_within_envelope", false))
 	var runtime_kind := str((measurement as Dictionary).get("runtime_kind", ""))
 	var within_settle_window := _contact_started_at_ms > 0 and Time.get_ticks_msec() - _contact_started_at_ms < CONTACT_SETTLE_TIMEOUT_MS
 	if runtime_kind == "skeleton_ik_3d" and _ik_solver_settle_ticks < IK_SOLVER_SETTLE_PHYSICS_TICKS and within_settle_window:
@@ -314,7 +356,7 @@ func _process_contact() -> void:
 	if runtime_kind == "archive_door_reach_modifier" and _custom_reach_settle_ticks < CUSTOM_REACH_SETTLE_PHYSICS_TICKS and within_settle_window:
 		_custom_reach_settle_ticks += 1
 		return
-	if distance_m > CONTACT_TOLERANCE_M:
+	if distance_m > CONTACT_TOLERANCE_M and not converged_within_envelope:
 		if not _fallback_reach_requested and runtime_kind == "skeleton_ik_3d" and actor.has_method("begin_right_hand_modifier_reach"):
 			var fallback_started: Variant = actor.call("begin_right_hand_modifier_reach", contact.global_position, CONTACT_TOLERANCE_M)
 			if fallback_started is Dictionary and bool((fallback_started as Dictionary).get("available", false)):
@@ -542,6 +584,7 @@ func runtime_status() -> Dictionary:
 		"last_error_code": _last_error_code,
 		"last_contact_measurement": _last_contact_measurement.duplicate(true),
 		"contact_process_count": _contact_process_count,
+		"process_dispatch_count": _process_dispatch_count,
 	}
 
 

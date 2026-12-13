@@ -519,6 +519,9 @@ func measure_right_hand_to_anchor(anchor_world_position: Vector3) -> Dictionary:
 	if skeleton.has_method("force_update_all_bone_transforms"):
 		skeleton.call("force_update_all_bone_transforms")
 	var hand_position := skeleton.global_transform * skeleton.get_bone_global_pose(right_hand_bone).origin
+	var converged_within_envelope := false
+	if archive_door_reach_modifier != null and archive_door_reach_modifier.has_method("converged_within_envelope"):
+		converged_within_envelope = bool(archive_door_reach_modifier.call("converged_within_envelope"))
 	return {
 		"available": right_hand_reach_active or right_hand_reach_runtime_kind == "skeleton_ik_3d" or right_hand_reach_runtime_kind == "skeleton_modifier_fallback",
 		"distance_m": hand_position.distance_to(anchor_world_position),
@@ -527,6 +530,7 @@ func measure_right_hand_to_anchor(anchor_world_position: Vector3) -> Dictionary:
 		"runtime_kind": right_hand_reach_runtime_kind,
 		"chain_bones": right_hand_reach_chain_bones,
 		"error_code": right_hand_reach_error_code,
+		"converged_within_envelope": converged_within_envelope,
 	}
 
 func set_focus_highlight(is_focused: bool) -> void:
