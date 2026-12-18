@@ -1,6 +1,6 @@
 {
-  "head": "8512c5722ac3fe102e7b855256567035cd19b467",
-  "description": "Organization historical role/faction qualification writer, temporal reader, rejection zero-write behavior, durable reopen and event registration",
+  "head": "working-tree",
+  "description": "Organization historical role/faction qualification writer, checkpoint-tail temporal reader, invalid-checkpoint fail-closed behavior, durable reopen and event registration",
   "tests": [
     {
       "test_name": "tests/test_organization_qualification_runtime.py::test_half_open_grant_and_expiry[0-unknown]",
@@ -154,6 +154,56 @@
     },
     {
       "test_name": "tests/test_organization_qualification_runtime.py::test_reopened_durable_reader_rejects_missing_idempotency_receipt",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_organization_qualification_runtime.py::test_committed_qualification_event_reaches_registered_graph_projector",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_organization_qualification_runtime.py::test_first_collection_write_atomically_freezes_and_dual_reads_legacy_history",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_organization_qualification_runtime.py::test_old_qualification_database_reopens_with_additive_schemas_and_migrates",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_event_schema_registry.py::test_durable_store_reopens_with_strictly_additive_schema_registry",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_event_schema_registry.py::test_durable_store_rejects_changed_digest_in_saved_schema_registry",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_event_schema_registry.py::test_durable_store_rejects_removed_registration_from_saved_schema_registry",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_event_schema_registry.py::test_snapshot_reopens_with_strictly_additive_schema_registry",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_organization_qualification_runtime.py::test_qualification_reader_consumes_checkpoint_and_tail_after_reopen",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_organization_qualification_runtime.py::test_invalid_qualification_checkpoint_returns_unknown_without_full_replay",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_organization_qualification_runtime.py::test_qualification_checkpoint_preserves_legacy_prefix_through_cutover_tail",
       "outcome": "passed",
       "failures": []
     }

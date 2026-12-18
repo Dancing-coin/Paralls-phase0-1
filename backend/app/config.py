@@ -304,6 +304,9 @@ class Settings(BaseModel):
     siege_information_report_authority_secrets: dict[str, str] = Field(
         default_factory=dict, repr=False, exclude=True,
     )
+    reference_data_authority_secrets: dict[str, str] = Field(
+        default_factory=dict, repr=False, exclude=True,
+    )
     rule_pack_deployment: RulePackDeploymentSettings | None = None
     embodied_controller_launcher_bootstrap_secret: str | None = Field(default=None, repr=False, exclude=True)
     world_admin_credentials: list[WorldAdminCredentialSettings] = Field(default_factory=list, repr=False, exclude=True)
@@ -572,6 +575,9 @@ settings = Settings(
     physics_contact_authority_secrets=_env_secret_map("PHYSICS_CONTACT_AUTHORITY_SECRETS_JSON"),
     siege_information_report_authority_secrets=_env_secret_map(
         "SIEGE_INFORMATION_REPORT_AUTHORITY_SECRETS_JSON"
+    ),
+    reference_data_authority_secrets=_env_secret_map(
+        "REFERENCE_DATA_AUTHORITY_SECRETS_JSON"
     ),
     rule_pack_deployment=_env_rule_pack_deployment(),
     population_activation_grants=[ActivationGrant.model_validate(item)

@@ -19,6 +19,7 @@ from app.gameplay.models import (
     OwnerAuthorizedFragment,
     StrictGameplayModel,
 )
+from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.settlement_plan import build_atomic_event_batch
 
 
@@ -261,24 +262,39 @@ class EconomyFinancialPlatformAuthority:
         if duplicate is not None:
             return duplicate
         if self._store.get_stream_head(stream_id) != command.expected_revision:
+            duplicate = self._duplicate_result(batch)
+            if duplicate is not None:
+                return duplicate
             raise EconomyFinancialPlatformError("economy_financial_revision_conflict")
-        return self._store.append_batch(batch)
+        result = self._store.append_batch(batch)
+        if result.idempotency_status == "duplicate_replayed":
+            replayed = self._duplicate_result(batch)
+            if replayed is None:
+                raise EconomyFinancialPlatformError("economy_financial_idempotency_result_missing")
+            return replayed
+        return result
 
     def _duplicate_result(self, batch: AtomicEventBatch) -> AppendBatchResult | None:
-        principal_ref = self._PRINCIPAL
         idempotency_record = batch.idempotency_record
-        existing = self._store.get_idempotency_record(
-            principal_ref,
-            idempotency_record.idempotency_key,
-        )
-        if existing is None:
-            return None
-        if existing.payload_digest != idempotency_record.payload_digest:
-            raise EconomyFinancialPlatformError("economy_financial_idempotency_key_reused")
-        result = self._store.get_by_idempotency(principal_ref, idempotency_record.idempotency_key)
-        if result is None:
-            raise EconomyFinancialPlatformError("economy_financial_idempotency_result_missing")
-        return result.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+        try:
+            return replay_duplicate(
+                self._store,
+                principal=self._PRINCIPAL,
+                idempotency_key=idempotency_record.idempotency_key,
+                payload_digest=idempotency_record.payload_digest,
+                error_factory=EconomyFinancialPlatformError,
+                missing_result_code="economy_financial_idempotency_result_missing",
+                transaction_mismatch_code="economy_financial_idempotency_receipt_invalid",
+                event_count_mismatch_code="economy_financial_idempotency_receipt_invalid",
+                event_missing_code="economy_financial_idempotency_receipt_invalid",
+                expected_event_types=tuple(event.event_type for event in batch.events),
+                expected_command_id=batch.command_id,
+                expected_transaction_id=batch.transaction_id,
+            )
+        except EconomyFinancialPlatformError as error:
+            if str(error) == "idempotency_key_reused":
+                raise EconomyFinancialPlatformError("economy_financial_idempotency_key_reused") from error
+            raise
 
 
 def _validate_record(model: type[_FinancialModel], payload: dict[str, object], error_code: str) -> _FinancialModel:

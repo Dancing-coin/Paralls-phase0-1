@@ -763,6 +763,11 @@ class PoolAuthorityService:
         )
         batch["owner_fragments"] = [fragment.model_dump(mode="python")]
         result = self._store.append_batch(batch)
+        if result.idempotency_status == "duplicate_replayed":
+            duplicate = self._duplicate(idempotency_key, digest_payload)
+            if duplicate is None:
+                raise PoolError("pool_idempotency_missing_result")
+            return duplicate
         if not result.committed:
             failure = result.failure
             raise PoolError(failure.error_code if failure is not None else "pool_append_rejected")

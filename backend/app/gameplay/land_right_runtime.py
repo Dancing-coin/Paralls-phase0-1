@@ -21,6 +21,7 @@ from app.gameplay.ownership_runtime import (
     OwnershipAuthorityService,
     OwnershipProjector,
     OwnershipRuntimeError,
+    bond_fact_type_id,
 )
 from app.gameplay.settlement_plan import build_multi_stream_atomic_event_batch_from_fragments
 
@@ -120,13 +121,20 @@ class LandRightTransferAuthority:
             raise LandRightRuntimeError("land_right_policy_unknown")
         if not to_holder_ref or to_holder_ref == from_holder_ref:
             raise LandRightRuntimeError("land_right_recipient_invalid")
-        ownership_revision = self._store.get_stream_head(self._OWNERSHIP_STREAM)
-        if expected_ownership_revision != ownership_revision:
-            raise LandRightRuntimeError("land_right_revision_conflict")
-
         events = self._reads.all_events()
         ownership = self._ownership_projector.rebuild_from_store(self._store, events=events)
-        if ownership.source_revision_vector.get(self._OWNERSHIP_STREAM, 0) != ownership_revision:
+        if bond_ref is None:
+            ownership_stream = self._OWNERSHIP_STREAM
+        else:
+            bond = ownership.bonds.get(bond_ref)
+            if bond is None:
+                raise LandRightRuntimeError("land_right_holder_mismatch")
+            ownership_stream = bond_fact_type_id(bond.scope)
+        ownership_revision = self._store.get_stream_head(ownership_stream)
+        if (
+            expected_ownership_revision != ownership_revision
+            or ownership.source_revision_vector.get(ownership_stream, 0) != ownership_revision
+        ):
             raise LandRightRuntimeError("land_right_revision_conflict")
         credentials = self._credential_projector.rebuild_from_store(self._store, events=events)
         credential = credentials.links.get(credential_id)
@@ -180,7 +188,7 @@ class LandRightTransferAuthority:
                 )
         v1_credential_revision = credential_revision_vector.pop(self._CREDENTIAL_STREAM, None)
         expected_stream_revisions = {
-            self._OWNERSHIP_STREAM: ownership_revision,
+            ownership_stream: ownership_revision,
             inventory_stream: inventory.source_revision_vector.get(inventory_stream, 0),
         }
         if v1_credential_revision is not None:

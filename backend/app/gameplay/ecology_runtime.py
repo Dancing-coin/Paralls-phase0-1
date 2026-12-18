@@ -24,6 +24,7 @@ from app.gameplay.organization_government_runtime import (
 )
 from app.gameplay.economy_runtime import _take_weather_quote_admission_issuer, _take_weather_quote_fanout_admission_issuer
 from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.governed_contract_catalog import GovernedAuthorityContractCatalog, GovernedAuthorityContractError
 from app.gameplay.models import AtomicEventBatch, AppendBatchResult, GameplayFailure, GameplayOutboxEntry, OwnerAuthorizedFragment, StrictGameplayModel
 from app.gameplay.replay import GameplayProjectionReplay
@@ -536,6 +537,24 @@ class EcologyHazardAuthority:
             != batch.expected_stream_revisions
         ):
             return self._rejected_obligation_append(batch.command_id, "ecology_owner_commit_fragment_mismatch")
+        record = batch.idempotency_record
+        try:
+            duplicate = replay_duplicate(
+                self.store,
+                principal=record.principal_ref,
+                idempotency_key=record.idempotency_key,
+                payload_digest=record.payload_digest,
+                error_factory=ValueError,
+                missing_result_code="ecology_obligation_receipt_missing",
+                transaction_mismatch_code="ecology_obligation_receipt_invalid",
+                expected_event_types=event_types,
+                expected_command_id=batch.command_id,
+                expected_transaction_id=batch.transaction_id,
+            )
+        except ValueError as error:
+            return self._rejected_obligation_append(batch.command_id, str(error))
+        if duplicate is not None:
+            return duplicate
         return self.store.append_batch(batch)
 
     @staticmethod
@@ -782,7 +801,10 @@ class EcologyHazardAuthority:
         existing = self.store.get_by_idempotency(self._PRINCIPAL, command.idempotency_key)
         if existing is not None and existing.committed:
             if self._committed_crop_state_application_digest(existing.committed_event_ids) == digest:
-                return existing.model_copy(update={"idempotency_status": "duplicate_replayed"})
+                return self._replay_state_receipt(
+                    command,
+                    event_types=("gameplay.ecology.crop_state_applied", "gameplay.ecology.crop_state_obligation_opened"),
+                )
             return self._rejected(command, "idempotency_key_reused")
         if command.expected_revisions != {stream_id: self.store.get_stream_head(stream_id)}:
             return self._rejected(command, "revision_conflict")
@@ -915,7 +937,10 @@ class EcologyHazardAuthority:
         existing = self.store.get_by_idempotency(self._PRINCIPAL, command.idempotency_key)
         if existing is not None and existing.committed:
             if self._committed_drought_state_application_digest(existing.committed_event_ids) == digest:
-                return existing.model_copy(update={"idempotency_status": "duplicate_replayed"})
+                return self._replay_state_receipt(
+                    command,
+                    event_types=("gameplay.ecology.drought_state_applied", "gameplay.ecology.drought_state_obligation_opened"),
+                )
             return self._rejected(command, "idempotency_key_reused")
         try:
             source_event = self.store.get_event(source_event_id)
@@ -1122,7 +1147,10 @@ class EcologyHazardAuthority:
         existing = self.store.get_by_idempotency(self._PRINCIPAL, command.idempotency_key)
         if existing is not None and existing.committed:
             if self._committed_crop_state_action_digest(existing.committed_event_ids) == digest:
-                return existing.model_copy(update={"idempotency_status": "duplicate_replayed"})
+                return self._replay_state_receipt(
+                    command,
+                    event_types=("gameplay.ecology.crop_state_dispelled", "gameplay.ecology.crop_state_obligation_cancelled"),
+                )
             return self._rejected(command, "idempotency_key_reused")
         if command.expected_revisions != {stream_id: self.store.get_stream_head(stream_id)}:
             return self._rejected(command, "revision_conflict")
@@ -1402,6 +1430,32 @@ class EcologyHazardAuthority:
             elif event.event_type == "gameplay.ecology.drought_state_obligation_settled":
                 opened = False
         return opened
+
+    def _replay_state_receipt(
+        self, command: GameplayCommandEnvelope, *, event_types: tuple[str, str]
+    ) -> AppendBatchResult:
+        record = self.store.get_idempotency_record(self._PRINCIPAL, command.idempotency_key)
+        if record is None:
+            return self._rejected(command, "ecology_state_receipt_invalid")
+        try:
+            # The request digest lives in the state event. The idempotency record
+            # carries the separate digest of the assembled fragment batch.
+            duplicate = replay_duplicate(
+                self.store,
+                principal=self._PRINCIPAL,
+                idempotency_key=command.idempotency_key,
+                payload_digest=record.payload_digest,
+                error_factory=ValueError,
+                missing_result_code="ecology_state_receipt_invalid",
+                transaction_mismatch_code="ecology_state_receipt_invalid",
+                expected_event_types=event_types,
+                expected_command_id=command.command_id,
+            )
+        except ValueError as error:
+            return self._rejected(command, str(error))
+        if duplicate is None:
+            return self._rejected(command, "ecology_state_receipt_invalid")
+        return duplicate
 
     @staticmethod
     def _crop_state_action_digest(

@@ -137,30 +137,33 @@ class ResourceRecoveryAuthorityService:
             original_cadence = self.store.get_event(original["cadence_event_id"])
             if self._validate_cadence(original_cadence, world_ref=world_ref, timeline_ref=timeline_ref) != confirmed_world_tick:
                 raise ValueError("resource_recovery_original_cadence_invalid")
-            resource_events = self.store.read_stream(stream)
-            original_boundaries = original.get("modifier_effective_boundaries")
-            if not isinstance(original_boundaries, list):
-                raise ValueError("resource_recovery_modifier_boundary_receipt_invalid")
-            original_transaction_cut = min((event.global_sequence for event in prior_events), default=None)
-            if original_transaction_cut is None:
-                raise ValueError("resource_recovery_modifier_boundary_receipt_invalid")
-            recovered_resource_id = original.get("resource_id")
-            expected_boundaries = []
-            for resource_event in resource_events:
-                if (resource_event.event_type not in {"gameplay.resource.modifier_attached", "gameplay.resource.modifier_detached"}
-                        or resource_event.payload.get("resource_id") != recovered_resource_id
-                        or resource_event.global_sequence >= original_transaction_cut):
-                    continue
-                modifier = resource_event.payload.get("modifier")
-                if not isinstance(modifier, dict) or modifier.get("operation") != "recovery_delta" or modifier.get("effective_world_tick") is not None:
-                    continue
-                _, boundary = self._equipment_modifier_effective_tick(
-                    resource_event, actor_ref=actor, world_ref=world_ref, timeline_ref=timeline_ref,
-                    cadence_stream=cadence_stream,
-                )
-                expected_boundaries.append(boundary)
-            if sorted(original_boundaries, key=lambda item: item.get("resource_event_id", "")) != sorted(expected_boundaries, key=lambda item: item["resource_event_id"]):
-                raise ValueError("resource_recovery_modifier_boundary_receipt_invalid")
+            original_transaction_cut = prior_events[0].global_sequence
+            modifier_events = [
+                event for event in self.store.read_stream(stream)
+                if event.global_sequence < original_transaction_cut
+                and event.event_type in {"gameplay.resource.modifier_attached", "gameplay.resource.modifier_detached"}
+            ]
+            for recovered in prior_events:
+                original_boundaries = recovered.payload.get("modifier_effective_boundaries")
+                if not isinstance(original_boundaries, list):
+                    raise ValueError("resource_recovery_modifier_boundary_receipt_invalid")
+                expected_boundaries = []
+                for modifier_event in modifier_events:
+                    if modifier_event.payload.get("resource_id") != recovered.payload.get("resource_id"):
+                        continue
+                    modifier = modifier_event.payload.get("modifier")
+                    if not isinstance(modifier, dict) or modifier.get("operation") != "recovery_delta":
+                        continue
+                    _, boundary = self._modifier_effective_tick(
+                        modifier_event, modifier, actor_ref=actor, world_ref=world_ref,
+                        timeline_ref=timeline_ref, cadence_stream=cadence_stream,
+                    )
+                    if boundary is not None:
+                        expected_boundaries.append(boundary)
+                if sorted(original_boundaries, key=lambda item: item.get("resource_event_id", "")) != sorted(
+                    expected_boundaries, key=lambda item: item["resource_event_id"],
+                ):
+                    raise ValueError("resource_recovery_modifier_boundary_receipt_invalid")
             return prior.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
         if read_set.get(cadence_stream, cadence_head) != cadence_head:
             raise ValueError("resource_recovery_cadence_revision_conflict")
@@ -215,31 +218,12 @@ class ResourceRecoveryAuthorityService:
                 modifier = modifier_event.payload.get("modifier")
                 if not isinstance(modifier, dict) or modifier.get("operation") != "recovery_delta":
                     continue
-                effective = modifier.get("effective_world_tick")
-                if modifier_event.event_type == "gameplay.resource.modifier_attached" and effective is None:
-                    effective, boundary = self._equipment_modifier_effective_tick(
-                        modifier_event, actor_ref=actor, world_ref=world_ref, timeline_ref=timeline_ref,
-                        cadence_stream=cadence_stream,
-                    )
+                effective, boundary = self._modifier_effective_tick(
+                    modifier_event, modifier, actor_ref=actor, world_ref=world_ref,
+                    timeline_ref=timeline_ref, cadence_stream=cadence_stream,
+                )
+                if boundary is not None:
                     effective_boundaries.append(boundary)
-                elif modifier_event.event_type == "gameplay.resource.modifier_detached":
-                    # Detach timing belongs to the lifecycle event. A legacy or
-                    # hand-authored detach without a pinned time is invalid;
-                    # bridge events may derive it from their Equipment source.
-                    detach_tick = modifier_event.payload.get("effective_world_tick")
-                    if detach_tick is None:
-                        # Bridge provenance is carried on the resource event;
-                        # the nested modifier is only the semantic mapping.
-                        if not modifier_event.payload.get("source_transaction_id"):
-                            raise ValueError("resource_recovery_modifier_temporal_contract_required")
-                        detach_tick, boundary = self._equipment_modifier_effective_tick(
-                            modifier_event, actor_ref=actor, world_ref=world_ref, timeline_ref=timeline_ref,
-                            cadence_stream=cadence_stream,
-                        )
-                        effective_boundaries.append(boundary)
-                    effective = detach_tick
-                if type(effective) is not int or effective < 0:
-                    raise ValueError("resource_recovery_modifier_temporal_contract_required")
                 if modifier_event.event_type == "gameplay.resource.modifier_attached":
                     state = lifecycle_ticks.get(str(modifier["modifier_ref"]))
                     if state is not None and (state[1] or effective < state[0]):
@@ -247,14 +231,11 @@ class ResourceRecoveryAuthorityService:
                     lifecycle_ticks[str(modifier["modifier_ref"])] = (effective, True)
                     changes.append((effective, modifier_event.global_sequence, "attach", modifier))
                 else:
-                    detach_tick = effective
-                    if type(detach_tick) is not int or detach_tick < 0:
-                        raise ValueError("resource_recovery_modifier_temporal_contract_required")
                     state = lifecycle_ticks.get(str(modifier["modifier_ref"]))
-                    if state is None or not state[1] or detach_tick < state[0]:
+                    if state is None or not state[1] or effective < state[0]:
                         raise ValueError("resource_recovery_modifier_history_invalid")
-                    lifecycle_ticks[str(modifier["modifier_ref"])] = (detach_tick, False)
-                    changes.append((detach_tick, modifier_event.global_sequence, "detach", modifier))
+                    lifecycle_ticks[str(modifier["modifier_ref"])] = (effective, False)
+                    changes.append((effective, modifier_event.global_sequence, "detach", modifier))
             changes.sort(key=lambda item: (item[0], item[1]))
             for tick, _, operation, modifier in changes:
                 if tick <= last_tick:
@@ -361,6 +342,22 @@ class ResourceRecoveryAuthorityService:
                 or [event.event_id for event in events] != [event.event_id for event in canonical.events]):
             raise ValueError(invalid)
         return events
+
+    def _modifier_effective_tick(
+        self, event: GameplayEvent, modifier: dict[str, Any], *, actor_ref: str, world_ref: str,
+        timeline_ref: str, cadence_stream: str,
+    ) -> tuple[int, dict[str, Any] | None]:
+        # Detach time belongs to the lifecycle event rather than the reused modifier mapping.
+        time_source = event.payload if event.event_type == "gameplay.resource.modifier_detached" else modifier
+        effective = time_source.get("effective_world_tick")
+        if effective is None:
+            return self._equipment_modifier_effective_tick(
+                event, actor_ref=actor_ref, world_ref=world_ref, timeline_ref=timeline_ref,
+                cadence_stream=cadence_stream,
+            )
+        if type(effective) is not int or effective < 0:
+            raise ValueError("resource_recovery_modifier_temporal_contract_required")
+        return effective, None
 
     def _equipment_modifier_effective_tick(
         self, resource_event: GameplayEvent, *, actor_ref: str, world_ref: str, timeline_ref: str,

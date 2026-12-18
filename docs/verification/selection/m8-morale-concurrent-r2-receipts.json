@@ -1,0 +1,61 @@
+{
+  "head": "working-tree",
+  "description": "Morale concurrent casualty refold and initialization receipts through SQLite reopen",
+  "tests": [
+    {
+      "test_name": "tests/test_morale_concurrent_receipts.py::test_morale_refold_concurrent_exact_receipt[projection]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_concurrent_receipts.py::test_morale_refold_concurrent_exact_receipt[projection-auto-init]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_concurrent_receipts.py::test_morale_refold_concurrent_exact_receipt[pool-read]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_concurrent_receipts.py::test_morale_refold_concurrent_exact_receipt[intact-append]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_concurrent_receipts.py::test_morale_refold_concurrent_exact_receipt[damaged-append]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_concurrent_receipts.py::test_morale_refold_concurrent_exact_receipt[damaged-projection]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_concurrent_receipts.py::test_morale_refold_concurrent_exact_receipt[different-cause-projection]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_concurrent_receipts.py::test_morale_refold_concurrent_exact_receipt[different-cause-append]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_concurrent_receipts.py::test_morale_refold_concurrent_exact_receipt[unrelated-pool-read]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_concurrent_receipts.py::test_morale_initialize_concurrent_append_control[intact]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_concurrent_receipts.py::test_morale_initialize_concurrent_append_control[damaged]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

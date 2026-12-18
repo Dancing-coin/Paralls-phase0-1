@@ -27,6 +27,7 @@ from app.gameplay.organization_qualification_event_schema import QUALIFICATION_E
 from app.gameplay.organization_qualification_runtime import (
     OrganizationQualificationAuthority,
     QualificationCommand,
+    qualification_collection_stream,
 )
 from app.gameplay.siege_physical_input_runtime import (
     GateImpactReceiptV2,
@@ -133,7 +134,7 @@ def _prepare_presence_authorities(monkeypatch, tmp_path, *, qualification_end_ti
                 qualification_state="granted",
                 effective_from_tick=0,
                 effective_to_tick=qualification_end_tick,
-                expected_revision=0,
+                expected_revision=store.get_stream_head(qualification_collection_stream(ORGANIZATION)),
             )).committed
         seeded = store.read_events()
         seeded_streams = {event.stream_id for event in seeded}
@@ -229,7 +230,8 @@ def test_presence_production_tcp_restores_historical_qualification_clock(
                 command_id="presence:history:transition", idempotency_key="presence:history:transition",
                 organization_ref=ORGANIZATION, subject_ref=ACTOR,
                 selector="faction:zhaoling-garrison", qualification_state=qualification_state,
-                effective_from_tick=driver.current_tick, expected_revision=1,
+                effective_from_tick=driver.current_tick,
+                expected_revision=store.get_stream_head(qualification_collection_stream(ORGANIZATION)),
                 supersedes_event_id=grant.event_id,
             )).committed
         second_window = driver.tick(172800)

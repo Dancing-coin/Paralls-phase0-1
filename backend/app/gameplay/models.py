@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_serializer, model_validator
 
 
 IdempotencyStatus = Literal["new_commit", "duplicate_replayed", "rejected"]
@@ -89,8 +89,15 @@ class GameplayEvent(StrictGameplayModel):
     causation_id: str = Field(min_length=1)
     correlation_id: str = Field(min_length=1)
     visibility_policy: str = Field(min_length=1)
-    event_time: int | None = Field(default=None, ge=0, strict=True, exclude_if=lambda value: value is None)
+    event_time: int | None = Field(default=None, ge=0, strict=True)
     payload: dict[str, Any] = Field(default_factory=dict)
+
+    @model_serializer(mode="wrap")
+    def omit_unknown_event_time(self, handler):
+        serialized = handler(self)
+        if self.event_time is None:
+            serialized.pop("event_time", None)
+        return serialized
 
 
 class GameplayOutboxEntry(StrictGameplayModel):

@@ -176,6 +176,49 @@ def test_anchor_history_rejects_resource_pin_from_another_timeline():
         owner._validate_source_cut(projection, batch.read_stream_revisions, event.global_sequence)
 
 
+def test_typed_life_anchor_recovers_original_cut_after_presence_advances():
+    from app.gameplay.soul_life_sources import SoulLifeSourceReader
+    from test_soul_life_sources import _spawn_and_initialize
+
+    store = GameplayEventStore()
+    presence, life_event_id = _spawn_and_initialize(store)
+    activation, _, resources = _sources(store, spawn=False)
+    materialized = ResourceMaterializationAuthorityService(
+        store=store, registry=activation.registry,
+    ).materialize(actor_ref=ACTOR, world_ref=WORLD, timeline_ref='timeline:main',
+                  world_tick=0, expected_revision=0, idempotency_key='typed-anchor-resource')
+    assert materialized.committed
+    owner = _api().SoulAnchorAuthority(
+        store=store,
+        presence_sources=SoulPresenceSourceReader(presence=presence, life_sources=SoulLifeSourceReader(store=store)),
+        resource_sources=resources, registrations=(_registration(),),
+    )
+    request = _request()
+    receipt = owner.issue(request)
+    assert receipt.committed
+    event = store.get_event(receipt.committed_event_ids[0])
+    batch = store.get_transaction(event.transaction_id)
+    assert batch.read_stream_revisions[LIFE] == 1
+    assert life_event_id in event.payload['presence_source_event_refs']
+    despawn = presence.despawn(CharacterDespawnRequest(
+        world_ref=WORLD, character_ref=PROFILE, incarnation=1,
+        expected_revision=1, idempotency_key='typed-anchor-despawn', reason='leave',
+    ))
+    assert despawn.committed
+    before = store.export_snapshot()
+    assert owner.issue(request) == receipt.model_copy(update={'zero_write': True})
+    assert owner.projection(world_ref=WORLD, actor_ref=ACTOR) == event.payload
+    assert store.export_snapshot() == before
+
+    tampered = dict(event.payload)
+    tampered['presence_source_event_refs'] = [ref for ref in event.payload['presence_source_event_refs']
+                                              if ref != life_event_id]
+    with pytest.raises(ValueError, match='^soul_anchor_original_invalid$'):
+        owner._validate_source_cut(tampered, batch.read_stream_revisions, event.global_sequence)
+    with pytest.raises(ValueError, match='^soul_anchor_original_invalid$'):
+        owner._validate_source_cut(event.payload, batch.read_stream_revisions | {LIFE: 0}, event.global_sequence)
+
+
 def test_projection_is_detached_and_original_retry_survives_despawn():
     store = GameplayEventStore()
     _, presence, resources = _sources(store)

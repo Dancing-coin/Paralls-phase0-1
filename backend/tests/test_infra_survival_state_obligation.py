@@ -1,6 +1,12 @@
 from __future__ import annotations
 
-from app.gameplay.event_store import GameplayEventStore
+from contextlib import closing
+from pathlib import Path
+import sqlite3
+
+import pytest
+
+from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore, encode_durable_json
 from app.gameplay.replay import GameplayProjectionReplay
 from app.gameplay.semantic_effects import EffectApplication, ResistanceProfile, StateDefinition
 from app.gameplay.semantic_registry import SemanticRegistry
@@ -76,6 +82,69 @@ def test_survival_scheduled_state_application_commits_state_and_open_obligation(
     projection = SurvivalAuthority(store=store).projector()
     assert projection.states[("character:ava", "state:cold")].stacks == 1
     assert projection.open_obligations["obligation:survival:state:character:ava:state:cold"] == 8
+
+
+@pytest.mark.parametrize(
+    ("fault", "error_code"),
+    [
+        ("intact", None),
+        ("changed_request", "idempotency_key_reused"),
+        ("missing_companion", "owner_replay_event_missing"),
+        ("omitted_companion", "owner_replay_event_count_mismatch"),
+        ("wrong_sequence", "owner_replay_transaction_mismatch"),
+        ("wrong_revision", "owner_replay_transaction_mismatch"),
+    ],
+)
+def test_survival_scheduled_state_validates_durable_retry_receipt(
+    tmp_path: Path, fault: str, error_code: str | None,
+) -> None:
+    database = tmp_path / "survival-state.db"
+    command = _command()
+    application = _application()
+    resistance = _resistance()
+    definition = _state()
+    with closing(DurableGameplayEventStore(database)) as store:
+        original = SurvivalAuthority(store=store).apply_effect_state(
+            command=command, application=application, resistance=resistance, definition=definition,
+        )
+        assert original.committed
+        state_event, obligation_event = store.read_events()
+        assert state_event.event_type == "gameplay.survival.state_applied"
+        assert obligation_event.event_type == "gameplay.survival.obligation_opened"
+
+    if fault == "changed_request":
+        application = application.model_copy(update={"magnitude": 101})
+    elif fault == "missing_companion":
+        with closing(sqlite3.connect(database)) as connection, connection:
+            connection.execute("DELETE FROM events WHERE event_id=?", (obligation_event.event_id,))
+    elif fault != "intact":
+        overrides = {
+            "omitted_companion": {"committed_event_ids": [state_event.event_id]},
+            "wrong_sequence": {
+                "global_sequence_range": (state_event.global_sequence, obligation_event.global_sequence + 1),
+            },
+            "wrong_revision": {
+                "resulting_stream_revisions": {obligation_event.stream_id: obligation_event.stream_revision + 1},
+            },
+        }
+        damaged = original.model_copy(update=overrides[fault])
+        with closing(sqlite3.connect(database)) as connection, connection:
+            connection.execute(
+                "UPDATE transactions SET result=? WHERE transaction_id=?",
+                (encode_durable_json(damaged.model_dump_json()), original.transaction_id),
+            )
+
+    with closing(DurableGameplayEventStore(database)) as store:
+        before = store.export_snapshot()
+        retried = SurvivalAuthority(store=store).apply_effect_state(
+            command=command, application=application, resistance=resistance, definition=definition,
+        )
+        assert store.export_snapshot() == before
+        if error_code is None:
+            assert retried == original.model_copy(update={"idempotency_status": "duplicate_replayed"})
+        else:
+            assert not retried.committed and retried.failure is not None
+            assert retried.failure.error_code == error_code
 
 
 def test_survival_fatigue_owner_row_commits_through_the_existing_state_obligation_spine() -> None:

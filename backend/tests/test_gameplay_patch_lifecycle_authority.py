@@ -1,13 +1,20 @@
 from __future__ import annotations
 
+from contextlib import closing
 from hashlib import sha256
 import json
+import sqlite3
 
 import pytest
 
 from app.gameplay.event_schema_registry import EventSchemaRegistry
 from app.gameplay.dispatcher import GameplayOutboxDispatcher
-from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.event_store import (
+    DurableGameplayEventStore,
+    GameplayEventStore,
+    decode_durable_json,
+    encode_durable_json,
+)
 from app.gameplay.godot_mirror_delivery import (
     GameplayGodotProjectionPublisher,
     GameplayGodotProjectionRepository,
@@ -256,6 +263,70 @@ def test_enable_and_disable_commit_lifecycle_events_before_registry_cutover() ->
         "gameplay.patch.disabled",
         "gameplay.patch.active_set_activated",
     ]
+
+
+@pytest.mark.parametrize("field", ["intact", "command_id", "global_sequence_range"])
+@pytest.mark.parametrize("operation", ["install", "enable"])
+def test_patch_lifecycle_retry_validates_original_receipt_after_reopen(tmp_path, operation, field):
+    path = tmp_path / "patch.sqlite3"
+    manifest = _manifest()
+    command = _active_set_command(
+        operation="enable", patch_revision_ids=(manifest.patch_revision_id,), command_id="cmd:patch:enable",
+    )
+    registry = GameplayPatchRegistry(trusted_authors=frozenset({"author:repo"}))
+    install = _install_command(manifest)
+    with closing(DurableGameplayEventStore(path)) as store:
+        service = GameplayPatchLifecycleAuthorityService(store=store, registry=registry)
+        install_context = _context(registry)
+        original = service.install_candidate(install, install_context)
+        if operation == "enable":
+            enable_context = _context(registry)
+            original = service.apply_active_set(command, enable_context)
+        assert original.changed
+        receipt = original.append_result
+        assert receipt.committed
+
+    if field != "intact":
+        with closing(sqlite3.connect(path)) as connection, connection:
+            raw, = connection.execute(
+                "SELECT result FROM transactions WHERE transaction_id=?", (receipt.transaction_id,),
+            ).fetchone()
+            result = json.loads(decode_durable_json(raw))
+            if field == "command_id":
+                result[field] = "cmd:unrelated"
+            else:
+                first, last = result[field]
+                result[field] = [first + 1, last + 1]
+            assert connection.execute(
+                "UPDATE transactions SET result=? WHERE transaction_id=?",
+                (encode_durable_json(json.dumps(result)), receipt.transaction_id),
+            ).rowcount == 1
+
+    reopened_registry = GameplayPatchRegistry(trusted_authors=frozenset({"author:repo"}))
+    reopened_registry.install(manifest)
+    with closing(DurableGameplayEventStore(path)) as store:
+        projection = GameplayPatchLifecycleProjector(registry=reopened_registry).rebuild(store.read_events())
+        assert projection.active_patch_set == original.active_patch_set
+        if projection.active_patch_set is not None:
+            reopened_registry.replace_active_set(projection.active_patch_set.patch_revision_ids)
+        service = GameplayPatchLifecycleAuthorityService(store=store, registry=reopened_registry)
+        before = store.export_snapshot()
+
+        def retry():
+            if operation == "install":
+                return service.install_candidate(install, install_context)
+            return service.apply_active_set(command, enable_context)
+
+        if field == "intact":
+            replayed = retry()
+            assert not replayed.changed
+            assert replayed.active_patch_set == original.active_patch_set
+            assert replayed.append_result == receipt.model_copy(update={"idempotency_status": "duplicate_replayed"})
+        else:
+            with pytest.raises(GameplayPatchLifecycleAuthorityError, match="^patch_idempotency_recovery_required$"):
+                retry()
+        assert store.export_snapshot() == before
+        assert reopened_registry.active_patch_set == original.active_patch_set
 
 
 def test_stateful_enable_materializes_explicit_actor_groups_in_the_same_patch_batch() -> None:

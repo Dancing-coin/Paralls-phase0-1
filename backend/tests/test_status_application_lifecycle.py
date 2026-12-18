@@ -1,11 +1,15 @@
 """Application assembly proof: no direct expiration selection/dispatch in these tests."""
 import asyncio
+from contextlib import closing
 from dataclasses import replace
+import json
+import sqlite3
 
 import pytest
 import pytest_asyncio
 
-from app.gameplay.status_tags import StatusTagCommand
+from app.gameplay.event_store import decode_durable_json, encode_durable_json
+from app.gameplay.status_tags import StatusTagCommand, StatusTagError
 from test_phase3_mirror_source import _configuration
 
 
@@ -245,3 +249,61 @@ async def test_runtime_mapping_change_keeps_work_and_shutdown_denies_new_ingress
     main._mirror_transport_accepting = False
     with pytest.raises(RuntimeError, match="runtime_stopped"):
         main.submit_status_tag_command(_command("after-shutdown"))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("operation", ["apply", "expire"])
+@pytest.mark.parametrize("receipt_field", ["intact", "command_id", "global_sequence_range"])
+async def test_status_application_validates_original_durable_receipt(application, operation, receipt_field):
+    main, start, advance = application
+    await start()
+    store = main.gameplay_event_store
+    applied = await _apply(main, "timed", duration=172800)
+    receipt = applied.append_result
+    if operation == "expire":
+        work, = main.status_temporal_consumer.pending_work()
+        await advance(172800)
+        result, = main.status_temporal_consumer.last_results
+        receipt = result.append_result
+    assert receipt.committed
+
+    await main._stop_population_runtime_on_shutdown()
+    assert store._closed
+    if receipt_field != "intact":
+        with closing(sqlite3.connect(store._snapshot_path)) as connection, connection:
+            raw, = connection.execute(
+                "SELECT result FROM transactions WHERE transaction_id=?", (receipt.transaction_id,)
+            ).fetchone()
+            changed = json.loads(decode_durable_json(raw))
+            if receipt_field == "command_id":
+                changed[receipt_field] = "unrelated-command"
+            else:
+                first, last = changed[receipt_field]
+                changed[receipt_field] = [first + 1, last + 1]
+            replacement = encode_durable_json(json.dumps(changed))
+            assert connection.execute(
+                "UPDATE transactions SET result=? WHERE transaction_id=?",
+                (replacement, receipt.transaction_id),
+            ).rowcount == 1
+
+    await start()
+    reopened = main.gameplay_event_store
+    assert reopened is not store
+    snapshot = await asyncio.wrap_future(main.runtime_execution.submit(reopened.export_snapshot))
+
+    async def retry():
+        if operation == "apply":
+            return await _apply(main, "timed", duration=172800)
+        return await asyncio.wrap_future(main.runtime_execution.submit(lambda:
+            main.status_tag_service.submit_expiration_request(
+                work,
+                temporal=main.status_temporal_consumer.context(main._population_runtime_driver, "actor:configured"),
+            )
+        ))
+
+    if receipt_field == "intact":
+        assert (await retry()).append_result == receipt
+    else:
+        with pytest.raises(StatusTagError, match="^idempotency_receipt_invalid$"):
+            await retry()
+    assert await asyncio.wrap_future(main.runtime_execution.submit(reopened.export_snapshot)) == snapshot

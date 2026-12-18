@@ -512,7 +512,7 @@ func _actor_yaw(actor: Node) -> float:
 	forward.y = 0.0
 	if forward.length() <= 0.001:
 		return 0.0
-	return atan2(forward.x, forward.z)
+	return atan2(-forward.x, -forward.z)
 
 
 func _door_bridge() -> Node:

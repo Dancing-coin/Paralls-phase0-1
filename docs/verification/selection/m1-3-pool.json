@@ -198,6 +198,11 @@
       "failures": []
     },
     {
+      "test_name": "tests/test_morale_refold_runtime.py::test_morale_pool_rebuild_digest_matches_after_removing_durable_checkpoint",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
       "test_name": "tests/test_m6_5_siege_runtime.py::test_m6_5_package_registers_morale_pool_and_casualty_refold",
       "outcome": "passed",
       "failures": []

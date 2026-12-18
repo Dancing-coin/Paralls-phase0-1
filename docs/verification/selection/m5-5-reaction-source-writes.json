@@ -1,0 +1,16 @@
+{
+  "head": "794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5",
+  "description": "Source Rule Pack Reaction emission forbids direct FactType writes even when replaced by an overlay.",
+  "tests": [
+    {
+      "test_name": "tests/test_l5_reaction.py::test_pack_checks_reaction_emit_writes_before_overlay[superseded-direct-writes]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_l5_reaction.py::test_pack_checks_reaction_emit_writes_before_overlay[valid-override]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

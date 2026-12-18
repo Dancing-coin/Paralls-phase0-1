@@ -1,0 +1,21 @@
+{
+  "head": "working-tree",
+  "description": "Debt R2 receipt validation for exact retries during append and before projection read",
+  "tests": [
+    {
+      "test_name": "tests/test_debt_runtime.py::test_debt_r2_validates_concurrent_append_receipt[intact]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_debt_runtime.py::test_debt_r2_validates_concurrent_append_receipt[event-count-mismatch]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_debt_runtime.py::test_debt_r2_recovers_exact_retry_committed_before_projection_read",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

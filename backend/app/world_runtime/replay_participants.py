@@ -61,6 +61,7 @@ _ESM_OBJECT_EVENT = "gameplay.esm.object_settled"
 _ESM_OBJECT_PRINCIPAL = "authority:esm:object"
 
 _LIFE_STATE_EVENT = "gameplay.character.life_state_changed"
+_MACHINE_TRANSITION_EVENT = "gameplay.machine.transitioned"
 
 _INVENTORY_EVENT_TYPES = frozenset({
     "gameplay.inventory.container_created", "gameplay.inventory.item_instantiated",
@@ -935,14 +936,28 @@ def _life_state_events(store, *, boundary_sequence=None):
             and (boundary_sequence is None or event.global_sequence <= boundary_sequence)]
 
 
-def _life_state_rows(store, events, *, checkpoint=None):
+def _life_state_rows(store, events, *, checkpoint=None, machine_cutover_actors=()):
     rows = {actor: dict(row) for actor, row in (checkpoint or {}).items()}
+    machine_cutover_actors = set(machine_cutover_actors)
     for event in events:
         actor = event.stream_id.removeprefix("gameplay:character:life:")
-        payload = event.payload
-        if (not event.stream_id.startswith("gameplay:character:life:") or not actor
-                or event.event_type != _LIFE_STATE_EVENT or event.schema_version not in {1, 2}
-                or event.visibility_policy != "project" or payload.get("actor_ref") != actor):
+        if not event.stream_id.startswith("gameplay:character:life:") or not actor:
+            raise ValueError("replay_life_state_event_scope_unsupported")
+        if event.event_type == _MACHINE_TRANSITION_EVENT and event.schema_version == 2:
+            machine_cutover_actors.add(actor)
+            try:
+                from app.gameplay.life_state_runtime import canonical_life_state_payload
+
+                payload = canonical_life_state_payload(store, event)
+            except ValueError as exc:
+                raise ValueError("replay_life_state_source_mismatch") from exc
+        elif event.event_type == _LIFE_STATE_EVENT and event.schema_version in {1, 2}:
+            if actor in machine_cutover_actors:
+                raise ValueError("replay_life_state_event_scope_unsupported")
+            payload = event.payload
+            if event.visibility_policy != "project" or payload.get("actor_ref") != actor:
+                raise ValueError("replay_life_state_event_scope_unsupported")
+        else:
             raise ValueError("replay_life_state_event_scope_unsupported")
         previous = rows.get(actor, dict(state="unknown", incarnation=None,
                                         source_revision_vector={}, projection_revision=0))
@@ -1044,8 +1059,17 @@ def validate_life_state_checkpoint_tail(store, saved, current, start, end):
         raise ValueError("replay_life_state_checkpoint_scope_mismatch")
     tail_events = [event for event in _life_state_events(store, boundary_sequence=end)
                    if event.global_sequence > start]
+    machine_cutover_actors = {
+        reference["stream_id"].removeprefix("gameplay:character:life:")
+        for reference in saved["event_refs"]
+        if reference["event_type"] == _MACHINE_TRANSITION_EVENT
+        and reference["stream_id"].startswith("gameplay:character:life:")
+    }
     try:
-        rebuilt = _life_state_rows(store, tail_events, checkpoint=saved["actors"])
+        rebuilt = _life_state_rows(
+            store, tail_events, checkpoint=saved["actors"],
+            machine_cutover_actors=machine_cutover_actors,
+        )
     except KeyError as exc:
         raise ValueError("replay_life_state_source_missing") from exc
     if rebuilt != current["actors"]:
@@ -1300,6 +1324,7 @@ def _soul_participant(store, *, boundary_sequence=None):
         receipt = store.get_by_idempotency(record.principal_ref, record.idempotency_key)
         if (receipt is None or not receipt.committed or receipt.failure is not None
                 or receipt.transaction_id != transaction.transaction_id
+                or receipt.command_id != transaction.command_id
                 or receipt.idempotency_status != "new_commit"
                 or store.get_idempotency_record(record.principal_ref, record.idempotency_key) != record
                 or receipt.committed_event_ids != [item.event_id for item in transaction.events]

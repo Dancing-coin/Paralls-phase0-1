@@ -38,6 +38,9 @@ SPEC_PLAN_COVERAGE: dict[str, tuple[str, ...]] = {
     "2026-07-06-plotpilot-style-siming-narrative-core-design.md": (
         "2026-07-07-plotpilot-style-siming-narrative-core.md",
     ),
+    "2026-12-08-ownership-native-subdomain-design.md": (
+        "2026-12-08-ownership-native-subdomain.md",
+    ),
 }
 
 

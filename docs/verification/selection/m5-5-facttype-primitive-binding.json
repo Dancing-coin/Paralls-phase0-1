@@ -1,0 +1,46 @@
+{
+  "head": "working-tree",
+  "description": "Rule Pack admission requires Bond types and Place kind on their respective FactTypes",
+  "tests": [
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_validates_required_facttype_primitive_binding[missing-bond]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_validates_required_facttype_primitive_binding[missing-place]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_validates_required_facttype_primitive_binding[wrong-type-bond]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_validates_required_facttype_primitive_binding[wrong-type-place]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_validates_required_facttype_primitive_binding[empty-bond]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_validates_required_facttype_primitive_binding[empty-place]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_validates_required_facttype_primitive_binding[valid-bond]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_validates_required_facttype_primitive_binding[valid-place]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

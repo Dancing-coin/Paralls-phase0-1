@@ -8,9 +8,9 @@ from typing import Mapping
 
 from app.gameplay.event_schema_registry import EventSchemaRegistry
 from app.gameplay.event_store import GameplayEventStore
-from app.gameplay.models import AppendBatchResult, GameplayEvent
+from app.gameplay.models import AppendBatchResult, AtomicEventBatch, GameplayEvent, GameplayFailure
 from app.gameplay.owner_runtime_base import rejected_result, replay_duplicate
-from app.gameplay.rule_pack_validator import LoadedPack, load_pack
+from app.gameplay.rule_pack_validator import LoadedPack, PackCommandFactOutputs, load_pack
 from app.gameplay.settlement_plan import build_atomic_event_batch
 
 
@@ -77,7 +77,8 @@ def load_package_archive(
     *,
     handlers: Mapping[str, Callable],
     owner_domains: Mapping[str, str] | None = None,
-    command_fact_outputs: Mapping[str, set[str] | frozenset[str]] | None = None,
+    owner_domains_by_package: Mapping[PackageRef, Mapping[str, str]] | None = None,
+    command_fact_outputs: PackCommandFactOutputs | None = None,
     event_schema_registry: EventSchemaRegistry | None = None,
 ) -> PackageArchive:
     if not isinstance(package_directories, Mapping) or any(
@@ -96,7 +97,7 @@ def load_package_archive(
             directory,
             handlers=handlers,
             parent_packs=parent_directories,
-            owner_domains=owner_domains,
+            owner_domains=(owner_domains_by_package or {}).get(ref, owner_domains),
             command_fact_outputs=command_fact_outputs,
             event_schema_registry=event_schema_registry,
         )
@@ -117,7 +118,8 @@ def load_deployment_package_archive(
     base_directory: Path,
     handlers: Mapping[str, Callable],
     owner_domains: Mapping[str, str] | None = None,
-    command_fact_outputs: Mapping[str, set[str] | frozenset[str]] | None = None,
+    owner_domains_by_package: Mapping[PackageRef, Mapping[str, str]] | None = None,
+    command_fact_outputs: PackCommandFactOutputs | None = None,
     event_schema_registry: EventSchemaRegistry | None = None,
 ) -> PackageArchive:
     """Load the package identities declared by the deployment contract."""
@@ -146,6 +148,7 @@ def load_deployment_package_archive(
         hashes,
         handlers=handlers,
         owner_domains=owner_domains,
+        owner_domains_by_package=owner_domains_by_package,
         command_fact_outputs=command_fact_outputs,
         event_schema_registry=event_schema_registry,
     )
@@ -198,14 +201,8 @@ class PackageMigrationAuthority:
             schema_version=1,
         )
 
-        duplicate = replay_duplicate(
-            self._store,
-            principal=self.PRINCIPAL_REF,
-            idempotency_key=idempotency_key,
-            payload_digest=batch.idempotency_record.payload_digest,
-            error_factory=PackageMigrationError,
-            missing_result_code="package_migration_idempotency_missing_result",
-        )
+        events = self._store.read_stream(self._stream_id)
+        duplicate = self._replay_migration(batch)
         if duplicate is not None:
             return duplicate
 
@@ -215,11 +212,25 @@ class PackageMigrationAuthority:
         except PackageMigrationError as exc:
             return _rejected(command_id, str(exc))
 
-        events = self._store.read_stream(self._stream_id)
-        if events:
-            active = resolve_package_set_at(
-                events, self._archive, self._store.get_last_global_sequence()
+        observed_revision = events[-1].stream_revision if events else 0
+        # A concurrent append must not make an unread future revision eligible.
+        if expected_revision > observed_revision:
+            return AppendBatchResult(
+                committed=False,
+                transaction_id=batch.transaction_id,
+                command_id=command_id,
+                idempotency_status="rejected",
+                failure=GameplayFailure(
+                    error_code="revision_conflict",
+                    message="stream revision conflict",
+                    failed_stage="revision_check",
+                    expected_revision=expected_revision,
+                    actual_revision=observed_revision,
+                    stream_id=self._stream_id,
+                ),
             )
+        if events:
+            active = resolve_package_set_at(events, self._archive, events[-1].global_sequence)
             active_refs = tuple(PackageRef(pack.pack_id, pack.version) for pack in active)
             if active_refs != source:
                 return _rejected(command_id, "package_migration_source_set_stale")
@@ -230,7 +241,27 @@ class PackageMigrationAuthority:
             },
             deep=True,
         )
-        return self._store.append_batch(batch)
+        result = self._store.append_batch(batch)
+        if result.idempotency_status == "duplicate_replayed":
+            replayed = self._replay_migration(batch)
+            if replayed is None:
+                raise PackageMigrationError("package_migration_idempotency_missing_result")
+            return replayed
+        return result
+
+    def _replay_migration(self, batch: AtomicEventBatch) -> AppendBatchResult | None:
+        record = batch.idempotency_record
+        return replay_duplicate(
+            self._store,
+            principal=record.principal_ref,
+            idempotency_key=record.idempotency_key,
+            payload_digest=record.payload_digest,
+            error_factory=PackageMigrationError,
+            missing_result_code="package_migration_idempotency_missing_result",
+            expected_event_types=("pack.migrated",),
+            expected_command_id=batch.command_id,
+            expected_transaction_id=batch.transaction_id,
+        )
 
 
 def resolve_package_set_at(

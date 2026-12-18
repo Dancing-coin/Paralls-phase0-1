@@ -89,8 +89,8 @@ def test_morale_read_over_component_websocket(monkeypatch, case, as_of_tick, err
                     qualification_state="revoked",
                     effective_from_tick=8,
                     effective_to_tick=None,
-                    expected_revision=1,
-                    supersedes_event_id=grant.committed_event_ids[0],
+                    expected_revision=2,
+                    supersedes_event_id=grant.committed_event_ids[-1],
                 )
             ).committed
     monkeypatch.setattr(main, "m6_5_siege_runtime", runtime)

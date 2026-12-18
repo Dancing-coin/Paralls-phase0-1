@@ -1,0 +1,126 @@
+{
+  "head": "working-tree",
+  "description": "Rule pack source validation for FactType process_kind before inheritance",
+  "tests": [
+    {
+      "test_name": "tests/test_pack_process_kind.py::test_rejects_invalid_source_process_kind[unregistered-direct]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_process_kind.py::test_rejects_invalid_source_process_kind[unregistered-inherited]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_process_kind.py::test_rejects_invalid_source_process_kind[unregistered-overridden]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_process_kind.py::test_rejects_invalid_source_process_kind[null-direct]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_process_kind.py::test_rejects_invalid_source_process_kind[null-inherited]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_process_kind.py::test_rejects_invalid_source_process_kind[null-overridden]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_process_kind.py::test_rejects_invalid_source_process_kind[boolean-direct]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_process_kind.py::test_rejects_invalid_source_process_kind[boolean-inherited]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_process_kind.py::test_rejects_invalid_source_process_kind[boolean-overridden]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_process_kind.py::test_rejects_invalid_source_process_kind[sequence-direct]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_process_kind.py::test_rejects_invalid_source_process_kind[sequence-inherited]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_process_kind.py::test_rejects_invalid_source_process_kind[sequence-overridden]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_process_kind.py::test_rejects_invalid_source_process_kind[machine-direct]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_process_kind.py::test_rejects_invalid_source_process_kind[machine-inherited]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_process_kind.py::test_rejects_invalid_source_process_kind[machine-overridden]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_process_kind.py::test_accepts_valid_source_process_kind[temporal-direct]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_process_kind.py::test_accepts_valid_source_process_kind[temporal-inherited]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_process_kind.py::test_accepts_valid_source_process_kind[temporal-overridden]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_process_kind.py::test_accepts_valid_source_process_kind[stepwise-direct]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_process_kind.py::test_accepts_valid_source_process_kind[stepwise-inherited]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_process_kind.py::test_accepts_valid_source_process_kind[stepwise-overridden]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_process_kind.py::test_accepts_valid_source_process_kind[omitted-direct]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_process_kind.py::test_accepts_valid_source_process_kind[omitted-inherited]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_process_kind.py::test_accepts_valid_source_process_kind[omitted-overridden]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

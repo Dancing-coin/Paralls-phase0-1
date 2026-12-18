@@ -1,0 +1,21 @@
+{
+  "head": "working-tree",
+  "description": "Reject duplicate FactType resolution-order edges and unrelated declarations through the production pack loader",
+  "tests": [
+    {
+      "test_name": "tests/test_h4_resolution_duplicates.py::test_duplicate_resolution_scope_member_is_rejected",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_h4_resolution_duplicates.py::test_duplicate_resolution_order_edge_is_rejected",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_h4_resolution_duplicates.py::test_real_pack_admission_rejects_duplicate_unrelated_fact",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

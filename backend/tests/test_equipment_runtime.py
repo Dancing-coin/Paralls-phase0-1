@@ -1,15 +1,19 @@
 from __future__ import annotations
 
+from contextlib import closing
 from decimal import Decimal
+import sqlite3
 from types import MappingProxyType
 from unittest.mock import Mock
 
 import pytest
 
 from app.gameplay.ability_runtime import AbilityDefinitionRegistry, AbilityPathDefinition, AbilitySkillDefinition, AbilityStateProjector
-from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.adventure_basic_reference import AdventureBasicScenario3
+from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
 from app.gameplay.equipment_runtime import (
     EquipmentAuthorityService,
+    EquipmentContainerAccessAuthority,
     EquipmentDefinitionRegistry,
     EquipmentProfile,
     EquipmentProjector,
@@ -65,8 +69,9 @@ def _modifier_registry() -> ModifierDefinitionRegistry:
     return registry
 
 
-def _service() -> tuple[GameplayEventStore, InventoryDefinitionRegistry, EquipmentAuthorityService]:
-    store = GameplayEventStore()
+def _service(store: GameplayEventStore | None = None) -> tuple[GameplayEventStore, InventoryDefinitionRegistry, EquipmentAuthorityService]:
+    if store is None:
+        store = GameplayEventStore()
     inventory = InventoryDefinitionRegistry()
     inventory.register_item(ItemDefinition("item:sword", "1", 3, 2))
     inventory.register_item(ItemDefinition("item:greatsword", "1", 5, 3))
@@ -412,6 +417,67 @@ def test_equip_duplicate_rejects_each_invalid_receipt_boundary_without_writes(mo
         service.equip(**command)
     assert store.export_snapshot() == before
     bridge.sync_equipment_transaction.assert_not_called()
+
+
+@pytest.mark.parametrize("operation", ["equip", "container-move"])
+@pytest.mark.parametrize("history", ["intact", "sequence-range", "stream-revisions"])
+def test_equipment_duplicate_verifies_durable_receipt_positions(tmp_path, operation, history):
+    path = tmp_path / "equipment-retry.sqlite"
+    with closing(DurableGameplayEventStore(path)) as store:
+        if operation == "equip":
+            _, registry, owner = _service(store)
+            _create_sword(store, registry)
+            request = dict(
+                actor_ref=ACTOR, item_id="item:sword:1", source_container_id="container:bag",
+                slot_key="right_hand", body=_body(),
+            )
+            execute = owner.equip
+        else:
+            scenario = AdventureBasicScenario3.create(store=store)
+            assert scenario.equip_storage_ring().committed
+            registry = scenario.inventory_registry
+            request = dict(
+                actor_ref=scenario.player_ref, activation_id=scenario.storage_ring_access().activation_id,
+                item_id=scenario.cargo_item_id, from_container_id=scenario.player_backpack_id,
+                to_container_id=scenario.storage_ring_container_id,
+            )
+            execute = EquipmentContainerAccessAuthority(store=store, inventory_registry=registry).move
+        request.update(command_id="cmd:equipment-retry", idempotency_key="equipment-retry",
+                       causation_id="cause", correlation_id="corr")
+        original = execute(**request)
+        assert original.committed
+
+    if history != "intact":
+        if history == "sequence-range":
+            start, end = original.global_sequence_range
+            changes = {"global_sequence_range": (start + 1, end + 1)}
+        else:
+            revisions = dict(original.resulting_stream_revisions)
+            stream = next(iter(revisions))
+            revisions[stream] += 1
+            changes = {"resulting_stream_revisions": revisions}
+        damaged = original.model_copy(update=changes)
+        with closing(sqlite3.connect(path)) as db, db:
+            assert db.execute(
+                "UPDATE transactions SET result=? WHERE transaction_id=?",
+                (damaged.model_dump_json(), original.transaction_id),
+            ).rowcount == 1
+
+    with closing(DurableGameplayEventStore(path)) as reopened:
+        if operation == "equip":
+            _, _, owner = _service(reopened)
+            execute = owner.equip
+            error = "equipment_idempotency_receipt_invalid"
+        else:
+            execute = EquipmentContainerAccessAuthority(store=reopened, inventory_registry=registry).move
+            error = "equipment_container_idempotency_receipt_invalid"
+        before = reopened.export_snapshot()
+        if history == "intact":
+            assert execute(**request) == original.model_copy(update={"idempotency_status": "duplicate_replayed"})
+        else:
+            with pytest.raises(EquipmentRuntimeError, match=f"^{error}$"):
+                execute(**request)
+        assert reopened.export_snapshot() == before
 
 
 def test_equip_duplicate_rejects_event_type_moved_to_wrong_stream_contract() -> None:

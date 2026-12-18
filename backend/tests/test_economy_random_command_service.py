@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+from contextlib import closing
+import json
+import sqlite3
+
 import pytest
 
-from app.gameplay.economy_runtime import EconomyAuthorityService
-from app.gameplay.event_store import DurableGameplayEventStore
+from app.gameplay.event_store import DurableGameplayEventStore, decode_durable_json
 from app.population_continuity.economy_random_caller import PopulationEconomyRandomCaller
 from app.services.embodied_controller_auth_service import (
     EmbodiedControllerAuthService, EmbodiedControllerEnrollment,
@@ -60,6 +63,61 @@ def test_real_controller_explicit_demand_consumes_economy_receipt_and_reopens(tm
         assert len(reopened.read_events()) == count
     finally:
         reopened.close()
+
+
+@pytest.mark.parametrize("history", ["intact", "event_missing", "wrong_sequence", "wrong_stream_revision"])
+def test_trigger_receipt_integrity_after_sqlite_reopen(tmp_path, history):
+    store, _, _, driver = _setup(tmp_path)
+    with closing(store):
+        registry = _registry(tmp_path)
+        assert driver.tick(60).published_cadence_ids
+        service = EconomyRandomCommandService(
+            store=store, controller_auth=_auth(),
+            caller=PopulationEconomyRandomCaller(store=store, registry=registry, population_driver=driver),
+        )
+        command = _command()
+        original = service.submit(command, connection_ref="connection")
+
+    path = tmp_path / "random-population.db"
+    receipt = original.trigger_receipt
+    with closing(sqlite3.connect(path)) as db, db:
+        if history == "event_missing":
+            event_id, = receipt.committed_event_ids
+            assert db.execute("DELETE FROM events WHERE event_id = ?", (event_id,)).rowcount == 1
+        elif history != "intact":
+            encoded, = db.execute(
+                "SELECT result FROM transactions WHERE transaction_id = ?", (receipt.transaction_id,),
+            ).fetchone()
+            damaged = json.loads(decode_durable_json(encoded))
+            if history == "wrong_sequence":
+                sequence, _ = damaged["global_sequence_range"]
+                damaged["global_sequence_range"] = [sequence + 1, sequence + 1]
+            else:
+                damaged["resulting_stream_revisions"]["economy-random-commands:char_a"] += 1
+            assert db.execute(
+                "UPDATE transactions SET result = ? WHERE transaction_id = ?",
+                (json.dumps(damaged), receipt.transaction_id),
+            ).rowcount == 1
+
+    with closing(DurableGameplayEventStore(path)) as reopened:
+        recovered = EconomyRandomCommandService(
+            store=reopened, controller_auth=_auth(),
+            caller=PopulationEconomyRandomCaller(store=reopened, registry=registry),
+        )
+        before = reopened.export_snapshot()
+        if history == "intact":
+            duplicate = recovered.submit(command, connection_ref="connection")
+            assert duplicate.trigger_receipt == receipt
+            assert duplicate.economy_receipt == original.economy_receipt.model_copy(
+                update={"idempotency_status": "duplicate_replayed"},
+            )
+            assert duplicate.operation_ref == original.operation_ref
+            assert duplicate.result_ref == original.result_ref
+            assert duplicate.candidate_ref == original.candidate_ref
+        else:
+            with pytest.raises(ValueError, match="^economy_random_trigger_identity_conflict$"):
+                recovered.submit(command, connection_ref="connection")
+        assert reopened.export_snapshot() == before
 
 
 def test_unbound_or_other_actor_cannot_generate_trigger(tmp_path):

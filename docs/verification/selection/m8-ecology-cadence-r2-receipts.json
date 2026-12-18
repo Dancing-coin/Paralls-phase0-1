@@ -1,0 +1,16 @@
+{
+  "head": "working-tree",
+  "description": "Durable Ecology Owner retry of a cadence-generated terminal batch after application restart",
+  "tests": [
+    {
+      "test_name": "tests/test_ecology_temporal_replay_application.py::test_ecology_cadence_terminal_receipt_after_reopen[original]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ecology_temporal_replay_application.py::test_ecology_cadence_terminal_receipt_after_reopen[changed-command]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

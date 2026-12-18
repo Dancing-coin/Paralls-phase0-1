@@ -1,0 +1,11 @@
+{
+  "head": "working-tree",
+  "description": "Morale pinned package scope, qualification and exact report through production WebSocket",
+  "tests": [
+    {
+      "test_name": "tests/test_morale_production_websocket.py::test_morale_production_websocket_reads_scope_from_pinned_package",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

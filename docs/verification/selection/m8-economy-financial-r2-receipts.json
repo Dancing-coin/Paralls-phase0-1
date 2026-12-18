@@ -1,0 +1,81 @@
+{
+  "head": "working-tree",
+  "description": "Economy financial-family durable receipt validation",
+  "tests": [
+    {
+      "test_name": "tests/test_economy_financial_platform.py::test_financial_family_validates_durable_receipt[intact-credit]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_financial_platform.py::test_financial_family_validates_durable_receipt[intact-insurance]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_financial_platform.py::test_financial_family_validates_durable_receipt[intact-security]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_financial_platform.py::test_financial_family_validates_durable_receipt[intact-insolvency]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_financial_platform.py::test_financial_family_validates_durable_receipt[command_id-credit]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_financial_platform.py::test_financial_family_validates_durable_receipt[command_id-insurance]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_financial_platform.py::test_financial_family_validates_durable_receipt[command_id-security]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_financial_platform.py::test_financial_family_validates_durable_receipt[command_id-insolvency]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_financial_platform.py::test_financial_family_validates_durable_receipt[global_sequence_range-credit]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_financial_platform.py::test_financial_family_validates_durable_receipt[global_sequence_range-insurance]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_financial_platform.py::test_financial_family_validates_durable_receipt[global_sequence_range-security]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_financial_platform.py::test_financial_family_validates_durable_receipt[global_sequence_range-insolvency]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_financial_platform.py::test_financial_retry_when_other_connection_commits_before_head_read[exact-None]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_financial_platform.py::test_financial_retry_when_other_connection_commits_before_head_read[changed_payload-economy_financial_idempotency_key_reused]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_financial_platform.py::test_financial_retry_when_other_connection_commits_before_head_read[new_key-economy_financial_revision_conflict]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

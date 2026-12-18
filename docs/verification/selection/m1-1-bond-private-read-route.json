@@ -1,0 +1,13 @@
+{
+  "head": "working-tree:794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5+bond-private-websocket-route",
+  "description": "Private Ownership Bond GameplayReadAs through bound WebSocket actors, authoritative historical tick, and durable production reopen",
+  "tests": [
+    {"test_name": "tests/test_ownership_bond_read_as.py::test_read_as_bond_is_private_to_subject_or_target_and_historical", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_ownership_bond_read_as.py::test_read_as_bond_respects_expiration_at_historical_tick", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_ownership_bond_read_as.py::test_read_as_bond_survives_durable_reopen", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_websocket_connection_context.py::test_ownership_bond_read_requires_bound_actor_and_preserves_private_historical_scope", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_morale_production_websocket.py::test_ownership_bond_production_websocket_read_is_private_and_historical", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_ownership_bond_read_as.py::test_read_as_bond_requires_declared_visibility_model[delay]", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_ownership_bond_read_as.py::test_read_as_bond_requires_declared_visibility_model[distortion]", "outcome": "passed", "failures": []}
+  ]
+}

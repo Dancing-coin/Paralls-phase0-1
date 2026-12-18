@@ -334,6 +334,9 @@ func _dispatch_message(raw_text: String, packet_bytes: int = -1) -> void:
         "embodied_interaction_session_event":
             _bus_log("embodied_interaction_session_event:%s" % JSON.stringify(payload))
             _bus_emit("embodied_interaction_session_event_received", [payload])
+        "embodied_interaction_session_projection_denied":
+            _bus_log("embodied_interaction_session_projection_denied:%s" % JSON.stringify(payload))
+            _bus_emit("embodied_interaction_session_projection_denied_received", [payload])
         "embodied_handoff_event":
             _bus_log("embodied_handoff_event:%s" % JSON.stringify(payload))
             _bus_emit("embodied_handoff_event_received", [payload])

@@ -1,0 +1,36 @@
+{
+  "head": "working-tree",
+  "description": "Economy Commerce durable and concurrent receipt validation",
+  "tests": [
+    {
+      "test_name": "tests/test_economy_commerce_platform.py::test_commerce_retry_recovers_original_durable_receipt[delivery]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_commerce_platform.py::test_commerce_retry_recovers_original_durable_receipt[labor]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_commerce_platform.py::test_commerce_retry_recovers_original_durable_receipt[tax]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_commerce_platform.py::test_concurrent_commerce_retry_validates_original_receipt[before_head]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_commerce_platform.py::test_concurrent_commerce_retry_validates_original_receipt[before_append]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_commerce_platform.py::test_concurrent_commerce_retry_validates_original_receipt[damaged_before_append]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

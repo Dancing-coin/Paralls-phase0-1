@@ -1,11 +1,15 @@
 """Actual application owner activation; cadence remains canonical seconds."""
 import asyncio
+from contextlib import closing
 from dataclasses import replace
 from fractions import Fraction
 import json
+import sqlite3
 
 import pytest
 
+from app.gameplay.event_store import decode_durable_json, encode_durable_json
+from app.gameplay.status_tags import StatusTagError
 from test_status_application_lifecycle import application, _apply, _events
 
 
@@ -102,7 +106,8 @@ async def test_invalid_activation_zero_write(application, fault):
 
 
 @pytest.mark.asyncio
-async def test_owner_receipt_survives_failed_completion_then_restart(application, monkeypatch):
+@pytest.mark.parametrize("receipt_field", ["intact", "command_id", "global_sequence_range"])
+async def test_owner_receipt_survives_failed_completion_then_restart(application, monkeypatch, receipt_field):
     main, start, advance = application
     await start()
     await _apply(main, "timed", duration=86401)
@@ -122,15 +127,48 @@ async def test_owner_receipt_survives_failed_completion_then_restart(application
     monkeypatch.setattr(temporal_migration, "_append", fail_commit)
     with pytest.raises(RuntimeError, match="injected_after_status_receipt"):
         await asyncio.wrap_future(main.submit_temporal_profile_migration(**args))
-    events = await _events(main)
-    assert len([event for event in events if event.event_type.endswith("time_migrated")]) == 1
+    owner_event, = [event for event in await _events(main) if event.event_type.endswith("time_migrated")]
     assert main._population_runtime_driver.clock.tick == 86400
     monkeypatch.setattr(temporal_migration, "_append", original)
+    store = main.gameplay_event_store
+    receipt_key = f"actor:configured:time-migration:{args['migration_id']}"
+    owner_receipt = store.get_by_idempotency("status_tag_authority", receipt_key)
     await main._stop_population_runtime_on_shutdown()
+    assert store._closed
+
+    if receipt_field != "intact":
+        with closing(sqlite3.connect(store._snapshot_path)) as connection, connection:
+            raw, = connection.execute(
+                "SELECT result FROM transactions WHERE transaction_id=?", (owner_event.transaction_id,)
+            ).fetchone()
+            changed = json.loads(decode_durable_json(raw))
+            if receipt_field == "command_id":
+                changed[receipt_field] = "unrelated-command"
+            else:
+                first, last = changed[receipt_field]
+                changed[receipt_field] = [first + 1, last + 1]
+            assert connection.execute(
+                "UPDATE transactions SET result=? WHERE transaction_id=?",
+                (encode_durable_json(json.dumps(changed)), owner_event.transaction_id),
+            ).rowcount == 1
+            before = tuple(connection.iterdump())
+
+        with pytest.raises(StatusTagError, match="^idempotency_receipt_invalid$"):
+            await start()
+        assert main.runtime_execution is None
+        with closing(sqlite3.connect(store._snapshot_path)) as connection:
+            assert tuple(connection.iterdump()) == before
+        return
+
     await start()
     assert main._population_runtime_driver.clock.tick == 129600
     assert len([event for event in await _events(main) if event.event_type.endswith("time_migrated")]) == 1
-    assert (await asyncio.wrap_future(main.submit_temporal_profile_migration(**args))).committed
+    committed = await asyncio.wrap_future(main.submit_temporal_profile_migration(**args))
+    assert committed.committed
+    event = main.gameplay_event_store.get_event(committed.committed_event_ids[0])
+    assert event.payload["owner_receipts"]["actor:configured"] == owner_receipt.model_copy(
+        update={"idempotency_status": "duplicate_replayed"},
+    ).model_dump(mode="json")
 
 
 @pytest.mark.asyncio

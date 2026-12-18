@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+
 from app.gameplay.ecology_platform_runtime import (
     CellRecord,
     CropRecord,
@@ -10,7 +14,7 @@ from app.gameplay.ecology_platform_runtime import (
     ResourceRecord,
     SpeciesRecord,
 )
-from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
 from app.gameplay.event_schema_registry import EventSchemaRegistry, register_general_ecology_platform_event_schemas
 
 
@@ -129,15 +133,12 @@ def _seed(authority: EcologyPlatformAuthority) -> None:
     ).committed
 
 
-def test_ecology_platform_records_and_close_are_deterministic_and_checkpoint_safe() -> None:
-    store = GameplayEventStore()
-    authority = EcologyPlatformAuthority(store=store)
-    _seed(authority)
-
-    first_transaction = store.read_transactions()[0]
-    assert first_transaction.owner_fragments[0].owner_principal_ref == "actor_gameplay.ecology_domain"
-
-    close = authority.close_region_period(
+def test_ecology_platform_records_and_close_are_deterministic_and_checkpoint_safe(tmp_path: Path) -> None:
+    path = tmp_path / "ecology-platform.sqlite"
+    registry = EventSchemaRegistry()
+    register_general_ecology_platform_event_schemas(registry)
+    projector = EcologyPlatformProjector()
+    close_request = dict(
         command_id="command:ecology:close",
         idempotency_key="idempotency:ecology:close",
         close_ref="close:region:district:period:spring:1",
@@ -148,30 +149,57 @@ def test_ecology_platform_records_and_close_are_deterministic_and_checkpoint_saf
         correlation_id="corr:ecology:close",
     )
 
-    assert close.committed
-    assert close.zero_write is False
-    assert close.close is not None
-    assert close.close.ordered_record_refs == (
-        "region:district",
-        "cell:a",
-        "environment:district:spring:1",
-        "resource:water:cell:a",
-        "crop:wheat:cell:a",
-        "species:wheat",
-    )
+    with closing(DurableGameplayEventStore(path, event_schema_registry=registry)) as store:
+        authority = EcologyPlatformAuthority(store=store)
+        _seed(authority)
+        first_transaction = store.read_transactions()[0]
+        assert first_transaction.owner_fragments[0].owner_principal_ref == "actor_gameplay.ecology_domain"
+        checkpoint = projector.create_checkpoint(store.read_events(limit=3))
+        store.save_projection_checkpoint(checkpoint)
+        close = authority.close_region_period(**close_request)
 
-    close_event = store.get_event(close.append_result.committed_event_ids[0])  # type: ignore[union-attr]
-    assert close_event.event_type == "gameplay.ecology.region_period_closed@1"
-    assert close_event.payload["close"]["ordered_record_refs"] == list(close.close.ordered_record_refs)
+        assert close.committed
+        assert close.zero_write is False
+        assert close.close is not None
+        assert close.close.ordered_record_refs == (
+            "region:district",
+            "cell:a",
+            "environment:district:spring:1",
+            "resource:water:cell:a",
+            "crop:wheat:cell:a",
+            "species:wheat",
+        )
+        assert close.append_result is not None
+        close_event = store.get_event(close.append_result.committed_event_ids[0])
+        assert close_event.event_type == "gameplay.ecology.region_period_closed@1"
+        assert close_event.payload["close"]["ordered_record_refs"] == list(close.close.ordered_record_refs)
+        prefix_replay = authority.replay(checkpoint_at=checkpoint.last_global_sequence)
 
-    projector = EcologyPlatformProjector()
-    full = projector.rebuild(store.read_events())
-    checkpoint = projector.create_checkpoint(store.read_events()[:3])
-    tail = projector.rebuild(store.read_events()[3:], checkpoint=checkpoint)
+    with closing(DurableGameplayEventStore(path, event_schema_registry=registry)) as store:
+        stored = store.get_projection_checkpoint(checkpoint.checkpoint_id)
+        assert stored == checkpoint
+        events = store.read_events(global_sequence_after=stored.last_global_sequence)
+        assert events[-1] == close_event
+        checkpoint_projection = projector.rebuild(events, checkpoint=stored)
+        assert checkpoint_projection == EcologyPlatformAuthority(store=store).projection()
+        assert checkpoint_projection.closes[close.close.close_ref].summary_digest == close.close.summary_digest
+        before_deletion = store.export_snapshot()
+        assert before_deletion["projection_checkpoints"] == [checkpoint.model_dump(mode="json")]
 
-    assert full == tail
-    assert authority.replay().projection_hash == authority.replay(checkpoint_at=3).projection_hash
-    assert full.closes["close:region:district:period:spring:1"].summary_digest == close.close.summary_digest
+    with closing(sqlite3.connect(path)) as db, db:
+        deleted = db.execute("DELETE FROM checkpoints WHERE id = ?", (checkpoint.checkpoint_id,))
+        assert deleted.rowcount == 1
+
+    with closing(DurableGameplayEventStore(path, event_schema_registry=registry)) as store:
+        authority = EcologyPlatformAuthority(store=store)
+        assert store.get_projection_checkpoint(checkpoint.checkpoint_id) is None
+        assert authority.projection() == checkpoint_projection
+        assert authority.replay() == prefix_replay
+        retry = authority.close_region_period(**close_request)
+        assert retry.committed and retry.zero_write
+        assert retry.close == close.close
+        assert retry.append_result == close.append_result.model_copy(update={"idempotency_status": "duplicate_replayed"})
+        assert store.export_snapshot() == {**before_deletion, "projection_checkpoints": []}
 
 
 def test_ecology_platform_privacy_and_close_revision_vector_mismatch_are_zero_write() -> None:

@@ -1,4 +1,5 @@
 {
+  "head": "cfa4911fba6b79f6e54df675e34dee0f41fe28ff",
   "description": "Presence WebSocket read route uses the active bound actor, historical scope and authoritative world clock, rejects invalid requests, and performs no writes",
   "tests": [
     {

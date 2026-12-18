@@ -1,0 +1,44 @@
+"information_report_publication@1":
+  implementation: "code"
+  owner_ref: "Information"
+  reads: ["report_ref", "recipient_ref", "summary", "source_event_id", "source_stream_id", "source_revision", "effective_from", "effective_to"]
+  writes_fact_types: ["fact:information:siege:report"]
+  input_schema: "information_report_publication_input@1"
+  output_schema: "information_report_publication_output@1"
+  determinism_policy:
+    iteration_order: "resolution_order"
+    random: "none"
+    numeric_precision: "decimal"
+    rounding: "half_up"
+  params:
+    fact_type: "fact:information:siege:report"
+
+"information_knowledge_update@1":
+  implementation: "code"
+  owner_ref: "Information"
+  reads: ["recipient_ref", "report_ref", "delivery_event_id", "delivery_ref", "known_at_world_tick", "source_stream_id", "source_revision"]
+  writes_fact_types: ["fact:information:siege:report_knowledge"]
+  input_schema: "information_knowledge_update_input@1"
+  output_schema: "information_knowledge_update_output@1"
+  determinism_policy:
+    iteration_order: "resolution_order"
+    random: "none"
+    numeric_precision: "decimal"
+    rounding: "half_up"
+  params:
+    fact_type: "fact:information:siege:report_knowledge"
+
+"information_dataset_lifecycle@1":
+  implementation: "code"
+  owner_ref: "Information"
+  reads: ["operation", "current_status", "has_idempotency_record"]
+  writes_fact_types: ["fact:information:*:dataset_status"]
+  input_schema: "information_dataset_lifecycle_input@1"
+  output_schema: "information_dataset_lifecycle_output@1"
+  determinism_policy:
+    iteration_order: "resolution_order"
+    random: "none"
+    numeric_precision: "decimal"
+    rounding: "half_up"
+  params:
+    fact_type: "fact:information:*:dataset_status"

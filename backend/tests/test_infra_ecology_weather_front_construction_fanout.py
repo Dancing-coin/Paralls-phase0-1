@@ -2,13 +2,13 @@ from __future__ import annotations
 
 from app.gameplay.construction_production_runtime import ConstructionProductionAuthority, Facility, Recipe
 from app.gameplay.ecology_runtime import EcologyHazardAuthority, EcologyWeatherFrontPropagationPolicy
-from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
 from app.gameplay.shared_contracts import GameplayCommandEnvelope
 from backend.tests.test_infra_ecology_weather_front_construction_edge import _record_ecology, _propagate
 
 
-def _setup():
-    store = GameplayEventStore()
+def _setup(store: GameplayEventStore | None = None):
+    store = store or GameplayEventStore()
     ecology = _record_ecology(store)
     assert _propagate(store, ecology).committed
     construction = ConstructionProductionAuthority(store=store)
@@ -124,3 +124,64 @@ def test_weather_front_construction_fanout_rejects_corrupt_duplicate_receipt_wit
     assert duplicate.failure is not None
     assert duplicate.failure.error_code == "idempotency_key_reused"
     assert store.export_snapshot() == before
+
+
+def test_weather_front_fanout_retry_after_ecology_advances() -> None:
+    store, ecology, construction, runs = _setup()
+    intent, error = ecology.admit_weather_front_to_construction_maintenance_fanout(
+        facility_refs=tuple(run.facility_ref for run in runs), region_ref="region:edge:target")
+    assert error is None and intent is not None
+    expected = {f"gameplay:construction_production:{run.facility_ref}": store.get_stream_head(f"gameplay:construction_production:{run.facility_ref}") for run in runs}
+    arguments = dict(command=intent.command, admission=intent.admission, runs=runs,
+        obligation_refs=("obligation:retry:a", "obligation:retry:b"), command_id="command:retry",
+        idempotency_key="fanout:retry", causation_id="cause", correlation_id="corr", expected_revisions=expected)
+    first = construction.settle_canonical_weather_front_maintenance_fanout(**arguments)
+    assert first.committed
+    assert _propagate(store, ecology, key="weather-edge:retry-advance", tick=5).committed
+    before = store.export_snapshot()
+    retry = construction.settle_canonical_weather_front_maintenance_fanout(**arguments)
+    assert retry.idempotency_status == "duplicate_replayed"
+    changed = construction.settle_canonical_weather_front_maintenance_fanout(**{**arguments, "obligation_refs": ("changed", "obligation:retry:b")})
+    assert changed.failure is not None and changed.failure.error_code == "idempotency_key_reused"
+    assert store.export_snapshot() == before
+
+
+def test_weather_front_fanout_retry_after_ecology_advances_and_store_reopens(tmp_path) -> None:
+    path = tmp_path / "weather-front-fanout.sqlite3"
+    store = DurableGameplayEventStore(path)
+    store, ecology, construction, runs = _setup(store)
+    intent, error = ecology.admit_weather_front_to_construction_maintenance_fanout(
+        facility_refs=tuple(run.facility_ref for run in runs), region_ref="region:edge:target")
+    assert error is None and intent is not None
+    expected = {
+        f"gameplay:construction_production:{run.facility_ref}": store.get_stream_head(
+            f"gameplay:construction_production:{run.facility_ref}")
+        for run in runs
+    }
+    arguments = dict(command=intent.command, admission=intent.admission, runs=runs,
+        obligation_refs=("obligation:durable:a", "obligation:durable:b"),
+        command_id="command:durable-retry", idempotency_key="fanout:durable-retry",
+        causation_id="cause:durable-retry", correlation_id="corr:durable-retry",
+        expected_revisions=expected)
+    first = construction.settle_canonical_weather_front_maintenance_fanout(**arguments)
+    assert first.committed
+    assert _propagate(store, ecology, key="weather-edge:durable-advance", tick=5).committed
+    before = store.export_snapshot()
+    store.close()
+
+    reopened = DurableGameplayEventStore(path)
+    try:
+        construction = ConstructionProductionAuthority(store=reopened)
+        retry = construction.settle_canonical_weather_front_maintenance_fanout(**arguments)
+        assert retry.idempotency_status == "duplicate_replayed"
+        assert retry.transaction_id == first.transaction_id
+        assert retry.committed_event_ids == first.committed_event_ids
+        assert reopened.export_snapshot() == before
+
+        changed = construction.settle_canonical_weather_front_maintenance_fanout(
+            **{**arguments, "obligation_refs": ("obligation:changed", "obligation:durable:b")}
+        )
+        assert changed.failure is not None and changed.failure.error_code == "idempotency_key_reused"
+        assert reopened.export_snapshot() == before
+    finally:
+        reopened.close()

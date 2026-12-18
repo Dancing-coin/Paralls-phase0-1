@@ -289,6 +289,22 @@ def test_threat_accepts_real_population_presence_and_initial_alive_after_durable
     reopened.close()
 
 
+def test_threat_fails_closed_on_legacy_alias_event_after_machine_cutover(tmp_path):
+    store = DurableGameplayEventStore(tmp_path / "machine-cutover.db")
+    sources = _real_population_sources(store)
+    machine_life = sources[2]
+    _append_source(
+        store, "late-legacy-life", "gameplay.character.life_state_changed",
+        "gameplay:character:life:char_a",
+        {"actor_ref": "character:char_a", "from_state": "alive", "to_state": "dead"},
+        "authority:character:life-state",
+    )
+
+    owner = CanonicalCombatThreatAuthority(store=store)
+    assert not owner._current_life(machine_life, "character:char_a")
+    store.close()
+
+
 @pytest.mark.parametrize("change", ["world", "timeline", "incarnation", "source_ref", "owner", "dead", "legacy_dead"])
 def test_threat_real_sources_reject_scope_or_provenance_changes(tmp_path, change):
     store = DurableGameplayEventStore(tmp_path / f"real-{change}.db")

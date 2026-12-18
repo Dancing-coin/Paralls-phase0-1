@@ -1,0 +1,11 @@
+{
+  "head": "794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5",
+  "description": "M5-5 LifeState schema-v2 canonical Machine invariants, historical event aliases, and package cutover",
+  "tests": [
+    {
+      "test_name": "tests/test_package_migration_runtime.py::test_life_state_schema_v2_package_cutover_preserves_v1_archive",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

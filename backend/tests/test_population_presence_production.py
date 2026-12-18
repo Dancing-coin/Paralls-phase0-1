@@ -36,6 +36,7 @@ def test_deployment_grants_are_explicit_and_typed():
 @pytest.mark.parametrize("admission", ["allowed", "life_response_lost", "no_grant", "wrong_producer", "wrong_package"])
 async def test_runtime_ingress_uses_bound_source_and_durable_initial_life(tmp_path, monkeypatch, admission):
     from app import main
+    from app.gameplay.life_state_runtime import canonical_life_state_payload, read_life_state_events
 
     monkeypatch.setattr(main.settings, "heavenly_graph_path", str(tmp_path / "world.sqlite3"))
     monkeypatch.setattr(main.settings, "character_model_provider_kind", "local")
@@ -80,7 +81,7 @@ async def test_runtime_ingress_uses_bound_source_and_durable_initial_life(tmp_pa
                 assert result.activation.committed and result.presence.committed
                 if admission == "life_response_lost" and cycle == 0:
                     assert result.recovery_required and not result.life_state.committed
-                    lives = store.read_events(event_type="gameplay.character.life_state_changed")
+                    lives = read_life_state_events(store, GRANT.profile_ref)
                     assert len(lives) == 1
                     original_ids = (*result.activation.committed_event_ids, *result.presence.committed_event_ids,
                                     lives[0].event_id)
@@ -90,9 +91,12 @@ async def test_runtime_ingress_uses_bound_source_and_durable_initial_life(tmp_pa
                        *result.life_state.committed_event_ids)
                 assert len(set(ids)) == 3
                 life = store.get_event(ids[-1])
-                assert life.schema_version == 2 and life.payload["to_state"] == "alive"
-                assert life.payload["source_presence_event_id"] == ids[1]
-                assert life.payload["source_activation_event_id"] == ids[0]
+                assert life.event_type == "gameplay.machine.transitioned"
+                assert life.schema_version == 2
+                canonical_life = canonical_life_state_payload(store, life)
+                assert canonical_life["to_state"] == "alive"
+                assert canonical_life["source_presence_event_id"] == ids[1]
+                assert canonical_life["source_activation_event_id"] == ids[0]
                 tx = store.get_transaction(life.transaction_id)
                 assert tx.idempotency_record.principal_ref == "authority:character:life-state:presence-admission"
                 assert tx.read_stream_revisions == {"population:world:bakery": 1, "presence:world:bakery": 1}

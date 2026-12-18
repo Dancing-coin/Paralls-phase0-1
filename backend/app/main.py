@@ -63,23 +63,26 @@ from app.models.transport import TransportBarrier
 from app.models.visual_fact import VisualFactEvent
 from app.models.world_result import WorldResultBase
 from app.gameplay.dispatcher import GameplayOutboxDispatcher
-from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
+from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore, GameplayEventStoreSnapshotError
 from app.gameplay.information_runtime import (
     INFORMATION_KNOWLEDGE_EVENT_TYPE,
     INFORMATION_REPORT_FACT_TYPE,
     INFORMATION_REPORT_EVENT,
     SiegeReportPublicationReceipt,
 )
+from app.gameplay.reference_data_runtime import ReferenceDatasetCommandReceipt
 from app.gameplay.m6_5_siege_runtime import (
     DEFAULT_MORALE_DEFINITIONS,
     INFORMATION_KNOWLEDGE_FACT_TYPE,
     M6_5_RESOLVER_HANDLERS,
+    M6_5_OWNER_DOMAINS,
     MORALE_OWNER_DOMAINS,
     build_facility_gate_layered_authority,
     build_facility_integrity_authority,
     build_m6_5_siege_runtime,
     facility_gate_profiles_from_pack,
     load_m6_5_package,
+    morale_refold_fact_outputs,
 )
 from app.gameplay.package_migration_runtime import (
     PackageRef,
@@ -1979,10 +1982,12 @@ def _reset_runtime_state(*, restore_gameplay: bool = False) -> None:
             base_directory=Path(WORKTREE_ROOT),
             handlers=M6_5_RESOLVER_HANDLERS,
             owner_domains={**MORALE_OWNER_DOMAINS, "Information": "information"},
+            owner_domains_by_package={
+                PackageRef("county_siege_morale_presence", "1.0.3"): M6_5_OWNER_DOMAINS,
+                PackageRef("county_siege_morale_presence", "1.0.4"): M6_5_OWNER_DOMAINS,
+            },
             command_fact_outputs={
-                "morale.refold": {
-                    definition.fact_type for definition in DEFAULT_MORALE_DEFINITIONS.values()
-                },
+                "morale.refold": morale_refold_fact_outputs,
                 "presence.reevaluate": {"place:gate-03:passability"},
                 "information.update_knowledge": {INFORMATION_KNOWLEDGE_FACT_TYPE},
             },
@@ -2017,6 +2022,7 @@ def _reset_runtime_state(*, restore_gameplay: bool = False) -> None:
         facility=facility_authority,
         layered_facility=layered_facility_authority,
         information_report_authority_secrets=settings.siege_information_report_authority_secrets,
+        reference_data_authority_secrets=settings.reference_data_authority_secrets,
         world_tick_provider=_session_world_clock_tick,
         package_archive=package_archive,
         package_refs=package_refs,
@@ -3104,6 +3110,28 @@ async def submit_siege_report_publication_input(request: Request) -> dict[str, o
         }
 
     return await _dialogue_owner_call(runtime_execution, publish)
+
+
+@app.post("/api/v2/information/reference-data-command")
+async def submit_reference_data_command(request: Request) -> dict[str, object]:
+    if m6_5_siege_runtime is None:
+        raise HTTPException(status_code=503, detail={"error_code": "information_runtime_unavailable"})
+    try:
+        receipt = ReferenceDatasetCommandReceipt.model_validate_json(await request.body())
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=422, detail={"error_code": "reference_data_receipt_invalid"},
+        ) from exc
+
+    def submit():
+        result = m6_5_siege_runtime.reference_data.submit_signed_command(receipt=receipt)
+        if result.committed:
+            gameplay_outbox_dispatcher.dispatch_pending(
+                topic="world.reference_data.scoped_projection",
+            )
+        return result.model_dump(mode="json")
+
+    return await _dialogue_owner_call(runtime_execution, submit)
 
 
 @app.post("/internal/trusted-local-gameplay-mirror-enrollment")
@@ -5647,6 +5675,55 @@ def _handle_envelope(
             "accepted": True, "knowledge": projection.facts[0].value,
         })]
 
+    if envelope.message_type == "ownership_bond_read":
+        payload = envelope.payload
+        binding = connection_context.binding
+        if (not isinstance(payload, dict)
+                or set(payload) != {"actor_ref", "fact_type_ref", "as_of_tick"}
+                or any(not isinstance(payload.get(key), str) or not payload[key]
+                       for key in ("actor_ref", "fact_type_ref"))
+                or type(payload.get("as_of_tick")) is not int
+                or payload["as_of_tick"] < 0):
+            return [_as_envelope("ownership_bond_read_result", {
+                "accepted": False, "error_code": "ownership_bond_read_input_invalid",
+            })]
+        if binding is None or binding.binding_state != "bound_active":
+            return [_as_envelope("ownership_bond_read_result", {
+                "accepted": False, "error_code": "websocket_session_required",
+            })]
+        current = websocket_session_auth_service.resolve_binding(binding.session_ref)
+        if (current is None or current != binding or current.binding_state != "bound_active"
+                or connection_context.observed_at >= min(current.lease_expires_at, binding.lease_expires_at)):
+            return [_as_envelope("ownership_bond_read_result", {
+                "accepted": False, "error_code": "websocket_session_renewal_required",
+            })]
+        if payload["actor_ref"] not in binding.allowed_actor_refs:
+            return [_as_envelope("ownership_bond_read_result", {
+                "accepted": False, "error_code": "ownership_bond_read_unavailable",
+            })]
+        world_now = _session_world_clock_tick()
+        if world_now is None or payload["as_of_tick"] > world_now or m6_5_siege_runtime is None:
+            return [_as_envelope("ownership_bond_read_result", {
+                "accepted": False, "error_code": "ownership_bond_read_unavailable",
+            })]
+        try:
+            projection = m6_5_siege_runtime.read_as.read_as(
+                principal=payload["actor_ref"],
+                scope={},
+                as_of_tick=payload["as_of_tick"],
+                authoritative_tick=world_now,
+                fact_types=(payload["fact_type_ref"],),
+            )
+        except ValueError:
+            projection = None
+        if projection is None or not projection.facts:
+            return [_as_envelope("ownership_bond_read_result", {
+                "accepted": False, "error_code": "ownership_bond_read_unavailable",
+            })]
+        return [_as_envelope("ownership_bond_read_result", {
+            "accepted": True, "facts": [asdict(fact) for fact in projection.facts],
+        })]
+
     if envelope.message_type == "morale_read":
         payload = envelope.payload
         binding = connection_context.binding
@@ -5678,10 +5755,10 @@ def _handle_envelope(
             return [_as_envelope("morale_read_result", {
                 "accepted": False, "error_code": "morale_read_unavailable",
             })]
-        definition = DEFAULT_MORALE_DEFINITIONS.get((
+        fact_type = m6_5_siege_runtime.morale.fact_type_for_scope(
             payload["organization_ref"], payload["role_ref"],
-        ))
-        if definition is None:
+        )
+        if fact_type is None:
             return [_as_envelope("morale_read_result", {
                 "accepted": False, "error_code": "morale_read_unavailable",
             })]
@@ -5694,7 +5771,7 @@ def _handle_envelope(
                 },
                 as_of_tick=payload["as_of_tick"],
                 authoritative_tick=world_now,
-                fact_types=(definition.fact_type,),
+                fact_types=(fact_type,),
             )
         except ValueError:
             projection = None
@@ -6249,9 +6326,19 @@ def _handle_envelope(
                                 "route": "social_spatial_owner", "error_code": "target_contract_mismatch",
                             })]
                     target_lookup = target_actor_id.removeprefix("character:")
-                    prior = social_spatial_owner.store.get_by_idempotency(
-                        SOCIAL_SPATIAL_PRINCIPAL, execution_contract.idempotency_key,
-                    )
+                    try:
+                        prior = social_spatial_owner.store.get_by_idempotency(
+                            SOCIAL_SPATIAL_PRINCIPAL, execution_contract.idempotency_key,
+                        )
+                        prior_event = (
+                            social_spatial_owner.store.get_event(prior.committed_event_ids[0])
+                            if prior is not None and prior.committed_event_ids else None
+                        )
+                    except (KeyError, GameplayEventStoreSnapshotError):
+                        return [_as_envelope("ack", {
+                            "accepted": False, "source_type": envelope.message_type,
+                            "route": "social_spatial_owner", "error_code": "social_spatial_idempotency_key_reused",
+                        })]
                     if prior is None and (not target_lookup or target_lookup == actor_id
                             or not character_agent_runtime.supports_actor(target_lookup)):
                         return [_as_envelope("ack", {
@@ -6278,15 +6365,8 @@ def _handle_envelope(
                             "accepted": False, "source_type": envelope.message_type,
                             "route": "social_spatial_owner", "error_code": "target_unavailable",
                         })]
-                    replay_source_set = None
-                    replay_source_context = None
-                    if prior is not None:
-                        try:
-                            prior_event = social_spatial_owner.store.get_event(prior.committed_event_ids[0])
-                            replay_source_set = prior_event.payload.get("source_read_set")
-                            replay_source_context = prior_event.payload.get("source_context")
-                        except (IndexError, KeyError, TypeError):
-                            pass
+                    replay_source_set = prior_event.payload.get("source_read_set") if prior_event is not None else None
+                    replay_source_context = prior_event.payload.get("source_context") if prior_event is not None else None
                     receipt = social_spatial_owner.submit(
                         actor_ref=execution_contract.actor_id,
                         target_ref=(target_actor_id if target_actor_id.startswith("character:")

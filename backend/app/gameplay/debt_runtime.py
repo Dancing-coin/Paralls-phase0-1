@@ -541,6 +541,9 @@ class DebtAuthorityService:
         if not all((contract_id, debt_id, creditor_ref, debtor_ref, creditor_account_id, debtor_account_id, currency_ref)) or creditor_ref == debtor_ref or creditor_account_id == debtor_account_id or principal_amount <= 0 or (due_tick is not None and (isinstance(due_tick, bool) or due_tick < 0)):
             raise DebtRuntimeError("economy_debt_invalid")
         events = self._store.read_events()
+        duplicate = self._duplicate(idempotency_key, digest)
+        if duplicate is not None:
+            return duplicate
         projection = self._debt_projector.rebuild(events)
         if contract_id in projection.contracts or debt_id in projection.claims:
             raise DebtRuntimeError("economy_debt_invalid")
@@ -554,7 +557,7 @@ class DebtAuthorityService:
         if creditor.balance < principal_amount:
             raise DebtRuntimeError("economy_insufficient_funds")
         transaction_id = f"tx:{command_id}"
-        revisions = self._revisions()
+        revisions = self._revisions(events)
         batch_events = [
             self._event(command_id, 1, "gameplay.economy.account_debited", self._ECONOMY_STREAM, transaction_id, causation_id, correlation_id, {"account_id": creditor_account_id, "amount": principal_amount}),
             self._event(command_id, 2, "gameplay.economy.account_credited", self._ECONOMY_STREAM, transaction_id, causation_id, correlation_id, {"account_id": debtor_account_id, "amount": principal_amount}),
@@ -589,6 +592,9 @@ class DebtAuthorityService:
         if duplicate is not None:
             return duplicate
         events = self._store.read_events()
+        duplicate = self._duplicate(idempotency_key, digest)
+        if duplicate is not None:
+            return duplicate
         projection = self._debt_projector.rebuild(events)
         claim = projection.claims.get(debt_id)
         if claim is None or claim.status not in {"active", "overdue"}:
@@ -623,7 +629,7 @@ class DebtAuthorityService:
             )
         else:
             events_to_append.append(self._event(command_id, 4, "gameplay.commerce.debt_payment_settled", self._COMMERCE_STREAM, transaction_id, causation_id, correlation_id, {"record_id": f"debt-payment:{command_id}", "debt_id": debt_id, "amount": amount}))
-        return self._append(command_id, idempotency_key, digest, events_to_append, self._revisions())
+        return self._append(command_id, idempotency_key, digest, events_to_append, self._revisions(events))
 
     def cancel_debt_by_policy(
         self,
@@ -647,7 +653,11 @@ class DebtAuthorityService:
         duplicate = self._duplicate(idempotency_key, digest)
         if duplicate is not None:
             return duplicate
-        projection = self._debt_projector.rebuild(self._store.read_events())
+        history = self._store.read_events()
+        duplicate = self._duplicate(idempotency_key, digest)
+        if duplicate is not None:
+            return duplicate
+        projection = self._debt_projector.rebuild(history)
         claim = projection.claims.get(debt_id)
         contract = projection.contracts.get(claim.contract_id) if claim is not None else None
         if claim is None or claim.status != "active" or contract is None or contract.status != "active":
@@ -660,7 +670,7 @@ class DebtAuthorityService:
             self._event(command_id, 2, "gameplay.contract.simple_debt_cancelled", self._CONTRACT_STREAM, transaction_id, causation_id, correlation_id, {"contract_id": claim.contract_id, "authority_ref": authority_ref, "reason": reason}),
             self._event(command_id, 3, "gameplay.commerce.debt_cancelled_settled", self._COMMERCE_STREAM, transaction_id, causation_id, correlation_id, {"record_id": f"debt-cancel:{command_id}", "debt_id": debt_id, "amount": 0, "cancelled_outstanding_amount": claim.outstanding_amount, "authority_ref": authority_ref, "reason": reason}),
         ]
-        return self._append(command_id, idempotency_key, digest, events, self._revisions())
+        return self._append(command_id, idempotency_key, digest, events, self._revisions(history))
 
     def mark_debt_overdue(
         self,
@@ -684,7 +694,11 @@ class DebtAuthorityService:
         duplicate = self._duplicate(idempotency_key, digest)
         if duplicate is not None:
             return duplicate
-        claim = self._debt_projector.rebuild(self._store.read_events()).claims.get(debt_id)
+        history = self._store.read_events()
+        duplicate = self._duplicate(idempotency_key, digest)
+        if duplicate is not None:
+            return duplicate
+        claim = self._debt_projector.rebuild(history).claims.get(debt_id)
         if not debt_id or due_tick < 0 or overdue_tick <= due_tick or claim is None or claim.status != "active":
             raise DebtRuntimeError("economy_debt_not_overdue")
         if claim.due_tick is None or claim.due_tick != due_tick:
@@ -699,7 +713,7 @@ class DebtAuthorityService:
             correlation_id,
             {"debt_id": debt_id, "due_tick": due_tick, "overdue_tick": overdue_tick},
         )
-        return self._append(command_id, idempotency_key, digest, [event], self._revisions())
+        return self._append(command_id, idempotency_key, digest, [event], self._revisions(history))
 
     def mark_debt_default(
         self,
@@ -723,7 +737,11 @@ class DebtAuthorityService:
         duplicate = self._duplicate(idempotency_key, digest)
         if duplicate is not None:
             return duplicate
-        claim = self._debt_projector.rebuild(self._store.read_events()).claims.get(debt_id)
+        history = self._store.read_events()
+        duplicate = self._duplicate(idempotency_key, digest)
+        if duplicate is not None:
+            return duplicate
+        claim = self._debt_projector.rebuild(history).claims.get(debt_id)
         if not debt_id or due_tick < 0 or default_tick <= due_tick or claim is None or claim.status != "overdue":
             raise DebtRuntimeError("economy_debt_default_invalid")
         if claim.due_tick is None or claim.due_tick != due_tick:
@@ -738,7 +756,7 @@ class DebtAuthorityService:
             correlation_id,
             {"debt_id": debt_id, "due_tick": due_tick, "default_tick": default_tick},
         )
-        return self._append(command_id, idempotency_key, digest, [event], self._revisions())
+        return self._append(command_id, idempotency_key, digest, [event], self._revisions(history))
 
     def reverse_debt_cancellation_by_policy(
         self,
@@ -764,7 +782,11 @@ class DebtAuthorityService:
         duplicate = self._duplicate(idempotency_key, digest)
         if duplicate is not None:
             return duplicate
-        projection = self._debt_projector.rebuild(self._store.read_events())
+        history = self._store.read_events()
+        duplicate = self._duplicate(idempotency_key, digest)
+        if duplicate is not None:
+            return duplicate
+        projection = self._debt_projector.rebuild(history)
         claim = projection.claims.get(debt_id)
         contract = projection.contracts.get(claim.contract_id) if claim is not None else None
         cancellation = projection.cancellations.get(original_cancellation_record_id)
@@ -779,7 +801,7 @@ class DebtAuthorityService:
             self._event(command_id, 2, "gameplay.debt.claim_cancellation_reversed", self._DEBT_STREAM, transaction_id, causation_id, correlation_id, {"debt_id": debt_id, "original_cancellation_record_id": original_cancellation_record_id, "reversal_record_id": reversal_record_id, "amount": cancellation.cancelled_outstanding_amount, "authority_ref": authority_ref, "reason": reason}),
             self._event(command_id, 3, "gameplay.commerce.debt_cancellation_reversed", self._COMMERCE_STREAM, transaction_id, causation_id, correlation_id, {"record_id": reversal_record_id, "debt_id": debt_id, "original_cancellation_record_id": original_cancellation_record_id, "amount": cancellation.cancelled_outstanding_amount, "authority_ref": authority_ref, "reason": reason}),
         ]
-        return self._append(command_id, idempotency_key, digest, events, self._revisions())
+        return self._append(command_id, idempotency_key, digest, events, self._revisions(history))
 
     def correct_debt_payment_by_policy(
         self,
@@ -809,7 +831,11 @@ class DebtAuthorityService:
         duplicate = self._duplicate(idempotency_key, digest)
         if duplicate is not None:
             return duplicate
-        projection = self._debt_projector.rebuild(self._store.read_events())
+        history = self._store.read_events()
+        duplicate = self._duplicate(idempotency_key, digest)
+        if duplicate is not None:
+            return duplicate
+        projection = self._debt_projector.rebuild(history)
         claim = projection.claims.get(debt_id)
         original = projection.transactions.get(original_payment_record_id)
         contract = projection.contracts.get(claim.contract_id) if claim is not None else None
@@ -825,7 +851,7 @@ class DebtAuthorityService:
             raise DebtRuntimeError("economy_debt_not_active")
         if not authority_ref or not reason:
             raise DebtRuntimeError("economy_debt_correction_invalid")
-        economy = self._economy_projector.rebuild(self._store.read_events())
+        economy = self._economy_projector.rebuild(history)
         debtor = economy.accounts.get(debtor_account_id)
         creditor = economy.accounts.get(creditor_account_id)
         if debtor is None or creditor is None or debtor.owner_ref != claim.debtor_ref or creditor.owner_ref != claim.creditor_ref:
@@ -855,15 +881,20 @@ class DebtAuthorityService:
                 self._event(command_id, next_sequence + 1, "gameplay.commerce.debt_payment_corrected_settled", self._COMMERCE_STREAM, transaction_id, causation_id, correlation_id, {"record_id": correction_record_id, "debt_id": debt_id, "original_payment_record_id": original_payment_record_id, "amount": original.amount, "authority_ref": authority_ref, "reason": reason}),
             ]
         )
-        return self._append(command_id, idempotency_key, digest, events, self._revisions())
+        return self._append(command_id, idempotency_key, digest, events, self._revisions(history))
 
-    def _revisions(self) -> dict[str, int]:
-        return {
-            self._ECONOMY_STREAM: self._store.get_stream_head(self._ECONOMY_STREAM),
-            self._CONTRACT_STREAM: self._store.get_stream_head(self._CONTRACT_STREAM),
-            self._DEBT_STREAM: self._store.get_stream_head(self._DEBT_STREAM),
-            self._COMMERCE_STREAM: self._store.get_stream_head(self._COMMERCE_STREAM),
+    def _revisions(self, history: Sequence[GameplayEvent]) -> dict[str, int]:
+        # Pin the same event snapshot used for settlement validation.
+        revisions = {
+            self._ECONOMY_STREAM: 0,
+            self._CONTRACT_STREAM: 0,
+            self._DEBT_STREAM: 0,
+            self._COMMERCE_STREAM: 0,
         }
+        for event in history:
+            if event.stream_id in revisions:
+                revisions[event.stream_id] = event.stream_revision
+        return revisions
 
     def _append(self, command_id: str, idempotency_key: str, digest: str, events: list[dict[str, object]], revisions: Mapping[str, int]) -> AppendBatchResult:
         specs = tuple(
@@ -896,7 +927,13 @@ class DebtAuthorityService:
             expected_revisions=dict(revisions),
             idempotency_digest=digest,
         ).to_atomic_event_batch()
-        return self._store.append_batch(batch)
+        result = self._store.append_batch(batch)
+        if result.idempotency_status == "duplicate_replayed":
+            duplicate = self._duplicate(idempotency_key, digest)
+            if duplicate is None:
+                raise DebtRuntimeError("economy_idempotency_missing_result")
+            return duplicate
+        return result
 
     def _duplicate(self, idempotency_key: str, digest: str) -> AppendBatchResult | None:
         return replay_duplicate(

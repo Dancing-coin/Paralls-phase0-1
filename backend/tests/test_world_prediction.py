@@ -185,7 +185,7 @@ def _owner_receipt(store: GameplayEventStore, *, key: str = "equip:1"):
     return store.append_batch(AtomicEventBatch(transaction_id="owner:tx:1", command_id="equip:1",
         expected_stream_revisions={event.stream_id: 0}, events=[event],
         idempotency_record=IdempotencyRecord(principal_ref="actor_gameplay.equipment_domain", idempotency_key=key, payload_digest="sha256:owner"),
-        result_digest=_digest([event.model_copy(update={"stream_revision": 0, "global_sequence": 0}).model_dump()])))
+        result_digest=_digest([event.model_copy(update={"stream_revision": 0, "global_sequence": 0}).model_dump(exclude={"event_time"})])))
 
 
 def test_prediction_requires_real_owner_receipt_and_confirms() -> None:

@@ -177,8 +177,9 @@ def _registration() -> ObligationLifecycleRegistration:
     )
 
 
-def _seed() -> tuple[GameplayEventStore, EcologyHazardAuthority]:
-    store = GameplayEventStore()
+def _seed(store: GameplayEventStore | None = None) -> tuple[GameplayEventStore, EcologyHazardAuthority]:
+    if store is None:
+        store = GameplayEventStore()
     authority = EcologyHazardAuthority(store=store)
     result = authority.record_region_bundle(
         envelope=_bundle_command(),

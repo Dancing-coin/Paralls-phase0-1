@@ -3,6 +3,11 @@
   "description": "Committed L5 reaction dispatch routes stable commands only to handlers with explicit trusted fact outputs and rejects unknown conditions",
   "tests": [
     {
+      "test_name": "tests/test_l5_dispatch_runtime.py::test_dispatcher_rejects_duplicate_ids_across_compiled_reactions",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
       "test_name": "tests/test_l5_dispatch_runtime.py::test_committed_life_transition_is_submitted_once_through_trusted_command_gateway",
       "outcome": "passed",
       "failures": []

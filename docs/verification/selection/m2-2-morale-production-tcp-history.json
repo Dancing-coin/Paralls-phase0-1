@@ -1,0 +1,11 @@
+{
+  "head": "working-tree",
+  "description": "Morale historical qualification and Pool checkpoint-tail replay over production TCP across authority-child restart",
+  "tests": [
+    {
+      "test_name": "tests/test_morale_production_websocket.py::test_morale_production_loopback_tcp_read_and_durable_reopen",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

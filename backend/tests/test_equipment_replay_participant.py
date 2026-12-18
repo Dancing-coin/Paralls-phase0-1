@@ -8,7 +8,7 @@ from app.gameplay.equipment_runtime import EquipmentProjector
 from app.gameplay.inventory_runtime import ItemDefinition
 from app.world_runtime.replay_checkpoint import _tail_hash
 from test_equipment_stage3_recovery import ACTOR, _body, _seed, _service
-from test_resource_replay_participant import _prepare, _run
+from test_resource_replay_participant import _prepare, _run, assert_rebuild_after_checkpoint_deletion
 from test_status_application_lifecycle import application
 from test_world_replay_checkpoint_application import capture, tail_call
 
@@ -78,6 +78,11 @@ async def test_equipment_mixed_cut_restores_active_checkpoint_after_durable_reop
     assert state["activations"] == state["active_by_slot"] == {}
     assert state["ended_activation_ids"] == ["activation:cmd:equip"]
     assert await _run(main, lambda: main.gameplay_event_store.export_snapshot()) == before
+    await assert_rebuild_after_checkpoint_deletion(
+        main, start, cut, "equipment",
+        configure=lambda: main.inventory_authority_service._registry.register_item(
+            ItemDefinition("item:sword", "1", 3, 2)),
+    )
 
 
 @pytest.mark.asyncio

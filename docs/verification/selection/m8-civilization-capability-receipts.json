@@ -1,0 +1,76 @@
+{
+  "head": "working-tree",
+  "description": "M8 Civilization Capability lifecycle replay receipts and concurrent admission revision fence",
+  "tests": [
+    {
+      "test_name": "tests/test_infra_civilization_capability_read.py::test_civilization_capability_revoke_and_correction_are_event_derived_and_replay_equivalent",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_civilization_capability_read.py::test_civilization_capability_lifecycle_receipt_after_reopen[intact-activate]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_civilization_capability_read.py::test_civilization_capability_lifecycle_receipt_after_reopen[intact-correct]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_civilization_capability_read.py::test_civilization_capability_lifecycle_receipt_after_reopen[intact-revoke]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_civilization_capability_read.py::test_civilization_capability_lifecycle_receipt_after_reopen[event_missing-activate]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_civilization_capability_read.py::test_civilization_capability_lifecycle_receipt_after_reopen[event_missing-correct]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_civilization_capability_read.py::test_civilization_capability_lifecycle_receipt_after_reopen[event_missing-revoke]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_civilization_capability_read.py::test_civilization_capability_lifecycle_receipt_after_reopen[transaction_mismatch-activate]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_civilization_capability_read.py::test_civilization_capability_lifecycle_receipt_after_reopen[transaction_mismatch-correct]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_civilization_capability_read.py::test_civilization_capability_lifecycle_receipt_after_reopen[transaction_mismatch-revoke]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_civilization_capability_read.py::test_civilization_capability_lifecycle_receipt_after_reopen[event_count_mismatch-activate]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_civilization_capability_read.py::test_civilization_capability_lifecycle_receipt_after_reopen[event_count_mismatch-correct]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_civilization_capability_read.py::test_civilization_capability_lifecycle_receipt_after_reopen[event_count_mismatch-revoke]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_civilization_capability_read.py::test_civilization_capability_correct_rejects_revision_ahead_of_admission_read",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

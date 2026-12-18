@@ -53,6 +53,30 @@ def test_historical_schema1_case_death_rebuilds_as_dead():
     assert participant["actors"]["character:death:1"]["state"] == "dead"
 
 
+def test_machine_v2_case_death_rebuilds_and_matches_checkpoint_tail():
+    from app.gameplay.life_state_runtime import CaseDeathLifeStateCaller
+
+    store, confirmation_id = _seed()
+    saved = _life_state_participant(store)
+    start = store.get_last_global_sequence()
+    result = CaseDeathLifeStateCaller(store=store).record_confirmed_case_death(
+        confirmation_event_id=confirmation_id,
+        expected_source_revision=2,
+        command_id="life:machine-death",
+        idempotency_key="life:machine-death",
+        causation_id=confirmation_id,
+        correlation_id="life:machine-death",
+    )
+    assert result.result.committed
+
+    current = _life_state_participant(store)
+    assert current["actors"]["character:death:1"]["state"] == "dead"
+    assert current["event_refs"][-1]["event_type"] == "gameplay.machine.transitioned"
+    validate_life_state_checkpoint_tail(
+        store, saved, current, start, store.get_last_global_sequence()
+    )
+
+
 def test_case_death_replay_rejects_forged_confirmation_owner():
     store, confirmation_id = _seed()
     source = store.get_event(confirmation_id)

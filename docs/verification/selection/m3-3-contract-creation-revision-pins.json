@@ -1,0 +1,51 @@
+{
+  "head": "working-tree",
+  "description": "Legacy Contract R2 SQLite reopen and historical source and Contract revisions for public Workshop, Milling and Commissioning Review creation",
+  "tests": [
+    {
+      "test_name": "tests/test_inf2ag_public_workshop_service_contract.py::test_public_workshop_creation_retry_validates_historical_revision_pins[None]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_inf2ag_public_workshop_service_contract.py::test_public_workshop_creation_retry_validates_historical_revision_pins[expected_public_use_revision]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_inf2ag_public_workshop_service_contract.py::test_public_workshop_creation_retry_validates_historical_revision_pins[expected_contract_revision]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_inf2al_public_milling_session.py::test_public_milling_creation_retry_validates_historical_revision_pins[None]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_inf2al_public_milling_session.py::test_public_milling_creation_retry_validates_historical_revision_pins[expected_public_use_revision]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_inf2al_public_milling_session.py::test_public_milling_creation_retry_validates_historical_revision_pins[expected_contract_revision]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_inf2ae_facility_commissioning_review_contract.py::test_commissioning_review_creation_retry_validates_historical_revision_pins[None]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_inf2ae_facility_commissioning_review_contract.py::test_commissioning_review_creation_retry_validates_historical_revision_pins[expected_operational_verification_revision]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_inf2ae_facility_commissioning_review_contract.py::test_commissioning_review_creation_retry_validates_historical_revision_pins[expected_contract_revision]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

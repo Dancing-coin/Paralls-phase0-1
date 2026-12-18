@@ -19,6 +19,11 @@ RUNTIME_HTTP_ROUTE_NAMES = frozenset({
     "close_trusted_local_gameplay_mirror_live_probe_transport", "commit_trusted_local_adventure_basic_live_probe",
     "revoke_world_admin_cadence",
     "record_world_admin_faction_relation",
+    "submit_siege_gate_impact_input",
+    "submit_siege_gate_impact_input_v2",
+    "submit_siege_presence_assessment_input",
+    "submit_siege_report_publication_input",
+    "submit_reference_data_command",
 })
 
 

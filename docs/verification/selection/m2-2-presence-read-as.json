@@ -1,4 +1,5 @@
 {
+  "head": "61ed5c8e8aa1d476516b962d25ce0eb7ea5275f4",
   "description": "Presence historical read_as, qualification isolation, durable reopen and production assembly regression Includes Presence signed authority inputs and actual loopback TCP session/isolation reads across two production lifespans.",
   "tests": [
     {

@@ -447,6 +447,30 @@ def test_duplicate_retry_rejects_receipt_without_result():
     assert store.read_stream(FACT_TYPE) == before
 
 
+def test_undeclared_capacity_does_not_limit_holdings_quantity():
+    store = GameplayEventStore(event_schema_registry=create_stormnight_event_schema_registry())
+    service = HoldingsAuthorityService(
+        store=store,
+        definitions={FACT_TYPE: HoldingsDefinition(fact_type=FACT_TYPE)},
+        item_definitions={ITEM: HoldingsItemDefinition(
+            item_ref=ITEM, unit_ref="unit:bushel@1", specification_ref="spec:wheat@1",
+        )},
+    )
+    create_lot(store, service, quantity="10")
+    result = service.create_lot(
+        fact_type=FACT_TYPE, lot_ref="lot:wheat-02", item_ref=ITEM,
+        quantity=Decimal("5"), container_ref="container:store-01",
+        command_id="holdings:create-lot-2", idempotency_key="create-lot-2",
+        expected_revision=1, causation_id="event:seed", correlation_id="corr:holdings",
+    )
+
+    projection = service.project(FACT_TYPE)
+
+    assert result.committed
+    assert projection.total_quantity == Decimal("15")
+    assert projection.source_revision == 2
+
+
 def test_capacity_counts_reserved_stock_and_rejects_addition_without_writes():
     store, service = build_service(capacity="10")
     create_lot(store, service)

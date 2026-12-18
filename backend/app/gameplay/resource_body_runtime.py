@@ -1184,7 +1184,7 @@ class ResourceBodyActionSettlementService:
         for event, expected in zip(transaction.events, expected_events, strict=True):
             expected.update(stream_revision=revisions[event.stream_id] + 1 if event.stream_id in revisions else -1,
                             global_sequence=event.global_sequence)
-            if event.model_dump() != expected:
+            if event.model_dump(exclude={"event_time"}) != expected:
                 return "idempotency_key_reused"
             try:
                 if self._store.get_event(event.event_id) != event:

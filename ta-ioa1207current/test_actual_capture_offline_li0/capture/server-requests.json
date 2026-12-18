@@ -1,0 +1,10 @@
+{
+  "origin": 358915.41904400004,
+  "load_end": 358918.41904400004,
+  "finished_at": 358918.8726275,
+  "offered": 0,
+  "dispatched": 0,
+  "failed": 0,
+  "peak_in_flight": 0,
+  "requests": []
+}

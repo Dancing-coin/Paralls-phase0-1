@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+from contextlib import closing
+
 import pytest
 
-from app.gameplay.economy_runtime import EconomyAuthorityService, EconomyRuntimeError
-from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.economy_runtime import EconomyAuthorityService, EconomyProjector, EconomyRuntimeError
+from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
 from app.gameplay.government_treasury_runtime import (
     GovernmentTreasuryCollectorAuthority,
     TaxPaymentCompensationIntentV1,
@@ -11,7 +13,9 @@ from app.gameplay.government_treasury_runtime import (
 )
 
 
-def _seed_current_tax_obligation(*, admit_collector: bool = True) -> tuple[
+def _seed_current_tax_obligation(
+    *, admit_collector: bool = True, store: GameplayEventStore | None = None,
+) -> tuple[
     GameplayEventStore,
     EconomyAuthorityService,
     object,
@@ -19,7 +23,8 @@ def _seed_current_tax_obligation(*, admit_collector: bool = True) -> tuple[
     object,
     object,
 ]:
-    store = GameplayEventStore()
+    if store is None:
+        store = GameplayEventStore()
     service = EconomyAuthorityService(store=store)
     assert service.open_account(
         command_id="command:tax-payment:payer-account",
@@ -141,8 +146,11 @@ def test_tax_payment_minimal_intent_and_atomic_settlement_vector() -> None:
     assert {entry.audience for entry in store.list_outbox() if entry.transaction_id == payment.transaction_id} == {"authority:economy"}
 
 
-def test_tax_payment_compensation_atomically_reopens_obligation_and_replays() -> None:
-    store, service, _treasury, _payer_account_opened, _tax_due_event, obligation_opened = _seed_current_tax_obligation()
+def test_tax_payment_compensation_atomically_reopens_obligation_and_replays(tmp_path, request) -> None:
+    database = tmp_path / "tax-compensation.sqlite3"
+    store = DurableGameplayEventStore(database)
+    request.addfinalizer(store.close)
+    _, service, _, _, _, obligation_opened = _seed_current_tax_obligation(store=store)
     settle_intent = TaxPaymentIntentV1(
         obligation_id=obligation_opened.payload["obligation_id"],
         command_id="command:tax-payment:settle",
@@ -183,9 +191,14 @@ def test_tax_payment_compensation_atomically_reopens_obligation_and_replays() ->
     assert store.read_events() == before_invalid_events
     assert store.list_outbox() == before_invalid_outbox
 
+    original_events = [event.model_dump(mode="json") for event in store.read_events()]
+    original_transactions = [batch.model_dump(mode="json") for batch in store.read_transactions()]
     compensation = service.compensate_tax_payment(compensation_intent)
-    assert compensation.committed
-    assert [store.get_event(event_id).event_type for event_id in compensation.committed_event_ids] == [
+    assert compensation.committed, compensation.failure
+    transaction = store.get_transaction(compensation.transaction_id)
+    assert transaction is not None
+    assert [event.event_id for event in transaction.events] == compensation.committed_event_ids
+    assert [event.event_type for event in transaction.events] == [
         "gameplay.economy.account_debited",
         "gameplay.economy.account_credited",
         "gameplay.economy.tax_payment_compensated",
@@ -200,16 +213,40 @@ def test_tax_payment_compensation_atomically_reopens_obligation_and_replays() ->
         checkpoint_at=payment.global_sequence_range[-1],
     )
     assert tail == full
-    before_duplicate_events, before_duplicate_outbox = store.read_events(), store.list_outbox()
-    duplicate = service.compensate_tax_payment(compensation_intent)
-    changed = service.compensate_tax_payment(
-        compensation_intent.model_copy(update={"command_id": "command:tax-payment:compensate-changed"})
-    )
-    assert duplicate.committed and duplicate.idempotency_status == "duplicate_replayed"
-    assert not changed.committed
-    assert changed.failure is not None and changed.failure.error_code == "idempotency_key_reused"
-    assert store.read_events() == before_duplicate_events
-    assert store.list_outbox() == before_duplicate_outbox
+    compensated_events = [event.model_dump(mode="json") for event in transaction.events]
+    compensated_transaction = transaction.model_dump(mode="json")
+    after_compensation = store.export_snapshot()
+
+    store.close()
+    with closing(DurableGameplayEventStore(database)) as reopened_store:
+        assert [event.model_dump(mode="json") for event in reopened_store.read_events()] == (
+            original_events + compensated_events
+        )
+        assert [batch.model_dump(mode="json") for batch in reopened_store.read_transactions()] == (
+            original_transactions + [compensated_transaction]
+        )
+        assert reopened_store.export_snapshot() == after_compensation
+        reopened_service = EconomyAuthorityService(store=reopened_store)
+        assert reopened_service.tax_payment_projection(scope="authority") == full
+        assert full["payments"][obligation_opened.payload["obligation_id"]] == {
+            "status": "open",
+            "payment_status": "compensated",
+            "payment_event_id": settled_payment.event_id,
+            "amount_minor": 30,
+        }
+        projection = EconomyProjector().rebuild(reopened_store.read_stream("gameplay:economy"))
+        assert projection.accounts["account:citizen-a"].balance == 90
+        assert projection.accounts["account:treasury:harbor-city"].balance == 0
+
+        duplicate = reopened_service.compensate_tax_payment(compensation_intent)
+        assert duplicate == compensation.model_copy(update={"idempotency_status": "duplicate_replayed"})
+        assert reopened_store.export_snapshot() == after_compensation
+        changed = reopened_service.compensate_tax_payment(
+            compensation_intent.model_copy(update={"command_id": "command:tax-payment:compensate-changed"})
+        )
+        assert not changed.committed
+        assert changed.failure is not None and changed.failure.error_code == "idempotency_key_reused"
+        assert reopened_store.export_snapshot() == after_compensation
 
 
 def test_treasury_collector_identity_is_private_replayable_and_identity_only() -> None:

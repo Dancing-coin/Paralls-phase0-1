@@ -14,6 +14,7 @@ from pydantic import ConfigDict, Field
 
 from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.models import AppendBatchResult, StrictGameplayModel
+from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.patch_runtime import (
     EffectProposal,
     GameplayPatchRegistry,
@@ -95,13 +96,32 @@ class GameplayPatchRuleSettlementService:
     ) -> GameplayPatchRuleSettlementResult:
         self._validate_command(command, context, resources)
         key = f"{command.actor_ref}:{command.idempotency_key}"
-        existing = self._store.get_idempotency_record(self._PRINCIPAL, key)
-        if existing is not None:
-            if existing.payload_digest != command.payload_digest:
-                raise GameplayPatchRuleSettlementError("idempotency_key_reused")
-            result = self._store.get_by_idempotency(self._PRINCIPAL, key)
-            assert result is not None
-            return GameplayPatchRuleSettlementResult(True, False, "duplicate_replayed", result)
+        receipt_error = "patch_rule_receipt_invalid"
+        result = replay_duplicate(
+            self._store,
+            principal=self._PRINCIPAL,
+            idempotency_key=key,
+            payload_digest=command.payload_digest,
+            error_factory=GameplayPatchRuleSettlementError,
+            missing_result_code=receipt_error,
+            transaction_mismatch_code=receipt_error,
+            event_count_mismatch_code=receipt_error,
+            event_missing_code=receipt_error,
+            expected_command_id=command.command_id,
+            expected_transaction_id=f"tx:{command.command_id}",
+        )
+        if result is not None:
+            settlement = self._store.get_event(result.committed_event_ids[-1])
+            digest = settlement.payload.get("evaluation_output_digest")
+            if (
+                settlement.event_id != f"evt:{command.command_id}:patch-rule:settled"
+                or settlement.event_type != "gameplay.patch.rule_settled"
+                or settlement.stream_id != _settlement_stream(command.actor_ref)
+                or not isinstance(digest, str)
+                or not digest
+            ):
+                raise GameplayPatchRuleSettlementError(receipt_error)
+            return GameplayPatchRuleSettlementResult(True, False, digest, result)
 
         request = RuleEvaluationRequest(
             evaluation_id=f"evaluation:{command.command_id}",

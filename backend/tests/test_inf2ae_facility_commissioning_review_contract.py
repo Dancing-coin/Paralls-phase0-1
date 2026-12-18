@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from contextlib import closing
+
 import pytest
 
 from app.gameplay import contract_runtime
+from app.gameplay.construction_production_runtime import ConstructionProductionAuthority, Recipe
 from app.gameplay.contract_runtime import (
     ContractAuthorityService,
     ContractProjector,
@@ -10,7 +13,7 @@ from app.gameplay.contract_runtime import (
     ContractTermsDefinition,
     ContractTermsRegistry,
 )
-from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
 from test_inf1ai_facility_operational_verification import _intent as _verification_intent, _setup
 
 
@@ -118,6 +121,22 @@ def test_commissioning_review_fulfillment_has_fixed_evidence_and_replay() -> Non
         store.read_events(), checkpoint_at=events[0].global_sequence - 1
     )
 
+    key = (contracts._PRINCIPAL, request.idempotency_key)
+    store._idempotency_results[key] = result.model_copy(
+        update={"transaction_id": "transaction:missing"},
+        deep=True,
+    )
+    before = store.export_snapshot()
+
+    replay = contracts.fulfill_facility_commissioning_review_by_policy(request)
+
+    assert not replay.committed
+    assert replay.failure is not None
+    assert replay.failure.error_code == (
+        "facility_commissioning_fulfillment_replay_transaction_mismatch"
+    )
+    assert store.export_snapshot() == before
+
 
 def test_commissioning_review_source_and_generic_contract_paths_are_zero_write() -> None:
     store, _construction, source_event_id = _source()
@@ -151,3 +170,44 @@ def test_commissioning_review_source_and_generic_contract_paths_are_zero_write()
             correlation_id="corr:generic-commissioning-create",
         )
     assert store.export_snapshot() == before
+
+
+
+@pytest.mark.parametrize(
+    "changed_pin", [None, "expected_operational_verification_revision", "expected_contract_revision"],
+)
+def test_commissioning_review_creation_retry_validates_historical_revision_pins(tmp_path, changed_pin) -> None:
+    store, construction, source_event_id = _source()
+    request = _request(store, source_event_id)
+    source = store.get_event(source_event_id)
+    facility = next(iter(construction.projector().facilities.values()))
+    path = tmp_path / "contract.sqlite"
+    store.save_snapshot(path)
+    with closing(DurableGameplayEventStore(path)) as durable:
+        creator = _contracts(durable).create_facility_commissioning_review_from_verification
+        original = creator(request)
+        assert original.committed
+        assert ConstructionProductionAuthority(store=durable).settle_start_run(
+            facility=facility,
+            recipe=Recipe(recipe_ref="recipe:historical-retry", inputs={}, output_item="item:retry", duration_ticks=1),
+            run_ref="run:historical-retry",
+            tick=100,
+            command_id="command:advance-source",
+            idempotency_key="advance-source",
+            causation_id=source_event_id,
+            correlation_id="corr:advance-source",
+        ).committed
+        assert durable.get_stream_head(source.stream_id) > request.expected_operational_verification_revision
+        assert durable.get_stream_head("gameplay:contracts") > request.expected_contract_revision
+
+    with closing(DurableGameplayEventStore(path)) as reopened:
+        before = reopened.export_snapshot()
+        creator = _contracts(reopened).create_facility_commissioning_review_from_verification
+        if changed_pin is None:
+            assert creator(request) == original.model_copy(update={"idempotency_status": "duplicate_replayed"})
+        else:
+            changed = request.model_copy(update={changed_pin: getattr(request, changed_pin) + 1})
+            rejected = creator(changed)
+            assert not rejected.committed and rejected.failure is not None
+            assert rejected.failure.error_code == "idempotency_key_reused"
+        assert reopened.export_snapshot() == before

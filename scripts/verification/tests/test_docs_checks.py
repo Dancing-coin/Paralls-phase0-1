@@ -31,6 +31,7 @@ def test_specs_without_plans_accepts_supported_plan_coverages() -> None:
     assert "docs/superpowers/specs/2026-06-08-system-l1-physiology-emitter-design.md" not in missing
     assert "docs/superpowers/specs/2026-06-08-system-l1-role-state-emitter-design.md" not in missing
     assert "docs/superpowers/specs/2026-06-08-system-l1-full-completion-continuation-design.md" not in missing
+    assert "docs/superpowers/specs/2026-12-08-ownership-native-subdomain-design.md" not in missing
 
 
 def test_specs_without_plans_allows_only_explicit_user_review_gate(tmp_path: Path) -> None:

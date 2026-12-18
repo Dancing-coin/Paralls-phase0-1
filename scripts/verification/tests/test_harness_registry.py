@@ -147,6 +147,17 @@ def test_load_profile_registry_reads_project_profiles() -> None:
     assert registry.profiles["phase1c-frost-farm"]["script"] == "scripts/verification/verify_phase1c_frost_farm.py"
     assert registry.profiles["phase1d-econ1-bakery"]["script"] == "scripts/verification/verify_phase1d_bakery.py"
     assert registry.profiles["phase1e-generalization-gate"]["script"] == "scripts/verification/verify_phase1e_generalization.py"
+    assert registry.suites["phase1-econ1-dependency-chain"] == [
+        "gameplay-foundation-contract",
+        "phase1b-contract-verification",
+        "phase1c-frost-farm",
+        "econ1-construction-production",
+        "econ1-survival-profile",
+        "econ1-economy-period-settlement",
+        "econ1-organization-government",
+        "phase1d-econ1-bakery",
+        "phase1e-generalization-gate",
+    ]
     assert registry.profiles["gameplay-state-groups"]["script"] == "scripts/verification/verify_gameplay_state_groups.py"
     assert registry.profiles["gameplay-possession-equipment"]["script"] == "scripts/verification/verify_gameplay_possession_equipment.py"
     assert registry.profiles["gameplay-ownership-authority"]["script"] == "scripts/verification/verify_gameplay_ownership_authority.py"

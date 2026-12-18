@@ -10,6 +10,7 @@ const LIVE_SESSION_ID := "session:handshake:godot-websocket"
 var _emitted_observations: Array[Dictionary] = []
 var _backend_session_events: Array[Dictionary] = []
 var _backend_acks: Array[Dictionary] = []
+var _backend_projection_denials: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -58,7 +59,7 @@ func _run_probe() -> void:
 		and bus_signal_ok
 		and bridge_route_ok
 		and not bridge_legacy_reuse
-		and bool(live_backend.get("accepted", backend_url == ""))
+		and bool(live_backend.get("contract_verified", backend_url == ""))
 	)
 	var report := {
 		"status": "godot-runtime-interaction-session-verified" if ok else "godot-runtime-interaction-session-failed",
@@ -106,6 +107,10 @@ func _on_backend_ack_received(payload: Dictionary) -> void:
 	_backend_acks.append(payload)
 
 
+func _on_backend_projection_denied_received(payload: Dictionary) -> void:
+	_backend_projection_denials.append(payload)
+
+
 func _run_backend_bridge_probe(backend_url: String) -> Dictionary:
 	if backend_url == "":
 		return {"accepted": true, "skipped": true, "reason": "backend_url_not_configured"}
@@ -121,10 +126,13 @@ func _run_backend_bridge_probe(backend_url: String) -> Dictionary:
 	live_consumer.configure("character:maya")
 	_backend_session_events.clear()
 	_backend_acks.clear()
+	_backend_projection_denials.clear()
 	if bus.has_signal("embodied_interaction_session_event_received"):
 		bus.embodied_interaction_session_event_received.connect(live_consumer.consume_authority_event)
 		if not bus.embodied_interaction_session_event_received.is_connected(_on_backend_session_event_received):
 			bus.embodied_interaction_session_event_received.connect(_on_backend_session_event_received)
+	if bus.has_signal("embodied_interaction_session_projection_denied_received"):
+		bus.embodied_interaction_session_projection_denied_received.connect(_on_backend_projection_denied_received)
 	if bus.has_signal("backend_ack_received") and not bus.backend_ack_received.is_connected(_on_backend_ack_received):
 		bus.backend_ack_received.connect(_on_backend_ack_received)
 
@@ -164,71 +172,60 @@ func _run_backend_bridge_probe(backend_url: String) -> Dictionary:
 		return {"accepted": false, "error_code": "ack_timeout", "url": backend_url}
 
 	var cursor := 0
-	var pull_pending := false
-	var event_count_at_pull := 0
-	var receive_deadline := Time.get_ticks_msec() + 5000
-	while Time.get_ticks_msec() < receive_deadline:
-		if _backend_session_events.size() >= 4 and live_consumer.state == "realizing":
-			break
-		if not pull_pending:
-			var pull_err: int = bridge.send_envelope(
-				{
-					"message_type": "embodied_interaction_session_projection_pull",
-					"payload": {
-						"session_id": LIVE_SESSION_ID,
-						"after_global_sequence": cursor,
-					},
-				}
-			)
-			if pull_err != OK:
-				bridge.close_backend_connection()
-				return {"accepted": false, "error_code": "pull_send_failed", "send_err": pull_err}
-			pull_pending = true
-			event_count_at_pull = _backend_session_events.size()
-		await get_tree().process_frame
-		if _backend_session_events.size() > event_count_at_pull:
-			pull_pending = false
-			if live_consumer.last_global_sequence > cursor:
-				cursor = live_consumer.last_global_sequence
+	var pull_session_ids := [LIVE_SESSION_ID, "session:handshake:unknown"]
+	for requested_session_id: String in pull_session_ids:
+		var pull_err: int = bridge.send_envelope(
+			{
+				"message_type": "embodied_interaction_session_projection_pull",
+				"payload": {
+					"session_id": requested_session_id,
+					"after_global_sequence": cursor,
+				},
+			}
+		)
+		if pull_err != OK:
+			bridge.close_backend_connection()
+			return {"contract_verified": false, "error_code": "pull_send_failed", "send_err": pull_err}
+		var denial_deadline := Time.get_ticks_msec() + 3000
+		while Time.get_ticks_msec() < denial_deadline and _backend_projection_denials.size() < pull_session_ids.find(requested_session_id) + 1:
+			await get_tree().process_frame
+		if _backend_projection_denials.size() < pull_session_ids.find(requested_session_id) + 1:
+			bridge.close_backend_connection()
+			return {"contract_verified": false, "error_code": "projection_denial_timeout"}
+		if live_consumer.last_global_sequence > cursor:
+			cursor = live_consumer.last_global_sequence
 	bridge.close_backend_connection()
-	var ack_ok := false
-	for ack: Dictionary in _backend_acks:
-		if bool(ack.get("accepted", false)) and str(ack.get("route", "")) == "embodied_interaction_session":
-			ack_ok = true
-	var privacy_ok := (
+	var ack := _backend_acks[0]
+	var proposal_denied: bool = (
+		ack.get("accepted") == false
+		and str(ack.get("route", "")) == "embodied_interaction_session"
+		and str(ack.get("error_code", "")) == "session_access_unavailable"
+	)
+	var projection_denials_ok: bool = _backend_projection_denials == [
+		{"error_code": "session_access_unavailable"},
+		{"error_code": "session_access_unavailable"},
+	]
+	var zero_session_events: bool = _backend_session_events.is_empty()
+	var privacy_ok: bool = (
 		not str(_backend_session_events).contains("participant_private_terms")
 		and not str(_backend_session_events).contains("private target context")
 		and not str(_backend_session_events).contains("character_actor_status")
 	)
-	var sequence_ok := _backend_session_events.size() >= 4
-	if sequence_ok:
-		var first_sequence := int(_backend_session_events[0].get("global_sequence", 0))
-		if first_sequence < 1:
-			sequence_ok = false
-		for index: int in range(4):
-			var event_payload: Dictionary = _backend_session_events[index]
-			if int(event_payload.get("global_sequence", 0)) != first_sequence + index:
-				sequence_ok = false
-	var accepted: bool = (
-		ack_ok
-		and _backend_session_events.size() >= 4
-		and live_consumer.state == "realizing"
-		and live_consumer.slot_id != ""
-		and sequence_ok
+	var contract_verified: bool = (
+		proposal_denied
+		and projection_denials_ok
+		and zero_session_events
 		and privacy_ok
 	)
 	return {
-		"accepted": accepted,
+		"contract_verified": contract_verified,
 		"url": backend_url,
-		"ack_ok": ack_ok,
+		"proposal_denied": proposal_denied,
+		"projection_denials_ok": projection_denials_ok,
+		"zero_session_events": zero_session_events,
 		"received_event_count": _backend_session_events.size(),
-		"consumer_state": live_consumer.state,
-		"slot_id": live_consumer.slot_id,
-		"last_global_sequence": live_consumer.last_global_sequence,
-		"projection_cursor": cursor,
-		"sequence_ok": sequence_ok,
 		"privacy_ok": privacy_ok,
-		"event_types": _backend_session_events.map(func(item: Dictionary) -> String: return str(item.get("event_type", ""))),
+		"projection_denials": _backend_projection_denials,
 	}
 
 

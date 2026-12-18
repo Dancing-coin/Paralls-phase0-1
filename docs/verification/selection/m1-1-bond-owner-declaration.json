@@ -1,0 +1,16 @@
+{
+  "head": "working-tree",
+  "description": "Ownership stewarded Bond Owner declaration activation and FactType write-set coverage",
+  "tests": [
+    {
+      "test_name": "tests/test_ownership_bond_fact_type_stream.py::test_ownership_bond_has_stewarded_owner_declaration",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_bond_fact_type_stream.py::test_active_stewarded_ownership_declaration_must_cover_bond_fact_type",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

@@ -11,7 +11,11 @@ from app.gameplay.adventure_basic_reference import (
     AdventureBasicScenario4,
     AdventureBasicScenario5,
 )
-from app.gameplay.ownership_runtime import OwnershipAuthorityService, OwnershipProjector
+from app.gameplay.ownership_runtime import (
+    OwnershipAuthorityService,
+    OwnershipProjector,
+    bond_fact_type_id,
+)
 from app.gameplay.replay import GameplayProjectionReplay
 
 
@@ -119,7 +123,7 @@ def test_checkpoint_tail_facade_records_the_checkpoint_provenance_event_sequence
         attributes={"capacity": "1"},
         world_tick=0,
         expected_ownership_revision=ownership.source_revision_vector.get(
-            "gameplay:ownership", 0
+            bond_fact_type_id("closure:test"), 0
         ),
         idempotency_key="bond:closure",
         causation_id=source_events[-1].event_id,

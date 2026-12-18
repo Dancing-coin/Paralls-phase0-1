@@ -1,0 +1,15 @@
+"fact:ownership:*:bonds":
+  owner_ref: "Ownership"
+  primitive: "bond"
+  identity: "collection_ref"
+  bond_types: ["ownership", "custody", "authority", "affiliation", "obligation"]
+  visibility:
+    class: "private"
+    learnable_by: ["bond_party"]
+    channel: "direct"
+    persistence: "permanent"
+  event_schema_ref: "ownership.bond@1"
+  invariant_refs: ["ownership_bond_lifecycle@1"]
+  cadence: "event"
+  host: "paralls"
+  unknown_policy: "reject"

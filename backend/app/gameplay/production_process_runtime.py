@@ -6,7 +6,13 @@ import hashlib
 import json
 
 from app.gameplay.event_store import GameplayEventStore
-from app.gameplay.models import AppendBatchResult, AtomicEventBatch, GameplayFailure, ProjectionCheckpoint
+from app.gameplay.models import (
+    AppendBatchResult,
+    AtomicEventBatch,
+    GameplayFailure,
+    GameplayOutboxEntry,
+    ProjectionCheckpoint,
+)
 from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.process_runtime import ProcessProjection, ProcessProjector
 from app.gameplay.production_process_event_schema import PRODUCTION_PROCESS_EVENT_TYPES
@@ -122,6 +128,23 @@ def with_production_process(batch: AtomicEventBatch) -> AtomicEventBatch:
         }, deep=True)
         for entry in batch.outbox_entries
     ]
+    outbox_entries.extend(
+        GameplayOutboxEntry(
+            outbox_id=f"outbox:{event.event_id}:authority-graph",
+            transaction_id=extended.transaction_id,
+            event_id=event.event_id,
+            global_sequence=0,
+            topic=event.event_type,
+            audience="project",
+            payload_projection={
+                "owner_ref": PRODUCTION_PRINCIPAL,
+                "source": {"layer": "gameplay", "system": "construction_production"},
+                "routing": {"audience_mode": "authority", "routing_mode": "event_type"},
+                "durability": "replayable",
+            },
+        )
+        for event in extended.events
+    )
     return extended.model_copy(update={
         "idempotency_record": extended.idempotency_record.model_copy(update={
             "payload_digest": record.payload_digest,

@@ -3,6 +3,8 @@
 - 取代版本 1 的 `requests/thread-b.md` 与 `responses/thread-a.md`（旧文件保留作历史，不再追加）。规则见 PROTOCOL.md 第三节。
 - B 写 `H-B-nnn`（需求或问题）；A 写 `H-A-nnn`（回应或"机制已可用"通告）；项目负责人决定由线程代抄，格式"项目负责人决定：……（日期）"。
 
+> **现行状态（2026-12-10）：** B 的独立实施职责已关闭，旧格式和 H-B/H-A 历史条目只用于解释当时交接，不再派发 B 任务。Architecture v2 以目标二为唯一活动目标，由 A 主线程在 A 分支推进；当前账本见 `board.md`。
+
 ## 条目格式
 
 ```
@@ -4424,3 +4426,2003 @@ A 已完成本单元加强验证。实现提交为 `8e69e0ee43900c9d711c78841bb6
 - M1-1 still lacks a complete Ownership Bond FactType and production rule pack. Its U1/U2/U7/U8 and full migration gates remain open. No shared boundary or B-owned file changed.
 - Raw verification output: `F:/paralls-verification/thread-a/m11-bond-builder-u4-commit-5b0b54cf-20261208-01/`.
 - A separately performed scoped U10 check reverted `5b0b54cf` to exact parent tree hash `396717445e3483c664c1888a20be67cf889bb5b9`, then reapplied it to exact source tree hash `e2351244669ab87fd786103cc0e334eefb8038dd`. Both focused suites returned `83 passed, 6 warnings`. Temporary verification commits `65f4c49e` and `4ea6245b` are not in A branch history. This evidence does not cover the commit's documentation or other M1-1 slices.
+
+### H-A-631 | M1-1 Ownership EventSchema factory registration | 有界验证完成，声明与可见性仍待处理 | 2026-12-08
+
+- Code commit `794a83a0f91ca07a224e5ade53cdecdcc241360c` registers the existing Ownership v1 event types in the production EventSchema factory without changing event names, payloads, or versions.
+- Exact detached-commit schema tests returned `17 passed, 1 warning`. Frozen Ownership and shared-replay selections returned `24/0/0` and `990/0/0`.
+- U3 is bounded verified for factory registration and `ownership` graph-domain mapping. Actual graph projection delivery is static-only. The Owner declaration, Bond FactType contract, visibility contract, U1/U2/U7/U8 and whole-unit acceptance remain open. Evidence: `docs/verification/m1-1-ownership-event-schema-factory-20261208.md`.
+- The first red-test environment probe temporarily used the default Python temp directory on D because `TMPDIR` was not redirected. Python removed the probe immediately. Pytest basetemp and all subsequent verification outputs used F. No integration, main, or B ref changed.
+
+### H-A-638 | A/B baseline 与验收记录对账 | 已核对 refs 与证据，integration 复验待执行 | 2026-12-09
+
+- 唯一对账记录：`docs/verification/a-b-baseline-acceptance-reconciliation-20261209.md`。当前 ref、逐项 SHA/父链、分支可达性、精确测试结果及证据路径均以该文件为准，board 只保留本入口。
+- 本次确认 A 本地 checkout 落后远端 8 个提交且原有文档与未跟踪文件未清理。B Morale reader `5d5f2566` 可从 B 远端 ref 到达，但不在 A 当前远端或 integration 父链中。B 在 A `8db04b05` 上的独立复验不包含 B reader。integration 组合复验仍待合并执行者。
+- 未改写早期 handoff/daily 的历史数字。本次没有运行测试，也没有修改 integration、main 或 B 工作区。
+### H-A-639 | A-side full backend and temp-path failure attribution | 全量仍失败，14 项路径归因有界验证 | 2026-12-09
+
+- This is a separate local A branch diagnostic at `38dd50f7`, not the primary remote A branch and not an integration result. Details and raw output paths are in `docs/verification/a-current-full-backend-temp-path-attribution-20261209.md`.
+- The exact-source full backend remains failed. The direct-parent run reproduces the 19 failed nodes. On the same `38dd50f7` source, the 14 nested evidence cases pass with the short F-drive temporary root; the longer-root run failed those cases.
+- This narrows the failure attribution but does not make the full suite green. The five other failed nodes remain, and Harness `all`, integration and main were not tested.
+- H-A-638 remains the single A/B baseline reconciliation record. No B workspace, integration or main ref was modified. No commit or push was made.
+
+### H-A-640 | A 主线程统一账本与六原语当前覆盖 | 已更新账本，Machine 有界实现已验证 | 2026-12-10
+
+- 本机 A worktree 当前 HEAD `794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5`。`PROTOCOL.md`、board 与本条此前并未包含本轮所述统一推进规则，故追加补充条款和当前快照；历史记录保持原样。Goal 工具当前只允许查看现有 Goal 或更改状态，不能编辑活动 Goal 的 objective 文本。
+- 六原语状态、字段级缺口、责任方与证据统一见 `docs/verification/six-primitives-current-a-20261210.md`；board 的“当前统一推进快照”是活动任务账本入口。Bond transfer 仅登记摘要缺少详细事件语义；仍按正式 EventSchema 读取和写入，不更改既有持久事件含义。
+- M1-6 Machine 在 A 工作区新增纯状态决策草案、终态重入声明校验和 pending/locked EventSchema/图发现接线。四文件定向 `213 passed, 1 warning`；六原语组合定向 `472 passed, 5 warnings`；M1-6 选择集 `selected=23 problems=0 improvements=0`。Python `3.12.2`，`app.__file__` 位于 A worktree。原始日志在 `F:/paralls-verification/thread-a/machine-generic-tdd-20261210-01/` 和 `F:/paralls-verification/thread-a/six-primitives-current-a-20261210-01/`。
+- Machine 通用持久 writer/replay/checkpoint 和 revision-change 自动重评仍未实现。LifeState 与 Gate 的测试只计为域实现证据。其余 Pool/Process/Place 缺少的权威字段及负责方见覆盖记录。本轮未运行全量或 Harness all。
+- 所有新增代码、测试、manifest 和文档均未提交。没有推送或合并，也没有修改 integration/main、B worktree 或 B refs。
+
+### H-A-641 | B Contract R2 选择性接入 A | 工作区定向与选择集已验证，整体 M3-3 未完成 | 2026-12-10
+
+- B 代码提交 `5e1b4fda39395da5695dd30a489af039f5ef9743`（父 `49dbf8013b90d565822c2abb4f84195809b69d19`）和 `a75924c260df9e2f7624885d0f56d048be4a0e38`（父 `a65dc41b24b679199179cfa19d71910825262c5d`）均可从 `origin/thread-b/contract-r2-20261129` 当前 tip `cd5e70e0265f64dc1531d95582ca00b30b5efd11` 到达。A 仅将其五个代码/测试路径差异应用到工作区，未移植 B 的整条提交历史。
+- RED 在 B 父提交 `49dbf801` 上为 `5 failed, 15 passed, 2 warnings`。A 当前混合工作区定向为 `20 passed, 2 warnings`；六节点 R2 选择集为 `selected=6 problems=0 improvements=0`。Python `3.12.2`，SQLite `3.43.1`，`app.__file__` 位于 A worktree。原始结果：`F:/paralls-verification/thread-a/contract-r2-selective-a-integration-20261210-01/`。
+- 唯一任务记录与字段级差异见 `docs/verification/m3-3-contract-r2-selective-a-intake-20261210.md`。该 GREEN 结果包含此前 A 工作区的其他未提交改动，不是独立切片或提交验证。扩展定向与冻结五组复验结果已补入同一证据。全量 backend、Harness all、干净检出与 integration 组合待验证。
+- A 本地 HEAD 仍为 `794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5`，相对配置的 A upstream 落后 8 个提交。当前 `origin/integration` 为 `cd79102589670d64ac8d8b342dd91673c4d710e3`。没有创建提交、推送或修改 integration/main/B refs。A 工作区已有其他未提交和未跟踪文件均保留。
+
+### H-A-642 | M1-1 Bond 远端 A 差异同步及组合复验 | 2026-12-10
+
+`8db04b05` 的 backend/packs 差异已应用到 A 主工作区。组合范围、门禁分项和原始结果见 [Bond 组合证据](../verification/m1-1-bond-unified-a-composition-20261210.md)。
+
+### H-A-643 | B public milling、Information 与 Morale 的 A 主工作区接续 | 2026-12-10
+
+- 代码来源、父链、接入方式和验证范围均见 [A 主工作区接续证据](../verification/a-unified-b-delivery-intake-20261210.md)。活动状态以 board 为准。
+- 负责人裁定集中处理。Bond 建议授权 A 在共同入口 `backend/app/main.py` 增加专用读取命令，复用现有会话绑定、lease 和权威时钟，再验证当事方、非当事方及历史隔离。继续保留服务层读取是另一选项，但生产 U7 仍待验。
+- Holdings 建议先由 Inventory 事实负责人确认 item/definition/container、数量单位、reservation/in-transit、容量、质量 Pool FactType 和 source revision，再授权一次切换现有数量 writer。若暂缓授权，保留现有生产路径和已经验证的 Holdings 自有能力。共同存储 H7 仍按 C-A-003 单独处理。
+- Pool/Process、Place、Machine 所需权威字段和责任方见 [六原语覆盖](../verification/six-primitives-current-a-20261210.md)。正式迁移计划已列 M1-6。Bond 摘要已与详细 EventSchema 对齐，旧契结束且引用新契，target 保持不变。
+
+### H-A-644 | M4-1 LifeState 在 A 主工作区的基线差异 | 2026-12-10
+
+B 的 LifeState 专用包和图投递已进入 integration，但当前 A 缺这些增量。原始 runtime 补丁与 A 的收据校验差异需要按调用点移植；生产私有读取与已有 project 事件消费者的合同仍需裁定。选项、验证预期和历史原始日志见 [基线差异](../verification/m4-1-lifestate-baseline-gap-a-20261210.md)。活动状态以 board 为准。
+
+### H-A-645 | M4 接入统一 A 主工作区 | 2026-12-10
+
+LifeState 与 ReferenceData 已按路径接入，范围及验证统一见 [对账记录](../verification/a-b-baseline-acceptance-reconciliation-20261209.md#m4-a-主工作区接入)。生产私有读取、Resolver 与 ReferenceData 直接图投递继续按 board 跟踪。M4 接入前的全量结果见 [组合全量证据](../verification/a-unified-full-20261210.md)。
+
+### H-A-646 | ReferenceData 持久投递与图读取授权 | 2026-12-10
+
+SQLite 重开后的 scope 与 topic 已复验。建议由负责人确认授权消费者、字段、图 scope 与重放后，再走最小字段投影。另一方案是保持 Owner 查询。测试、调用链和方案见 [边界证据](../verification/a-b-baseline-acceptance-reconciliation-20261209.md#referencedata-持久写入与图投递边界)。
+
+### H-A-647 | 六原语当前 A 工作区定向复验 | 2026-12-10
+
+Machine、Holdings、Pool、Process、Bond lifecycle 与 Place passability 六个 runtime 测试文件在当前 A 工作区返回 `156 passed, 2 warnings`，退出码 0。Python `3.12.2` 与 A-worktree import 已核对，pytest 临时目录和原始日志均在 F 盘。准确命令、环境输出和未覆盖范围见 [六原语覆盖记录](../verification/six-primitives-current-a-20261210.md#2026-12-10-当前-a-工作区复验)。这不构成全量、Harness、M1 DoD 或生产 Gateway 验收。
+
+### H-A-648 | B Morale production TCP checkpoint-tail 测试选择性接入 | 2026-12-10
+
+B 代码提交 `78e1b5a17ca9deb02c0966fb7259bf5127e452d2`（父 `2d22f87c10d2436d6649389232f4d93c18983d3b`）只改生产 Morale WebSocket 测试。A 已将其 checkpoint + tail TCP 向量适配到 A 自有测试文件并复验，`6 passed, 10 warnings`；M2-2/M2-3 选择集分别 `34/0/0`、`8/0/0`。B 原提交不在 A HEAD 中，A 未合并 B 历史，B worktree 未改。父链、干净 ref、命令与原始结果见 [A/B 接续证据](../verification/a-unified-b-delivery-intake-20261210.md#b-morale-production-tcp-checkpoint-tail-test-intake)。验证绑定混合未提交 A 工作区，integration、全量和 Harness all 未执行。
+
+### H-A-649 | A 本地分支与远端 A ref 对账 | 2026-12-10
+
+当前远端 A tip 为 `8db04b050e647b19bd8dba01fd75ff3398ec6a21`，本地 HEAD `794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5` 是其祖先，落后 8 个提交。39 个路径都已在 A 工作区，32 个内容与远端完全一致，7 个保留本地差异。此前缺少的 8 个远端新增规格/证据文件已按远端 blob 精确恢复为未跟踪文件；Ownership EventSchema 证据已补回 P-1 扫描摘要。未执行快进或其他分支操作。建议先审查 7 个不同路径，再由负责人明确授权本地 fast-forward。细节见 [对账记录](../verification/a-unified-b-delivery-intake-20261210.md#a-local-branch-and-current-worktree-alignment)。
+
+### H-A-650 | 六原语输入合同接续核对与当前工作区复验 | 有界验证及静态合同更新 | 2026-12-10
+
+- 最新六个 runtime 测试文件在 A 本地 `794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5` 与现有未提交改动组合上返回 `156 passed, 2 warnings`；Holdings runtime + FactType registry 为 `24 passed, 2 warnings`。M1-2 Holdings 选择集 `24/0/0`，M1-6 Machine 选择集 `23/0/0`。Python `3.12.2`、SQLite `3.43.1` 与 A-worktree import 路径核验通过。
+- 六原语各自的已验证/静态/待外部输入状态、Pool rate/tick/结算、Process scheduler/catch-up/pause/handoff/exit-condition/Pool receipt、Holdings 共同 Inventory 边界、Place occupancy/path revision 与 Bond transfer 语义审计均登记在唯一覆盖记录 `docs/verification/six-primitives-current-a-20261210.md`。Bond 持久事件继续沿用详细 EventSchema 含义，不作历史重写。
+- 原始日志与选择集比较位于 `F:/paralls-verification/thread-a/a-six-primitives-continuation-20261210-01/`。本轮未运行冻结五组选集、全量 backend 或 Harness all；没有新增 runtime 实现或提交。
+- 后续可独立项为 Holdings 自有 runtime/FactType/向量与 Machine 无领域写入的声明/纯决策/replay 检查。Pool/Process 生产调度、Place 通用移动/占用、Holdings Inventory 生产切换与 Bond Gateway/L5 分别等待其责任方输入或共同边界裁定。候选合同与字段要求在覆盖记录内。
+- A 的 Goal 仍 active，但 Goal 接口不提供改写 active objective 的操作。已核对现有 Goal 文本仍为此前版本，故不能确认“已更新”；A 协作规则与任务账本仍按本地 PROTOCOL/board 执行。未通过结束旧 Goal 或新建第二 Goal 的方式绕过接口限制。
+- 本轮未覆盖用户已有 A/B 文件改动；未改 A/B 分支指针，未提交、推送、合并或修改 integration/main。
+
+### H-A-651 | 当前 A 混合工作区全量 backend 与失败父提交归因 | 全量失败，父提交复现两项 | 2026-12-10
+
+- 全量命令在本地 HEAD `794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5` 加运行时未提交工作区上执行。结果 `2 failed, 11457 passed, 2 skipped, 2 xfailed, 245 warnings in 1756.39s`，退出码 `1`。
+- 两项失败为 calibration 的 `tokenizers` 缺失和 Population `test_cold_ready` 的 resource bounds 断言。仅在精确父提交 `794a83a0` detached worktree 重跑两节点，结果 `2 failed, 2 warnings in 21.44s`；两节点均复现，第二项父提交错误为 `resource_bounds` 键缺失，组合工作区则为 `passed == false`。差异未归因为具体代码改动。
+- 解释器、SQLite、import 与 F 盘短 temp 路径经核验。原始输出及逐节点结果见 [当前组合全量证据](../verification/a-unified-current-full-20261210.md) 与 `F:/paralls-verification/thread-a/a-unified-current-full-20261210-01/`、`.../a-unified-current-full-parent-failures-20261210-01/`。
+- 父提交诊断 worktree 和其 pytest 临时目录尚未清理。清理请求被自动审批策略拒绝，未尝试其他删除手段。原始日志保留在 F 盘。
+- 五组选集、Harness all、integration、部署、实时 Unreal 与完整 siege 未运行。该全量绑定混合工作区，不代表单个切片已通过。没有修改分支指针、integration/main 或 B worktree/ref。
+
+### H-A-652 | 当前 A 混合工作区冻结五组选集复验 | 1,169 节点零差异 | 2026-12-10
+
+- 本地 A HEAD `794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5` 与既有未提交改动组合验证，Python `3.12.2`、SQLite `3.43.1`、A-worktree import 路径核验通过。五组串行运行以避免共享端口冲突。
+- Ownership `24/0/0`、Modifier `12/0/0`、Equipment `87/0/0`、Inventory `56/0/0`、shared-replay `990/0/0`，累计 1,169 节点；每组 `problems=0 improvements=0`。
+- 原始结果和环境记录在 `F:/paralls-verification/thread-a/a-unified-frozen-five-20261210-01/`。完整方法与范围边界见 [六原语覆盖记录](../verification/six-primitives-current-a-20261210.md#2026-12-10-当前-a-工作区冻结五组选集复验)。
+- 此结果仅代表当前 A 混合工作区的冻结选集，与全量 backend 结果分开记录；全量有两项在父提交可复现的失败，见 H-A-651。Harness all、integration、部署、实时 Unreal 与完整 siege 未运行。
+- 未修改 A/B 分支指针、B worktree、integration 或 main；无提交或推送。
+
+### H-A-653 | 当前 A 混合工作区全部登记选择集复验 | 155 组零差异 | 2026-12-10
+
+- A 本地 HEAD `794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5` 上的混合未提交工作区执行全部 155 份登记选择清单，共 1,163 个节点执行项、997 个唯一测试节点。每份 `problems=0 improvements=0`，比较器均退出码 `0`。
+- 原始汇总与逐组目录位于 `F:/paralls-verification/thread-a/a-unified-all-registered-selections-20261210-01/summary.log`。Python、SQLite、A-worktree `app` import 与 F 盘临时环境见同目录 `environment.log`。
+- 结果不代表单个提交或 integration 验收。当前全量 backend 的两项失败在父提交复现，仍按 H-A-651 记录；Harness all 未运行。无提交、推送或 integration/main 变更。
+- 六原语覆盖和未覆盖合同见 `docs/verification/six-primitives-current-a-20261210.md`。Board 的统一快照追加本条状态。
+
+### H-A-654 | 当前 A 混合工作区 Harness all | docs profile 失败，后续未执行 | 2026-12-10
+
+- 命令 `F:\codex-temp\paralls-g0-py312\Scripts\python.exe -B scripts/verification/harness.py --profile all --python-exe F:\codex-temp\paralls-g0-py312\Scripts\python.exe --export-evidence F:\paralls-verification\thread-a\a-unified-harness-all-20261210-01`，run ID `c1c29b52af9a47e79f26fd09145f4a4b`。Harness 记录被测 revision 为 `794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5+dirty:28d108f4a974dcf3c197c69b316df5021a55b239b5d915a714056f37a0043030`。
+- `docs` profile 因 `superpowers_specs_have_plans=missing` 失败，具体标记 `docs/superpowers/specs/2026-12-08-ownership-native-subdomain-design.md`。现有计划 `docs/superpowers/plans/2026-12-08-ownership-native-subdomain.md` 不符合 checker 的 `*-implementation-plan.md` 配对规则。其他 docs 检查 proved。该文件命名/映射属于共享文档 checker 合同，本轮不擅改 checker 或用户文档。
+- overall 失败，退出码 `1`，cleanup passed。后续 79 个 profiles 未执行。原始证据 `F:/paralls-verification/thread-a/a-unified-harness-all-20261210-01/`。没有 `.harness/` 变更、提交、推送或 integration/main 修改。
+
+### H-A-655 | 六原语当前生产调用点 AST/rg 核验 | 静态证据更新 | 2026-12-10
+
+- 当前 A `backend/app/**/*.py` 的 AST 调用扫描确认 `PoolAuthorityService` 3 处生产构造、`ProcessProjector` 2 处重建调用、`PlacePassabilityAuthority` 2 处 M6-5 相关调用、`OwnershipBondExpiryConsumer` 1 处 main 调用。`HoldingsAuthorityService` 与 `evaluate_machine_transition` 当前 0 处应用层调用。
+- 可复核输出 `F:/paralls-verification/thread-a/a-unified-all-registered-selections-20261210-01/callsite-ast.log`；源码行号、rg 复核与每项结论见 `docs/verification/six-primitives-current-a-20261210.md`。
+- 这是静态调用图，不代表生产端到端验证。Holdings/Inventory 共同边界、Bond main route 和领域权威输入仍按 board 当前快照等待裁定或来源方合同。
+
+### H-A-656 | M1-2 Holdings durable reopen 续验与原子转移范围裁定 | 工作区验证；合同裁定待负责人 | 2026-12-10
+
+- 在 A 当前未提交工作区新增的 `test_holdings_durable_reopen.py` 与 runtime/FactType 定向结果为 `25 passed, 2 warnings`；M1-2 选择集 `selected=25 problems=0 improvements=0`。Python `3.12.2`、SQLite `3.43.1`，`app.__file__` 位于 A worktree，退出码均为 0。原始输出在 `F:/paralls-verification/thread-a/a-m12-unified-durable-20261210-02/`。
+- 该验证证明当前混合工作区的 Holdings SQLite 持久重开幂等重放，不证明单独提交、干净检出、Inventory 生产接线或 integration。统一证据见 `docs/verification/m1-2-holdings-unified-a-20261210.md`；六原语状态以 `docs/verification/six-primitives-current-a-20261210.md` 为准。
+- 正式六原语 H1 包含 `in_transit`，H2 要求预留和转移原子；详细 Holdings EventSchema §4.3 仅列 `holdings.transferred`，没有在途事件生命周期，当前 projector 也没有 `in_transit` 状态。建议首批只验无跨 tick 在途区间的原子转移，并将该范围的 `in_transit` 固定为零。若事实域需要真实在途，负责人需裁定版本化事件生命周期、Owner、有效 tick、source stream/revision、数量单位、持有方与幂等身份。裁定前不改持久事件含义、不实现未定义状态。
+- `inventory_runtime.py` 是共同边界，尚未改动。Inventory Owner 仍需给出 item/definition/container 映射、数量单位/规格、容量 revision、reservation 与旧 writer 停写边界；Pool 质量事实 Owner 需给出对应 lot FactType、单位、stream/revision 与缺失读语义。
+- 结果已写入 A 唯一活动账本 `docs/v2-coordination/board.md`；未提交、未推送、未改 integration/main/B。
+
+
+### H-A-657 | Inventory Owner declaration 静态缺口核对 | 待外部合同输入 | 2026-12-10
+
+- 正式 Owner 定义将 Inventory 列为 `stewarded`，跨事实不变式目录列出 `inv_reserved_le_quantity`、`inv_container_capacity`、`inv_quality_range`、`inv_transfer_conserves`。代码 `REGISTERED_OWNER_IDS` 已有 Inventory，但 `REGISTERED_OWNER_DECLARATIONS` 当前只有 Ownership 与 Morale。
+- Owner declaration validator 要求完整 `writes`、`denies`、`invariants`、`reads`、`default_scope`、`host`，并检查写集冲突。A 未猜测 Inventory 权限边界或命令归属。
+- Inventory 域负责人需提供完整写集、邻域 denies、读取集、默认 scope、host、命令归属和不变式提交执行合同。数量归 Holdings，质量变化归 Pool。
+- 该项为静态核对，未修改 Inventory 共同边界，未提交、未推送、未改 integration/main/B。
+
+### H-A-658 | 六原语与 Holdings durable reopen 当前工作区复验刷新 | 有界验证 | 2026-12-10
+
+- 八个测试文件定向为 `160 passed, 2 warnings in 4.02s`，退出 `0`。包括 Machine、Holdings、Pool、Process、Bond lifecycle、Place passability、Holdings FactType registry 与 durable reopen。Python `3.12.2`、SQLite `3.43.1`，`PYTHONPATH` 和 `app.__file__` 指向 A worktree。
+- M1-2 工作区修改版 manifest `25/0/0`、A HEAD manifest `24/0/0`、M1-6 选择集 `23/0/0`，均退出 `0`。工作区 M1-2 manifest 已有未提交修改，添加了 durable reopen 节点但保留旧 `head=88d1903f19f18a1869f3b0a0e4d905bd4f6507e1`；该字段不被比较器校验。故 `25/0/0` 属修改版登记清单，另用 A HEAD manifest 得到 `24/0/0`。两项实际执行都针对当前 A 混合未提交工作区。
+- 原始输出 `F:/paralls-verification/thread-a/a-unified-six-primitives-refresh-20261210-01/`；详细覆盖见 `docs/verification/six-primitives-current-a-20261210.md`。全量 backend、Harness all、冻结五组选集、integration 和干净检出未运行。未提交或推送，未改 integration/main/B。
+
+
+### H-A-659 | B Morale production checkpoint-tail A 当前工作区复验 | 有界验证 | 2026-12-10
+
+- 远端 `origin/thread-b/read-as-a-current-20261209` 为 `8fa944451aa61a041f2d019654c2354cb8d9c862`；代码测试提交 `78e1b5a17ca9deb02c0966fb7259bf5127e452d2` 的父为 `2d22f87c10d2436d6649389232f4d93c18983d3b`。该代码提交仅修改 Morale 生产 WebSocket 测试文件，不在 A 当前 HEAD 历史。A 已在自己的混合工作区选择性适配其 ASGI/TCP checkpoint-tail 向量，未写 B worktree 或拣取 B 提交。
+- A 两个 Morale 测试文件定向结果 `21 passed, 10 warnings in 46.51s`，退出 `0`；M2-2 选择集 `selected=34 problems=0 improvements=0`，退出 `0`。Python `3.12.2`、SQLite `3.43.1`、`PYTHONPATH` 与 `app.__file__` 指向 A worktree。
+- 原始日志 `F:/paralls-verification/thread-a/a-unified-morale-b-intake-refresh-20261210-01/`。此结果属于当前混合 A 工作区，不证明 B 的精确代码提交、单提交、integration、全量 backend、Harness all、部署或完整 siege。最新 A/B 交付对账入口仍见 `docs/verification/a-unified-b-delivery-intake-20261210.md`。
+- 未提交、未推送、未修改 integration/main/B。
+
+
+### H-A-660 | 当前 A 架构切片组合复验 | 有界验证 | 2026-12-10
+
+- 六原语 runtime、Holdings FactType/durable reopen 与 Morale 生产 WebSocket/reader 共十个测试文件，`182 passed, 10 warnings in 50.92s`，退出 `0`。Python `3.12.2`、SQLite `3.43.1`，`PYTHONPATH` 与 `app.__file__` 指向当前 A worktree。
+- M1-2/M1-6/M2-2/M2-3 选择集分别 `26/0/0`、`23/0/0`、`34/0/0`、`8/0/0`，均退出 `0`。
+- 原始输出 `F:/paralls-verification/thread-a/a-unified-current-architecture-slices-20261210-01/`。结果属于混合未提交 A 工作区，不代表单提交、干净检出、integration 或完整 U7；全量 backend、Harness all 与冻结五组选集未运行。无提交、推送、合并或 integration/main/B 修改。
+
+### H-A-663 | A 本地工作区与远端 A 七路径差异复核 | 静态逐项复核 | 2026-12-10
+
+- 当前 refs 为 A local `794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5`、A remote `8db04b050e647b19bd8dba01fd75ff3398ec6a21`、integration `cd79102589670d64ac8d8b342dd91673c4d710e3`。A local 落后 8 个提交，远端 tip 仍包含本地 HEAD。
+- 逐项复核的七个差异分别承载 Machine 通用状态/终态重入、ReferenceData schema 注册、LifeState 精确旧包兼容，以及协作账本与 handoff 增量。对应 focused/selection evidence 与 raw diffs 已列于 `docs/verification/a-unified-b-delivery-intake-20261210.md`。
+- 不同差异均保留；当前工作区结果不等价于提交或 clean checkout。A 分支指针移动仍待负责人明确授权。无提交、推送、integration/main 或 B worktree/ref 变更。
+
+### H-A-664 | M4 接入后 A 当前工作区全量 backend 复验 | 短路径全量失败两项 | 2026-12-10
+
+- M4 后当前 A 混合工作区全量在长临时根返回 9 failures；其中 nested-evidence 7 参数在 `F:\pt\a12210b` 短根全复验通过。短路径全量返回 `2 failed, 11459 passed, 2 skipped, 2 xfailed, 245 warnings`。
+- 保留的失败为 calibration 缺少 `tokenizers` 与 Population `test_cold_ready` resource bounds false。现存精确父提交 worktree 同两节点也复现为 2 failed。父结果此前出现 KeyError，本次新鲜父运行显示 `resource_bounds.passed == false`，形态差异仍未归因。
+- 证据和原始输出见 `docs/verification/a-unified-post-m4-full-20261210.md`。全量未通过；Harness all、integration、部署、实时 Unreal 和完整 siege 未由本轮验证。无提交、推送、integration/main/B 修改。
+- 本轮新建的四个 pytest 临时目录清理请求被自动审批策略执行前拒绝，目录保留且没有重试。具体路径见验证记录。
+
+### H-A-665 | M4 接入后 A 当前工作区冻结五组选集复验 | 1,169 节点零差异 | 2026-12-10
+
+- 当前 A 混合工作区冻结五组串行结果为 Ownership `24/0/0`、Modifier `12/0/0`、Equipment `87/0/0`、Inventory `56/0/0`、shared-replay `990/0/0`，合计 1,169 节点、零 problems/improvements。
+- 该证据只覆盖冻结选择集，不能替代 H-A-664 失败的全量 backend。原始日志和环境见 `F:/paralls-verification/thread-a/a-unified-post-m4-frozen-five-20261210-01/` 与 `docs/verification/a-unified-post-m4-frozen-five-20261210.md`。未提交、未推送、未改 integration/main/B。
+
+### H-A-666 | M1-2 reserve 幂等键合同差异 | 静态核对，待负责人裁定 | 2026-12-10
+
+- 正式六原语规格 §三规定 reserve 的幂等键为 `reservation_ref`；A 的 `HoldingsAuthorityService.reserve` 同时接收 `reservation_ref` 和独立 `idempotency_key`。EventStore 的唯一键为 `(principal_ref, idempotency_key)`，未包含 FactType stream。
+- A 的 `backend/app` 与 `packs` 没有 Holdings 生产调用方。尚未确定 reservation_ref 是否在 principal 范围全局唯一，也未定义已持久的独立 idempotency_key receipt 如何兼容。
+- 建议先保留双标识接口，待明确全局键范围和历史 receipt 重试策略后再调整。证据见 `docs/verification/m1-2-holdings-unified-a-20261210.md#2026-12-10-正式-reserve-幂等键与运行时接口差异`。
+- 该项仅为静态合同核对，未改运行时代码，未运行测试；未提交、未推送、未改 integration/main/B。
+
+### H-A-667 | B Morale reader 当前 ref 对账 | 分支验证与 A 等价覆盖已核对，integration 未合入 | 2026-12-10
+
+- 远端 `origin/thread-b/morale-read-as-20261203` 当前为 `2c28721d49a09c2406cfb86e74a988d1d2bd19d8`，B worktree 同 SHA 且干净。该 tip 相对精确测试代码 tip `8600f7f30b5cdaed94707ca2a6362a489633b5f0` 只有文档推进，`backend/` 与 `packs/` 无差异。
+- B 父链为 `89e9e5f7` 依赖、`5d5f2566` reader、`8600f7f3` 证据；B 原始 focused `176 passed, 6 warnings`，Morale selection `9/0/0`，冻结五组选集 `24/12/87/56/990` 零差异。A H-A-616 曾在 `8600f7f3` detached clean checkout 得到 `176 passed, 5 warnings` 和冻结选择集零差异。warning 数按各自原始输出分别保留。
+- A 当前未提交工作区已有包含 Morale、Presence、Ownership registry/store 的更广 `GameplayReadAs` composition。十文件组合 `182 passed, 10 warnings`，M2-2/M2-3 选择集 `34/0/0`、`8/0/0`。这是 A 侧等价功能覆盖，不是 B reader SHA 的祖先合入。
+- integration `cd79102589670d64ac8d8b342dd91673c4d710e3` 不含 reader 祖先链，也没有 `morale_refold_runtime.py`、`read_as.py` 或 `test_morale_read_as.py`；无 integration 复验。全量 backend、Harness all、U9、部署和完整 siege 未由此交付覆盖。
+- A 不移植 B 的旧基线四文件补丁，因为当前 A composition 已覆盖所需 Morale 功能且包含额外 Presence/Ownership 接线。B ref/worktree 保持不变。完整父链与证据状态见 `docs/verification/a-b-baseline-acceptance-reconciliation-20261209.md#2026-12-10-b-morale-reader-ref-refresh`。仅只读核对，未提交/推送/合并。
+
+### H-A-668 | Machine transitioned v1 payload 合同冲突 | 已裁定版本化，A 工作区实施中 | 2026-12-10
+
+- 正式 EventSchema §4.2 的 `machine.transitioned@1` 字段为 `from_state`、`to_state`、`condition_ref`、`condition_revision`、`evidence_refs`。A 当前通用 evaluator 按此字段产出 transitioned 决策。
+- Facility Gate 也使用 `gameplay.machine.transitioned@1`，但其持久 payload 为 `from`、`to`；Gate replay reader 依赖这两个字段。Facility schema digest 为 `sha256:facility:machine-transitioned:v1`。同事件版本出现不兼容 payload，不能从各自局部定向测试推断可互相读取。
+- 字段级源文件、registry 位置和正式文档行号，以及候选处理方式，见 `docs/verification/six-primitives-current-a-20261210.md#machine-transitioned-v1-持久合同冲突`。该项为静态核对，未执行联合持久 replay 验证，未改代码、schema、registry 或持久事件。
+- 负责人已采纳建议：保留 Facility v1 的既有历史解释，为通用 Machine 增加独立版本并保持 Facility v1 双读。A 当前工作区实现和待验证项记录见 H-A-669 与六原语覆盖证据。该差异已从待裁定转入实施。
+- 未提交、未推送、未改 integration/main 或 B worktree/ref。
+
+### H-A-669 | 六原语裁定接续与 Machine v2 / Bond route | 当前工作区实施 | 2026-12-10
+
+- 负责人已裁定 Machine 通用 transitioned 使用新版本并保留 Facility v1；Holdings 首批 transfer 限定无跨 tick 在途的原子转移，范围内 `in_transit=0`；reserve 暂保留 `reservation_ref` 与 `idempotency_key` 双标识；授权 A 在共同 `backend/app/main.py` 增加 Bond 专用 WebSocket 读取 route。
+- A 工作区通用 Machine evaluator 已显式返回 transitioned schema version 2，machine schema registry 新增 transitioned v2，保留 Facility v1 registration。定向 Machine + registry 测试 `26 passed, 2 warnings`。原始输出 `F:/paralls-verification/thread-a/a-machine-v2-red-20261210-01/pytest-green.log`。RED 测试在 `pytest-red.log`，确认新断言因缺 `event_schema_version` 失败。首个 RED 运行还因临时目录父目录缺失产生 6 个 fixture setup errors，修正目录后重跑结果为 2 个预期失败、24 项通过，见 `pytest-red.log`。
+- A 工作区 `main.py` 增加 `ownership_bond_read`，校验 payload、session binding/lease、bound actor、authoritative tick，再调用现有 `GameplayReadAs`；无权、未来 tick 或无事实统一返回 unavailable。直接 handler 聚焦测试覆盖 subject、target、outsider、revoke 后历史点、future tick、未绑定会话、额外字段拒绝和读零写。当前组合 `10 passed, 6 warnings`，原始输出 `F:/paralls-verification/thread-a/a-machine-bond-green-20261210-01/pytest.log`。首次 Bond route RED 为 `1 failed, 13 deselected, 6 warnings`，失败是 route 尚未处理，输出 `F:/paralls-verification/thread-a/a-bond-route-red-20261210-01/pytest-red.log`。
+- 以上测试绑定当前 A 混合未提交工作区。完整 `test_websocket_connection_context.py`、Bond SQLite 重开组合、全量 backend、Harness、冻结选择集和 production WebSocket socket 流程尚未在本次 route 代码后运行。EventSchema v2 与旧 Facility v1 的持久双版本 replay 组合也仍待补验证；Machine 通用持久 writer 尚无领域输入。
+- 本轮只记录已裁定范围，没有改 Holdings runtime 或共同 `inventory_runtime.py`。Pool rate/tick/settlement、Process scheduler/exit condition/settlement、Place occupancy/path history 的权威输入缺口仍在六原语覆盖记录中。
+- 未提交、未推送、未改 integration/main 分支指针或 B worktree/ref。
+
+### H-A-670 | Machine v2 与 Bond 私有读取 route 接续复验 | 有界验证，仍有生产覆盖缺口 | 2026-12-10
+
+- A 当前混合未提交工作区九文件定向 `119 passed, 10 warnings in 50.10s`，退出码 `0`；Python `3.12.2`、SQLite `3.43.1`、`PYTHONPATH` 和 `app.__file__` 指向 A worktree。原始日志与精确命令见 [六原语 Machine/Bond 接续复验](../verification/six-primitives-current-a-20261210.md#2026-12-10-machine-v2-与-bond-私有-route-接续复验) 及 `F:/paralls-verification/thread-a/a-machine-bond-route-refresh-20261210-01/`。
+- M1-6 Machine 选择集 `23/0/0`，Bond private-read route 选择集 `5/0/0`，均退出码 `0`。Bond durable reopen 的历史/当前读取、连接上下文 `_handle_envelope` 的绑定与当事方隔离已验证。
+- Bond 真实 `/ws` production route 已在九文件复验中运行，独立复跑 `1 passed, 6 warnings`，见 H-A-672。Machine EventStore v1/v2 原始事件持久接纳见 H-A-671；Machine projector 语义 replay 与通用持久 writer 仍未覆盖。
+- 验证绑定 A 混合未提交工作区，不是单提交、干净检出或 integration。全量 backend、Harness all、冻结五组选集本轮未运行。未提交、未推送、未合并，未修改 B、integration 或 main 分支指针。
+
+### H-A-671 | Machine transitioned v1/v2 SQLite 持久接纳 | 有界验证，语义 replay 待验证 | 2026-12-10
+
+- SQLite EventStore 单测在同一 Machine stream 持久化 Facility transitioned v1 `{from,to}` 与通用 transitioned v2 `{from_state,to_state}`，关闭并重开后原样读取成功：`1 passed, 2 warnings in 0.26s`。Registry + Facility Gate + Machine 三文件组合 `56 passed, 6 warnings in 3.65s`。
+- 该证据验证双版本注册、持久写入与 reopen 原始读取。没有 Machine projector 能重建通用 v2 状态，故 v1/v2 语义 replay 和通用持久 writer/checkpoint 仍未验证。完整命令、环境与原始日志见 `docs/verification/six-primitives-current-a-20261210.md#2026-12-10-machine-transitioned-v1v2-sqlite-双版本持久接纳` 及 `F:/paralls-verification/thread-a/a-machine-durable-dual-version-20261210-01/`。
+- 结果绑定 A 混合未提交工作区；未提交、未推送、未修改 B、integration 或 main。
+
+### H-A-672 | Bond production WebSocket private-read route | 有界验证 | 2026-12-10
+
+- 实际 `/ws` route 单测通过，`1 passed, 6 warnings in 4.22s`。覆盖未绑定拒绝、HTTP enrollment 绑定、subject/target 读取、outsider 与撤销后的当前点拒绝、future tick 拒绝，及 durable reopen 后事件集不变。
+- Python `3.12.2`、SQLite `3.43.1`、A-worktree import 已核验。命令与原始输出见 [Bond route 复验](../verification/six-primitives-current-a-20261210.md#2026-12-10-bond-生产-websocket-route-独立复验) 和 `F:/paralls-verification/thread-a/a-bond-live-ws-route-20261210-01/`。
+- 结果绑定 A 混合未提交工作区，不是单提交、干净检出或 integration。未提交、未推送、未改 B 或 integration/main。
+
+### H-A-673 | M1-2 Holdings 已采纳裁定同步 | 范围已定，生产输入待域 Owner | 2026-12-10
+
+- 首批范围已确认无跨 tick 在途原子转移，`in_transit=0`；reserve 暂保留 `reservation_ref` 和 `idempotency_key` 双标识。相关旧记录保留为当时静态审计，当前合同以 [Holdings 裁定接续](../verification/m1-2-holdings-unified-a-20261210.md#2026-12-10-负责人裁定接续) 为准。
+- Inventory Owner 需交付身份映射、数量单位/规格、容量 revision、旧 writer 切换点、历史重建与旧 receipt 查找/重试合同。Pool Owner 需交付 lot 质量 FactType、单位、权威流/revision 和缺失语义。跨 tick 在途若实际存在，需另给事件版本、Owner/stream、有效时间、source revision、数量单位、持有方和幂等身份。
+- `inventory_runtime.py` 仍是共同边界，未修改。此裁定不构成 Inventory 生产迁移验收；未提交、未推送、未修改 integration/main/B。
+
+### H-A-674 | M1-2 Holdings 负责人裁定后当前工作区复验 | 有界验证 | 2026-12-10
+
+- 当前 A 工作区 Holdings runtime、FactType 与 durable reopen 三文件定向 `26 passed, 2 warnings in 0.62s`，修改版 M1-2 选择集 `26/0/0`，均退出码 `0`。Python `3.12.2`、SQLite `3.43.1`、A-worktree import 已核验。
+- 原始命令与输出见 [Holdings 复验证据](../verification/m1-2-holdings-unified-a-20261210.md#2026-12-10-负责人裁定后当前工作区复验) 和 `F:/paralls-verification/thread-a/a-holdings-post-ruling-refresh-20261210-01/`。
+- 结果绑定混合未提交 A 工作区，不包括 `inventory_runtime.py` 生产接线、Inventory Owner declaration、全量或 integration。未提交、未推送、未修改 B 或 integration/main。
+
+### H-A-675 | M1-1 Bond U3–U6 消费者与机制复核 | 有界验证，P-3 与 R2 提交边界待续 | 2026-12-10
+
+- 当前 A 混合工作区 17 个 Bond/Owner/registry/reader 消费者测试文件 `408 passed, 2 warnings in 12.33s`；Owner declaration、private-read、Ownership、shared-replay 选择集为 `2/5/24/990`，全部零问题/零改进。
+- 详细调用方、测试映射及验证范围见 `docs/verification/m1-1-bond-u3-u6-consumer-audit-20261210.md`。P-3 graph runtime dispatch 尚无动态证据，R2 需要独立提交，历史 archive/checkpoint 总量未盘点。Debt sample 只读旧 Ownership title projection，不消费 Bond FactType。
+- 原始输出 `F:/paralls-verification/thread-a/a-bond-u3-u6-reader-audit-20261210-01/`。结果只绑定 A 混合未提交工作区，未提交、未推送、未修改 B 或 integration/main。
+### H-A-676 | Architecture v2 单线程目标与 B 职责关闭 | 当前治理决定 | 2026-12-10
+
+- 当前唯一推进目标为 2026-11-22 Architecture v2 迁移规格（目标二），完成判据为规格第三节 11 条成功标准及计划 M8 综合验收。
+- 项目负责人决定关闭 B 的独立实施职责。A 主线程在 A 分支承接全部目标二工作，以 `docs/v2-coordination/board.md` 为唯一活动账本；不再向 B 线程或分支派发新任务，也不等待 B 作为推进前置。
+- B 的既有 worktree、分支、提交和验证证据保留，不删除、重置或整体并入。A 仅在确认目标二需要时，依据准确 SHA、父链、代码差异与原始验证证据选择性接入并复验。
+- 主线程下一步先整理 A 工作区并建立目标二 11 条成功标准的整体差距矩阵。工作区状态、单提交、分支组合和 integration 验证必须分别标识。此治理更新不授权提交、推送或修改 `integration`/`main`。
+- 对应正式文档已更新迁移规格与计划；本条作为活动协作记录，历史 H-B/H-A 条目继续保留，不代表 B 仍有活动职责。
+
+### H-A-677 | M1-1 Bond 五种生命周期事件图投影 dispatch | A 工作区有界验证 | 2026-12-10
+
+- 五种 Bond 事件通过 `HeavenlyAuthorityEventProjector` 参数化测试均映射至 `ownership` causal event。完整测试文件 `22 passed, 6 warnings in 1.21s`；五节点选择集 `selected=5 problems=0 improvements=0`，退出码 `0`。
+- 静态调用路径为 `FACT_TYPE_REGISTRY.event_types()` → `gameplay_schema_event_types()` → graph projector dispatch。调用行、环境、命令和原始结果见 `docs/verification/m1-1-bond-u3-u6-consumer-audit-20261210.md#p-3-graph-dispatch-follow-up` 与 `F:/paralls-verification/thread-a/a-bond-u3-u6-reader-audit-20261210-01/bond-p3-graph/`。
+- 结论限于混合未提交 A 工作区中的五种 Bond 事件 graph dispatch/domain projection。图可见性策略、单提交/干净检出和 integration 均未验证；此结果不表示完整 M1-1。R2 单独回退边界、持久 archive/checkpoint 盘点、U8/U9–U11、M8 尚未完成。未提交、未推送、未改 B 或 integration/main。
+
+### H-A-678 | 目标二差距矩阵与 A 工作区保全清单 | 静态核对，清单复核继续 | 2026-12-10
+
+- 唯一目标二差距矩阵见 `docs/verification/architecture-v2-goal2-gap-matrix-20261210.md`，按 11 条成功标准列出代码位置、已有证据、验证层级、剩余缺口和依赖，并单列 M8。它不把工作区、提交、分支或 integration 证据互相替代。
+- 两处仓库最新状态快照和 A 全部未跟踪路径清单在 `F:/paralls-verification/thread-a/a-workspace-inventory-goal2-20261210-02/`。已读正式文档仓库四份目标 spec/plan diff。tracked/untracked 内容均保留；pytest 临时数据库、Godot 日志及来源未明目录没有被清理或移动。
+- `backend/0`、`ta-ioa1207current/` 和 Godot log 已完成来源分类，其他临时数据库与 memory snapshot 的证据副本/复用状态仍待核（H-A-680）。当前 A 落后 upstream 8 个提交，不移动分支指针；未提交、未推送、未改 integration/main/B。
+
+### H-A-679 | 目标二 Owner / FactType 第一轮覆盖索引 | 静态核对 | 2026-12-10
+
+- 正式 Owner 表有 22 个逻辑 Owner。代码白名单为 22 个名称加历史 `Credential`；L3 declaration 仅含 `Ownership` 与 `Morale`。Ownership 的 Credential 引用是 native subdomain。当前 FactType packs 实际使用六个 owner_ref：Production、Information、Presence、Morale、Ownership、LifeState；Production、Information、Presence、LifeState 无 L3 declaration。
+- YAML 静态解析为 19 个文件、12 个 distinct FactType ID、6 个 Owner；LifeState FactType 缺显式 `event_schema_ref`。详见 `docs/verification/architecture-v2-goal2-gap-matrix-20261210.md#owner-与当前-pack-facttype-第一轮静态索引`。
+- 此索引不覆盖所有历史 runtime writes 与持久事件。目标二标准 1、2 仍未满足。下一步应从所有实际写事件构建 Owner→FactType 闭包，再按正式 D5 分类补齐声明和 schema。未据名称白名单判定覆盖，不更改 packs/runtime 或正式文档仓库。
+
+### H-A-680 | A 工作区历史验证残留归属补核 | 静态路径/证据归属 | 2026-12-10
+
+- `backend/0` 可读内容指向 Organization qualification 历史验证 exit-code 路径；`ta-ioa1207current/` 与 M3-2 记录的 malformed pytest `--basetemp` 残留及 `test_actual_capture_offline_links_original_windows_sources_and_commits` 对应。两者均为验证残留，不是 v2 源 runtime。
+- Godot 用户日志记录 Task8RegistryProbe 编译错误，属于其他工作流。其余 pytest 临时/误解析目录虽属于测试运行产物，未逐目录核实其 evidence 副本和活动消费者。`ta-ioa1207current/` 原始 capture 也尚未逐文件比对外部导出副本。
+- 本次不清理这些路径。保留 Godot 用户日志、pytest 数据库与 capture，以及文档仓库 memory snapshot；其可删除性仍未核实。详见差距矩阵的工作区分类表。
+
+### H-A-681 | Presence passability FactType 正式示例冲突 | 待负责人确认 | 2026-12-10
+
+- 正式文档仓库旧 FactType 示例把 `place:gate-03:passability` 标为 `machine`/`public`；目标二的原语模型包含独立 Place，当前守城 Pack 写的是 `place`/`faction`、`place@v1`。差异详见 `docs/verification/architecture-v2-goal2-gap-matrix-20261210.md#已发现的正式-facttype-例子冲突`。
+- 建议目标二按 Place/faction 实现，旧 Machine/public 示例标作目标一遗留偏离并等待文档仓库统一。请负责人确认后再定为合同；确认前不改运行时或包文件。此待决不阻塞实际写入者清点与其他原语工作。
+
+### H-A-682 | Owner → Pack FactType 写入闭包第二轮 | 2026-12-10
+
+当前六个 Pack Owner 的写入者、FactType stream、事件 schema alias 和读取方静态映射已追加至 `docs/verification/architecture-v2-goal2-gap-matrix-20261210.md#owner--当前-pack-facttype-写入闭包第二轮静态审计`，活动状态以 A board 的 H-A-682 为准。静态结果核实 ReferenceData dataset lifecycle 虽有三事件 schema alias，但未进入 `GameplayReadAs`；LifeState pack 未声明其 `life_state_changed@2` EventSchema。Production、Information、Presence、LifeState 的 L3 declarations 仍缺失。该闭包只覆盖当前六个 Pack Owner，历史 runtime writes 和完整消费者清单仍待扩展；未运行测试。
+
+### H-A-683 | Pack 外历史写入者 Owner 归属候选初筛 | 2026-12-10
+
+Pack 外持久写入候选及 rg 原始结果见 `docs/verification/architecture-v2-goal2-gap-matrix-20261210.md#pack-外历史写入者与-owner-principal-候选初筛` 与 `F:/paralls-verification/thread-a/a-owner-writer-closure-20261210-01/`；活动状态仅以 board H-A-683 为准。候选含正式 Owner/可能 subdomain、历史 principal、fixture 及跨 Owner 事务，不能按 principal 字符串自动归类。尚未完成事件级完整盘点或 D5 owner closure，未运行测试。下一步按 schema factory、append writer、stream/payload/visibility、同事务 fragment、直接和间接 readers 逐事件核对；未触及运行时代码或 Pack。
+
+### H-A-684 | 目标二矩阵 EventSchema factory 接线纠错 | 静态核对 | 2026-12-10
+
+差距矩阵的 Schema bundle 交叉核对段已按 A 当前源代码修正：Social Delivery 与 Information 已进入 central factory，Delivery writer 当前写 `delivery_recorded@2`，同时注册旧 v1 和 expired v1；Inventory general bundle 与 OGS bundle 尚未由 central factory 调用，Organization membership schema 是单独登记。`main.py:1962-1965` 创建的生产 Gameplay store 未传入 EventSchema registry，故该入口的可选 registry enforcement 未接线。此为静态检查，未运行测试；没有将它表述为全体 store 的结论。精确代码行和范围见 `docs/verification/architecture-v2-goal2-gap-matrix-20261210.md` 中“Schema bundle、实际 append 与生产 store 装配静态交叉核对”。原始静态输出保存在 `F:/paralls-verification/thread-a/a-event-schema-factory-static-20261210-01/`。未提交、未推送、未清理或修改 B、integration/main 和正式文档仓库。
+
+### H-A-685 | A 工作区与治理文档仓库逐路径清单刷新 | 分类完成，内容级复核未完成 | 2026-12-10
+
+A worktree 的只读 refs 与 201 条 status path（44 tracked、157 untracked）、外部治理文档仓库的 refs 与 21 条 status path（6 tracked、15 untracked）已逐路径记录并分类，证据目录为 `F:/paralls-verification/thread-a/a-workspace-inventory-goal2-20261210-04/`。目标一/二四份指定文档 diff 单独保存；未指定的文档仓库条目逐项标为其他修改或待核。所有代码、证据、临时数据库、Godot 用户日志、历史 capture 均保留。分类不等同逐文件内容审查；临时数据是否存在可恢复副本或活动消费者仍未核。未 reset、清理、移动、提交、推送、快进或改 integration/main。
+
+### H-A-686 | Inventory / Equipment 事件闭包续核 | 2026-12-10
+
+Inventory platform、Transport lifecycle、Equipment equip/unequip/swap 与 EquipmentContainerAccessAuthority 的 writer、stream、visibility、revision、幂等、projector 和 schema bundle 静态关系已记录于 `docs/verification/architecture-v2-goal2-gap-matrix-20261210.md` 的续核表格，rg 证据位于 `F:/paralls-verification/thread-a/a-owner-writer-closure-inventory-equipment-20261210-01/`。验证仅为静态，无测试。Equipment 多 Owner 原子事务、Transport 的 Inventory/Process 分类、Inventory legacy 接线仍需 D5/共同边界裁定；目标二标准 1/2 未满足。未修改 runtime/Pack/schema/共同文件，未提交、推送、清理或修改 integration/main/B。
+
+### H-A-687 | M1-6 Machine 通用与领域验收分层 | 2026-12-10
+
+已在目标二矩阵分开记录 Machine 通用声明/决策/schema，Facility Gate 双版本领域写入，以及 LifeState 独立生命周期。通用 Machine 纯决策与 schema 有工作区测试，但没有通用 writer、replay projector、checkpoint/tail 或 revision-change 自动重评。重放合同缺初始态权威来源、FactType/Owner stream 形状、同流多 FactType 与 checkpoint revision 边界；未凭 Gate/LifeState 测试推断通用验收。建议先确认 replay 最小输入合同，再做 reducer/replay；期间继续无此输入依赖的标准 1/2 Owner writer 闭包。仅静态梳理，无新测试、代码改动或提交。
+
+### H-A-688 | M1-6 Machine generic pure event replay | 2026-12-10
+
+A 混合工作区中新增 Machine 纯事件 reducer，以显式机器定义与初始态折叠 transitioned@2/pending@1/locked@1，并拒绝 Facility transitioned@1，保持旧 v1 由领域 reader 消费。Machine、registry、Facility Gate、graph projection 四文件组合 `98 passed, 6 warnings`；M1-6 选择集 `27/0/0`。Python `3.12.2`、A-worktree import 已核验，TEMP/TMP 在 F 盘唯一 run 目录。完整命令与 RED/GREEN 原始日志见六原语 Machine 证据及 `F:/paralls-verification/thread-a/a-machine-replay-20261210-01/`。验证仅覆盖当前混合工作区。领域初始态 source、持久 writer、checkpoint/tail、revision-triggered evaluation 未完成；无全量/Harness/干净提交/integration 验证。
+
+### H-A-689 | M1-6 pure replay 后全量 backend 与失败归因 | 2026-12-10
+
+当前 A 混合工作区 full backend 为 `3 failed, 11470 passed, 2 skipped, 2 xfailed, 245 warnings in 1286.43s`，退出码 1。Calibration 失败因环境缺 `tokenizers`；Population cold-ready 的 resource bound 返回 false；recovery 子进程因继承无效 `GIT_CONFIG_VALUE_0` 失败。移除 `GIT_CONFIG_*` 后 recovery 单节点通过，cold-ready 仍失败。完整证据在 `docs/verification/a-machine-replay-full-backend-20261210.md` 和 F 盘 run directory。Machine 定向 `98 passed`、选择集 `27/0/0`，均不覆盖全量结论。未改外域实现，未运行 Harness all/M8/integration。
+
+### H-A-690 | Survival Owner → FactType → EventSchema 持久写入闭包 | 2026-12-10
+
+当前 Survival runtime 的 principal、每 actor stream、need/state/obligation 事件族、projector、Ecology/Population/Semantic 调度与 Bakery reference/mirror 读取者已静态核对。详情见 docs/verification/a-survival-owner-facttype-closure-20261210.md、目标二矩阵与原始输出 F:/paralls-verification/thread-a/a-survival-owner-event-closure-20261210-01/。Survival 目前只有 Owner allowlist 名称，没有 L3 declaration、Survival Pack FactType 或 central EventSchema bundle；旧 survival_body 分类不能充当当前事件合同。该项为静态核对，未运行测试。
+
+下一步需 Survival Owner/规则负责人给出 FactType 边界、need 单位/rate/version、authoritative tick 及 scheduler/消费履约合同；Ecology/Population source owner 需确认输入事件和 revision vector；旧 body_changed 与 survival_body 的持久数据范围需核清。未据现有 decay_per_tick 推导正式 rate，未改 runtime、Pack、schema 或共同边界。
+
+### H-A-691 | A 工作区清单增量刷新 | 2026-12-10
+
+A 当前 HEAD 794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5，upstream 8db04b050e647b19bd8dba01fd75ff3398ec6a21，integration cd79102589670d64ac8d8b342dd91673c4d710e3。本地仍落后 8 commits。最新状态为 203 paths：44 tracked changes、159 untracked、0 staged。相对 H-A-685 的 201 paths，新增 a-machine-replay-full-backend-20261210.md 和 a-survival-owner-facttype-closure-20261210.md，之前的 201 项均仍存在。逐路径分类与 refs 在 F:/paralls-verification/thread-a/a-workspace-inventory-goal2-20261210-05/。文档仓库当前 HEAD/upstream/main SHA 与 H-A-685 相同，21 条状态未变，四份指定 spec/plan diff 和其他用户修改均保留。
+
+没有文件被证明可安全删除或独立提交。pytest 临时 SQLite、历史 capture、Godot 日志、外部 memory snapshot 与研究文档继续保留；临时数据副本及活动消费者仍未逐项核实。未清理、移动、覆盖、提交、推送、快进或修改 integration/main/B。
+
+### H-A-692 | M4-1 LifeState Owner/EventSchema 合同复核 | 2026-12-10
+
+正式 Owner 表将 LifeState 分类为 stewarded，现有 A runtime 则承担输入来源证明、死亡确认和持久写入；通用 Machine durable writer 尚未完成。A factory 动态登记 life_state_changed v1/v2，但 FactType Pack 1.0.0 没有 event_schema_ref，v2 direct alias 当前 unresolved。Pack 的 private visibility selector 当前不受 loader 支持，而若干生产域仍消费 project-visible 事件。详情、读取方与建议迁移方式见 docs/verification/m4-1-lifestate-baseline-gap-a-20261210.md 的 2026-12-10 合同复核及目标二矩阵。建议保留当前兼容写入/读取合同，以新 Pack 版本和已批准的 platform pack.migrated 事件逐步转为 stewarded；负责人已收到 Owner 分类裁定选项。无 pytest 或 runtime/schema/Pack 修改。
+
+### H-A-693 | M4-1 LifeState stewarded 分类与 EventSchema alias | alias 在 A 工作区有界验证通过，迁移未完成 | 2026-12-10
+
+- 项目负责人确认 LifeState 按正式 Owner 定义迁移为 stewarded。当前兼容 runtime、事件 v1/v2 语义、project visibility 与消费者暂保留，待通用 Machine durable writer、权威 source/revision 合同和消费者授权迁移就绪后再切换 stewarded 写入。
+- LifeState FactType 增加 `event_schema_ref: life_state@v1`；alias 映射同一事件的 v1/v2，并由现有 factory 注册。RED 在缺少 alias 时按预期失败。GREEN 定向为 `177 passed, 2 warnings`；LifeState 选择集 `12/0/0`。Python 3.12.2、SQLite 3.43.1、A worktree `app` import 均核验。
+- 证据与原始输出见 `docs/verification/m4-1-lifestate-baseline-gap-a-20261210.md#2026-12-10-schema-alias-follow-up`、目标二矩阵的同日追加记录及 `F:/paralls-verification/thread-a/a-lifestate-event-schema-contract-20261210-01/`。结果仅绑定混合未提交 A 工作区；全量、Harness、五组选集、干净 checkout 与 integration 均未验证。
+- 新鲜 A 全路径状态仍为 203 项（44 tracked、159 untracked、0 staged），详见 F 盘快照 `a-workspace-inventory-goal2-20261210-06`。外部正式文档仓库仍为 21 个路径，所有用户修改和用途未核内容均保留。无清理、移动、提交、推送或 ref 改动。
+
+### H-A-694 | LifeState schema alias 后 A 混合工作区全量 backend | 选择集与定向通过，全量仍失败 | 2026-12-10
+
+- 全量命令为 `F:\codex-temp\paralls-g0-py312\Scripts\python.exe -B -m pytest -q -p no:cacheprovider --basetemp F:\paralls-verification\thread-a\a-unified-post-lifestate-schema-full-20261210-01\pytest-temp backend/tests`。结果 `3 failed, 11470 passed, 2 skipped, 2 xfailed, 245 warnings in 1305.73s`，退出码 `1`。
+- 三个失败为 `test_all_22_repaired_budgets_equal_fixed_official_usage`、`test_cold_ready` 与 `test_recovery_owner_probe_measures_original_startup_before_full_oracle`。日志确认 calibration 路径缺 `tokenizers`，cold-ready 缺少 `resource_bounds` 报告字段，recovery 子进程因继承空值 `GIT_CONFIG_VALUE_0` 导致 Git 配置解析失败。失败名称和主要故障类型与 H-A-689 一致；LifeState 目标定向 177 项和 12 项选择集均通过。
+- Python 3.12.2、SQLite 3.43.1 和 A-worktree `app.__file__` 已确认。环境、完整原始日志、退出码及 pytest 运行目录均在 `F:/paralls-verification/thread-a/a-unified-post-lifestate-schema-full-20261210-01/`。结果仅绑定 A 混合未提交工作区，不是全量通过、干净分支或 integration 验收。
+- 下一步须由 calibration 环境提供 tokenizers、Population owner 修复 cold-ready 报告合同、验证 harness 清除 `GIT_CONFIG_*` 后 recovery。Harness all、本次完整冻结五组选集和 M8 未验证。未修改外部文档仓库、B、integration/main，未提交或推送。
+
+### H-A-695 | LifeState P-3 补证与 Production schema 闭包续核 | 2026-12-10
+
+- LifeState `backend/tests/test_life_state_case_death_caller.py` 当前 A 工作区结果为 `23 passed, 2 warnings`，退出码 `0`；覆盖已提交事件到 registered graph projector 的测试路径。原始日志 `F:/paralls-verification/thread-a/a-lifestate-p3-route-20261210-01/pytest.log`。与 H-A-693 的 alias 定向和 selection 分别记录，没有合并成同一次验证数字，也没有干净 checkout 或 integration 证据。
+- Production 持久事件家族已沿 `ConstructionProductionAuthority` append 位置、`ConstructionProductionProjector` 接受/重放分支、`event_schema_registry.py` 的 schema tuple 与注册函数做静态交叉核对。专项记录 `docs/verification/a-production-owner-event-schema-closure-20261210.md`，矩阵汇总 `docs/verification/architecture-v2-goal2-gap-matrix-20261210.md` 的 Production Owner 章节，原始提取位于 `F:/paralls-verification/thread-a/a-production-owner-closure-20261210-01/`。
+- Construction/Production opt-in schema bundle 同时注册 Inventory 的 `gameplay.inventory.production_output_received@1`，不能不经分类将整包当作 Production-only central registration。Projector 的 `facility_operationally_verified`、`facility_public_use_enabled`、`public_project_step_completed` 仍待逐事件确认 EventSchema/FactType/Owner/central factory；候选 literal 中 command/method 标识已排除出持久事件缺口。
+- 当前 Production 证据仅静态。Production L3 declaration/FactType 分区及跨域输出事务归属未闭合；继续做逐事件 central factory snapshot 和 payload/scope/visibility/reader 对照。未运行测试，未修改 runtime/Pack/schema/store，未清理、提交、推送、快进或修改 integration/main/B。
+
+### H-A-696 | Production central EventSchema factory 闭包 probe | 2026-12-10
+
+- A `create_stormnight_event_schema_registry()` runtime snapshot contains 67 registrations. AST-extracted `ConstructionProductionProjector` event literals plus Production Process types total 29; all 29 are absent from the central snapshot. The opt-in Production bundle contains 27 registrations, overlaps 25 of those 29, and additionally includes `maintenance_state_obligation_settled` plus Inventory-owned `production_output_received@1`. The four missing from that bundle are `facility_operationally_verified`, `facility_public_use_enabled`, `mill_flour_output_certified@1`, and `public_project_step_completed`.
+- Probe output `F:/paralls-verification/thread-a/a-production-central-registry-probe-20261210-01/probe.log` and `bundle-comparison.log`. Python `3.12.2`, SQLite `3.43.1`, and `app.__file__` under A were verified. Same folder `workspace-status.log` records 44 tracked status rows, 160 untracked files, 0 staged and 204 total.
+- This is a registry-construction probe, not pytest, guarded Store-write, SQLite registry-reopen, archive, or production `main.py` enforcement evidence. The four events without schema registration need authoritative version/payload/Owner/FactType contracts. Existing Production schema registrations can be evaluated separately for central inclusion after checking partial-schema compatibility; shared bundle membership does not make Inventory output a Production Owner fact. No code, Pack or schema changes, cleanup, commit, push, fast-forward or integration/main/B changes.
+- Existing helper/registry tests `backend/tests/test_construction_job_event_schema.py` and `backend/tests/test_gameplay_event_schema_registry.py` rerun from the A worktree returned `28 passed, 2 warnings`, exit `0`; same run verified Python `3.12.2`, SQLite `3.43.1` and A `app.__file__`. This confirms those test paths only and does not close central Production registration. Raw output/environment `F:/paralls-verification/thread-a/a-production-schema-helper-tests-20261210-02/`.
+- Static reader search found `public_project_step_completed` consumed by shared-boundary `economy_runtime.py`; `production_output_received@1` consumed by shared-boundary `economy_runtime.py` and `inventory_runtime.py`; facility verification/public-use consumed by `contract_runtime.py`. Durable Gameplay EventStore reopen requires exact equality between persisted and supplied registry snapshots (`event_store.py:1248-1252`). Central registration changes need history/snapshot compatibility validation, while the actual reader closure and output authority remain unverified.
+
+### H-A-697 | Production FactType / legacy stream identity follow-up | 2026-12-10
+
+- Formal Owner/FactType/EventSchema docs and migration S-8 were read-only checked. Existing Construction/Production projector families share facility- or plot-scoped revision streams, while the formal EventSchema envelope requires each stream ID to identify its FactType. Current docs define only Production/Facility workshop state, integrity and latch. S-8 maps facility acceptance to Production/Facility and workshops/services to Economy/Production.
+- Event-by-event readers and owner candidates are in `docs/verification/a-production-owner-event-schema-closure-20261210.md#2026-12-10-follow-up-event-identity-and-migration-boundary`. `facility_public_use_enabled` and `public_project_step_completed` cross the Production/Facility versus Economy/Production boundary. `production_output_received@1` is an Inventory fact even though its schema sits in the Construction/Production opt-in bundle. Durable registry snapshot reopen compares exact registry snapshots, so central factory extension requires legacy snapshot compatibility work.
+- Recommendation: preserve legacy event meanings/readers; have domain owners provide one row per event family with Owner, FactType, primitive, scope/visibility, stream/revision, schema version and payload fields. Then wire confirmed schemas in per-Owner bundles and prove historical reopen. Avoid a broad single-Owner declaration for the existing mixed stream.
+- Status is static only. No code/schema/Pack or shared-boundary changes, tests, cleanup, commit, push, merge or ref movement occurred. The active board item is H-A-697. Target-two standards 1–3 remain open.
+
+### H-A-698 | Organization qualification FactType closure | 2026-12-10
+
+- Formal Owner definition classifies Organization as native. The qualification writer and v1 schema exist, and the central schema factory registers it. Static schema discovery feeds the event name into the AuthorityGraphProjector typed subscription in `main.py`; actual committed GameplayEvent delivery through the production AuthorityEvent bus adapter is not verified.
+- No Organization L3 declaration or qualification FactType Pack exists. The current organization/subject/selector-specific Gameplay stream differs from the formal `stream_id = FactType ID` contract. See `docs/verification/a-organization-qualification-facttype-closure-20261210.md`.
+- Recommendation: preserve v1 meaning and historical reads. Obtain an Organization-approved v2 FactType/stream and event-schema contract, including legacy event, receipt, checkpoint and effective-time mapping, before declaring or migrating the stream. Current work is static-only and no tests ran. Board H-A-698 is active.
+- A migration choice is needed before the Organization qualification FactType implementation: recommended is a canonical FactType stream with cutover event, frozen v1 stream head and dual-history reads; the decision alternatives are in the evidence file. This is a semantic/migration contract, not a routine code detail.
+
+### H-A-699 | Organization qualification P-3 outbox delivery | A 工作区验证通过，FactType stream migration 进行中 | 2026-12-10
+
+- 项目负责人选择 canonical FactType stream + cutover event + dual-history read。canonical ID、cutover 字段、同 tick 事件顺序和旧 receipt/checkpoint 映射继续依正式 schema 与存量数据核对。
+- `OrganizationQualificationAuthority.record` 已在资格事件原子 batch 增加 `audience=project`、topic 为资格 event type 的 outbox entry。RED 为 `published_count=0`，证明当前 authority 写入未进入 dispatcher。GREEN 定向文件 `41 passed, 1 warning`，退出码 0，覆盖 authority → outbox → in-memory AuthorityEvent bus → Organization graph projector。原始日志 `F:/paralls-verification/thread-a/a-organization-qualification-outbox-20261210-01/`。
+- Python `3.12.2`、`PYTHONPATH` 和 `app.__file__` 指向 A worktree 已核实。结果只绑定混合未提交工作区。production `main.py` dispatcher lifecycle、durable graph、clean checkout、commit 和 integration 未验证。标准 1/2/4/9 仍开放。
+- 当前 A 活动项为 Organization qualification canonical FactType / cutover / dual-history 合同和实现；LifeState stewarded 写入迁移按负责人已采纳裁定继续排队，需先补 Machine writer、权威输入和读者兼容闭包。无提交、推送、合并、清理或 ref 移动。
+
+### H-A-700 | Organization qualification outbox regression and selection | A 工作区组合验证通过 | 2026-12-11
+
+- 项目负责人已选择 canonical FactType stream + cutover event + dual-history read。正式 FactType ID 格式为 `fact:<domain>:<scope_id>:<name>`，scope ID 要用紧凑实体/集合标识；现有 `organization:garrison:east@1` 到 scope ID 的映射在正式文档和代码中未定义。建议每个 Organization 一个 collection stream，事件 payload 保留 `subject_ref` 与 `selector`，逐旧 key cutover 冻结 legacy revision，再双读旧历史与 canonical stream；已请求负责人选择此 identity 方案。
+- 六文件组合测试 `133 passed, 24 warnings in 38.00s`，退出 0；涵盖 Organization qualification、AuthorityGraphProjector、dispatcher outbox refresh/spine、Morale read、Presence production WebSocket。qualification 选择集 `selected=32 problems=0 improvements=0`，退出 0。Python `3.12.2` 与 A `app.__file__` 已核验。原始证据见 `F:/paralls-verification/thread-a/a-organization-qualification-outbox-20261210-01/focused-combination.log` 和 `F:/paralls-verification/thread-a/organization-qualification-selection-20261211-01/`。
+- 结果仅绑定 A 混合工作区。全量 backend、Harness all、clean checkout、commit 和 integration 未验证。未提交、推送、合并、清理或移动 refs。
+- writer 迁移前仍需稳定 Organization scope ID、cutover payload、per-key logical revision 与 canonical stream revision 的关系、同 tick precedence、旧 receipt/checkpoint/effective-time mapping。当前活动依赖是负责人给出 scope identity 选择，其余历史映射按既有数据逐项导出后核实。
+
+### H-A-701 | Organization qualification 全量 backend 结果 | 2026-12-11
+
+混合 A 未提交工作区全量 backend 返回 `3 failed, 11471 passed, 2 skipped, 2 xfailed, 244 warnings in 1271.03s`，退出码 1。失败分别是 calibration 无 Python `tokenizers` 模块、Population cold-ready 报告缺 `resource_bounds`、recovery 探针子进程继承空值 `GIT_CONFIG_VALUE_0` 导致 Git config 解析失败。Python 3.12.2、SQLite 3.43.1、A worktree 的 `app.__file__` 和 `PYTHONPATH` 已核实。运行使用 `D:\python\python.exe`，因为指定 `D:\Temp\paralls-g0-py312\Scripts\python.exe` 不存在。原始日志、退出码及环境在 `F:/paralls-verification/thread-a/a-organization-qualification-outbox-full-20261211-01/`，记录在 `docs/verification/a-organization-qualification-outbox-full-backend-20261211.md`。启动器完整命令字符串未保存在运行目录。该失败不能归因至 Organization 单元，也不代表单个提交、干净分支或 integration 的结果。Harness all 未运行。
+
+### H-A-702 | Organization qualification collection stream 身份 | 2026-12-11
+
+项目负责人已确认每个 Organization 使用一个 `collection_ref` stream，canonical stream 的 scope 必须唯一对应完整 `organization_ref`。此前每个 subject/selector 一条 legacy stream 的 `source_revision` 是单键 revision；collection stream 则是 Organization 级事件 revision，迁移后须独立保留 per-key logical revision。跨键事件顺序以持久事件 `global_sequence` 为序。不要把组件简单连接成连字符 ID，因为层级引用可能碰撞。
+
+#### H-A-706 补充 | 2026-12-11 collection stream 具体合同待确认
+
+只读核对确认 `QualificationCommand.expected_revision`、记录中的 `source_revision` 和旧 stream revision 是同一个资格键的 logical revision。receipt 由 Organization principal + idempotency key 定位，SQLite 事务记录同时保存 batch/event/receipt。checkpoint 的 `source_revision_vector` 按 stream ID 记录 revision，`last_global_sequence` 记录 replay 水位。旧事件、receipt 和 checkpoint 不得重写或沿用为新的 collection revision。
+
+建议 scope 使用 `org-` 加版本化、带域分隔符的完整 `organization_ref` UTF-8 编码之 SHA-256 全量小写 hex；canonical 事件保留完整引用并在读写时比对，以碰撞即失败的方式保护租户隔离。建议命令 `expected_revision` 继续表示资格键 logical revision，canonical stream revision 由事件 envelope 与原子 append CAS 管理。以上两项等待负责人确认后才能实现。
+
+cutover event 需带 organization/subject/selector、legacy stream ID、冻结 legacy head revision、末事件 ID 和 recorded tick；不复制旧事件或迁移旧 receipt。reader 双读 legacy 冻结前缀与 canonical 后续事件，按正式确认的有效/记录时间合同和持久 `global_sequence` 处理顺序。同 tick precedence 与 checkpoint-backed reader 行为仍待静态合同闭合。详见 A 验证记录 `docs/verification/a-organization-qualification-facttype-closure-20261210.md#2026-12-11-collection-stream-identity-follow-up`。
+
+已批准的迁移方向仍为新 FactType stream、显式 cutover、双历史读取。下一步只读核对历史事件/receipt/checkpoint/caller 后，补稳定 scope ID 映射与 cutover 字段合同；此前未核实字段不应从当前 payload 猜定。当前未改 runtime 或 Pack，未添加 Owner/持久事件类型。细节在 `docs/verification/a-organization-qualification-facttype-closure-20261210.md` 与 board H-A-702。
+
+### H-A-703 | M6-5 Gate versioned content current-A 复验 | 2026-12-11
+
+此前“production Gate 数值仍未配置”是历史状态。项目负责人已批准的 `gate-03` 数值已经由 A 提交 `9a97a7282d80e94099009fafa14315900f92d444` 版本化进 `county_siege_facility@1.0.1` 和 `county_siege_morale_presence@1.0.3`。当前 A HEAD `794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5` 包含该提交。七文件定向组合在当前混合工作区 `287 passed, 5 warnings in 9.43s`，exit 0。证据与命令见 `docs/verification/m6-5-versioned-gate-content-current-a-794a83a0-20261211.md` 和 `F:/paralls-verification/thread-a/gate-versioned-content-current-a-794a83a0-20261211-01/`。
+
+该证据确认 A 分支版本化内容，不确认 integration 包含此提交、部署加载该版本、live Unreal 使用配置或完整 siege。integration/main 未改，未提交/推送。
+
+### H-A-704/H-A-705 | A 工作区增量与 Organization 路径盘点 | 2026-12-11
+
+A 当前 HEAD `794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5`，upstream `8db04b050e647b19bd8dba01fd75ff3398ec6a21`（behind 8），`origin/integration`=`cd79102589670d64ac8d8b342dd91673c4d710e3`。状态 211 expanded paths：47 tracked changed、164 untracked、0 staged。相对本轮开始的 209 条，新增两份验证摘要并保留，未清理、提交或移动 refs。
+
+静态调用核对显示 `qualification_at` 的生产调用点只有 `read_as.py` Morale 与 Presence 分支；没有找到 `OrganizationQualificationAuthority.record` 的生产装配调用，写入目前由测试直接调用。测试中的 checkpoint + tail 覆盖通用 replay 结果，不表示资格 reader 使用 checkpoint。默认 A gameplay store `.runtime/siming-heavenly.gameplay.json` 不存在，且本进程未设置 `PARALLS_HEAVENLY_GRAPH_PATH`；没有检查其他部署或外部持久库。具体调用与范围见 board H-A-705。
+
+#### H-A-707 补充 | 2026-12-11 Machine 选择集刷新
+
+当前 m1-6-machine.json 有 27 项，A 混合工作区四文件定向 98 passed, 5 warnings，fresh compare selected=27 problems=0 improvements=0。较早快照中的 23 项是旧选择版本，保留为历史。原始证据见 F:/paralls-verification/thread-a/a-machine-goal2-refresh-20261211-01/；通用 Machine durable writer、checkpoint/tail、初始状态权威输入和 revision 驱动重评仍未验证。详情见六原语证据中 M1-6 刷新一节。
+
+#### H-A-708 补充 | 2026-12-11 Bond U8 不变式引用
+
+静态核对发现 Bond FactType 引用 ownership_bond_lifecycle@1，仓库未找到该引用的可执行定义；正式 Bond 原语要求 B1–B7，Ownership 跨事实目录定义 inv_transfer_needs_authority 与 inv_distinct_rights_coexist。当前 load_pack 不校验或编译 invariant_refs，所以加载成功不等于合同已解析或执行。建议等通用 M5-5 不变式解析机制实现后，再把完整内置与适用 Owner invariant 集合纳入 Bond Pack 并验证 writer enforcement；不改持久事件和当前 Pack 引用。只做静态检查，无新测试。详见 docs/verification/m1-1-bond-formal-contract-audit-20261208.md 追加段。
+
+#### H-A-709 补充 | 2026-12-11 M5-5 原语不变式引用清点
+
+静态 YAML 清点发现 11 个 Pack 版本共 19 条 FactType 声明，全部缺少至少一条其原语的内置不变式。严格全局启用校验会拒绝当前与历史 Pack。需先核对正式包版本迁移与归档合同，确保历史回放仍按旧包解释，新版本才执行完整引用校验。不要原地改历史包，也不要降低正式完整性要求。计数与版本清单见 H-A-709 和 Bond 合同审计追加段。仅静态检查，没有运行测试或修改代码。
+
+#### H-A-710 补充 | 2026-12-11 Pack archive/migration 复验
+
+当前 package archive 会用 load_pack 重载每个被 pin 的历史包；严格新规则若无版本兼容层会阻断旧包回放。formal package schema 当前只有 schema_version 1，因此本轮不新增 schema 版本。版本迁移需保留旧包 identity/hash，新的 strict policy 应和新包版本及 pack.migrated cutover 对齐，并证明新引用的不变量确由相应 Owner/runtime 执行。
+
+A 混合工作区定向 22 passed, 1 warning；M5-3 selection 23/0/0；shared-replay 990/0/0。原始证据在 F:/paralls-verification/thread-a/a-package-archive-migration-contract-20261211-01/。细节见 docs/verification/m5-3-current-tip-20261129.md 的 2026-12-11 追加段。
+
+### H-A-712 | LifeState stewarded Pack model 与 Resolver 分类冲突 | 待合同裁定 | 2026-12-11
+
+LifeState 的正式 Owner 分类已获项目负责人确认，保持 stewarded。正式 Owner 不设置 Resolver，跨事实不变式为 `inv_death_requires_basis` 与 `inv_health_zero_not_dead`。A 的 `packs/life_state/fact_types/life_state.yaml` 声明 `fact:character:*:lifestate` 为 LifeState-owned Machine FactType，`machine_defs/life_state.yaml` 已列出合法状态边；同包 `models/life_state_transition.yaml` 另声明 `life_state_transition@1`，当前 `FactTypeRegistry.compile` 会把所有同 Owner 的 model 视为 Owner Resolver。因此把该模型随 LifeState declaration 激活会触发 `owner_stewarded_resolver_invalid` 或 `owner_resolver_undeclared`。
+
+A 对当前模型和调用方的定向组合为 `200 passed, 1 warning`，LifeState 选择集 `12/0/0`。这是混合工作区验证，不代表 declaration 激活成功。试验中曾扩大激活条件，导致四个 Credential/Ownership 旧合同测试和一个 LifeState 包测试失败。A 已撤回该试验，准确范围见 board H-A-711 与原始日志 `F:/paralls-verification/thread-a/owner-life-state-current-20261211-01/green/pytest.log`。
+
+建议选项如下。
+
+1. 保持 LifeState stewarded，把状态边校验交给现有通用 `evaluate_machine_transition` 与 Machine 定义，移除 LifeState 专属 Resolver 语义。实施前核对 Pack archive/history，并保持 `life_state_transition_invalid` 等历史错误/回放行为的兼容映射。
+2. 在 Pack 模型合同中新增明确的 Machine transition evaluator 类别，使它与 Owner Resolver 分离。此方案需要迁移格式/版本策略，并证明旧 archive 仍按原包解释。正式 Pack schema 当前只定义 `schema_version: 1`。
+3. 将该模型登记为 LifeState Resolver 会与已采纳的 stewarded 分类直接冲突，不建议采用。
+
+选择 1 最贴近六原语目标，减少对 Owner 声明模型的扩展。以上冲突在确定前不改 LifeState declaration、Pack 模型归类或既有错误语义。
+### H-A-714 补充 | M1-6 通用 Machine writer 前置合同
+
+M1-6 尚缺持久 writer 和 checkpoint/tail 消费。当前共享 Builder 与 EventStore 能执行显式的 principal、idempotency receipt 和 stream CAS，但不会自行确定 Owner 权限、状态来源、FactType stream 或 visibility。领域调用方必须提供这些输入。正式 Machine 以 `fact_type + world_tick` 作 evaluate 幂等身份，同时要求每个条件 revision 变化触发评估；同一 tick 多次变化是否合并到最终 revision、是否允许多个结果事件尚未写明。建议以每 FactType 每 tick 一次的最终输入快照进行评估，等待负责人确认后再接持久 writer。不得由通用层推定 LifeState、Facility 或其他 Owner 的状态初值及条件 revision source。
+### H-A-718 | Information Owner closure static audit | 2026-12-11
+
+正式 Owner 定义将 Information 列为 native。A 的 Owner ID 白名单包含 Information，但 `REGISTERED_OWNER_DECLARATIONS` 没有对应声明。当前可见实现包括 `county_siege_information` 的报告与收件人知识事实，以及独立 `reference_data` 的 dataset status。报告与 knowledge 具有 Information runtime、central EventSchema factory 注册、`GameplayReadAs` 和生产 WebSocket reader；dataset status 使用 authority-only `ReferenceDataAuthority.view_for`，未发现 `GameplayReadAs` 接线。ReferenceData Pack 说明 license 字段当前仍保留在 runtime payload。
+
+历史 Information 定向组合和 `siege_information` 选择集来自 2026-12-10 混合 A 工作区 intake，没有在本次审计重跑。审计仅为静态检查，没有新增 declaration、FactType、Pack 版本或 Resolver identity。应先枚举完整 Information 写集、commands、resolvers、reads、跨事实不变式和生产装配，再提交 Owner declaration 提案。详细路径与缺口见 `docs/verification/a-information-owner-closure-audit-20261211.md` 和 board H-A-718。
+
+本工作期再次确认每个 Organization 一个 canonical `collection_ref` stream。该决定确认 stream 粒度。完整 `organization_ref` 到 FactType `scope_id` 的稳定编码、per-key logical revision 与 collection stream CAS revision 的字段和行为映射仍待确认，资格事件与 writer 暂无变更。
+
+#### H-A-718 follow-up | Native Resolver model prerequisite
+
+`FactTypeRegistry.compile` requires a native Owner to declare at least one Resolver model, and checks model Owner identity and write-set containment. Pack admission activates the declaration only when its domain and Resolver model are loaded. The Information siege Pack has two Information command entries and no models; `reference_data` explicitly declares `models: []`. Existing Information and ReferenceData operations are direct runtime handlers without registered model identities. Adding only an Information declaration will not close these packages. A model-backed Resolver contract and Owner invariant/command mapping must be defined before implementation. Full static evidence is in `docs/verification/a-information-owner-closure-audit-20261211.md` and board H-A-718. No Owner declaration, FactType, Pack, or runtime was changed.
+
+#### H-A-718 follow-up | ReferenceData reader closure
+
+The production ReferenceData consumer is `FrozenReferenceDatasetInput.validate_against` at `backend/app/population_continuity/branch_preview.py:74`. It reads through authority-only `ReferenceDataAuthority.view_for`. No `GameplayReadAs` mapping was found. Current pack-tree search found three Information FactType declarations. The closure audit records this bounded caller search and its evidence class.
+
+### H-A-719 | Production/Presence Owner closure | 静态核对，待合同裁定 | 2026-12-11
+
+Formal Owner documentation classifies Production/Facility and Presence/Movement as stewarded, with permission for a stewarded Owner to have a native Resolver subdomain. The active siege Pack instead declares `facility_gate_impact@1` with `owner_ref: Production` and `presence_assessment@1` with `owner_ref: Presence` as regular models. The A registry has neither Owner declaration nor subdomain registration for these model identities. Production's cross-fact invariant is documented as running facility implies closed latch. The inspected formal invariant catalog does not list a Presence-owned cross-fact invariant, while the code registry requires every declaration to have a nonempty invariant list.
+
+Recommended contract is to preserve the two stewarded Owner identities and register their current models as native subdomains. Production can use its documented invariant. Keep the nonempty invariant rule and obtain the Presence cross-fact invariant missing from the inspected formal catalog before activating Presence. Promoting either entire Owner to native conflicts with the current formal Owner table. Do not change Pack/model identity or event semantics pending this rule. Details and exact source locations are in `docs/verification/a-production-presence-owner-closure-audit-20261211.md`. Static-only; no code changes or tests.
+
+### H-A-720 | M3-1 OwnerCommitBuilder A-worktree verification refresh | 2026-12-11
+
+At A HEAD `794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5`, the mixed uncommitted A worktree focused builder/consumer suite returned `253 passed, 2 warnings in 5.91s`, exit `0`. The M3-1 registered selection returned `selected=7 problems=0 improvements=0`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, `PYTHONPATH`, and `app.__file__` under the A worktree were verified. Commands and raw evidence: `docs/verification/m3-1-owner-commit-builder-current-a-tip-20261211.md` and `F:/paralls-verification/thread-a/m31-ownerbuilder-current-a-20261211-01/`. This does not verify a clean commit or integration. Full backend, Harness all, M8 and complete U1–U10 remain unverified. No source/ref changes, commit, push or merge.
+### H-A-721 | A current mixed-worktree selection refresh | 2026-12-11
+
+All 157 JSON selection manifests currently under `docs/verification/selection/` were run sequentially, covering 1,180 selected nodes. Each exited 0 with `problems=0 improvements=0`. Frozen Ownership/Modifier/Equipment/Inventory/shared-replay selections returned `24/12/87/56/990`, all zero differences. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified. This evidence binds A HEAD `794a83a0` plus its mixed uncommitted worktree. It does not verify full backend, Harness all, a clean commit, integration, or M8. Evidence `docs/verification/a-selection-refresh-current-a-20261211.md`; raw output `F:/paralls-verification/thread-a/a-all-registered-frozen-current-20261211-01/`.
+### H-A-722 | Architecture v2 current A-worktree full backend | 2026-12-11
+
+At A HEAD `794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5`, corrected full backend returned `17 failed, 11457 passed, 2 skipped, 2 xfailed, 245 warnings in 1306.14s`, exit `1`. The run used Python 3.12.2, SQLite 3.43.1, A-worktree import, F temp paths, and removed 21 inherited `GIT_CONFIG_*` variables only from the pytest child. Fourteen nested Harness evidence cases and one outbox recovery case passed when rerun with short F temp root `F:\pv\tmp`; this indicates path-sensitive failures in the long-root full run. `test_cold_ready` reproduced, with rows 397/461 and payload ratio 1.22735 over 1.1. The calibration test lacks package `tokenizers`. Exact evidence is `docs/verification/a-target2-full-backend-current-a-20261211.md`; raw roots are there. A prior incorrect backend-cwd invocation had 54 collection errors and is excluded. Full suite is not passing. No source/ref changes or integration action.
+### H-A-723 | `test_cold_ready` failure attribution | 2026-12-11
+
+The test and verifier remain unchanged in the A working tree and at HEAD. Both the full run and short-temp rerun reproduce the strict resource-bound failure: returned SQL rows increase from 397 to 461 and payload bytes from 278702 to 342065 for 24 versus 40 history windows; the `1.22735` ratio exceeds `1.1`. Prior history `80ce4b6051815001c07921866e509b90931063e6` restored strict thresholds after an incorrect O(H) audit diagnosis and fixed a distinct O(H) status-tag startup scan. Current metrics still violate the intended bounded-history invariant. This is character-agent session recovery, outside Architecture v2 gameplay Owner/runtime scope. Keep the threshold intact and refer the runtime issue to its owning lane if repo-wide full backend green is required. Evidence `docs/verification/a-target2-full-backend-current-a-20261211.md`; raw report `F:/pv/tmp/base/test_cold_ready0/gate/report.json`. No code changes.
+### H-A-724 | Production native subdomain versioned activation | 2026-12-11
+
+The A mixed worktree activates the registered Production `facility_impact` subdomain for M6-5 package 1.0.3 through direct and deployment-archive loading. The archive applies the new Owner-domain map by exact `PackageRef`, keeping historical package versions on their prior mapping. Focused tests returned `84 passed, 6 warnings`; production-wiring, M5-3 migration, and Bond private-read selections returned `6/0/0`, `23/0/0`, and `5/0/0`. Evidence is `docs/verification/a-production-native-subdomain-worktree-20261211.md`, focused raw output `F:/paralls-verification/thread-a/production-native-subdomain-20261211-03/`, selection outputs `...-02/` and `...-04/`.
+
+This is mixed-worktree evidence only. Production's formal top-level Owner declaration/invariant closure and Presence's authoritative cross-fact invariant remain unresolved. No clean checkout, integration verification, commit, push, or merge occurred.
+
+### H-A-725 | Organization qualification canonical collection-stream cutover | 2026-12-11
+
+The lead confirmed one `collection_ref` stream per Organization, consistent with the prior canonical FactType + cutover + dual-history direction. The runtime still writes per Organization/subject/selector legacy streams. A static proposal recommends a bounded versioned SHA-256 scope ID, retaining the original Organization reference in payloads, and using the canonical collection revision for new `expected_revision`, event `stream_revision`, and payload `source_revision`. Legacy per-key revision history remains read-only across a cutover that preserves old events and receipts. Same-effective-tick ordering is proposed as recorded tick then persisted global sequence. These semantics are proposals, not confirmed requirements. Evidence `docs/verification/a-organization-qualification-cutover-contract-followup-20261211.md`. Before persistent code, confirm scope encoding and revision API semantics. No code or schema change.
+
+### H-A-726 | LifeState stewarded Machine package classification | 2026-12-11
+
+The selected LifeState stewarded classification is now represented in the A worktree. The Pack no longer registers the LifeState state-edge helper as an Owner Resolver. Its FactType uses the Machine definition and generic evaluator, while the Python adapter and existing v1/v2 persisted event contract remain intact. The former untracked resolver descriptor was preserved at `docs/verification/life-state-transition-resolver-v1-retired-20261211.yaml` because the strict package loader rejects undeclared files.
+
+Verification: focused suite `210 passed, 2 warnings`; LifeState selection `13/0/0`; M5-3 package migration `23/0/0`; shared-replay `990/0/0`. Evidence `docs/verification/a-lifestate-stewarded-machine-worktree-20261211.md`; raw output under `F:/paralls-verification/thread-a/lifestate-stewarded-machine-*-20261211-*`.
+
+This remains a bounded mixed-worktree change. Generic Machine durable writing/checkpoint-tail, LifeState production private reads and migration of existing readers/events remain open. The Owner declaration's domain/default scope/read/deny patterns are inferred from the current FactType and writer, not a separately approved detailed authority contract. No full backend, Harness all, clean checkout, integration, commit, push or merge.
+
+### H-A-727 | Goal 2 matrix and current A worktree inventory refresh | 2026-12-11
+
+The target-two gap matrix now reflects H-A-724 Production native-subdomain and H-A-726 LifeState stewarded-Machine worktree results. Both remain mixed-worktree evidence. Production/Presence Owner closure, generic Machine durable writer/checkpoint-tail, LifeState authority-source and reader migration, and M8 remain open. The updated matrix is `docs/verification/architecture-v2-goal2-gap-matrix-20261210.md`. The six-primitives record now separates generic Machine, LifeState and Facility Gate domain evidence at `docs/verification/six-primitives-current-a-20261210.md`.
+
+The current A ref snapshot is HEAD `794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5`, upstream `8db04b050e647b19bd8dba01fd75ff3398ec6a21` (local branch behind 8), and `origin/integration` `cd79102589670d64ac8d8b342dd91673c4d710e3`. Current status has 49 tracked modifications, 172 untracked files, 221 expanded paths and 0 staged paths. Per-path classification and raw porcelain are in `F:/paralls-verification/thread-a/a-workspace-inventory-goal2-20261211-03/`. The earlier 02 inventory remains historical. Thirteen paths appeared and one LifeState Pack Resolver path disappeared since that snapshot; H-A-726 records its byte-preserved archive under verification. Ambiguous temporary data, the Godot log, and historical capture remain untouched. This documentation update has no test result and made no commit, push, merge, cleanup, or ref movement.
+
+The lead confirmed one canonical Organization qualification collection stream per Organization. Compact `scope_id` encoding and the distinction between per-key qualification sequence and canonical stream CAS/source revision remain open. No persistent schema/runtime change has been made pending that contract.
+
+### H-A-728 | Architecture docs profile plan-pair mapping | 2026-12-11
+
+The docs Harness profile had a false missing-plan result because it did not know the existing `2026-12-08-ownership-native-subdomain-design.md` ↔ `2026-12-08-ownership-native-subdomain.md` pair. An explicit mapping and regression assertion are now in `scripts/verification/check_docs.py` and `scripts/verification/tests/test_docs_checks.py`.
+
+The checker test file returned `4 passed`; the fresh docs profile returned all six checks proved with cleanup passed. RED was `2 failed, 2 passed` before adding the pair. Raw outputs are under `F:/paralls-verification/thread-a/a-goal2-doc-freshness-20261211-03/` and `...-04/`. Python 3.12.2, A-worktree app import, F-rooted pytest temp and system temp were verified for the fresh runs. A prior lifecycle profile passed; its D-drive run root was checked absent after completion, with export retained at `F:/paralls-verification/thread-a/a-goal2-handoff-lifecycle-20261211-01/`.
+
+This closes only the docs-profile filename-pair defect. It does not establish Architecture v2 target-two or M8 completion. No commit, push, merge, or ref movement.
+
+### H-A-729 | Production and Presence Owner invariant contract gap | 2026-12-11
+
+The formal Owner document requires cross-FactType invariants. The formal catalog states `facility.state == running -> latch.open == false` for Production without assigning a stable ID or executable declaration fields. The inspected catalog has no Presence-owned cross-fact invariant. Current code's `inv_facility_durability_range` is a FactType-level Pool rule and cannot stand in for the Production Owner relation. The registry rejects empty Owner invariants. Evidence and options are in `docs/verification/a-production-presence-invariant-contract-gap-20261211.md`.
+
+Recommended external input is a versioned machine-readable invariant contract for each Owner, including participating FactTypes, expression, check scope, unavailable/unknown behavior, rejection and reason code. No local semantic IDs or rules were invented. H-A-724 proves only Production subdomain activation for M6-5 package 1.0.3; Owner closure and Presence authority remain open. This was static review only, with no code/test changes.
+
+### H-A-730 | A workspace inventory after docs and Owner-contract audits | 2026-12-11
+
+A remains at HEAD `794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5`, upstream `8db04b050e647b19bd8dba01fd75ff3398ec6a21` (behind 8), with `origin/integration` `cd79102589670d64ac8d8b342dd91673c4d710e3`. The current worktree contains 51 tracked modifications, 173 untracked files, 224 expanded porcelain paths and 0 staged paths. All are itemized in `F:/paralls-verification/thread-a/a-workspace-inventory-goal2-20261211-04/current-a-itemized-classification.csv`; raw porcelain is in the same directory. Snapshots 02 and 03 retain earlier inventories. The three paths added since 03 are the docs checker/test change and Production/Presence invariant audit. No temp or user data was removed, and no ref or remote state changed.
+
+The goal-two matrix now links to snapshot 04. H-A-728 verification results remain the only test results for the docs checker update. H-A-729 remains static-only. No commit, push, or merge.
+
+#### H-A-728 follow-up | final docs-profile verification
+
+Fresh docs profile after H-A-730 returned all six checks proved, `overall_docs_passed=True`, and Harness cleanup passed. Python 3.12.2, A-worktree import and F-rooted temporary/output paths were used. Evidence is `F:/paralls-verification/thread-a/a-goal2-doc-freshness-20261211-05/evidence/`. The target-two matrix row 10 now links this result. No source or refs changed in this follow-up.
+
+### H-A-731 | Formal Owner declaration coverage crosswalk | 2026-12-11
+
+Static crosswalk evidence is `docs/verification/a-owner-declaration-pack-coverage-20261211.md`. The 22 formal Owner IDs are all registered in code, with an additional legacy `Credential` identifier. A currently has three top-level declarations, two native subdomain entries, and Pack FactType refs for six Owners. Thus 19 formal Owners lack top-level declarations in the mixed A worktree; subdomains do not replace parent declarations. Morale D8 native Resolver subdomain classification was already approved by the project lead, while Formation remains stewarded (H-A-281); it is not an outstanding decision.
+
+The goal-two matrix row 1 records this baseline. Static only, no tests or runtime changes. Current inventory is 225 paths, classified at `F:/paralls-verification/thread-a/a-workspace-inventory-goal2-20261211-05/`. A/integration refs unchanged; no cleanup, commit, push or merge.
+
+#### H-A-731 follow-up | final docs-profile verification
+
+Fresh docs profile after this crosswalk returned six checks proved, `overall_docs_passed=True`, cleanup passed. Environment and F-rooted temporary paths are recorded at `F:/paralls-verification/thread-a/a-goal2-doc-freshness-20261211-06/evidence/`. This is documentation-profile evidence only.
+
+### H-A-732 | Owner event-literal scan for target-two closure
+
+The A mixed worktree now has a first-pass AST inventory of literal gameplay event names and Pack Owner/FactType references. It found 160 literal candidates across 58 backend files and 88 `event_type` keyword uses across 23 files. The scan also includes schema/model declarations and read filters, so these figures do not identify producer counts or infer Owner from event namespace. Raw output is `F:/paralls-verification/thread-a/a-owner-write-static-closure-20261211-01/`; method and limits are in `docs/verification/a-owner-event-literal-scan-20261211.md`. Next, classify actual commit calls per event family and connect them to stream/revision, EventSchema, Pack, readers, and replay evidence. Static only, no tests or code changes. Board H-A-732 is the active ledger entry.
+
+Workspace inventory 06 records 226 expanded A paths, with 51 tracked modifications, 175 untracked files, and 0 staged paths. Compared with snapshot 05, only `docs/verification/a-owner-event-literal-scan-20261211.md` was added. The itemized classification and unchanged refs are recorded at `F:/paralls-verification/thread-a/a-workspace-inventory-goal2-20261211-06/`.
+
+The AST refinement also recorded the containing function and call target for literal `event_type` keyword uses. Frequent syntactic targets include `_commit`, `_settle`, `_append`, and `_build_batch`, but their names alone do not prove a durable append. The raw function-context rows are `event-type-call-function-context.tsv` in the scan evidence directory.
+
+#### H-A-732 follow-up | docs profile
+
+The docs profile ran after the H-A-732 evidence and ledger changes. Six checks were proved, `overall_docs_passed=True`, and Harness cleanup passed. Python `3.12.2`, A-worktree import and F-rooted TEMP/TMP/TMPDIR were confirmed. Evidence `F:/paralls-verification/thread-a/a-owner-closure-docs-profile-20261211-02/evidence/`, run ID `579f43b99e584b68b13602697e93c4bb`. An earlier attempt used the D system temp root; that exact root is absent after cleanup. This is docs-profile evidence only.
+
+### H-A-733 | M1-2 Inventory/Holdings production closure | 2026-12-11
+
+- Static closure audit: `docs/verification/m1-2-inventory-holdings-production-closure-20261211.md`; raw output: `F:/paralls-verification/thread-a/a-m12-inventory-owner-closure-20261211-01/`.
+- Confirmed production construction and exact-reader dependencies still use legacy `InventoryAuthorityService`. `HoldingsAuthorityService` and `InventoryPlatformAuthority` have no `backend/app` construction sites. Central factory registers Holdings schemas but not Inventory platform schemas; Pack tree has no Inventory/Holdings FactType declaration.
+- H-A-716's `23 passed, 1 warning` and `26/0/0` remain mixed-worktree primitive/durable-reopen evidence only. This audit ran no pytest or Harness.
+- Required lead input: authorize a bounded first Inventory command family for Holdings-backed production migration across common-boundary `inventory_runtime.py` and enumerated callers/readers, and provide/approve that slice's Owner/FactType, scope, quantity unit, revision and legacy-inventory bootstrap/cutover source. Recommendation is to preserve old Inventory events for read-only history and switch the selected command's new quantity/reservation writes to the canonical Holdings stream within one atomic transaction. Without a concrete initial state and command family, do not create a parallel writer or alter old event meanings.
+- Follow-up static inspection of `holdings_runtime.py` confirms the writer's default principal/Owner ref is `owner:holdings`, `fact_type` is the stream key, expected/read/pinned revision are tied to that stream, and events are `authority_only`. Ten emitted event names match the ten Holdings EventSchema entries, which are registered in the central factory. No Holdings Pack FactType or production construction site exists. This does not close Owner/FactType activation or store enforcement. Literal `event_specs` scan: `F:/paralls-verification/thread-a/a-owner-event-specs-scan-20261211-01/event-specs-literals.tsv`.
+- Post-update docs profile passed six checks, cleanup passed, exit `0`, run ID `48044a445cf84ce7a2797ae3b9b21a3d`; raw export `F:/paralls-verification/thread-a/m12-holdings-closure-docs-20261211-01/`. Static result only.
+
+### H-A-736 | M1-2 Holdings 当前工作区原语复验 | 2026-12-11
+
+- At A HEAD `794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5` plus the current mixed worktree, `test_holdings_runtime.py` and `test_holdings_durable_reopen.py` returned `23 passed, 2 warnings in 0.54s`, exit `0`.
+- Registered selection `m1-2-holdings.json` returned `selected=26 problems=0 improvements=0`, exit `0`. Python `3.12.2`; `app.__file__` was inside the A worktree.
+- Raw logs: `F:/paralls-verification/thread-a/holdings-current-a-worktree-20261211-01/` and `...-02/`. This verifies the Holdings primitive only. Production Inventory migration remains unverified and blocked on command-family/cutover contract and shared-boundary authorization.
+
+### H-A-737 | M1-1 Bond private-read route 当前工作区复验 | 2026-12-11
+
+- Current mixed A worktree run of `test_ownership_bond_read_as.py`, `test_websocket_connection_context.py` and `test_morale_production_websocket.py` returned `24 passed, 10 warnings in 48.10s`, exit `0`; registered route selection returned `selected=5 problems=0 improvements=0`.
+- The focused tests cover Bond historical private reads, subject/target isolation, actor/session binding, and a production loopback TCP durable-reopen path. Evidence: `docs/verification/m1-1-bond-private-route-current-a-worktree-20261211.md`; raw output `F:/paralls-verification/thread-a/bond-private-route-current-a-worktree-20261211-01/` and `...-02/`.
+- Worktree-bound evidence only. It does not complete M1-1 U1–U11, full P-3 dispatch, archive/checkpoint closure, full backend, Harness all, clean checkout, integration or M8.
+
+#### H-A-725 follow-up | confirmed collection granularity
+
+- The project lead confirmed one canonical collection stream per Organization, a domain-separated SHA-256 `scope_id` derived from the complete Organization reference, and collection-stream semantics for canonical `expected_revision` and payload `source_revision`.
+- The approved implementation keeps v1 per-key streams/receipts immutable, adds a per-key marker plus canonical v2 event atomically on first write, and dual-reads the frozen legacy prefix and canonical stream. Same-key `effective_from_tick` remains strictly increasing; distinct keys are independent and collection `global_sequence` is append order only.
+- Runtime/EventSchema migration remains to be implemented and verified. The Organization Owner declaration, FactType Pack, Resolver/model contract and production command route stay separate goal-two gaps. Evidence is in `docs/verification/a-organization-qualification-cutover-contract-followup-20261211.md`.
+
+#### H-A-725 follow-up | durable registry blocker
+
+- A fresh F-drive SQLite probe committed a legacy v1 qualification event, closed the store, then attempted reopen with the same registry plus a new qualification event schema. Reopen failed with `gameplay_snapshot_event_schema_registry_mismatch`; raw output is `F:/paralls-verification/thread-a/a-organization-qualification-canonical-cutover-20261211-02/registry-mismatch-reproduction.log`.
+- Recommended bounded fix is to permit only a strict additive registry superset whose prior event type/version/digest entries remain unchanged, then rely on the existing first-write metadata update. Reopen/read, append, second reopen and digest-change rejection require tests.
+- `event_store.py` is a common storage boundary. No change has been made. Project-lead ruling is required before touching it; alternative is an externally owned database registry migration, for which no procedure or store inventory is currently documented. Details are in the cutover follow-up evidence.
+
+### H-A-734 | Owner event call-chain refinement | 2026-12-11
+
+- Extended target-two standards 1/2 static event inventory with same-class helper traversal. Of 88 `event_type` call-context rows, 51 helper closures syntactically contain an append API, 21 delegate without a local append found, and 16 are nonlocal targets or declarations/filters.
+- These categories do not prove production reachability, event Owner or complete persistence. The `gameplay.machine.*` candidates construct `MachineDecision` values and are not durable writes. Exact candidate table and limits: `docs/verification/a-owner-event-literal-scan-20261211.md`; raw partition `F:/paralls-verification/thread-a/a-owner-writer-attribution-20261211-01/`.
+- Static only. Next inspect each append branch and map principal, stream/revision, EventSchema, Pack FactType, visibility, consumers and replay. No tests or runtime changes.
+- Updated-ledger docs profile returned six proved checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `06591933974d44c3adfb9f342a7aa028`. Raw output `F:/paralls-verification/thread-a/a-owner-call-chain-docs-20261211-01/`. `git diff --check` exit `0`; existing line-ending warnings remain.
+
+### H-A-740 | Organization qualification canonical collection cutover | 2026-12-11
+
+- Implemented the confirmed SHA-256 Organization collection stream, collection revision CAS, per-key atomic cutover marker + v2 event, frozen legacy dual-read, receipt/revision validation, and an old-stream revision fence on cutover writes.
+- Implemented the authorized additive EventSchema registry compatibility in common-boundary `event_store.py`. Existing registration type/version/digest values must remain identical; expanded metadata persists with the first append.
+- Related mixed-worktree test set returned `166 passed, 23 warnings`, exit `0`. Evidence and exact paths are in `docs/verification/a-organization-qualification-canonical-cutover-20261211.md` and raw logs under `F:/paralls-verification/thread-a/a-organization-qualification-canonical-cutover-20261211-14/`.
+- Whole-repository pytest collection stopped on missing `jsonschema` in a scripts verification test, exit `2`. Backend full after adapting Morale call sites returned `11464 passed, 17 failed, 2 skipped, 2 xfailed, 244 warnings`, exit `1`, `1652.21s`. The qualification/Morale failures from the first full run are gone. Remaining failures are calibration, Population cold-ready/Harness evidence, and recovery child Git config. Exact failures and diagnostics are recorded in `docs/verification/a-organization-qualification-canonical-cutover-20261211.md`; raw log `F:/paralls-verification/thread-a/a-organization-qualification-canonical-cutover-20261211-19/pytest-backend-full.log`.
+- After adapting the remaining Morale producer/WebSocket tests to the approved collection revision and canonical qualification event, the 10-file related suite returned `183 passed, 25 warnings`, exit `0`; raw output `F:/paralls-verification/thread-a/a-organization-qualification-canonical-cutover-20261211-18/pytest-qualification-consumers-storage.log`.
+- Owner declaration, FactType Pack/Resolver contract, production writer route, checkpoint-aware qualification reads, selection/Harness all, clean checkout, integration and M8 remain open. Mixed-worktree evidence only. No commit, push, or merge.
+
+### H-A-741 | Additive EventSchema registry compatibility refresh
+
+- 在 A 当前混合工作区复验负责人已授权的 additive registry compatibility。定向套件为 `test_gameplay_event_schema_registry.py`、`test_organization_qualification_runtime.py`、`test_morale_read_as.py`、`test_morale_websocket_read.py`、`test_morale_production_websocket.py`，结果 `97 passed, 9 warnings`，退出码 `0`。
+- 验证覆盖旧库重开、严格追加 registry、新版本事件写入、再次重开、旧 digest 变化拒绝，以及 Organization canonical qualification cutover 和其 Morale/WebSocket 消费方。Python `3.12.2`、SQLite 版本和 A-worktree `app.__file__` 已记录。
+- 原始输出：`F:/paralls-verification/thread-a/a-additive-registry-refresh-20261211-01/`，包括 `environment.log`、`pytest.log`、`pytest-exit.txt`。这是当前混合工作区验证，不是单提交、干净 checkout、integration 或 M8 验收。
+- 当前 refs 未变：A HEAD `794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5`，upstream `origin/thread-a/ownership-bond-followup-20261121` at `8db04b050e647b19bd8dba01fd75ff3398ec6a21`，`origin/integration` `cd79102589670d64ac8d8b342dd91673c4d710e3`。工作区仍有既有未提交改动，未提交、未推送、未合并。
+- 目标二影响：解除本地 qualification cutover 的 storage compatibility 复验缺口，未解除 Owner declaration、FactType/Resolver/production route、checkpoint-consuming reader、Machine durable writer/checkpoint、Holdings production migration、Presence invariant、Harness/integration/M8 等缺口。
+
+### H-A-742 | Goal 2 qualification checkpoint and Machine writer closure audit
+
+- Static audit confirms `qualification_at()` still reconstructs legacy and canonical history directly from EventStore. Existing checkpoint-plus-tail tests prove generic replay equivalence only. No qualification projection identity/version, checkpoint state schema, or production checkpoint selector exists.
+- Static audit confirms `machine_runtime.py` has draft evaluation and `replay_machine_events()` only. No generic Machine durable writer, checkpoint/tail consumer, or revision-triggered scheduler exists. `OwnerCommitBuilder`/atomic batch helpers require caller-supplied authority inputs.
+- Evidence: `F:/paralls-verification/thread-a/a-goal2-next-closure-audit-20261211-01/audit.md`, with raw searches `qualification-rg.txt` and `machine-rg.txt`.
+- Required external inputs remain the qualification checkpoint state/projection contract, and for Machine the authoritative initial state, FactType-to-stream mapping, condition/input revision vector with same-tick coalescing, authoritative tick namespace, principal/visibility, and checkpoint source-revision contract. Facility v1 `transitioned@1` remains historical and is not reused.
+- No code, Pack, shared-boundary, ref, commit, push, merge or cleanup changes. This entry is static-only and does not close any target-two standard or M8.
+
+### H-A-743 | Formal checkpoint contract cross-check
+
+- 正式共享 Owner 迁移文档只规定通用 ProjectionCheckpoint 元数据、删除后重建 digest 一致性和增量读取方向，没有定义 Organization qualification 的投影状态、projector ID/version 或 checkpoint-aware `qualification_at` API。
+- 因此不能把通用 stream-last-event checkpoint 状态直接当资格历史投影。待输入应明确 per-key 有序资格记录、legacy cutover marker、canonical collection source revision vector、last global sequence、兼容字段和损坏 checkpoint 的 `unknown`/zero-write 行为。
+- 证据追加在 `F:/paralls-verification/thread-a/a-goal2-next-closure-audit-20261211-01/audit.md`。本条静态核对，没有代码、Pack、共同边界、refs、提交、推送或合并变更。
+
+### H-A-744 | Goal 2 audit documentation profile
+
+- Fresh `scripts/verification/harness.py --profile docs` completed with `overall_docs_passed=True`, `harness_cleanup=passed`, exit `0`.
+- Evidence export and raw output: `F:/paralls-verification/thread-a/a-goal2-docs-after-checkpoint-audit-20261211-01/`; Python/temp/output paths were F-rooted for this run.
+- This verifies documentation consistency only. It does not verify qualification checkpoint consumption, generic Machine durable writing, full backend, Harness all, integration or M8. No source, Pack, shared-boundary or ref changes.
+
+### H-A-745 | Organization qualification checkpoint contract proposal
+
+- Added a concrete contract proposal for the missing qualification checkpoint reader. It recommends projector `organization-qualification` version `2`, projection schema `1`, per-key normalized records plus cutover markers, canonical and legacy source revision vectors, strict tail validation, and fail-closed `unknown`/zero-write behavior.
+- Existing `qualification_at(...)` remains compatible. A checkpoint-aware path is proposed as an explicit internal/API extension and must validate checksum, applied IDs, source revisions, marker fences and authoritative tick before use.
+- Decision required: approve projector/state identity, whether legacy streams are retained in checkpoints or lazily validated, and whether invalid checkpoints may explicitly full-replay. No runtime or persistent schema was changed.
+- Proposal: `docs/verification/a-organization-qualification-checkpoint-contract-proposal-20261211.md`.
+
+### H-A-746 | Generic Machine durable writer contract proposal
+
+- Added a concrete Machine v2 writer proposal based on the formal Machine spec. It preserves Facility `gameplay.machine.transitioned@1` history, uses v2 transitioned/pending/locked events, and requires caller-supplied Owner stream, principal, visibility, authoritative initial state, world tick and input revision vector.
+- The proposal defines same-tick input folding, idempotency identity, zero-write rejection behavior, OwnerCommitBuilder integration, replay/checkpoint fields and v1 refusal.
+- Decision required before implementation: first production FactType, authoritative initial-state source, Owner stream/principal/visibility, scheduler and same-tick rule, projector identity/version and invalid-checkpoint behavior.
+- Proposal: `docs/verification/a-generic-machine-durable-writer-contract-proposal-20261211.md`. No runtime, Pack, shared-boundary or ref changes.
+
+### H-A-747 | Machine first-domain candidate audit: LifeState
+
+- LifeState has a registered Machine definition, stewarded Owner classification, identifiable authoritative streams/revisions, and existing source receipt/pin checks.
+- It cannot currently serve as a generic Machine writer because its authority persists `gameplay.character.life_state_changed@2`, while generic Machine requires `machine.transitioned@2/pending@1/locked@1`. Reusing or replacing the LifeState event would change persisted meaning; adding a parallel writer would create a second truth.
+- A versioned LifeState-to-Machine migration event and reader strategy are required before implementation. Evidence: `docs/verification/a-machine-first-domain-candidate-audit-20261211.md`.
+- No runtime, Pack, shared-boundary or ref changes.
+
+### H-A-748 | Machine candidate audit: Facility Gate
+
+- Facility Gate has production writes and condition revision fields, but Pack/runtime intentionally use `gameplay.machine.transitioned@1` with the historical `{from,to}` payload.
+- It cannot close Generic Machine v2 without a versioned event and dual-read migration. No generic writer change was made.
+- Added to `docs/verification/a-machine-first-domain-candidate-audit-20261211.md`.
+
+### H-A-749 | Machine candidate audit: Information and ReferenceData
+
+- Information report and ReferenceData dataset status are declared Machine FactTypes, but their existing durable events are owner-specific (`siege_report_published`, `dataset_registered/corrected/revoked`) with established private/authority-only semantics.
+- Neither can be reused as Generic Machine v2 without an explicit versioned event migration. No runtime changes.
+- Evidence appended to `docs/verification/a-machine-first-domain-candidate-audit-20261211.md`.
+
+### H-A-750 | LifeState migration decision matrix
+
+- Added executable options for LifeState: versioned `machine.transitioned@2` plus legacy dual-read (recommended), compatibility-only evaluator adapter, or defer.
+- Option A preserves `gameplay.character.life_state_changed@1/@2`, requires one authority/transaction, cutover or source fence, and lists the required replay/reopen/zero-write tests. Option B cannot satisfy Generic Machine durable-event acceptance. Option C leaves M1-6 open.
+- Evidence: `docs/verification/a-machine-first-domain-candidate-audit-20261211.md`. No code or persisted event changes.
+
+### H-A-751 | Current A workspace inventory refresh
+
+- Fresh read-only inventory records 138 expanded porcelain paths and 0 staged paths. Raw status: `F:/paralls-verification/thread-a/a-workspace-inventory-goal2-20261211-09/porcelain.txt`; refs: `refs.txt`; count: `path-count.txt`.
+- Refs unchanged: HEAD `794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5`, upstream `origin/thread-a/ownership-bond-followup-20261121` at `8db04b050e647b19bd8dba01fd75ff3398ec6a21`, `origin/integration` `cd79102589670d64ac8d8b342dd91673c4d710e3`.
+- All existing tracked modifications and untracked paths remain untouched. This inventory does not classify files as safe to delete and does not claim the workspace is clean.
+
+### H-A-752 | Target-two matrix M1-6 update and docs gate
+
+- Updated target-two matrix with the candidate-domain result: LifeState, Facility Gate, Information and ReferenceData all have owner-specific persisted event contracts; none is a generic Machine v2 writer without versioned migration and dual-read.
+- Fresh docs profile returned `overall_docs_passed=True`, six checks proved, cleanup passed, exit `0`. Evidence `F:/paralls-verification/thread-a/a-goal2-docs-after-machine-candidate-matrix-20261211-01/`.
+- This is documentation and static closure evidence only. No runtime, Pack, shared-boundary or ref change.
+
+### H-A-753 | Information Resolver and invariant contract proposal
+
+- Added a concrete contract proposal for Information's three observed FactTypes, existing commands, resolver model identities and cross-fact invariants. Proposed IDs are not registered.
+- The proposal preserves current report/knowledge/dataset events and pins existing source/delivery revisions. It identifies the unresolved ReferenceData command-catalog ownership, stable invariant IDs, checkpoint identity and future Generic Machine migration.
+- Evidence: `docs/verification/a-information-resolver-invariant-contract-proposal-20261211.md`. No Owner declaration, model, Pack or runtime change.
+
+### H-A-754 | Information and ReferenceData focused verification refresh
+
+- Current mixed A worktree focused tests for Information report/knowledge, checkpoint replay, production wiring, ReferenceData license admission and Pack registration returned `51 passed, 5 warnings`, exit `0`.
+- Registered selections returned `siege_information selected=28 problems=0 improvements=0` and `reference_data selected=16 problems=0 improvements=0`, both exit `0`.
+- Python/import and F-rooted temp/output evidence are in `F:/paralls-verification/thread-a/a-information-reference-focused-20261211-01/`.
+- These results verify existing behavior, replay, recipient/private or authority-only reads and wiring only. They do not close Information Owner declaration, Resolver/model registration, Owner-level invariants, clean checkout, integration or M8.
+
+### H-A-755 | Production/Presence focused verification refresh
+
+- Current mixed A worktree focused suite covering M6-5 siege runtime, Presence production WebSocket, Place passability and Facility commissioning returned `74 passed, 23 warnings`, exit `0`.
+- Registered selections: `m6-5-production-wiring 6/0/0`, `m6-5-presence-passability 8/0/0`, `m2-2-presence-read-as 29/0/0`, `m2-2-presence-websocket-route 1/0/0`; all exit `0`.
+- Evidence: `F:/paralls-verification/thread-a/a-production-presence-focused-20261211-01/`.
+- These results verify current production paths and replay/read vectors. They do not close stewarded Production/Presence Owner declarations, stable cross-FactType invariant IDs, clean checkout, integration or M8. Production content values are versioned in the current Pack, but no broader formal Gate parameter contract is inferred.
+
+### H-A-756 | Goal-two docs profile after Information/Presence updates
+
+- Fresh docs profile returned `overall_docs_passed=True`, six checks proved, cleanup passed, exit `0`.
+- Evidence export: `F:/paralls-verification/thread-a/a-goal2-docs-after-information-presence-20261211-01/`.
+- This validates documentation consistency only. It does not close Owner declarations, Machine migration, full backend, Harness all, integration or M8.
+
+### H-A-757 | Goal-two matrix freshness correction
+
+- Static audit found stale historical wording in matrix row 2 and row 10. A current-state correction was appended without rewriting history.
+- Row 2 now points to H-A-740's implemented Organization collection cutover and retains the open Owner/FactType/Resolver/production-route gaps.
+- Row 10 now records the latest full backend result `11464 passed, 17 failed, 2 skipped, 2 xfailed, 244 warnings`, exit `1`, plus H-A-741's `97 passed, 9 warnings` focused refresh.
+- Evidence is appended to `docs/verification/architecture-v2-goal2-gap-matrix-20261210.md`. No code or refs changed.
+
+### H-A-758 | Matrix freshness docs gate
+
+- After appending current-state corrections, fresh docs profile returned `overall_docs_passed=True`, six checks proved, cleanup passed, exit `0`.
+- Evidence: `F:/paralls-verification/thread-a/a-goal2-docs-after-matrix-freshness-20261211-01/`.
+- No source, Pack, shared-boundary or ref changes.
+
+### H-A-759 | Consolidated owner decisions pending
+
+The following three semantic decisions are grouped for the next implementation gate:
+
+1. **LifeState/Machine:** choose versioned `machine.transitioned@2` plus dual-read of existing `gameplay.character.life_state_changed@2`, compatibility-only adapter, or defer Generic Machine writer.
+2. **Information declaration:** approve the three proposed Resolver IDs and whether ReferenceData belongs in the Information declaration.
+3. **Presence declaration:** provide a stable cross-FactType invariant ID, participating FactTypes, expression/check scope, and unknown/reject behavior before declaration activation.
+
+Until these decisions arrive, A continues only bounded verification and static contract work. No new persisted event, Resolver, Owner declaration, Pack or invariant is registered.
+
+### H-A-760 | Holdings/Inventory first production slice proposal
+
+- Proposed the first production slice as atomic Holdings reservation lifecycle (`reserve` then `release`/`settle`), excluding cross-tick in-transit and transport.
+- Preserves approved semantics: quantity in Holdings, quality in Pool, dual `reservation_ref`/`idempotency_key`, authority-only events, canonical stream revisions and zero-write stale/invalid paths.
+- `inventory_runtime.py` remains a common boundary. Inventory Owner input is still required for command route, canonical lot/container FactType/scope/unit, legacy bootstrap/cutover and receipt migration. No code or shared-boundary change.
+- Proposal: `docs/verification/a-holdings-inventory-first-slice-proposal-20261211.md`.
+
+### H-A-761 | Process scheduler and settlement contract proposal
+
+- Added a Process contract candidate covering non-tick and tick idempotency, authoritative scheduler/catch-up, pause/handoff, versioned exit conditions and Pool settlement ownership.
+- Preserves existing Process projector semantics and keeps Pool as the sole quantity writer. Unknown inputs remain pending with no settlement.
+- Required inputs are scheduler tick/cadence/backlog policy, domain exit-condition/source revisions and Pool settlement fields/units/receipt. No runtime or common-boundary change.
+- Proposal: `docs/verification/a-process-scheduler-settlement-contract-proposal-20261211.md`.
+
+### H-A-762 | Place occupancy and movement contract proposal
+
+- Added a Place contract candidate covering semantic movement commit points, occupancy/path CAS, passability source revision, authoritative tick and zero-write stale/duplicate behavior.
+- Missing or conflicting passability remains `unknown` or rejected per approved route, never passable by default. Place does not write Presence, Facility or Holdings facts.
+- Required inputs are canonical Place FactType/scope, passability source and unknown behavior, path revision producer, tick namespace and visibility. No runtime/common-boundary change.
+- Proposal: `docs/verification/a-place-occupancy-movement-contract-proposal-20261211.md`.
+
+### H-A-763 | Target-two consolidated decision matrix
+
+- Consolidated all current six-primitive and target-two contract proposals into one decision packet with owner input, shared-boundary impact and evidence links.
+- Ordered implementation after decisions: declarations/FactTypes, qualification checkpoint reader, approved Machine migration, Holdings production slice, Process/Place adapters, then M8/integration verification.
+- Proposals and focused tests remain distinct; no proposal is treated as completed implementation.
+- Matrix: `docs/verification/architecture-v2-target2-decision-matrix-20261211.md`. No runtime, Pack, shared-boundary or ref changes.
+
+### H-A-764 | Consolidated decision matrix docs gate
+
+- Fresh docs profile after adding the target-two decision matrix returned `overall_docs_passed=True`, six checks proved, cleanup passed, exit `0`.
+- Evidence: `F:/paralls-verification/thread-a/a-goal2-docs-after-decision-matrix-20261211-01/`.
+- No runtime, Pack, shared-boundary or ref changes.
+
+### H-A-765 | Target-two rulings and active implementation gate
+
+The accepted design directions and their current implementation boundaries are recorded in `docs/verification/architecture-v2-target2-decision-matrix-20261211.md` and tracked in the A board under H-A-765. The Information decision is not yet implemented because the current Pack compiler checks Owner resolver, command, and output closure per loaded Pack, while the approved Information facts are split across `county_siege_information` and `reference_data`. The next step is to establish the narrow composed-registry contract with tests before registering the declaration. Presence remains dependent on an authoritative cross-FactType invariant contract. No commit, push, merge, or ref update was made.
+
+### H-A-766 | Accepted-rulings docs verification
+
+Fresh docs profile on the mixed A worktree passed with `overall_docs_passed=True`, all six checks proved, `overall_harness_passed=True`, cleanup passed, exit `0`. Evidence export: `F:/paralls-verification/thread-a/a-goal2-docs-after-accepted-rulings-20261211-01/`. This is documentation-only verification and does not validate implementation or close any remaining runtime/input gate.
+
+### H-A-767 | Information Owner composed Pack implementation
+
+The mixed A worktree now registers the native Information declaration and model-backed Resolver IDs `information_report_publication@1`, `information_knowledge_update@1`, and `information_dataset_lifecycle@1`. The new `county_siege_information@2.0.0` composes unchanged `reference_data@1.0.0`; its canonical dataset commands are `information.register_dataset`, `information.correct_dataset`, and `information.revoke_dataset`. Existing runtime entry points and `reference_data.*` envelopes remain supported, with the prior durable event types and payload semantics preserved.
+
+Verification is `294 passed, 5 warnings` for the final focused Information/ReferenceData/M6-5 suite. Selections were `siege_information 28/0/0`, `reference_data 16/0/0`, and `information_owner_closure 4/0/0`. The first deployment-bootstrap run failed on a v1/v2 hash collision in the test fixture; the corrected v1 and v2 pins pass. Evidence is `docs/verification/a-information-owner-composed-pack-20261211.md`; final raw logs are under `F:/paralls-verification/thread-a/a-information-owner-focused-20261211-02/` and initial RED under `F:/paralls-verification/thread-a/a-information-owner-bootstrap-red-20261211-01/`.
+
+This is current mixed-worktree evidence only. No commit, push, merge, or ref changed. No deployed manifest was available to verify the v2 initial ref and trusted hashes. ReferenceData still has no production Gateway/L5 command route or `GameplayReadAs` dataset status read. Full backend, Harness all, clean checkout, integration, and M8 remain unverified. Presence invariant input remains separately open.
+
+The docs profile was subsequently rerun after updating the target-two and 11-standard matrices and then after the evidence edits: all six checks proved, cleanup passed, exit `0`. The final evidence export is `F:/paralls-verification/thread-a/a-goal2-docs-after-information-owner-20261211-03/`. This is documentation-only evidence recorded under board H-A-769 and does not widen the implementation verification scope.
+
+### H-A-771 | Machine durable writer and Facility v2 migration
+
+- The generic Machine commit entry now accepts domain-supplied authority, stream, visibility, tick and input revisions. It persists versioned decisions, event time and source pins; stale inputs reject with zero writes; false conditions append nothing; exact receipts replay after source advancement.
+- The Facility Gate uses the shared Machine evaluator to write `gameplay.machine.transitioned@2` inside the existing atomic Pool/latch transaction. The Facility latch projector reads old v1 `{from,to}` events and new v2 state fields, and checks v2 evidence against the Pool adjustment. EventSchema v1 digest and historical payload remain intact.
+- Verification: focused Machine/Facility/EventSchema tests `71 passed, 6 warnings`; M1-6 selection `36/0/0`. Evidence: `docs/verification/a-machine-durable-writer-current-a-20261211.md`; raw output `F:/paralls-verification/thread-a/a-machine-facility-final-20261211-01/`.
+- Related Facility Presence and M6-5 selections returned `112/0/0` and `29/0/0`. Fresh docs profile passed all six checks with cleanup passed, exit `0`; exported evidence is `F:/paralls-verification/thread-a/a-machine-docs-20261211-02/`.
+- The Harness profile reported an internal D-root run-scope despite the F-root export. Cleanup passed and a read-only check confirmed the reported run-scope no longer exists; the exact paths and the initial pre-run export-directory rejection are recorded in the evidence file.
+- Mixed A worktree only. Checkpoint-tail Machine reconstruction, LifeState migration, full backend, Harness all, clean checkout, integration and M8 remain open. No commit, push, merge or ref change.
+
+### H-A-772 | Information Owner approved-contract re-verification | 当前工作区已验证 | 2026-12-11
+
+- Current A mixed worktree HEAD `794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5`. Focused Information/ReferenceData/M6-5 tests: `294 passed, 5 warnings`, exit `0`. Selections: `siege_information 28/0/0`, `reference_data 16/0/0`, `information_owner_closure 4/0/0`, all exit `0`.
+- Python `3.12.2`, SQLite `3.43.1`, `app.__file__` in A worktree. Final run's `TMPDIR/TEMP/TMP` and Harness run-scope were under F. Raw focused output: `F:/paralls-verification/thread-a/a-information-owner-recheck-20261211-01/`. Final docs export: `F:/paralls-verification/thread-a/a-information-final-ruling-docs-20261211-02/`.
+- One preliminary docs run selected `D:/codex-temp/user-temp` despite `TEMP/TMP` overrides; Harness cleanup passed and the owned run directory was confirmed absent. It is excluded from F-rooted evidence. The corrected run explicitly set `TMPDIR` and passed.
+- Scope remains mixed A worktree only. Deployment selection, Information dataset Gateway/L5, dataset `GameplayReadAs`, full backend, Harness all, clean checkout, integration, and M8 remain unverified. Next dependency step remains the M1-6 checkpoint/tail consumer after H-A-771. No source refs changed, and no commit, push, merge, or cleanup was performed.
+
+- Post-ledger verification after recording H-A-772: `scripts/verification/harness.py --profile docs --export-evidence F:\paralls-verification\thread-a\a-information-final-ruling-docs-20261211-03` returned `overall_docs_passed=True`, all six checks proved, `overall_harness_passed=True`, cleanup passed, exit `0`. Python `3.12.2`; both Harness run-scope and `TMPDIR/TEMP/TMP` were under `F:\paralls-verification\thread-a\tmp-information-final-ruling-docs-20261211-03`. The exact exported report and command log are in the linked directory.
+
+### H-A-773 | M1-6 Machine checkpoint/tail contract gap | 静态核对，待负责人裁定 | 2026-12-11
+
+- H-A-771 已在 A 混合工作区实现并验证 caller-input Machine durable writer 与 Facility `transitioned@2` / historical v1 双读。当前正式差距矩阵中 2026-12-10 的“尚无通用 durable writer”措辞已通过追加的 current-state correction 标为历史快照。
+- 静态核对：`ProjectionCheckpoint` 元数据可复用，但 `GameplayProjectionReplay` 仅投影 generic last-event 状态；`replay_machine_events()` 需要调用方提供 Machine definitions 与 initial states，不消费 checkpoint。Machine 特定 projector 不能直接复用通用 reducer。
+- 建议先采用不改 `models.py`、`replay.py`、EventStore 的 generic Machine state projector：调用方显式给出 definitions、authoritative initial states 与 source stream scope；checkpoint 固定这些输入摘要、每个 FactType 状态、source revision vector、last global sequence 和 applied IDs；损坏/不兼容 checkpoint 返回失败且零写，full replay 只能由调用方显式选择。Facility v1 仍由现有 Facility reader 处理。候选方案与字段见 `docs/verification/a-generic-machine-durable-writer-contract-proposal-20261211.md` 的后续章节。
+- 缺的裁定是 Machine checkpoint 复用上述显式输入合同，还是先等领域 adapter 映射或只做 Facility 专项。未实现 checkpoint API，未新增事件/schema，未改共同边界。目标二标准 3 与 M8 仍未闭合。
+- H-A-771 验证仍为 `71 passed, 6 warnings` / M1-6 `36/0/0`，不是本 checkpoint proposal 的验证。Current-state matrix correction is documentation-only and receives a fresh docs profile in this record. No commit, push, merge, or ref change.
+
+- Post-H-A-773 docs Harness profile: `overall_docs_passed=True`, all six checks proved, `overall_harness_passed=True`, cleanup passed, exit `0`. Export: `F:/paralls-verification/thread-a/a-machine-contract-docs-20261211-05/`. This is documentation consistency evidence only; no Machine checkpoint code was exercised.
+
+### H-A-774 | Information ReferenceData production ingress and read boundary | 静态核对，待负责人裁定 | 2026-12-11
+
+- `m6_5_siege_runtime.py` 的 Gateway `command_outputs` 与 handlers 仅接入 `information.update_knowledge`，没有 dataset register/correct/revoke writer。`main.py` 仅有 report-publication HTTP route 和 report/knowledge WebSocket reads；未发现 dataset mutation/read route。
+- `GameplayReadAs` 的 Information mapping 仅覆盖 report 与 recipient knowledge，外部 principal 当前限定 `character:*`。Dataset Pack visibility 则是 private `role:information_authority`。既有合法读取仍由 `ReferenceDataAuthority.view_for(reader_scope="authority")` 提供，生产消费者为 `FrozenReferenceDatasetInput.validate_against`，没有映射成用户/角色 `read_as`。
+- `BOUNDARIES.md` 将 `backend/app/main.py` 列为未分配/交叉文件；虽然 B 独立实施职责已关闭，当前 unified goal 仍要求共同文件边界先得到负责人裁定。不能把旧 Pack 的 role selector 推断成 WebSocket actor 的可信角色授予，也不能代造 writer principal。
+- 推荐保持现有 authority-only dataset 读取语义，并将 dataset mutation 只接入受信任的 authority command ingress，使用既有 `authority:reference_data` 身份和 EventStore contracts；不新增 actor-visible dataset read。实施前需负责人确认受信任 ingress 的调用边界并明确授权 A 改 `main.py`，或裁定 dataset writes 仅通过受控部署/预置数据完成。当前只静态核对，未改代码或 Pack。标准 1/2/4/6 与 M8 不因 Pack command catalog 通过而关闭。
+- 证据路径：`backend/app/gameplay/m6_5_siege_runtime.py` 的 `information_outputs`/Gateway 注册、`backend/app/main.py` 的 report route 与 Information WebSocket branches、`backend/app/gameplay/read_as.py` 的 `_INFORMATION_READS`/principal validation、`backend/app/population_continuity/branch_preview.py` 的既有 authority-only consumer。无需 B 交付。未提交、未推送、未合并、未移动 refs。
+
+- H-A-774 文档记录后的 fresh docs profile：六项 checks proved，`overall_docs_passed=True`，cleanup passed，exit `0`。导出 `F:/paralls-verification/thread-a/a-reference-data-ingress-docs-20261211-07/`。这是 docs-only 证据。
+
+### H-A-775 | Target-two backend full and Information command ruling | 2026-12-11
+
+当前 A 混合工作区 backend 全量为 `11488 passed, 3 failed, 2 skipped, 2 xfailed, 245 warnings`，退出码 1。清除本轮 pytest 进程的 `GIT_CONFIG_*` 后，Recovery probe 复验通过，cold-ready payload ratio 仍为 `1.2272427322349497`，超过 1.1。另有一个 calibration 测试因 D 盘外部证据路径被读取后缺少 `tokenizers` 而失败。根目录 pytest 收集还因缺少 `jsonschema` 退出 2。全部命令、环境、原始输出和限制见 `docs/verification/a-goal2-full-current-20261211.md`。不将其报告为全量通过。
+
+负责人已确认 Information dataset 的规范 Pack 命令使用 `information.*` 并保留 `reference_data.*` runtime input。此项与 H-A-767 现有实现一致。生产可信 ingress 及共同边界 `main.py` 的授权仍未解决，保持 H-A-774 待裁定。
+
+H-A-775 documentation follow-up: the fresh docs Harness profile passed all six checks with cleanup, exit `0`; export is `F:/paralls-verification/thread-a/a-goal2-docs-after-full-20261211-01/`. This does not change the backend full-suite failure status.
+
+### H-A-776 | Qualification cutover verification
+
+The Organization qualification additive EventSchema registry and canonical collection-stream cutover now have current mixed-A worktree evidence. Verification scope and raw evidence are maintained in `docs/verification/a-organization-qualification-additive-registry-cutover-20261211.md`. This does not close Organization Owner/FactType/Resolver/production-route work, checkpoint-tail reconstruction, full backend, Harness all, integration, or M8. No refs changed.
+
+### H-A-777 | Strict registry removal rejection
+
+A separate durable-store regression now covers removal of a previously saved EventSchema registration. The final test module result is `23 passed`, and the Organization selection is `38/0/0`. Detailed evidence remains in `docs/verification/a-organization-qualification-additive-registry-cutover-20261211.md`. Runtime behavior and refs did not change.
+
+### H-A-778 | M3-1 current A worktree verification
+
+Fresh current mixed-worktree evidence is recorded in `docs/verification/m3-1-owner-commit-builder-current-a-tip-20261211.md`: focused tests `255 passed`, selection `7/0/0`. This is not commit, clean-checkout, integration, full-backend, Harness-all or M8 evidence. No refs changed.
+
+### H-A-779 | M3-2 StoreReadSnapshot current A verification
+
+Fresh mixed-worktree evidence: focused M3-2 suite `74 passed`; registered selection `7/0/0`. Details are appended to `docs/verification/m3-2-store-read-snapshot-20261122.md`. This does not close the broad M3-2 gate or Architecture v2. No refs changed.
+
+### H-A-780 | Information Owner current A verification
+
+Fresh mixed-worktree verification is recorded in `docs/verification/a-information-owner-composed-pack-20261211.md`: focused `294 passed, 6 warnings`; selections `28/0/0`, `16/0/0`, and `4/0/0`. Deployment, ReferenceData production ingress/read, full backend, integration and M8 remain open. No refs changed.
+
+### H-A-781 | 工作区分类与保留状态 | 2026-12-11
+
+A 与正式文档仓库的准确 refs、逐路径分类、预先存在的文件、疑似历史临时产物和来源未核路径统一记录于 `docs/verification/a-workspace-classification-20261211.md`。A 状态快照为 263 项，本清单使 A 当前增加一个已确认归属的未跟踪 evidence 文件。用户指定的四份文档 diff 已读并保留。其他文件继续保留，未进行删除或移动。原始 A porcelain 状态在 `F:/paralls-verification/thread-a/workspace-classification-status-20261211-01.txt`。没有 refs 变更。
+
+- H-A-781 verification follow-up: docs Harness profile passed all six checks with cleanup, exit `0`. Export: `F:/paralls-verification/thread-a/a-workspace-classification-docs-20261211-01/`. This is documentation consistency evidence; the inventory itself remains static classification and no source/runtime test was run.
+
+- Final H-A-781 docs-gate refresh after the inventory and ledger updates: six docs checks proved, cleanup passed, exit `0`; `git diff --check` exit `0`; evidence `F:/paralls-verification/thread-a/a-workspace-classification-final-20261211-02/`. Python `3.12.2`. No pytest/runtime claim is attached to this documentation-only check.
+
+### H-A-782 | M1-6 Machine checkpoint/tail 当前 A 工作区验证 | 2026-12-11
+
+`MachineStateProjector` folds generic Machine event state into the existing `ProjectionCheckpoint` contract using caller-supplied machine definitions, authoritative initial states, and FactType-to-stream scope. Tail replay validates checkpoint prefix, source revision continuity, applied event IDs, and Machine state chains. Invalid checkpoints and revision gaps fail closed without partial state. Facility `transitioned@1` remains a domain-reader contract.
+
+Verification is mixed A-worktree only: Machine/Pack/EventSchema/Facility/frozen-registry focused suite `236 passed, 6 warnings` (exit 0); M1-6 selection `43 selected, 0 problems, 0 improvements`; frozen shared-replay `990 selected, 0 problems, 0 improvements`. Exact scope and raw outputs are in `docs/verification/a-machine-checkpoint-tail-current-a-20261211.md`. `git diff --check` passed. No commit, push, merge, ref movement, or cleanup occurred.
+
+This does not establish a clean checkout, individual commit, integration, full backend, Harness all, deployed behavior, or M8. LifeState migration and authoritative initial-state/source mapping and producer-consumer closure for all domains remain open. The target-two gap-matrix M1-6 sections are historical snapshots; this record updates current status without rewriting their evidence.
+- H-A-782 docs follow-up: fresh `scripts/verification/harness.py --profile docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; export `F:/paralls-verification/thread-a/a-machine-ledger-docs-20261211-01/`. The internal run scope and TMPDIR/TEMP/TMP were under F. Documentation consistency only.
+
+### H-A-783 | Organization qualification checkpoint reader gap | 静态核对，待合同裁定 | 2026-12-11
+
+- `qualification_at()` 仍从 EventStore 直接重建 legacy/canonical 历史。现有 reopen 测试只证明 generic `GameplayProjectionReplay` checkpoint + tail 等价，没有验证资格专用投影、marker fence、checkpoint selection 或 reader 消费 checkpoint。
+- 推荐合同已追加至 `docs/verification/a-organization-qualification-checkpoint-contract-proposal-20261211.md`：`organization-qualification@2` / schema `1`；保留任意历史 tick 查询所需的完整规范化记录与 immutable legacy cutover marker；source revision vector 覆盖 canonical 与已表示的 legacy streams；checkpoint/tail 无效时返回 `unknown` 且零写；full replay 仅在调用方显式选择时运行。
+- 当前记录中找不到项目负责人对 projector identity/state shape、legacy prefix 保留/fence 策略、invalid checkpoint fallback 行为的明确裁定，因此不新增资格 reader 实现，不把通用 Machine checkpoint 测试当作资格 reader 验收。所需合同裁定集中于上述 proposal。
+- 该项静态核对；无 runtime、测试、ref、提交、推送或合并改动。
+- H-A-783 documentation verification: fresh docs Harness passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; export `F:/paralls-verification/thread-a/a-machine-and-qualification-ledger-docs-20261211-01/`. Documentation consistency only; no qualification reader implementation was tested.
+
+### H-A-784 | Organization qualification checkpoint-aware reader | 2026-12-11
+
+The adopted recommended checkpoint contract is implemented in the A mixed worktree. Projector identity is `organization-qualification@2`, projection schema is `1`, and checkpoint state retains per-key qualification history and cutover markers. The revision vector includes the canonical Organization collection stream and each represented legacy stream. `create_qualification_checkpoint()` creates a validated checkpoint for explicit persistence. `qualification_at()` consumes the newest matching checkpoint and validates exact prefix events, tail event identities/order, source revisions, transaction receipts, history chains, and cutover fences. Invalid checkpoint/tail state returns `unknown`; full-history resolution is used when no checkpoint exists.
+
+Focused Organization/Morale/Presence/Place suite: `116 passed, 1 xfailed, 10 warnings`, exit `0`. Qualification selection: `41/0/0`, exit `0`. Full RED/GREEN evidence and exact command are in `docs/verification/a-organization-qualification-checkpoint-reader-20261211.md`; raw output is under `F:/paralls-verification/thread-a/a-orgqual-checkpoint-final-20261211-02/` and `F:/paralls-verification/thread-a/a-orgqual-checkpoint-selection-20261211-03/`.
+
+This updates H-A-783's earlier pending-contract status based on the accepted recommendation. Production checkpoint scheduling, complete M2-2/U7 and Owner/Pack closure, full backend, Harness `all`, clean checkout, integration, deployment, and M8 remain open. The work is uncommitted and applies only to the mixed A worktree.
+
+- H-A-784 docs Harness: `scripts/verification/harness.py --profile docs --export-evidence F:/paralls-verification/thread-a/a-orgqual-checkpoint-docs-20261211-01` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`. Python `3.12.2`; internal run scope and temporary paths were under F. Documentation consistency only.
+
+### H-A-785 | ReferenceData ingress decision needed
+
+The Information Pack command naming is resolved: use canonical `information.register_dataset`, `information.correct_dataset`, and `information.revoke_dataset`, while accepting existing `reference_data.*` runtime inputs. The composed Pack already follows this decision and H-A-767/H-A-780 recorded worktree-level tests.
+
+Production ingress remains open. The existing writer requires both envelope principal and source to equal `authority:reference_data`; there is no corresponding external credential setting or dataset route. The proposed options and code-path evidence are in `docs/verification/a-reference-data-production-ingress-decision-20261211.md`. Recommended direction is a dedicated signed authority receipt, separate from report-publisher credentials and world-admin credentials. This requires a ruling on a narrowly scoped `main.py` route because that file is a shared boundary. Do not infer authority from a generic admin session. No implementation or route change has been made.
+
+The docs Harness was rerun with separate F-rooted temporary and export directories. All six docs checks passed, `overall_harness_passed=True`, cleanup passed, and `git diff --check` passed. Evidence: `F:/paralls-verification/thread-a/a-reference-data-ingress-ruling-docs-20261211-02/`. The first attempt placed TMPDIR inside the export directory and was rejected by the Harness exporter; it is retained as a failed preliminary attempt and is not counted as passing evidence.
+
+### H-A-786 | ReferenceData signed production ingress delivered in A worktree
+
+The project lead accepted the dedicated signed authority ingress. A now has `REFERENCE_DATA_AUTHORITY_SECRETS_JSON` and `/api/v2/information/reference-data-command`. The route verifies the signed `ReferenceDatasetCommandReceipt`, preserves canonical `information.*` command names and legacy `reference_data.*` runtime inputs, commits through the existing authority writer, and dispatches its committed outbox. Dataset output remains authority-only.
+
+Current A-worktree evidence is `32 passed, 6 warnings`; ReferenceData selection `18/0/0`; Information Owner closure selection `6/0/0`. Details and raw-output links are in `docs/verification/a-reference-data-signed-production-ingress-20261211.md`. This does not establish production secret deployment, durable HTTP reopen, clean checkout, isolated commit, integration, full backend, Harness `all`, or M8. A owns `main.py` under the unified-thread rule. The external dataset command is a direct Information Owner ingress, and this work does not claim a new L5 reaction.
+
+Follow-up verification expanded the focused suite to `59 passed, 6 warnings`, the ReferenceData selection to `20/0/0`, and kept Information Owner closure at `6/0/0`. The durable writer survives SQLite close/reopen and exact receipt retry; config reload reads the dedicated signer map. Raw output: `F:/paralls-verification/thread-a/a-reference-data-durable-ingress-final-20261211-02/`. This does not verify HTTP-level restart/reopen or deployed signer configuration.
+
+### H-A-787 | ReferenceData signed ingress final selection rerun
+
+The current 20-node ReferenceData selection was rerun with `selected=20 problems=0 improvements=0`; Information Owner closure returned `6/0/0`. Python `3.12.2`, SQLite `3.43.1`, and the A-worktree `app.__file__` were verified. Raw output is `F:/paralls-verification/thread-a/a-reference-data-final-current-20261211-01/`; temporary variables pointed to the separate F-rooted `tmp-a-reference-data-final-current-20261211-01/`. This is mixed-worktree evidence only. Deployment, HTTP-process restart/reopen, full backend, Harness all, clean checkout, integration and M8 remain unverified. No refs changed. Full evidence is `docs/verification/a-reference-data-signed-production-ingress-20261211.md`.
+
+### H-A-788 | ReferenceData ingress focused and docs-gate evidence; target-two current-state correction
+
+Current A mixed-worktree focused tests returned `59 passed, 6 warnings`; the current ReferenceData and Information Owner closure selections returned `20/0/0` and `6/0/0`. Docs Harness passed six checks with cleanup. The latest full backend result is still H-A-775's `11488 passed, 3 failed, 2 skipped, 2 xfailed`, exit `1`, from before H-A-786 and was not rerun. Target-two matrix correction records the completed generic Machine writer/checkpoint evidence and keeps LifeState event migration open. See `docs/verification/architecture-v2-goal2-gap-matrix-20261210.md`, `docs/verification/a-reference-data-signed-production-ingress-20261211.md`, and the next-unit plan `docs/superpowers/plans/2026-12-11-lifestate-machine-event-migration.md`.
+
+### H-A-789 | M1-1 Bond private WebSocket read route under A-owned main.py | 2026-12-11
+
+The current coordination rule assigns `backend/app/main.py` to A after the unified A-main-thread decision. The earlier shared/unassigned wording is historical. The existing `ownership_bond_read` route was rerun in the mixed A worktree with focused Bond/read/session/TCP tests (`24 passed, 10 warnings`, exit `0`) and the registered private-route selection (`selected=5 problems=0 improvements=0`, exit `0`). Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified. Full command, raw logs, and the uncounted initial wrong-directory attempt are documented in `docs/verification/m1-1-bond-private-route-owner-exclusive-20261211.md`; raw outputs are under `F:/paralls-verification/thread-a/bond-private-route-owner-exclusive-20261211-02/` and `...-03/`. This is mixed-worktree evidence only. It does not close M1-1, full P-3 delivery, full backend, Harness `all`, integration, deployment, or M8. No source ref changed and no commit, push, or merge occurred.
+
+The final fresh docs Harness passed all six checks with `overall_docs_passed=True`, cleanup passed, exit `0`; export is `F:/paralls-verification/thread-a/bond-private-route-docs-final-20261211-04/` and the raw CLI log is `F:/paralls-verification/thread-a/tmp-bond-private-route-docs-final-20261211-04/harness.log`.
+
+### H-A-790 | LifeState Machine v2 production-reader and replay closure | A worktree verified; authoritative event-time contract pending | 2026-12-11
+
+- LifeState writes use `gameplay.machine.transitioned@2`; historical `life_state_changed@1/@2` receipts remain readable, with a fail-closed first-Machine cutover fence. The v2 Pack alias maps both old LifeState schemas and Machine v2 to the existing private FactType. Population, Morale, Soul, Equipment, combat, world replay and P-3 dispatch were exercised; M6-5 Machine FactType dispatch was statically confirmed.
+- Current A mixed-worktree focused group returned `251 passed, 1 xfailed, 6 warnings`; LifeState selection `20/0/0`; M1-6 selection `43/0/0`; frozen shared-replay `990/0/0`. Python `3.12.2`, SQLite `3.43.1`, `app.__file__`, and final F-rooted temp/output paths were verified. Detailed commands and the initial shared-replay fixture failure/correction are in `docs/verification/a-lifestate-machine-reader-migration-20261211.md`; raw output is under `F:/paralls-verification/thread-a/lifestate-machine-consumer-focused-20261211-01/` and `lifestate-machine-final-selections-20261211-01/`.
+- The formal Machine schema omits event_time and prohibits timestamps in event fields; generic Machine commit uses caller-supplied authoritative tick as `GameplayEvent.event_time`. The LifeState writer has no tick parameter, and current source producers do not assign event_time. Do not infer tick from wall time or global sequence. A decision is needed on envelope-only event_time and its authoritative source versus sequence-only LifeState history. Revision-change reevaluation is also not wired.
+- This is mixed-worktree verification only. Full backend remains at H-A-775's failed result (`11488 passed, 3 failed, 2 skipped, 2 xfailed`, exit `1`) and was not rerun. Harness all, clean checkout, isolated commit, integration, deployment and M8 remain unverified. No commit, push, merge or ref change occurred.
+- Three pytest diagnostic temp directories were created under `D:\codex-temp\user-temp\pytest-of-User\pytest-10756` through `pytest-10758` before F-rooted temp variables were set. Later cleanup/move attempts were denied by the available file-operation policy; these exact directories remain untouched. Later final pytest runs used F-rooted `TEMP`/`TMP`/`TMPDIR` and `--basetemp`.
+### H-A-791 | Information Owner adopted invariants and canonical ReferenceData commands | 2026-12-11
+
+The project lead adopted three stable, versioned Information invariants for report source/revision and recipient-window checks, same-recipient committed delivery for knowledge updates, and stable dataset identity with terminal revocation. Canonical dataset Pack commands are `information.register_dataset`, `information.correct_dataset`, and `information.revoke_dataset`; legacy `reference_data.*` runtime inputs remain supported.
+
+Current mixed A-worktree focused tests returned `299 passed, 5 warnings`, exit `0`. The `information-owner-closure`, `reference_data`, and `siege_information` selections returned `6/0/0`, `20/0/0`, and `28/0/0`. The current LifeState, M1-6 Machine and frozen shared-replay selections returned `20/0/0`, `43/0/0`, and `990/0/0`. Environment, exact commands, status boundaries, and the distinction between registered IDs and distributed runtime checks are in `docs/verification/a-information-owner-ruling-followup-20261211.md`.
+
+This remains mixed-worktree evidence at A HEAD `794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5`. `backend/app/main.py` is A-owned and contains the signed authority ingress. No commit, push, merge, ref movement, or integration/main change occurred. Deployment Pack/hash selection, production signer provisioning, HTTP-level cross-process reopen, dataset checkpoint reader, full backend, Harness `all`, clean checkout, integration, and M8 remain open. The latest full backend result is H-A-775's failed run and is not converted to a pass by these focused checks.
+
+After recording H-A-791, the final docs Harness profile passed six checks, `overall_docs_passed=True`, cleanup passed, exit `0`. Export: `F:/paralls-verification/thread-a/a-information-ruling-docs-final-20261211-03/`; raw log: `F:/paralls-verification/thread-a/tmp-information-ruling-docs-final-20261211-03/harness.log`. Documentation consistency only.
+
+### H-A-792 | ReferenceData signed route durable-store reopen | 2026-12-11
+
+The actual `/api/v2/information/reference-data-command` route returned HTTP `200/new_commit` for a signed receipt. After closing and reopening the SQLite `DurableGameplayEventStore` and rebuilding the runtime with the same signer, the same receipt returned HTTP `200/duplicate_replayed`. The persisted event count stayed at one and the original event ID was unchanged. The existing scoped-projection outbox dispatch was invoked on each successful route response.
+
+The probe used A's current mixed worktree, Python `3.12.2`, SQLite `3.43.1`, and the A-worktree import. Raw script, output, temporary database and environment record are in `F:/paralls-verification/thread-a/a-reference-data-http-durable-reopen-20261211-01/`; evidence is `docs/verification/a-reference-data-http-durable-reopen-20261211.md`.
+
+This exercises route plus durable-store reopen within one Python process using `TestClient`. Full ASGI process restart, deployment, clean checkout, integration, full backend, Harness `all`, and M8 remain unverified. No code, refs, commit, push or merge changed.
+
+After recording H-A-792 in the board, handoff, daily, and evidence file, a fresh docs Harness returned all six checks proved, `overall_docs_passed=True`, `overall_harness_passed=True`, cleanup passed, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree import were verified. Export: `F:/paralls-verification/thread-a/a-main-exclusive-docs-20261212-01/`; raw CLI log: `F:/paralls-verification/thread-a/tmp-a-main-exclusive-docs-20261212-01/harness.log`. This is documentation consistency evidence only.
+
+### H-A-793 | M1-1 Bond private-read route current A-worktree refresh | 2026-12-12
+
+`backend/app/main.py` is A-owned under the unified-thread rule. The existing `ownership_bond_read` route was retested without changing the route. Focused tests returned `24 passed, 9 warnings`; the private-route selection returned `selected=5 problems=0 improvements=0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified. Evidence and exact raw paths are in `docs/verification/m1-1-bond-private-route-owner-exclusive-20261211.md` and the H-A-793 board entry. This remains mixed-worktree verification only. No isolated commit, clean checkout, complete P-3, full backend, Harness `all`, integration, deployment, or M8 claim follows.
+
+### H-A-794 | Goal 2 eleven-standard current-state correction | 2026-12-12
+
+The target-two gap matrix now appends a current-state row for each of the eleven success standards using H-A-790 through H-A-793, while preserving the dated snapshot and its history. It retains the latest full-backend result as failed (`17 failed, 11,457 passed, 2 skipped, 2 xfailed`, exit `1`). This is a static evidence reconciliation, not runtime verification or target-two/M8 acceptance. Matrix: `docs/verification/architecture-v2-goal2-gap-matrix-20261210.md`.
+
+After recording H-A-794, docs Harness passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`. Export: `F:/paralls-verification/thread-a/a-goal2-matrix-h794-docs-20261212-04/`; raw CLI log: `F:/paralls-verification/thread-a/tmp-a-goal2-matrix-h794-docs-20261212-04/harness.log`. Documentation consistency only.
+
+### H-A-795 | LifeState terminal source and production caller audit | 2026-12-12
+
+Static scans found no application writer for `gameplay.conflict.terminal_outcome_recorded` and no production call to `CaseDeathLifeStateCaller.record_confirmed_case_death`. The initial-alive path is connected through Population/Presence. LifeState Machine v2 writes do not currently supply envelope event_time; the generic Machine helper requires an authoritative tick. Evidence, commands and limits are in `docs/verification/a-lifestate-production-source-audit-20261212.md`. The event-time ruling previously requested remains pending. A separate required input is the terminal fact's authoritative Owner, producer, stream/revision and tick contract. No runtime or test changes were made.
+
+After recording H-A-795, docs Harness passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; export `F:/paralls-verification/thread-a/a-lifestate-source-audit-docs-20261212-06/`, raw CLI log `F:/paralls-verification/thread-a/tmp-a-lifestate-source-audit-docs-20261212-06/harness.log`. Documentation consistency only.
+
+### H-A-796 | M1-1 Bond private-read route fresh A-worktree verification | 2026-12-12
+
+`backend/app/main.py` is A-owned under the unified-thread boundary. The existing `ownership_bond_read` route was inspected and retested without modifying source. Focused tests returned `24 passed, 10 warnings` in 49.27s, exit `0`; the private-route selection returned `selected=5 problems=0 improvements=0`, exit `0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified. Exact commands and raw output paths are in `docs/verification/m1-1-bond-private-route-owner-exclusive-20261211.md` and `F:/paralls-verification/thread-a/bond-main-exclusive-20261212-02/`. A first selection invocation used a nonexistent script path and is not counted; the corrected invocation passed. This is mixed-worktree evidence only. No isolated commit/clean checkout, full M1-1/P-3, full backend, Harness `all`, integration, deployment, or M8 claim follows. No commit, push, merge, or ref change.
+
+### H-A-797 | M1-2 Holdings Owner/primitive identity correction | 2026-12-12
+
+Formal Owner definitions classify Inventory as the logical Owner and Holdings/Pool as primitives. The quantity example assigns the Holdings primitive to Inventory writes. Corrected the first-slice proposal to `Owner: Inventory`, preserving quantity through Holdings and quality through Pool. A static scan found HoldingsAuthorityService defaults to `owner:holdings`, tests use `fact:inventory:store-01:holdings`, and no production construction exists under `backend/app`. This does not establish production Owner identity. The exact source evidence and remaining fields are recorded in `docs/verification/m1-2-inventory-holdings-production-closure-20261211.md`. `inventory_runtime.py` remains a common boundary and was not changed. No runtime or test verification was performed.
+
+### H-A-798 | S-1 Combat Owner classification packet | Waiting for project-lead ruling | 2026-12-12
+
+A's static and registry-factory evidence is in `docs/verification/a-combat-owner-s1-static-audit-20261212.md`. Dedicated canonical Combat relation/encounter writers and replay identities exist, but six sampled `gameplay.combat.*@1` events are absent from the production EventSchema factory. P5 `gameplay.conflict.*` uses `authority:p5:investigation-conflict` and is a separate workflow. The evidence presents two classification options and recommends a native Combat Owner limited to relation/encounter facts. Physics receipts, embodied settlements, P5 workflow, and LifeState/Presence/Production consequences retain separate authority pending explicit mapping.
+
+`backend/app/main.py` is A-owned under the unified-thread rule. The Bond private-read route is already present in A's retained worktree diff and was verified under H-A-796, so this classification task required no `main.py` change. No code/test changes, commits, pushes, merges, or ref changes were made. U1/U2 remain open for Combat pending the ruling and schema/FactType work.
+
+The docs Harness passed all six checks after the H-A-798 ledger/matrix update. Export: `F:/paralls-verification/thread-a/combat-owner-audit-docs-20261212-01/`; raw CLI log: `F:/paralls-verification/thread-a/tmp-combat-owner-audit-docs-20261212-01/harness.log`; `overall_docs_passed=True`, `overall_harness_passed=True`, cleanup passed, exit `0`. The later addition of this Harness evidence line to the audit/ledger is covered by a fresh verification run documented in H-A-798 evidence follow-up.
+
+### H-A-799 | M1-3 Pool production integration contract | Focused mechanism verified; domain/time inputs pending | 2026-12-12
+
+The current Pool runtime offers a fixed `rate_per_tick × ticks` integration helper, optional input/read revision vectors, window duplicate protection, and checkpoint/tail projection. Static scans found no production caller of `integrate`; current Facility and Morale Pool definitions are `integration: none`. Focused A-worktree tests returned `97 passed, 6 warnings`, exit `0`, under Python 3.12.2 / SQLite 3.43.1. Evidence: `docs/verification/a-pool-time-integration-contract-audit-20261212.md`; raw logs: `F:/paralls-verification/thread-a/pool-contract-audit-20261212-01/`.
+
+Formal M1-3 still requires time-varying rate integration and window closure on revision, threshold/zero boundary, pause, handoff and version change. No rate, unit, cadence, or scheduler authority is inferred. The responsible domain Owner must provide Pool FactType, quantity/rate units, versioned source, authoritative interval and source revision contract. Platform clock/authority epoch must provide pause/handoff boundaries. The current aggregate helper does not establish intra-window zero-crossing evidence. No runtime change was made.
+
+After recording H-A-799, the docs Harness profile passed all six checks, `overall_docs_passed=True`, `overall_harness_passed=True`, cleanup passed, exit `0`, run `6b0597135e104db4a61ca20810d674cc`. Export: `F:/paralls-verification/thread-a/pool-contract-audit-docs-20261212-01/`; raw CLI log: `F:/paralls-verification/thread-a/tmp-pool-contract-audit-docs-20261212-01/harness.log`.
+
+### H-A-800 | M1-5 Process EventSchema factory closure | Worktree verified; lifecycle/scheduler open | 2026-12-12
+
+A runtime probe found the existing Production Process schemas were missing from `create_stormnight_event_schema_registry()`. A's factory now invokes the existing `register_production_process_event_schemas()` registration. RED reproduced the failure; the focused suite covering Process, construction production, recipe descriptors/receipts, EventSchema registry and additive durable registry reopen returned `178 passed, 2 warnings`, exit `0`. Evidence: `docs/verification/a-m1-5-process-event-schema-factory-closure-20261212.md`; raw outputs `F:/paralls-verification/thread-a/process-event-schema-red-20261212-01/` and `F:/paralls-verification/thread-a/process-schema-wiring-green-20261212-01/`.
+
+The exact seven existing event declarations are now in the factory and map to FactType domain `construction_production`. This does not verify a committed Process event reaching graph projection. M1-5 remains open for scheduler/cadence/tick authority, catch-up policy, pause/handoff, versioned exit inputs and Pool settlement. The implementation remains uncommitted in the mixed A worktree. No refs changed.
+
+The subsequent full backend run on the mixed A worktree collected 11,522 tests and returned `11495 passed, 23 failed, 2 skipped, 2 xfailed, 245 warnings` in 1614.42s, pytest exit `1`. The 23 failures include missing `tokenizers`, a Combat visibility unpacking error, a cold-ready key error, fourteen nested evidence temp-file failures, three Population recovery context errors, two Presence source-event failures, and a recovery probe Git config error. Full tracebacks are retained at `F:/paralls-verification/thread-a/process-schema-full-backend-20261212-01/pytest.log`; environment is in `environment.log`. The failures are not attributed to H-A-800 without isolation. The run did pass the Bond production WebSocket historical/private-read test. This full-suite result is neither a passing full backend nor clean-checkout/integration evidence.
+
+### H-A-801 | M1-5 Process authority-graph delivery | 2026-12-12
+
+H-A-800 had registered Production Process schemas but did not connect committed Process facts to A's graph projector. The writer now creates an exact-event-type, project-visible authority-graph outbox entry for every event in its atomic Process transaction. The original business outbox remains separate. A production bus/Heavenly graph test verifies committed start and finish Process facts become graph nodes. Final relevant suite: `111 passed, 6 warnings`, exit `0`; RED had shown no projected nodes for three committed start events. Evidence: `docs/verification/a-m1-5-process-graph-projection-20261212.md`.
+
+The post-adjustment final full suite collected 11,523 tests and returned `11,506 passed, 13 failed, 2 skipped, 2 xfailed, 245 warnings` in 1564.77s, exit `1`. No Process projection or outbox contract tests failed. Remaining errors are `tokenizers` missing, Combat visibility, cold-ready resource bounds, seven nested Embodied Harness temp report writes, two Presence source-event cases and recovery probe `GIT_CONFIG_VALUE_0`. Exact names and tracebacks are in `F:/paralls-verification/thread-a/process-graph-final-full-backend-20261212-01/pytest.log`; environment and exit are in the same run directory. The short temp root let previous gameplay-foundation nested checks and three Population mixed checks pass. The full backend still fails. No refs changed.
+
+The seven Embodied Harness nested cases from that list were rerun with a very short F: pytest basetemp. They returned `7 passed, 2 warnings`, exit `0`; raw result `F:/paralls-verification/thread-a/process-graph-short-temp-probe-20261212-01/`. This establishes a path-sensitive failure mode for those cases but does not change the failed full-suite result.
+
+After recording H-A-801 in A's board, daily and target-two matrix, docs Harness passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run id `e1ca29a39a244cca9b8f139e7d930c4c`, export `F:/paralls-verification/thread-a/process-graph-docs-20261212-04/`.
+
+### H-A-802 | Current LifeState/Presence verification and backend baseline | 2026-12-12
+
+The previous Presence production test assumed new LifeState writes still used legacy `life_state_changed@2` fields. It now checks the canonical dual-read contract for `machine.transitioned@2`. Presence ingress returned `6 passed, 6 warnings`; the combined 18-module LifeState/downstream set returned `270 passed, 1 xfailed, 6 warnings`. Full evidence and exact paths are in `docs/verification/a-lifestate-presence-full-suite-followup-20261212.md`.
+
+The current backend full run remains failed at `11,515 passed, 4 failed, 2 skipped, 2 xfailed`, 11,523 collected. Four current items are missing local `tokenizers`, Combat target visibility, cold-ready SQL payload growth (`1.227365` versus `1.1`), and malformed inherited `GIT_CONFIG_*`; isolated checks establish the nested temp-path cases pass with short system temp and the recovery probe passes after clearing inherited Git config for its process. Combat classification remains pending H-A-798. Cold-ready requires a separate resource-budget investigation. Raw full-run log: `F:/paralls-verification/thread-a/goal2-backend-full-short-temp-20261212-01/pytest.log`.
+
+No commit, push, merge, or ref update occurred. Harness `all`, clean checkout, integration, deployment and M8 remain unverified.
+
+### H-A-804 | Post-cold-ready short-temp full-backend completion | 2026-12-12
+
+The second root-launched full backend run used TEMP=TMP=TMPDIR=F:\\t804 and removed inherited GIT_CONFIG_* only from the test process. It collected 11,523 tests and returned 11,518 passed, 2 failed, 2 skipped, 2 xfailed, 245 warnings in 1612.87s, exit 1. Python 3.12.2, SQLite 3.43.1, and A-worktree app.__file__ were verified.
+
+The full run passed test_cold_ready. The separate complete nested Harness-evidence module returned 40 passed, 2 warnings in 10.72s. The two remaining full-suite failures are the calibration test's missing optional tokenizers module and the Combat private-source test's empty target_catalog. H-A-798 retains the unresolved Combat classification/visibility evidence. This is not a full-backend pass and does not establish clean-checkout, Harness all, integration, deployment, or M8. Exact raw evidence and scope are centralized in docs/verification/a-cold-ready-startup-resource-bound-20261212.md, with logs at F:/paralls-verification/thread-a/goal2-backend-post-cold-ready-short-temp-20261212-01/ and F:/paralls-verification/thread-a/nested-harness-evidence-short-temp-20261212-01/. No code or refs changed.
+
+### H-A-805 | Combat LifeState Machine v2 source-read correction
+
+The prior empty Combat target catalog was caused by a consumer still reading the legacy LifeState stream after Population activation had moved to the Machine v2 canonical stream. A now routes Combat source resolution and visibility checks through the existing LifeState dual-version reader and limits legacy alias reads to pre-cutover history. Focused Combat tests returned `20 passed, 6 warnings`; the full backend returned `11,519 passed, 1 failed, 2 skipped, 2 xfailed`, exit `1`. The Combat test passes in the full run. The only failure is the calibration test requiring the absent local `tokenizers` module. See `docs/verification/a-combat-machine-v2-life-read-fix-20261212.md` for raw evidence and scope. Combat Owner classification, schema registration, P-3 projection, and integration remain open. This is mixed-worktree verification only. No commit, push, merge, or ref movement.
+
+The docs Harness profile for these H-A-805 records passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, with F-rooted temporary paths. Run id `0774ec9e350c4ba2ad586ef39e5f08b6`; export `F:/paralls-verification/thread-a/combat-machine-v2-docs-harness-20261212-02/`.
+
+### H-A-806 | Harness embodied-session live-probe contract
+
+- Harness `all` now passes the earlier `character-agent-execution` startup with a short existing F-rooted temp path `F:\t`. A longer F-rooted path caused `CharacterAgentSessionStore` migration-marker creation to fail at a 277-character filename. Keep pytest/Harness temp paths short and on F. Evidence and the exact child traceback are in `docs/verification/a-bond-main-exclusive-and-harness-all-20261212.md` and `F:/paralls-verification/thread-a/goal2-character-agent-execution-diagnostic-f-20261212-02/`.
+- The next Harness `all` attempt returned 13 profiles passed, `harness-embodied-task` failed, 66 unexecuted, cleanup passed. Its 79 focused pytest checks passed. The remaining Godot live probe expects acceptance for a client-selected participant list; the production handler intentionally returns `session_access_unavailable` because the probe cannot establish participant disclosure/consent authority.
+- Recommended disposition: preserve the production authorization gate. If this repository-wide Harness profile is separately required to pass, align it with the existing uniform-denial/no-write contract or provide a trusted session fixture and real binding before requiring successful live projection. The formal M8 section lists A1–A7/B1–B3 evidence, measured B1–B4 performance, full run/baseline refresh, and standards 1–11. It does not list Harness `all` separately, so this profile mismatch does not require an M8 semantic ruling. Do not weaken the production gate to satisfy the current probe.
+- `backend/app/main.py` remains A-owned. The Bond private read route was already present and the latest focused check returned `5 passed, 6 warnings`; no `main.py` source change was needed. Full details: `docs/verification/a-bond-main-exclusive-and-harness-all-20261212.md`.
+
+### H-A-807 | H-A-806 final documentation-gate refresh | 2026-12-12
+
+After the H-A-807 ledger and evidence entries were added, the fresh docs Harness passed all six checks, `overall_docs_passed=True`, `overall_harness_passed=True`, cleanup passed, exit `0`. Python `3.12.2`; run `89152d7bb1d3451995433bbd1f8fb861`; A HEAD `794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5` plus dirty digest `75d6d005f15f1684969c9bc2c9d42daac902a55d96ef6885d90622a16a1ffa67`. Export: `F:/paralls-verification/thread-a/h807-docs-final-20261212-01/`. The internal scope used `F:\t` and cleanup passed. This is documentation consistency evidence only and does not alter Harness `all` or full-backend failures. Full details: `docs/verification/a-bond-main-exclusive-and-harness-all-20261212.md`.
+
+### H-A-808 | Six primitive current-coverage reconciliation | 2026-12-12
+
+The dated current-state table in `docs/verification/six-primitives-current-a-20261210.md` now reflects H-A-799 through H-A-807 evidence without rewriting its earlier snapshots. It distinguishes Machine generic writer/checkpoint verification from LifeState domain closure; Pool rate/time/scheduler inputs; Holdings production/common-boundary gaps; Process schema/outbox verification versus scheduler/settlement inputs; Place source/path/occupancy contracts; and Bond's bounded U3–U6/private route results versus remaining M1-1 acceptance. Fresh docs Harness passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run `23e6617fb0f94f19be979d94ff67e88d`, A HEAD `794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5` plus dirty digest `72bd436f1c2149c5930671856db0fab26d87cab6225a659ee78d4c3ab7c1c99f`. Export: `F:/paralls-verification/thread-a/h808-six-primitives-docs-20261212-01/`. The scope used `F:\t` and cleanup passed. This did not change runtime code or refs. No commit, push, merge, integration/main change, or M8 claim.
+
+### H-A-809 | LifeState event-time and terminal-source ruling packet | 2026-12-12
+
+The static audit now presents envelope-only authoritative event time as the recommended option, sequence-only history as the compatibility option, and versioned payload time as the schema-amending option. It records the effect on `as_of_tick`, legacy untimed events, idempotency identity, and the separate authoritative terminal-death source requirement. No option has been implemented. The project-lead time ruling and the domain's terminal Owner/event/stream/revision/tick remain pending. Details: `docs/verification/a-lifestate-production-source-audit-20261212.md`.
+
+The docs Harness after these H-A-809 updates passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run `04ba437a19ff44c7aa90eae26dd803be`, A HEAD `794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5` plus dirty digest `8c7cb76eb29740ef9654cad5660611c24354aa09325ee7b46ced7eff35b9e33f`. Export: `F:/paralls-verification/thread-a/h809-lifestate-ruling-docs-20261212-01/`; temp scope `F:\t`, cleanup passed. This verifies documentation consistency only.
+
+### H-A-810 | M5-5 invariant-reference cutover ruling | 2026-12-12
+
+The current A mixed worktree reran all seven registered M5-5 selections: 65 selected occurrences, zero problems, zero improvements. Replay/schema/Facility compensation focused tests returned `46 passed, 2 warnings`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree `app.__file__` were verified. Raw evidence is `F:/paralls-verification/thread-a/m5-5-current-a-worktree-20261212-01/`.
+
+Formal FactType schema §6 requires a complete built-in `invariant_refs` set and rejects unknown or incomplete references. Current `FactType` has no such field and the loader does not resolve it. A current `rg` scan found YAML values in 20 Pack FactType files. A direct A-worktree probe loaded the Ownership Bond and ReferenceData packs while their compiled FactTypes discarded these values. Several strings also diverge from the stable Owner invariant IDs already registered for Information and Ownership. The current pack schema is version 1 and historical package archives must retain their pinned interpretation. The implementation choice is therefore a schema/cutover decision rather than a safe validator-only additive edit.
+
+Options for project-lead decision:
+
+1. **Recommended: introduce pack schema v2.** Require complete invariant references in v2, preserve v1 loading semantics for archived packages, and use explicit `pack.migrated` platform control-plane events to move active package pins. This maintains archive interpretation and enforces the formal contract for migrated packages.
+2. Require `invariant_refs` in schema v1. This would reject or reinterpret existing pinned packages.
+3. Keep the field optional in schema v1. This would allow incomplete FactTypes and fail the formal completeness requirement.
+
+Recommendation is option 1. The linked evidence document lists the implementation prerequisites and tests. No runtime or pack change was made pending this ruling. H7 append-path closure and the remaining full catalogue audit are separate M5-5 gaps.
+
+The first docs Harness after adding the H-A-810 ledger/evidence passed all six checks, but preceded this self-referential run record. Run ID `82cac356750949389adde421380bb119`, exit `0`, cleanup passed; export `F:/paralls-verification/thread-a/h810-m55-docs-harness-20261212-01/`. A final docs Harness will follow the completed ledger edits.
+
+The formal code-by-code catalog status is now included in the verification document. A current mixed-worktree combined RulePack, Owner registry and structured diagnostics run returned `200 passed, 2 warnings`, exit `0`; raw log `F:/paralls-verification/thread-a/m5-5-current-a-worktree-20261212-01/validator-focused-pytest.log`. The statuses distinguish implemented validation from structurally prevented, unrepresentable, and not-established rules.
+
+### H-A-811 | ReferenceData current production ingress and read classification | 2026-12-12
+
+Current mixed A-worktree focused verification returned `59 passed, 6 warnings`; ReferenceData and Information Owner selections returned `20/0/0` and `6/0/0`. Python `3.12.2`, SQLite `3.43.1`, and A-worktree imports were checked. Raw output is `F:/paralls-verification/thread-a/reference-data-current-a-recheck-20261212-01/`.
+
+The current A-owned route `/api/v2/information/reference-data-command` verifies signed authority receipts, invokes the existing ReferenceData writer, and dispatches committed scoped-projection outbox events. It directly invokes the Owner and does not establish a registered L5 reaction. Canonical `information.*` commands and old `reference_data.*` runtime inputs remain accepted.
+
+Dataset visibility is private to `role:information_authority`. `ReferenceDataAuthority.view_for()` allows only `reader_scope="authority"`; the identified `FrozenReferenceDatasetInput.validate_against()` consumer follows that scope. `GameplayReadAs` has no dataset mapping and this is not treated as a missing actor-facing endpoint. External deployment configuration, full consumer inventory, clean checkout, integration, full-backend pass, Harness `all`, and M8 remain unverified. Matrices updated additively: `docs/verification/architecture-v2-target2-decision-matrix-20261211.md` and `docs/verification/architecture-v2-goal2-gap-matrix-20261210.md`.
+
+### H-A-812 | M5-5 invariant_refs correction and cutover proposal | 2026-12-12
+
+The initial H-A-810 note incorrectly said historical packs omitted `invariant_refs`. Current `rg` finds YAML values in 20 Pack FactType files. The runtime model omits this field; the loader does not resolve it. A corrected probe loaded `ownership_bonds@1.0.0` and `reference_data@1.0.0` while compiled FactTypes dropped their YAML refs. A broader exploratory load of four packages terminated on `credential_reference` with `resolver_implementation_unknown`; this is logged as an uncounted failed exploration, not a passing check. Raw output is `F:/paralls-verification/thread-a/m5-5-invariant-ref-static-probe-20261212-01/`.
+
+Current Pack refs diverge from approved Owner invariants. Information has stable IDs `information.report_source_pinned@1`, `information.knowledge_after_delivery@1`, and `information.dataset_lifecycle@1`; Owner declaration IDs are not the current FactType YAML values. Bond YAML uses `ownership_bond_lifecycle@1`, while the Ownership declaration has `inv_transfer_needs_authority` and `inv_distinct_rights_coexist`. The full source inventory and decision options are in `docs/verification/m5-5-current-a-tip-coverage-and-invariant-cutover-20261212.md`.
+
+Recommendation remains schema-v2 enforcement of complete primitive built-ins and canonical Owner invariants, preserving schema-v1 package interpretation and hashes. Existing v1 YAML refs remain inert metadata; active package pins migrate explicitly through `pack.migrated`. This requires a canonical registry and package-by-package migration evidence. No implementation was performed pending the schema/cutover ruling.
+
+### H-A-814 | M5-5 schema-v2 invariant-reference implementation slice | 2026-12-12
+
+The project lead's latest direction to adopt the recommendation is applied as approval of H-A-810 Option A. A's mixed worktree now supports schema-v2 FactType invariant references, keeps schema-v1 references inert, and preserves each inherited FactType's declaring Pack schema version. The implementation and scope choice are recorded in `docs/verification/m5-5-schema-v2-invariant-reference-support-20261212.md`.
+
+The focused RulePack/FactType/Owner/diagnostic suite returned `249 passed, 2 warnings`; seven M5-5 selections returned `71 selected, 0 problems, 0 improvements`. Final raw output is under `F:/paralls-verification/thread-a/m5-5-schema-v2-focused-final-02-20261212/` and `F:/paralls-verification/thread-a/m5-5-current-schema-v2-final-02-20261212/`. Python `3.12.2`, SQLite `3.43.1` and A-worktree import identity were verified.
+
+Only the schema-v2 support slice is implemented. Active Pack FactType canonicalization, package/hash migration and explicit `pack.migrated` cutover remain open. Resolver purity, impact-cycle representation, H7 append-boundary enforcement, full M5-5, full backend, Harness `all`, clean checkout, integration and M8 remain unverified. No commit, push, merge or ref movement occurred.
+
+### H-A-813 | Goal-two documentation refresh | 2026-12-12
+
+The H-A-811/H-A-812 dated corrections were added to the target-two decision matrix and goal-two gap matrix without rewriting their historical snapshots. The fresh docs Harness passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run `65355c4e55da484faed34d1e8c6ac44c`, export `F:/paralls-verification/thread-a/h811-h812-goal2-docs-harness-20261212-01/`. Documentation consistency only. No code or refs changed.
+
+### H-A-815 | M5-5 active-Pack schema-v2 migration follow-up | 2026-12-12
+
+The A mixed worktree now has v2 packages for `ownership_bonds@2.0.0`, `reference_data@2.0.0`, and `county_siege_information@2.1.0`; the M6-5 default loader and package fixture select them. V1 directories/hashes are retained. The in-memory package migration test resolves the old and new package sets around `pack.migrated`; current focused validation is `377 passed, 6 warnings`, with seven M5-5 selections `71/0/0`. Exact hashes and raw evidence are in `docs/verification/m5-5-active-pack-schema-v2-cutover-20261212.md`.
+
+Local settings report no configured `SIEGE_RULE_PACK_*` deployment archive. External trusted hash pins and production cutover remain unverified. Do not migrate Facility's breach-threshold invariant until Production's canonical invariant Owner declaration is supplied or approved. Morale/Presence and other active FactTypes remain to migrate. M5-5 Resolver purity, impact-cycle representation, H7, full backend, Harness `all`, clean checkout, integration, deployment, and M8 remain open.
+
+The H-A-815 evidence/ledger/matrix documentation refresh passed the six-check docs Harness profile (`overall_docs_passed=True`, cleanup passed, exit `0`). Export and raw log are recorded in `docs/verification/m5-5-active-pack-schema-v2-cutover-20261212.md`. This validates documentation consistency only.
+
+### H-A-816 | A-owned Bond private WebSocket route recheck | 2026-12-12
+
+`BOUNDARIES.md` assigns `backend/app/main.py` to A. The Bond private route was already present and is covered by the current mixed A-worktree tests. Fresh route/session/read tests returned `5 passed, 6 warnings`, exit `0`; Python `3.12.2` and A-worktree import identity were verified. Evidence and raw output are in `docs/verification/a-bond-main-exclusive-route-recheck-20261212.md` and `F:/paralls-verification/thread-a/bond-main-exclusive-final-20261212-01/`. No route duplication, code edit, commit, push, merge or ref movement occurred. This does not close M1-1 or M8.
+
+### H-A-817 | Bond route evidence documentation gate | 2026-12-12
+
+After adding the H-A-816 route recheck record, the fresh Harness `docs` profile passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `c61df90e7f5c4e948918d8893fdaceff`. Export: `F:/paralls-verification/thread-a/bond-main-exclusive-docs-final-20261212-01/`. Documentation consistency only.
+
+
+### H-A-818 | M5-5 Morale/Presence schema-v2 package migration | 2026-12-12
+
+A added the schema-v2 `county_siege_morale_presence@1.0.4` package and made it the local M6-5 default. Version 1.0.3 remains resolvable for history. Morale and Presence now declare their complete primitive invariant sets, with the registered Morale invariant retained. The A mixed-worktree package/runtime suite returned `70 passed, 6 warnings`; seven existing M5-5 selections returned `71/0/0`, and the new cutover selection returned `2/0/0`. Evidence and hashes: `docs/verification/m5-5-morale-presence-schema-v2-cutover-20261212.md`. Durable migration-event reopen and deployment pins remain unverified. Facility's Production invariant gap is untouched. No commit, push, merge or ref movement.
+
+### H-A-819 | M5-5 migration documentation gate | 2026-12-12
+
+After recording the Morale/Presence schema-v2 migration and its goal-two matrix update, the fresh Harness `docs` profile passed six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `247f31ed42a24e928244b678d18447c3`. Export: `F:/paralls-verification/thread-a/m55-morale-presence-docs-20261212-01/`. Documentation consistency only.
+
+
+### H-A-820 | M5-5 LifeState schema-v2 package archive slice | 2026-12-12
+
+A added a `life_state@2.0.0` schema-v2 package archive while preserving 1.0.0. The Machine FactType declares M1–M5 and the registered LifeState Owner invariants; historical LifeState and Machine v2 event mappings remain present. Focused package/rule-pack tests returned `28 passed, 2 warnings`; its selection returned `1/0/0`. Evidence: `docs/verification/m5-5-lifestate-schema-v2-cutover-20261212.md`. This package is not wired to production selection. Durable reopen, deployment hash pins, full backend after this change, clean checkout, integration and M8 remain unverified. No commit, push, merge or ref movement.
+
+### H-A-821 | M5-5 LifeState documentation gate | 2026-12-12
+
+After adding the H-A-820 evidence and matrix entry, the fresh docs Harness passed six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `d94950bbf44542a8b54038a4747509de`. Export: `F:/paralls-verification/thread-a/m55-lifestate-docs-20261212-01/`. Documentation consistency only.
+
+
+### H-A-822 | M5-5 combined selection refresh | 2026-12-12
+
+After the Morale/Presence and LifeState schema-v2 package slices, all nine existing/new M5-5 selections returned `74 selected, 0 problems, 0 improvements`, each with exit `0`. The checks ran against the same mixed A worktree. Raw outputs: `F:/paralls-verification/thread-a/m55-combined-final-selections-20261212-01/`. This does not establish full backend, clean checkout, integration or M8.
+
+### H-A-823 | M5-5 combined documentation gate | 2026-12-12
+
+After the combined selection refresh and H-A-822 entry, the docs Harness passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `ca9ab4e4161e41a5bca3d331fd3ef068`. Export: `F:/paralls-verification/thread-a/m55-combined-final-docs-20261212-01/`. Documentation consistency only.
+
+### H-A-824 | M5-5 final combined selection refresh | 2026-12-12
+
+After updating the LifeState package-cutover test to check the legacy Machine v2 event alias, A reran all nine M5-5 selections at mixed-worktree HEAD `794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5`. Result: `74 selected, 0 problems, 0 improvements`, all commands exit `0`. Python `3.12.2` and A-worktree import identity verified. Raw outputs: `F:/paralls-verification/thread-a/m55-combined-final-selections-rerun-20261212-01/`. This does not replace full backend, Harness `all`, clean checkout, integration or M8 verification.
+
+### H-A-825 | M5-5 final refresh documentation gate | 2026-12-12
+
+After H-A-824 and the target-two matrix/evidence updates, the docs Harness passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `fe8d511bd6bd47828e0cd81c31727895`. Export: `F:/paralls-verification/thread-a/m55-combined-rerun-docs-f-rooted-20261212-03/`; raw CLI log: `F:/paralls-verification/thread-a/m55-combined-rerun-docs-f-rooted-cli-20261212-03.log`. The runtime temp root was explicitly set to `F:\t`. This validates documentation consistency only.
+
+### H-A-826 | M5-5 final ledger documentation gate | 2026-12-12
+
+After H-A-825 was added, the fresh docs Harness passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `d6f6eeddb9944abda0fea5c8edcefa44`. Export `F:/paralls-verification/thread-a/m55-final-ledger-docs-f-rooted-20261212-04/`; raw log `F:/paralls-verification/thread-a/m55-final-ledger-docs-cli-20261212-04.log`. Runtime temp root was explicitly `F:\t`.
+
+### H-A-827 | M5-5 Facility partial schema-v2 cutover | 2026-12-12
+
+A added a schema-v2 Facility package that canonicalizes the durability Pool, latch-durability Pool, and latch Machine FactTypes, while keeping the integrity threshold FactType under its inherited v1 schema until its Production Owner invariant is formally registered. The M6-5 default is Morale/Presence 1.0.5, resolving Facility 1.0.1 → Facility 1.0.2 → Morale/Presence 1.0.5. Focused migration/M6-5 tests returned `72 passed, 6 warnings`; all ten M5-5 selections returned `75/0/0`. See `docs/verification/m5-5-facility-partial-schema-v2-cutover-20261212.md` and raw outputs under `F:/paralls-verification/thread-a/m55-facility-combined-selections-20261212-01/`. Deployment, durable reopen, clean checkout, integration, full backend, Harness `all`, and M8 remain unverified.
+
+### H-A-828 | M5-5 Facility migration documentation gate | 2026-12-12
+
+The fresh docs Harness passed all six checks after H-A-827 and target-two matrix/evidence updates, with cleanup passed and exit `0`; run ID `6e222bca9b4b4d7eaed43673269eb940`. Export: `F:/paralls-verification/thread-a/m55-facility-docs-f-rooted-20261212-01/`; CLI log: `F:/paralls-verification/thread-a/m55-facility-docs-cli-20261212-01.log`. Runtime temp root was explicitly `F:\t`.
+
+### H-A-832 | M5-5 Resolver purity and impact-cycle contracts | A mixed-worktree verified | 2026-12-12
+
+- The project lead adopted the H-A-831 recommendations. `ResolverCapabilityRegistration` now records code-reviewed pure Resolver refs and the allowed `restricted_inputs` / `versioned_params` capabilities. A Pack cannot self-register. Nonempty declared effects and unreviewed handler refs return `resolver_not_pure`. This is a trusted-code review boundary, not an OS-level Python sandbox.
+- Impact profiles now derive dependency edges from Resolver `reads` patterns that overlap another layer's output FactType. Cross-layer cycles return `impact_profile_cycle`; same-layer reads are excluded. The existing `facttype_resolution_order_cycle` remains specific to the separate FactType graph.
+- Three regressions failed before the implementation. The validator file passed `166 tests`; focused RulePack/M6-5/package-migration/Credential/Owner/Bond tests passed `269 tests` with 6 warnings. The frozen M5-5 FactType selection returned `44/0/0`. Exact commands, raw output paths, and the initial stale parent-fixture diagnosis are in `docs/verification/m5-5-resolver-purity-impact-cycle-audit-20261212.md`.
+- `backend/app/main.py` is A-owned in the unified thread. Its Bond private WebSocket route was already present, so no duplicate or unnecessary source edit was made; the combined fresh test run covered the route's private/historical reads and session binding.
+- Evidence applies to the mixed A worktree. Harness `all` run `7083259c042f453bb5a873d1b03478f3` passed docs, boundaries, drift, backend-contract, and godot-project, then blocked at `character-agent-execution` because Godot is unavailable; later profiles were not executed. Full backend, clean checkout, integration, deployment, and M8 remain unverified. Raw report and CLI log are under `F:/paralls-verification/thread-a/m55-purity-harness-all-20261212-01/`. No commit, push, merge, or ref movement.
+- After the H-A-832 evidence and ledger updates, Harness `docs` passed all six checks with cleanup passed, exit `0`, run ID `150d8fca939b452d96ed57792aac8355`. Export: `F:/paralls-verification/thread-a/m55-purity-docs-final-20261212-01/`; CLI log: `F:/paralls-verification/thread-a/m55-purity-docs-final-20261212-01-cli.log`.
+
+### H-A-833 | LifeState → Machine v2 evidence gate | A mixed-worktree verified | 2026-12-12
+
+The LifeState migration plan's remaining docs gate passed. `git diff --check` exited `0`; the fresh Harness `docs` profile passed all six checks, cleanup passed, exit `0`, run ID `d6ac776845784056a53eb103c5d90eaf`. Export: `F:/paralls-verification/thread-a/lifestate-migration-docs-final-20261212-01/`. Focused tests and selections remain mixed-worktree evidence in `docs/verification/a-lifestate-machine-reader-migration-20261211.md`. `backend/app/main.py` is A-owned and the Bond private WebSocket route already exists with focused test coverage. M1-6 remains in progress pending authoritative event-time semantics and revision-triggered reevaluation. Full backend, Harness `all`, clean checkout, integration, deployment, and M8 remain unverified. No commit, push, merge, or ref movement.
+
+### H-A-834 | M1-6 LifeState event-time contract audit | Static; project-lead ruling pending | 2026-12-12
+
+The formal EventSchema text prohibits timestamps in events without distinguishing payload from envelope metadata. Generic Machine commit requires an authoritative tick, includes it in digests/idempotency identity, and persists it as `GameplayEvent.event_time`; LifeState's current Machine v2 callers do not provide one. See `docs/verification/a-lifestate-event-time-contract-decision-20261212.md` for source locations and options. Recommended contract: keep the FactType payload timestamp-free, permit trusted envelope time, freeze the tick at admission, reuse it for exact retries, and reject without writes when no authority tick is available. This requires formal clarification and authoritative tick propagation into both LifeState writers. No code/test changes in this audit. M1-6 remains in progress; revision-triggered reevaluation is separate.
+
+### H-A-835 | M1-5 Process current A-worktree recheck | Mixed-worktree bounded verification | 2026-12-12
+
+Current A mixed-worktree rerun at `794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5`: Process/EventSchema/terminal receipt/outbox/authority-graph focused suite `111 passed, 6 warnings`; frozen M1-5 terminal-owner selection `7/0/0`. Raw output: `F:/paralls-verification/thread-a/process-current-a-rerun-20261212-01/`. This confirms bounded existing Process schema, owner receipt, replay and graph paths only. Scheduler/tick/catch-up, pause/handoff, versioned exit inputs and Pool settlement require authoritative contracts; no cadence/rate was invented. Full backend, Harness `all`, clean checkout, integration, deployment and M8 remain unverified. No commit, push or merge.
+
+### H-A-836 | M1-5 Process recheck evidence documentation gate | Passed | 2026-12-12
+
+After the H-A-835 evidence and goal-two matrix update, the fresh Harness `docs` profile passed six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `41df90ef7bc24a16bd2d095d241bf435`. Export: `F:/paralls-verification/thread-a/process-current-a-docs-20261212-01/`. Documentation consistency only.
+
+### H-A-837 | M5-5 H7 L3 fact-event append boundary | Static audit; ruling pending | 2026-12-12
+
+H7 is not universally enforced at persisted append. The shared EventStore accepts optional authority contexts for existing authority-stream validation, while the submitted idempotency principal is caller-provided and EventSchema lacks Owner/capability binding. An AST scan found 267 direct append_batch sites in 92 `backend/app` files, but those candidates still require receiver/event-family classification and do not include tests/scripts/dynamic or external callers. A gateway wrapper alone remains bypassable while direct append is available. See `docs/verification/m5-5-h7-principal-boundary-decision-20261212.md` for the formal source, complete options and evidence. Recommended: classify the candidate inventory, bind a trusted L3 capability to Owner/FactType/EventSchema, then enforce at the common append boundary while migrating legitimate producers. This needs a ruling on `event_store.py` and the staged migration. No tests/runtime changed; H7 remains incomplete.
+
+### H-A-838 | M5-5 H7 static-audit documentation gate | Passed | 2026-12-12
+
+After H-A-837's static audit, decision record and target-two gap matrix update, the fresh docs Harness passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `73b3d2a786d24ff09f3cb7403b8c6991`. Export: `F:/paralls-verification/thread-a/m55-h7-audit-docs-20261212-01/`. Documentation consistency only.
+
+### H-A-839 | A-owned Bond private WebSocket route fresh recheck | Mixed-worktree verified | 2026-12-12
+
+`backend/app/main.py` is A-owned. The existing `ownership_bond_read` route is already present in the retained worktree diff and covers bound session/actor checks, the authoritative tick, private `GameplayReadAs` projection, and rejection paths. The fresh Bond/read/session/TCP suite returned `24 passed, 10 warnings`, exit `0`, using Python `3.12.2`, SQLite `3.43.1`, and the A-worktree import path. Raw output: `F:/paralls-verification/thread-a/bond-exclusive-main-followup-20261212-01/`. Full details are in `docs/verification/a-bond-main-exclusive-route-recheck-20261212.md`. This does not close M1-1/P-3, full backend, Harness `all`, clean checkout, integration, deployment or M8. No code, commit, push, merge or ref movement.
+
+### H-A-840 | Bond route evidence documentation gate | Passed | 2026-12-12
+
+After H-A-839, the fresh Harness `docs` profile passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `49207b9626a84d84b13ac431a501ac02`. Export: `F:/paralls-verification/thread-a/bond-route-docs-final-20261212-01/`; raw CLI log: `F:/paralls-verification/thread-a/bond-route-docs-final-20261212-01-cli.log`. Documentation consistency only.
+
+### H-A-841 | Bond route post-ledger docs gate | Passed | 2026-12-12
+
+After H-A-840 was added, the docs Harness passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `dbff4593e935421e860ae75cd634e479`. Export: `F:/paralls-verification/thread-a/bond-route-docs-post-ledger-20261212-01/`; raw CLI log: `F:/paralls-verification/thread-a/bond-route-docs-post-ledger-20261212-01-cli.log`. Documentation consistency only.
+
+### H-A-842 | M5-5 H7 append-site receiver inventory | Static audit | 2026-12-12
+
+A fresh AST scan confirmed 267 direct `append_batch` call expressions in 92 `backend/app` files. Counts by subtree are gameplay 231, population_continuity 17, services 14, main.py 2, world_runtime 2, and character_agent 1. Receiver counts are `self._store` 178, `self.store` 72, `store` 5, `self._source` 3, `gameplay_event_store` 2, `self._object_store` 2, plus five one-call receivers. The inventory does not establish concrete store types or classify FactType, platform, migration and legacy event families. Detailed evidence is `docs/verification/m5-5-h7-append-site-receiver-inventory-20261212.md` and external CSV/logs under `F:/paralls-verification/thread-a/m55-h7-callsite-classification-20261212-01/`. H7 remains incomplete. No code, tests or refs changed.
+
+### H-A-843 | H-A-842 documentation gate | Passed | 2026-12-12
+
+After H-A-842, the fresh docs Harness passed all six checks, cleanup passed, exit `0`; run ID `d638b26bec754824a2ffb332228aee5f`. Export: `F:/paralls-verification/thread-a/h7-inventory-docs-20261212-01/`; raw CLI log: `F:/paralls-verification/thread-a/h7-inventory-docs-20261212-01-cli.log`. Documentation consistency only.
+
+### H-A-844 | Presence production read-as current A-worktree verification | Bounded worktree verification | 2026-12-12
+
+Fresh tests for the signed breach input, Presence source events, authenticated WebSocket read, historical qualification, isolation, durable reopen and zero-write read behavior returned `35 passed, 24 warnings`, exit `0`. The route, Presence read-as, Facility/Presence source and M6-5 passability selections returned `1/0/0`, `29/0/0`, `112/0/0`, `8/0/0`. Python `3.12.2`, SQLite `3.43.1` and A-worktree import identity were verified. Evidence: `docs/verification/a-presence-production-read-as-current-a-20261212.md`; raw output under `F:/paralls-verification/thread-a/presence-read-as-current-a-20261212-01/` and `F:/paralls-verification/thread-a/presence-read-as-current-a-selections-20261212-01/`. This remains mixed-worktree verification. Presence Owner/invariant closure, complete M2-2/U7 and read-caller audit, full backend, Harness `all`, clean checkout, integration, deployment, live Unreal and M8 remain open. No code, commit, push, merge or ref movement.
+
+### H-A-845 | H-A-844 documentation gate | Passed | 2026-12-12
+
+After H-A-844 and the matrix update, the Harness `docs` profile passed all six checks, cleanup passed, exit `0`; run ID `592400584fa54b86a9541d4f140f924d`. Export: `F:/paralls-verification/thread-a/presence-read-as-docs-20261212-01/`; raw CLI log: `F:/paralls-verification/thread-a/presence-read-as-docs-20261212-01-cli.log`. Documentation consistency only.
+
+### H-A-846 | M5-5 H7 receiver-type audit | 2026-12-12
+
+The receiver-type audit narrows the prior 267-call inventory but does not close H7. The scanner reports 241 annotation-based `GameplayEventStore` candidates, 4 optional candidates, 1 direct subclass, and 21 unresolved/unannotated receivers. Manual source review identifies 4 forwarding append expressions across 3 adapter classes, 2 in-memory replay stores, and 2 `main.py` calls resolved to the application-composed store; the other 13 injected/composition receivers still need caller tracing. No event-family classification or common-boundary enforcement is established. Evidence: `docs/verification/m5-5-h7-receiver-type-audit-20261212.md`; raw CSV and summary are under `F:/paralls-verification/thread-a/m55-h7-receiver-type-audit-20261212-01/`. Continue static writer/event-family closure without modifying `event_store.py` until the staged capability migration and common-boundary ruling are resolved.
+
+### H-A-847 | H-A-846 documentation gate | 2026-12-12
+
+The Harness `docs` profile passed all six checks after H-A-846 and its matrix entry. Exit `0`, cleanup passed, run ID `890b544b658c4b38919dd6a5bc308e22`. Export `F:/paralls-verification/thread-a/h7-receiver-type-docs-20261212-02/`; CLI log `F:/paralls-verification/thread-a/h7-receiver-type-docs-20261212-02-cli.log`. Python 3.12.2 and A-worktree `app.__file__` were verified. This validates documentation consistency only.
+
+### H-A-848 | M5-5 H7 receiver provenance closure | 2026-12-12
+
+The 21 AST-unresolved receiver expressions were followed through constructor annotations, adapter wiring, and application/runtime composition. Static provenance now covers all 267 direct `append_batch` expressions. The four optional receivers have non-null control-flow guards at append. The complete event-family writer set is still unknown until batch builders and persisted event specs are classified by Owner, FactType, EventSchema, stream, and replay/read participants. See `docs/verification/m5-5-h7-receiver-type-audit-20261212.md`. No code/tests changed.
+
+### H-A-849 | M5-5 H7 append argument-shape inventory | 2026-12-12
+
+The second AST pass saw all 267 direct append calls in 92 files and zero parse errors. It extracted direct event literals at 53 calls. The other 214 argument expressions pass through helpers, plans, variables, fragments or unresolved wrappers. These are scanner limits, not proof that the event types are unavailable. Batch/event family classification and reader/replay closure remain open. Details: `docs/verification/m5-5-h7-receiver-type-audit-20261212.md`; raw scan: `F:/paralls-verification/thread-a/m55-h7-event-family-inventory-20261212-01/`.
+
+### H-A-850 | H-A-849 documentation gate | 2026-12-12
+
+The Harness `docs` profile passed all six checks after H-A-849 and its target-two matrix entry. Exit `0`, cleanup passed, run ID `ac5e97e1d96e4e1598521ece315a36ee`. Export `F:/paralls-verification/thread-a/h7-argument-shapes-docs-20261212-01/`; raw CLI log `F:/paralls-verification/thread-a/h7-argument-shapes-docs-20261212-01-cli.log`. Python 3.12.2 and A-worktree import identity were verified. Documentation consistency only.
+
+### H-A-851 | M5-5 H7 argument-shape interpretation correction | 2026-12-12
+
+The current-source direct-syntax scan confirms 267 append calls in 92 files, zero parse errors, and 13 append arguments containing a direct `to_atomic_event_batch()` expression. A separate function-local pass found literal event values at 82 sites across 78 distinct names, with dynamic/helper paths unresolved. The prior 69-call SettlementPlan shape bucket is heuristic because its local alias inference is not source/control-flow ordered. It is not a verified writer count. Twelve direct conversion sites expose literal envelope event names, while the FrostFarm bound-command path still requires caller tracing. A-owned `main.py` remains statically tied to the application-composed store; no code change was needed. Details and raw hashes are in `docs/verification/m5-5-h7-receiver-type-audit-20261212.md` and `F:/paralls-verification/thread-a/m55-h7-direct-syntax-audit-20261212-01/`. H7 writer-family closure and common-boundary enforcement remain open. This handoff entry is a pointer; `board.md` remains the sole activity ledger.
+
+### H-A-852 | H-A-851 documentation gate | 2026-12-12
+
+The Harness `docs` profile passed all six checks, cleanup passed, exit `0`; run ID `ed2b818d20d349e59650520bda778e5c`. The run used Python `3.12.2`, A-worktree import identity and F-rooted runtime temp `F:\t`. Export and raw output are `F:/paralls-verification/thread-a/h7-argument-shape-correction-final-20261212-01/export/` and `F:/paralls-verification/thread-a/h7-argument-shape-correction-final-20261212-01/harness-cli.log`. Documentation consistency only. `board.md` remains the sole activity ledger.
+
+### H-A-853 | H-A-852 post-ledger documentation gate | 2026-12-12
+
+After H-A-852 was added, the Harness `docs` profile passed all six checks, cleanup passed, exit `0`; run ID `10a66930141c4a8fb68a11bda4ae177d`. Python `3.12.2`, A-worktree import identity and `F:\t` runtime temp were verified. Export and raw CLI output are in `F:/paralls-verification/thread-a/h7-argument-shape-correction-post-ledger-20261212-01/`. Documentation consistency only. The board remains the sole activity ledger.
+
+### H-A-854 | M5-5 H7 EventSchema and production-store crosswalk | 2026-12-12
+
+The 78 literal event candidates were searched across 2,411 code/Pack/test files and compared with 33 Pack FactType YAML records. Exact schema-ref text matching is not the FactType mapping contract because Pack refs point to schema families. The Stormnight registry factory is not the production store setup. `main.py` constructs its application gameplay store without an EventSchema registry, while `append_batch` checks registration only when one is supplied. Full schema/Owner/FactType/reader/replay closure remains open. Raw crosswalk and source registry inspection are under `F:/paralls-verification/thread-a/m55-h7-event-crosswalk-20261212-01/`; full caveats and line references are in `docs/verification/m5-5-h7-receiver-type-audit-20261212.md`. The project lead has been asked for the common-boundary H7 enforcement ruling. `board.md` remains the sole activity ledger.
+
+### H-A-855 | H7 crosswalk documentation verification | 2026-12-12
+
+The fresh Harness `docs` profile after the crosswalk report and target-two matrix update passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `470bc7fe5b6445c2b1bb99c8f57a69ec`. Python `3.12.2`, A-worktree `app.__file__`, and F-rooted temp `F:\t` were verified. Raw CLI log: `F:/paralls-verification/thread-a/h7-event-crosswalk-docs-20261212-01/harness-cli.log`; exported evidence: `F:/paralls-verification/thread-a/h7-event-crosswalk-docs-20261212-01/export/`. Documentation consistency only. Event-family classification and the H7 common-boundary ruling remain open. See the A board for the activity state.
+
+### H-A-856 | H-A-855 post-ledger docs gate | 2026-12-12
+
+After H-A-855 was added to the A board, handoff, and H7 audit report, the fresh Harness `docs` profile passed all six checks, cleanup passed, exit `0`; run ID `0568aa8854864d6590069bd0afa1d35a`. Python `3.12.2` and A-worktree `app.__file__` were verified. Raw output/export: `F:/paralls-verification/thread-a/h7-event-crosswalk-docs-post-ledger-20261212-01/`. Documentation consistency only. H7 producer-family closure and the common-boundary ruling remain open.
+
+### H-A-857 | Information canonical dataset command contract | 2026-12-12
+
+The lead's adopted command choice was already present in the Information declaration and composed Pack. A fresh nine-file suite passed `311 tests, 5 warnings`; Information Owner closure, ReferenceData, and Siege Information selections returned `6/0/0`, `20/0/0`, and `28/0/0`. Evidence: `docs/verification/a-information-canonical-command-rerun-20261212.md`; raw logs: `F:/paralls-verification/thread-a/information-canonical-command-current-20261212-01/`. This is mixed-worktree verification only. No committed, integration, deployment or M8 result is claimed. The A board remains the activity ledger.
+
+### H-A-858 | H-A-857 post-ledger docs gate | 2026-12-12
+
+After recording H-A-857, Harness `docs` passed all six checks, cleanup passed, exit `0`; run ID `32bb4bfe9c824b1dbb9691b83ff4c9d8`. Python `3.12.2` and A-worktree app import verified. Raw export: `F:/paralls-verification/thread-a/information-command-docs-final-20261212-01/`. Documentation consistency only.
+
+### H-A-859 | H7 candidate-family and Owner declaration closure | 2026-12-12
+
+The 78 literal event-name candidates were grouped by prefix and compared with exact schema/runtime/test hits, the Stormnight registry inspection, Owner declarations and extracted Pack FactType fields. The grouping is name-level evidence, not a writer or Owner count. A general Production Owner declaration is absent; only the narrow `facility_impact` subdomain writes `fact:facility:gate-03:*`. Full counts, source paths, domain inputs required and limitations are in `docs/verification/m5-5-h7-receiver-type-audit-20261212.md`. Next required domain input is the canonical event-to-FactType/stream/scope/visibility/principal mapping, including cross-owner transaction boundaries. A board remains the activity ledger. No code/tests/ref changed.
+
+### H-A-860 | H-A-859 post-ledger docs gate | 2026-12-12
+
+After recording H-A-859, Harness `docs` passed all six checks, cleanup passed, exit `0`; run ID `66892135a9a645189496806cc7dec285`. Python `3.12.2` and A-worktree app import verified. Raw report/export: `F:/paralls-verification/thread-a/h7-owner-family-docs-20261212-01/`. Documentation consistency only.
+
+### H-A-862 | H7 Construction/Production family source trace | 2026-12-12
+
+The Construction/Production family trace identified four of sixteen candidate names without an exact schema declaration hit. Twelve other candidates have schema declarations but are not registered by the Stormnight Pack-validator factory because it does not call the opt-in Construction/Production registration helper. `ConstructionProductionProjector` replays this family, and several other domain runtimes contain exact reader hits. Production currently has only a Gate-specific native subdomain declaration. The report records precise candidates, source locations, factory scope, and missing event-to-FactType/stream/scope/visibility/principal inputs. No payload schema, Owner binding or digest was inferred. See the A board and `docs/verification/m5-5-h7-receiver-type-audit-20261212.md`.
+
+### H-A-863 | H-A-862/target-two matrix documentation gate | 2026-12-12
+
+After H-A-862 and its target-two matrix entry, Harness `docs` passed all six checks, cleanup passed, exit `0`; run ID `c7a4169e108b45b29ff26c3f99a3c5b6`. Python `3.12.2`, A-worktree app import, and `git diff --check` passed. Raw report/export: `F:/paralls-verification/thread-a/h7-target2-matrix-docs-20261212-01/`. Documentation consistency only.
+
+H-A-864 adds a bounded static trace of Organization qualification and the separate Organization/Government/Social event family. The qualification v1/v2/cutover schemas are active-factory registered and dual-read by the current qualification runtime, but the Organization declaration and Pack FactType are still absent. The OGS platform registration helper is not included in the Stormnight factory except for the separate legacy membership-delegation schema. Runtime and projector source hits do not establish Owner/FactType/scope/visibility authorization. The required per-event domain mapping and cross-owner transaction inputs are listed in `docs/verification/m5-5-h7-receiver-type-audit-20261212.md`. `backend/app/main.py` is A-owned as confirmed by the project lead; the H7 application-composition trace may be extended there. Do not change `event_store.py` until the common-boundary ruling is resolved. This is static worktree evidence only and does not claim runtime verification, clean-checkout, integration, or M8 acceptance.
+
+H-A-866 adds the bounded Information family crosswalk and current A-worktree test evidence. Report and recipient knowledge map through their Information FactTypes, private EventSchemas, production `GameplayReadAs` routes and checkpoint-tail coverage. The authority-only dataset-status lifecycle maps through `ReferenceDataAuthority` and its event schema bundle; it has no `GameplayReadAs` mapping. Six focused files passed `78 passed, 5 warnings`; see the single audit report and raw output path on the A board. This does not close append capability enforcement or the remaining H7 event families.
+
+H-A-866 also corrects the older H7 candidate count. Its prior 78-name crosswalk omitted five current Information/ReferenceData persisted events. The preserved 78-name evidence now has an 83-name supplemental crosswalk covering the added writers, 2,411 source files and 33 FactType YAML records. The updated report explicitly retains scanner limitations and does not present this as complete append inventory. Raw artifacts are in `F:/paralls-verification/thread-a/m55-h7-event-crosswalk-current-20261212-02/`.
+
+### H-A-869 | A-owned Bond route and H7 crosswalk refresh | 2026-12-12
+
+A revalidated the existing Bond private WebSocket route in A-owned `backend/app/main.py`; no code edit was needed. Two focused cases returned `2 passed, 5 warnings`, exit `0`. Evidence and environment are in `docs/verification/a-bond-main-exclusive-route-recheck-20261212.md`, with raw output under `F:/paralls-verification/thread-a/bond-main-exclusive-route-20261212-01/`. The interrupted H7 inventory generation is complete at 89 candidate names, 2,411 source files and 33 FactType records. This remains static candidate evidence. See `docs/verification/m5-5-h7-receiver-type-audit-20261212.md` and raw output under `F:/paralls-verification/thread-a/m55-h7-event-crosswalk-current-20261212-04/`. H7 append capability enforcement and complete event-family closure remain open; no refs changed.
+
+### H-A-870 | H-A-869 documentation gate | 2026-12-12
+
+After H-A-869 and its evidence updates, Harness `docs` passed all six checks, exit `0`, cleanup passed, run ID `6608402ccfef4c30b3ec9dd4e47c6abc`. The Harness run root was explicitly under `F:\t`; raw export/log is under `F:/paralls-verification/thread-a/bond-route-h7-docs-f-explicit-20261212-01/`. Documentation consistency only.
+
+### H-A-871 | H7 Contract/Debt candidate family follow-up | 2026-12-12
+
+Contract/Debt tracing identified seven persisted events omitted by the 89-name crosswalk. The generic Contract and Debt lifecycle events lack current exact EventSchema/FactType mappings; runtime principal strings were not treated as canonical Owners. OGS eligibility is declared but not factory-registered, and its production reader/replay path remains open. Focused tests passed `34 passed, 1 warning`. Detail: `docs/verification/m5-5-h7-contract-debt-family-20261212.md`; raw output: `F:/paralls-verification/thread-a/contract-h7-current-20261212-01/`. H7 common-boundary enforcement remains pending the staged-migration ruling.
+
+### H-A-872 | H-A-871 documentation gate | 2026-12-12
+
+After H-A-871, Harness `docs` passed all six checks, cleanup passed, exit `0`, run ID `66ed04a3f38f4f1ba5085a0b85fc3fd5`. Python 3.12.2 and A-worktree import identity were verified, and `git diff --check` passed. Temp root was explicitly `F:\t`; raw output is under `F:/paralls-verification/thread-a/contract-h7-docs-f-20261212-01/`. Docs consistency only.
+
+### H-A-873 | H7 Economy candidate-family trace | 2026-12-12
+
+The seven Economy events in the current candidate crosswalk now have bounded writer/reader/replay tracing. Registry probe found one explicit legacy P-3 domain mapping (`account_credited`), one schema-derived domain (`production_output_market_eligible@1`, not in the Stormnight factory), and five currently unmapped candidates. Additional dynamic Economy events remain unenumerated. Seven-file focused tests passed `79 passed, 1 warning`. See `docs/verification/m5-5-h7-economy-family-20261212.md` and raw outputs `F:/paralls-verification/thread-a/economy-h7-current-20261212-01/`. No formal Owner mapping was inferred; H7 remains open.
+
+### H-A-874 | H-A-873 documentation gate | 2026-12-12
+
+Harness `docs` passed all six checks after H-A-873, cleanup passed, exit `0`, run ID `62d2567156dc49ce853e327f49d2a8d6`. Python 3.12.2, A-worktree import identity and `git diff --check` verified. Temp root was explicitly `F:\t`; raw files are under `F:/paralls-verification/thread-a/economy-h7-docs-f-20261212-01/`. Documentation consistency only.
+
+### H-A-875 | Economy dynamic-source literal inventory | 2026-12-12
+
+AST evidence now spans four Economy source files and 92 unique `gameplay.economy.*` literals. The set mixes command/event/schema/prefix strings and is not a writer count. Current probe found 21 schema declarations, 22 FactType-domain mappings and zero exact registrations in the Stormnight factory. Raw inventory and source context are in `F:/paralls-verification/thread-a/economy-h7-current-20261212-02/`; interpretation and limitations are in `docs/verification/m5-5-h7-economy-family-20261212.md`. Persisted producers still need event-by-event classification.
+
+### H-A-876 | H-A-875 documentation gate | 2026-12-12
+
+Harness `docs` passed all six checks after H-A-875, cleanup passed, exit `0`, run ID `9c3219222f2a4826a95193e23a837715`. Python 3.12.2 and A-worktree import identity verified; `git diff --check` passed. Temp root `F:\t`; raw output/export is under `F:/paralls-verification/thread-a/economy-h7-docs-f-20261212-02/`. Documentation consistency only.
+### H-A-877 | H7 Economy persisted-writer classification | 2026-12-12
+
+The Economy follow-up scan covers 62 candidate rows and 38 event types. Explicit event specs, settlement-plan mappings and command payloads form a 29-type batch-construction candidate set. Nine types occur only as helper parameters. Five of those have a traced append helper or `EconomyTemporalConsumer` path. Four terminal fragment outputs have no production caller in the inspected application tree, covering scheduled-transfer cancellation/expiry and tax-obligation cancellation/expiry. The report preserves the distinction between a candidate path and a demonstrated production writer.
+
+The current registry probe sees one explicit legacy FactType-domain mapping (`account_credited`), one schema-derived mapping (`production_output_market_eligible@1`) and 36 unmapped candidates. None of the 38 candidates is returned by the probed Stormnight factory. No canonical Owner, Pack FactType, stream, scope, visibility, principal or EventSchema authorization contract was inferred. Evidence is `docs/verification/m5-5-h7-economy-writer-classification-20261212.md`, with raw CSV and summaries under `F:/paralls-verification/thread-a/economy-h7-current-20261212-02/`. H7 remains open pending common-boundary capability enforcement and the complete event-to-owner/read/replay closure.
+### H-A-878 | H-A-877 documentation gate | 2026-12-12
+
+After recording H-A-877, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `9101b16bf52f48e0913901be40961939`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. The owned temp root was explicitly `F:\t`; exported report and raw run metadata are under `F:/paralls-verification/thread-a/economy-h7-writer-classification-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+### H-A-879 | H7 Economy reader/replay crosswalk | 2026-12-12
+
+The 38 persisted-batch candidate events were searched across the application and test trees. Twenty-four have application path hits in replay/consumer/projection/obligation or known Economy consumer files, and 34 have test-file hits. Fourteen have no separate application reader-file hit. `gameplay.economy.delivery_obligation_updated` and `gameplay.economy.tax_payment_reversal_requested` have neither a separate reader-file nor a test-file hit in the searched tree. This does not prove that they are unread. The latter is referenced by compensation logic in the excluded writer file `economy_runtime.py`. These are static path indicators and do not prove active consumption, replay/live equivalence or authority. Evidence is `docs/verification/m5-5-h7-economy-reader-replay-crosswalk-20261212.md` with raw CSV under `F:/paralls-verification/thread-a/economy-h7-current-20261212-02/`. H7 remains open.
+### H-A-880 | H-A-879 documentation gate | 2026-12-12
+
+After recording H-A-879, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `41763fa121fa48afbe3e498907e3f77f`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. The owned temp root was explicitly `F:\t`; exported report and raw run metadata are under `F:/paralls-verification/thread-a/economy-h7-reader-crosswalk-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+### H-A-881 | H-A-879 crosswalk wording correction documentation gate | 2026-12-12
+
+After correcting the Economy crosswalk wording to distinguish separate reader-file hits from same-file reads, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `f9bac49b698a40c18a83588a78e74b74`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. The owned temp root was explicitly `F:\t`; exported report and raw run metadata are under `F:/paralls-verification/thread-a/economy-h7-reader-crosswalk-correction-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+### H-A-882 | H7 Economy runtime metadata crosswalk | 2026-12-12
+
+The 38 candidate writer functions expose implementation principals for all candidates, stream literals for 29, visibility literals for 23, and `projection_scope` literals for 12. The observed principal families are `actor_gameplay.economy_domain`, `actor_gameplay.econ1_economy_domain` and `actor_gameplay.government_institution_adapter`. Account debit/credit use all three families, while tax due uses the government adapter. Runtime streams span Economy, worker wage, buyer/seller Economy, treasury and Inventory/Economy settlement vectors. These are implementation fields and do not establish canonical v2 Owner or capability mappings. Evidence is `docs/verification/m5-5-h7-economy-runtime-metadata-crosswalk-20261212.md` with raw CSV under `F:/paralls-verification/thread-a/economy-h7-current-20261212-02/`. H7 remains open.
+### H-A-883 | H-A-882 documentation gate | 2026-12-12
+
+After recording H-A-882, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `bfc3b57e47b944659748f526715315b7`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. The owned temp root was explicitly `F:\t`; exported report and raw run metadata are under `F:/paralls-verification/thread-a/economy-h7-metadata-crosswalk-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+### H-A-884 | H7 Economy governed-contract crosswalk | 2026-12-12
+
+The governed contract catalog covers 26 of the 38 Economy persisted-batch candidates. Twelve have no catalog entry, and six candidates appear in multiple contracts. The catalog supplies implementation-level owner reference, contract kind, projection scope, stream patterns, receipt reader and replay reader metadata. Account debit/credit are cross-family events, and the multi-contract cases need an explicit cross-owner transaction decision. Catalog coverage remains separate from FactType/EventSchema registration and append capability enforcement. Evidence is `docs/verification/m5-5-h7-economy-governed-contract-crosswalk-20261212.md` with raw CSV under `F:/paralls-verification/thread-a/economy-h7-current-20261212-02/`. H7 remains open.
+### H-A-885 | H-A-884 documentation gate | 2026-12-12
+
+After recording H-A-884, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `8b452eb21f794b03bc18a8b68bc7d32f`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. The owned temp root was explicitly `F:\t`; exported report and raw run metadata are under `F:/paralls-verification/thread-a/economy-h7-contract-crosswalk-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+### H-A-886 | H7 governed-contract bounded runtime verification | 2026-12-12
+
+The existing governed-contract lookup, Economy catalog, production-output market eligibility and tax-obligation suites returned `56 passed, 1 warning`, exit `0`, on the current A worktree. Python `3.12.2`, SQLite `3.43.1` and A-worktree import identity were verified. Raw output is `F:/paralls-verification/thread-a/economy-h7-contract-crosswalk-tests-20261212-01/pytest.log`. This verifies selected catalog paths and does not close canonical v2 Owner, EventSchema factory or append capability requirements.
+### H-A-887 | H-A-886 documentation gate | 2026-12-12
+
+After recording H-A-886, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `1e7443cdf4664723a146df909782b6a2`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. The owned temp root was explicitly `F:\t`; exported report and raw run metadata are under `F:/paralls-verification/thread-a/economy-h7-contract-tests-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+### H-A-888 | H7 uncatalogued Economy candidate trace | 2026-12-12
+
+The 12 candidates without governed contract entries were traced. Eight have direct implementation/reference call paths and test coverage. Scheduled-transfer open/settled/cancelled/expired have `ObligationLifecycleContractRegistry` metadata under `policy:economy_scheduled_account_transfer@1`; `EconomyTemporalConsumer` calls settlement, while open/cancel/expiry helpers have no application caller beyond tests and registry wiring. The selected Econ1, Phase 4, commerce, scheduled-transfer, temporal and payroll suites returned `106 passed, 5 warnings`. Evidence is `docs/verification/m5-5-h7-economy-uncatalogued-candidate-trace-20261212.md` with raw CSV and pytest output under `F:/paralls-verification/thread-a/economy-h7-current-20261212-02/` and `F:/paralls-verification/thread-a/economy-h7-uncatalogued-candidate-tests-20261212-01/`. H7 remains open.
+
+### H-A-889 | H-A-888 documentation gate | 2026-12-12
+
+After recording H-A-888, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `92c486e16b2d4c1980101d629d2ccc74`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw report/export: `F:/paralls-verification/thread-a/economy-h7-uncatalogued-candidate-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+
+### H-A-890 | H-A-889 post-ledger documentation gate | 2026-12-12
+
+After recording H-A-889, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `1f375fd2bbca4540ab8ce29f96f8ded7`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw report/export: `F:/paralls-verification/thread-a/economy-h7-uncatalogued-candidate-post-ledger-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+
+### H-A-891 | M5-5 H7 Economy canonical gap and multi-contract audit | 2026-12-12
+
+The 12 uncatalogued candidates have no exact EventSchema registration in the current Stormnight factory, no exact Pack FactType row, and no canonical Economy Owner declaration or native subdomain. Scheduled-transfer lifecycle metadata remains a separate registry. Six Economy candidates are covered by multiple governed contracts, with account debit/credit spanning Economy, Econ1 Economy and Debt owners and mixed scopes. The audit records the exact contract refs and the remaining transaction/receipt decisions in `docs/verification/m5-5-h7-economy-canonical-gap-and-multi-contract-audit-20261212.md`. No source, Pack, common boundary, ref, commit or push changed. H7 remains open.
+
+### H-A-892 | H-A-891 post-ledger documentation gate | 2026-12-12
+
+After recording H-A-891, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `0466218924794bc8956e79aa48dff50f`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw report/export: `F:/paralls-verification/thread-a/economy-h7-canonical-gap-post-ledger-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+
+### H-A-893 | H-A-892 path correction documentation gate | 2026-12-12
+
+The daily ledger evidence path separator was corrected. A fresh `git diff --check` and Harness `docs` run passed all six checks, cleanup passed, exit `0`, run ID `0d4505f99e70480588e9204d426dfa0b`. Python `3.12.2` and A-worktree import identity were verified. Raw report/export: `F:/paralls-verification/thread-a/economy-h7-canonical-gap-path-fix-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+
+### H-A-894 | H-A-893 post-ledger documentation gate | 2026-12-12
+
+After recording H-A-893, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `a922d1cbbe7e4f288886f6af578040e2`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw report/export: `F:/paralls-verification/thread-a/economy-h7-canonical-gap-post-h893-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+
+### H-A-895 | M5-5 H7 Organization/Government/Social bounded runtime verification | 2026-12-12
+
+The selected 13 OGS, Organization qualification, Organization/Government scenario, and Social knowledge test files returned `135 passed, 1 warning` in `4.23s`, exit `0`. This verifies the current schema, runtime, projection, replay and domain paths. The static authority gaps remain unchanged: no canonical Organization/Government/Social Owner declarations, no per-event Pack FactType mapping and no shared EventStore capability closure. Evidence: `docs/verification/m5-5-h7-organization-government-social-bounded-runtime-20261212.md`. No source, Pack, common boundary, ref, commit, push or merge changed.
+
+### H-A-896 | H-A-895 documentation gate | 2026-12-12
+
+After recording H-A-895, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `5e873acc6d054e66afe2e3cdefcc11c5`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw report/export: `F:/paralls-verification/thread-a/h7-ogs-bounded-runtime-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+
+### H-A-897 | H-A-896 post-ledger documentation gate | 2026-12-12
+
+After recording H-A-896, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `e3a744f87d7a485eb8e977c35d347340`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw report/export: `F:/paralls-verification/thread-a/h7-ogs-bounded-runtime-post-ledger-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+
+### H-A-898 | M5-5 H7 remaining candidate families bounded runtime verification | 2026-12-12
+
+The selected 21 Population, Survival, Ecology, Inventory, Ownership, Semantic and World test files returned `202 passed, 5 warnings` in `15.66s`, exit `0`. This verifies selected implementation, projection and replay paths. It does not close complete event-family inventory, canonical Owner/FactType/EventSchema mapping or shared EventStore capability enforcement. Evidence: `docs/verification/m5-5-h7-remaining-families-bounded-runtime-20261212.md`; raw pytest output under `F:/paralls-verification/thread-a/h7-remaining-families-tests-20261212-01/`. No source, Pack, common boundary, ref, commit, push or merge changed.
+
+### H-A-899 | H-A-898 documentation gate | 2026-12-12
+
+After recording H-A-898, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `f73af5b52fd94be99eb89f41f22ea3b7`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw report/export: `F:/paralls-verification/thread-a/h7-remaining-families-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+
+### H-A-900 | H-A-899 post-ledger documentation gate | 2026-12-12
+
+After recording H-A-899, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `ddff1b8fe719451bbdf28183188b0cad`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw report/export: `F:/paralls-verification/thread-a/h7-remaining-families-post-ledger-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+
+### H-A-901 | H-A-900 post-ledger documentation gate | 2026-12-12
+
+After recording H-A-900, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `62996adc811c4f5abc53dd37cebdfeca`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw report/export: `F:/paralls-verification/thread-a/h7-remaining-families-post-h900-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+
+### H-A-902 | Combat current-target regression confirmation | 2026-12-12
+
+The selected Combat target production, canonical authority, durable adapter and authority-graph projection files returned `71 passed, 5 warnings` in `7.74s`, exit `0`. The previously recorded empty-`target_catalog` full-backend failure now passes in the current A worktree through the shared Combat target reader and LifeState Machine v2 source path. Evidence: `docs/verification/a-combat-current-target-regression-20261212.md`; raw output under `F:/paralls-verification/thread-a/combat-current-target-regression-20261212-01/`. No source, Pack, common boundary, ref, commit, push or merge changed.
+
+### H-A-903 | H-A-902 documentation gate | 2026-12-12
+
+After recording H-A-902, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `1ea648d38ed4455fab60a3e7fd8f14ad`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw report/export: `F:/paralls-verification/thread-a/combat-current-target-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+
+### H-A-904 | H-A-903 post-ledger documentation gate | 2026-12-12
+
+After recording H-A-903, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `dad5aaa6dcc84c61a8bcdaae7f0cef9b`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw report/export: `F:/paralls-verification/thread-a/combat-current-target-post-ledger-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+
+### H-A-905 | M5-5 H7 current canonical-registry coverage snapshot | 2026-12-12
+
+The current 89-name candidate crosswalk was joined with the Stormnight EventSchema factory, governed contract catalog and Pack FactType exact-mapping field. The result is 1 exact factory event-type registration, 34 governed-contract-covered candidates, 2 exact Pack FactType mappings, 86 runtime hits and 82 test hits. This narrows inventory coverage and does not establish canonical Owner/FactType/EventSchema authority or common append enforcement. Evidence: `docs/verification/m5-5-h7-current-canonical-registry-coverage-20261212.md`; joined artifacts under `F:/paralls-verification/thread-a/h7-current-canonical-registry-coverage-20261212-01/`. No source, Pack, common boundary, ref, commit, push or merge changed.
+
+### H-A-906 | H-A-905 documentation gate | 2026-12-12
+
+After recording H-A-905, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `53e11049d54c4a38ac4829e39aeaa293`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw report/export: `F:/paralls-verification/thread-a/h7-current-canonical-coverage-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+
+### H-A-907 | H-A-906 post-ledger documentation gate | 2026-12-12
+
+After recording H-A-906, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `b70f851af5b244f7b5d5d21e77732e8a`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw report/export: `F:/paralls-verification/thread-a/h7-current-canonical-post-ledger-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+
+### H-A-908 | M5-5 H7 candidate Owner-input triage | 2026-12-12
+
+The 89-name coverage snapshot is now grouped into canonical-evidence, contract-only and unmapped candidates. The decision packet preserves event names and specifies the required order of event classification, Owner/FactType/EventSchema identity, stream/scope/visibility/producer capability, contract-overlap resolution and common-boundary enforcement. Evidence: `docs/verification/m5-5-h7-candidate-owner-input-triage-20261212.md`; joined source under `F:/paralls-verification/thread-a/h7-current-canonical-registry-coverage-20261212-01/`. No source, Pack, common boundary, ref, commit, push or merge changed.
+
+### H-A-909 | H-A-908 documentation gate | 2026-12-12
+
+After recording H-A-908, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `bd8b02a472de4ddd8e9603102c1ea8a4`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw report/export: `F:/paralls-verification/thread-a/h7-owner-input-triage-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+
+### H-A-910 | H-A-909 post-ledger documentation gate | 2026-12-12
+
+After recording H-A-909, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `1f8528321e0145b1b0af795663b823bb`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw report/export: `F:/paralls-verification/thread-a/h7-owner-input-triage-post-ledger-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+
+### H-A-911 | H7 owner-input template | 2026-12-12
+
+Added an `owner-input-template.csv` with one row for each of the 89 current candidates. It retains the evidence status and source-hit counts and provides blank authoritative fields for event class, Owner, FactType, EventSchema, stream, identity, scope, visibility, producer capability, transaction participants and reader/replay references. This does not infer mappings or change source. The template is under `F:/paralls-verification/thread-a/h7-current-canonical-registry-coverage-20261212-01/`.
+
+### H-A-912 | H-A-911 documentation gate | 2026-12-12
+
+After recording H-A-911, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `7bfbe4f03dd24e3f8abe6dd303893892`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw report/export: `F:/paralls-verification/thread-a/h7-owner-template-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+
+### H-A-913 | H-A-912 post-ledger documentation gate | 2026-12-12
+
+After recording H-A-912, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `c33ef67725ef4811860e0c07532f173a`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw report/export: `F:/paralls-verification/thread-a/h7-owner-template-post-ledger-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+
+### H-A-914 | M5-5 H7 owner-input template evidence refinement
+
+The two Information rows in the external owner-input template now contain only directly supported Owner, Pack FactType, primitive, schema, stream, identity, visibility and bounded reader/replay fields. The seven Ownership rows contain explicit EventSchema version/digest evidence only. Bond rows remain unmapped with a `schema-only-evidence` decision, and right rows retain contract-only source status with the same schema-only decision. No canonical Ownership Bond FactType or event-level stream/scope/visibility/producer/reader mapping was inferred. Evidence: `docs/verification/m5-5-h7-owner-input-template-authoritative-evidence-20261212.md`; template: `F:/paralls-verification/thread-a/h7-current-canonical-registry-coverage-20261212-01/owner-input-template.csv`. Python csv validation found 89 rows and 26 columns per row. H7 remains open.
+
+### H-A-915 | H-A-914 documentation gate
+
+After recording H-A-914, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `f4c3ffcf07214f02b2f19751a6fe53ad`. Python `3.12.2`, A-worktree import identity and the repository docs gate were verified. Documentation consistency only. H7 remains open.
+
+### H-A-916 | H-A-915 post-ledger documentation gate
+
+After recording H-A-915, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `a9a41ea1481043c7ab56e0e451731d89`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Documentation consistency only. H7 remains open.
+
+### H-A-917 | H7 triage evidence refinement
+
+The candidate triage report now links the direct Information and Ownership evidence recorded in the companion owner-input template. Triage groups remain unchanged. Information fields are source-supported. Ownership rows carry schema registration evidence only, with Bond still unmapped and right events still contract-only. No event-level Ownership canonical mapping was inferred. Evidence: `docs/verification/m5-5-h7-candidate-owner-input-triage-20261212.md`; `docs/verification/m5-5-h7-owner-input-template-authoritative-evidence-20261212.md`.
+
+### H-A-918 | H-A-917 documentation gate
+
+After recording H-A-917, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `e67b77f2419e436d9e9fe184859058dc`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Documentation consistency only. H7 remains open.
+
+### H-A-919 | H7 ReferenceData alias evidence refinement
+
+The owner-input template now records direct evidence for the three dynamically constructed ReferenceData events. They resolve to the Information-owned `fact:information:*:dataset_status` FactType through `reference_data_dataset_status_v1`, with machine primitive, collection identity, `gameplay:reference_data:{dataset_ref}` stream, authority-only scope, private `role:information_authority` visibility, explicit event digests and bounded `ReferenceDataAuthority` reader/replay paths. Their original join status remains `unmapped` because the alias is not an exact event-name Pack mapping. No actor-facing `GameplayReadAs` or shared-boundary capability rule was inferred. Reports and template references are recorded in `docs/verification/m5-5-h7-owner-input-template-authoritative-evidence-20261212.md` and `docs/verification/m5-5-h7-candidate-owner-input-triage-20261212.md`.
+
+### H-A-920 | H-A-919 documentation gate
+
+After recording H-A-919, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `f7d5da8daee444c6b4c5fa89014d83fb`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Documentation consistency only. H7 remains open.
+
+### H-A-921 | H-A-920 post-ledger documentation gate
+
+After recording H-A-920, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `57646454f4de4adfa4837e4a245a2303`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Documentation consistency only. H7 remains open.
+
+### H-A-922 | H7 Stormnight schema evidence refinement
+
+The owner-input template now records the direct factory registration, version `1` and digest `sha256:stormnight-spatial-source-v1` for `world.stormnight.spatial_snapshot_committed`. No Pack FactType, canonical Owner, stream, scope, visibility, producer capability or reader/replay mapping was inferred. The report and triage references were updated. H7 remains open.
+
+### H-A-923 | H-A-922 documentation gate
+
+After recording H-A-922, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `f2b0a8340d0f41cf930bddbca17e5f26`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Documentation consistency only. H7 remains open.
+
+### H-A-924 | H-A-923 post-ledger documentation gate
+
+After recording H-A-923, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `02b6dd1f9d974fb3852f9383ae908bbb`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Documentation consistency only. H7 remains open.
+
+### H-A-925 | H7 schema-bundle evidence refinement
+
+The owner-input template now records direct EventSchema version/digest evidence for 15 construction, Economy, Inventory and package-migration candidates. Their original `unmapped` or `contract-only` statuses remain unchanged. Schema declarations were not used to infer Owner, FactType, stream, scope, visibility, producer capability or reader/replay closure. Evidence reports were updated. H7 remains open.
+
+### H-A-926 | H-A-925 documentation gate
+
+After recording H-A-925, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `a426d64da4f145f98987e3f9bc587aa5`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Documentation consistency only. H7 remains open.
+
+### H-A-927 | H-A-926 post-ledger documentation gate
+
+After recording H-A-926, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `22c82254196a409a9df8b6949f79ba53`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Documentation consistency only. H7 remains open.
+
+### H-A-928 | H7 Ecology/OGS schema-bundle evidence refinement
+
+The owner-input template now records direct EventSchema version/digest evidence for 15 Ecology and Organization/Government/Social platform candidates. Their original `unmapped` statuses remain unchanged. No Owner, FactType, stream, scope, visibility, producer capability or reader/replay mapping was inferred. Evidence reports were updated. H7 remains open.
+
+### H-A-929 | H-A-928 documentation gate
+
+After recording H-A-928, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `fe61f25840ed4ec28ae0a407f77ec8be`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Documentation consistency only. H7 remains open.
+
+### H-A-930 | H-A-929 post-ledger documentation gate
+
+After recording H-A-929, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `39fbd8bc6cbb453dbd1daabc56d72d72`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Documentation consistency only. H7 remains open.
+
+### H-A-931 | M5-5 H7 Economy multi-contract transaction matrix | 2026-12-12
+
+The six Economy event types with multiple governed contracts now have a static transaction and receipt-semantics matrix. It records direct append paths and the current contract metadata spread for `account_debited`, `account_credited`, `dynamic_quote_published`, `package_declared_negotiated_exchange_settled`, `tax_obligation_settled` and `wage_accrued`. No canonical Owner, FactType or EventSchema was inferred. Evidence is `docs/verification/m5-5-h7-economy-multi-contract-transaction-matrix-20261212.md`, with the raw governed-contract crosswalk under `F:/paralls-verification/thread-a/economy-h7-current-20261212-02/`. H7 remains open for the six transaction rulings, remaining authority mappings and the staged shared EventStore capability decision. No source, Pack, common boundary, ref, commit, push or merge changed.
+
+### H-A-932 | H-A-931 documentation gate | 2026-12-12
+
+After recording H-A-931, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `4dcab2f89aa74af6b3ef52d5264c3898`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-economy-multi-contract-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+
+### H-A-933 | H-A-932 post-ledger documentation gate | 2026-12-12
+
+After recording H-A-932, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `ce79c54ad12b4b38936649835694ae74`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-economy-multi-contract-post-ledger-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+
+### H-A-934 | M5-5 H7 Inventory output custody source-contract evidence | 2026-12-12
+
+The external owner-input row for `gameplay.inventory.production_output_received@1` now records direct source-contract evidence from the closed generic family and `InventoryAuthorityService`. It keeps the original `unmapped` status because the current join has no exact Pack FactType or central factory registration. The recorded fields cover the Inventory principal, holder stream and identity, project scope/visibility, custody capability, source-certification and Inventory revision inputs, and bounded projector/receipt/checkpoint replay paths. Focused closed-family, custody and schema tests returned `52 passed, 1 warning`; raw output is under `F:/paralls-verification/thread-a/h7-inventory-output-custody-tests-20261212-01/pytest.log`. Evidence: `docs/verification/m5-5-h7-inventory-output-custody-evidence-20261212.md`. H7 remains open for canonical FactType, central registration, cross-stream transaction ownership and shared-boundary enforcement. No source, Pack, common boundary, ref, commit, push or merge changed.
+
+### H-A-935 | H-A-934 documentation gate | 2026-12-12
+
+After recording H-A-934 and the Inventory output-custody evidence refinement, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `affc94caea8a4953b1ea6db3ba1f908d`. CSV validation confirmed 89 rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-inventory-output-custody-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+
+### H-A-936 | H-A-935 post-ledger documentation gate | 2026-12-12
+
+After recording H-A-935, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `9bd8008399334f13a213562ca721626f`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-inventory-output-custody-post-ledger-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+
+### H-A-937 | M5-5 H7 package migration event classification | 2026-12-12
+
+`pack.migrated` is classified as a `migration-only` platform control-plane event from direct `PackageMigrationAuthority` and `resolve_package_set_at` evidence. The owner-input row records its authority principal, platform stream and world identity, authority-only scope/visibility, migration payload participants and bounded replay path while retaining the original `unmapped` join status. Focused package-migration, EventSchema registry and RulePack validator tests returned `216 passed, 1 warning`; raw output is under `F:/paralls-verification/thread-a/h7-pack-migration-tests-20261212-01/pytest.log`. Evidence: `docs/verification/m5-5-h7-pack-migration-event-evidence-20261212.md`. No gameplay Owner, FactType, L3 capability or central factory mapping was inferred. H7 remains open.
+
+### H-A-938 | H-A-937 documentation gate | 2026-12-12
+
+After recording H-A-937 and the package migration classification, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `b6d74dee6f3f4205933e32a0aba002fd`. CSV validation confirmed 89 rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-pack-migration-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+
+### H-A-939 | H-A-938 post-ledger documentation gate | 2026-12-12
+
+After recording H-A-938, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `b73011a9208742a09a9b8d83ba031866`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-pack-migration-post-ledger-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+
+### H-A-940 | M5-5 H7 Ecology regional period close source-contract evidence | 2026-12-12
+
+The owner-input row for `gameplay.ecology.region_period_closed@1` now records direct evidence from `EcologyPlatformAuthority`, `EcologyPlatformProjector` and the regional-period-close contract descriptor. It keeps the original `unmapped` status because the current join has no exact Pack FactType or central factory registration. The recorded fields cover the Ecology principal, close stream and identity, project scope/visibility, capability, source revision-vector participants and bounded replay paths. Focused Ecology platform, exact lifecycle catalog and EventSchema registry tests returned `35 passed, 1 warning`; raw output is under `F:/paralls-verification/thread-a/h7-ecology-region-close-tests-20261212-01/pytest.log`. Evidence: `docs/verification/m5-5-h7-ecology-region-close-evidence-20261212.md`. H7 remains open.
+
+### H-A-941 | H-A-940 documentation gate | 2026-12-12
+
+After recording H-A-940 and the Ecology regional-period-close evidence refinement, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `ee68ef21a21a4dfe8aaf956f073515a6`. CSV validation confirmed 89 rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-ecology-region-close-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+
+### H-A-942 | H-A-941 post-ledger documentation gate | 2026-12-12
+
+After recording H-A-941, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `1545ece4137a453fb817b191094bdf3d`. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-ecology-region-close-post-ledger-docs-20261212-01/`. Documentation consistency only. H7 remains open.
+
+### H-A-943 | Population cadence source-contract evidence | 2026-12-13
+
+The H7 template now records direct control-plane/source-contract evidence for `population.cadence.admitted` and `population.cadence.revoked`, while preserving both `unmapped` source statuses. The evidence covers the cadence and revocation principals, project streams and visibility, `cadence_id` identity, transaction participants, downstream cadence guards and checkpoint/tail recovery. No EventSchema registry declaration, Pack FactType, canonical gameplay Owner or L3 producer capability was inferred. Focused tests returned `65 passed, 5 warnings`; raw output is under `F:/paralls-verification/thread-a/h7-population-cadence-tests-20261213-01/pytest.log`. Evidence: `docs/verification/m5-5-h7-population-cadence-evidence-20261213.md`. H7 remains open.
+
+### H-A-944 | H-A-943 documentation gate | 2026-12-13
+
+After recording H-A-943 and the Population cadence source-contract evidence, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `4d8a4828418e45dda23e9e3f5c68727e`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-population-cadence-docs-20261213-02/`. Documentation consistency only. H7 remains open.
+
+### H-A-945 | H-A-944 post-ledger documentation gate | 2026-12-13
+
+After recording H-A-944, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `c107adc3582046a4b1304d696708b659`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-population-cadence-post-ledger-docs-20261213-03/`. Documentation consistency only. H7 remains open.
+
+### H-A-946 | Population activation source-contract evidence | 2026-12-13
+
+The H7 template now records direct control-plane/source-contract evidence for `population.activation.committed`, `population.activation.pending_recorded` and `population.activation.released`, while preserving all three `unmapped` source statuses. The evidence covers the configured `population:siming` activation producer, the activation stream, lock/pending lifecycle principal, project scope/visibility, profile or change identity, downstream Presence/lifecycle readers and exact replay paths. No production EventSchema registry declaration, Pack FactType, canonical gameplay Owner or L3 producer capability was inferred. Focused tests returned `91 passed, 1 xfailed, 5 warnings`; raw output is under `F:/paralls-verification/thread-a/h7-population-activation-tests-20261213-01/pytest.log`. Evidence: `docs/verification/m5-5-h7-population-activation-evidence-20261213.md`. H7 remains open.
+
+### H-A-947 | H-A-946 documentation gate | 2026-12-13
+
+After recording H-A-946 and the Population activation source-contract evidence, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `14f6feae8f714676b39c8408bf0d74fb`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-population-activation-docs-20261213-03/`. Documentation consistency only. H7 remains open.
+
+### H-A-948 | H-A-947 post-ledger documentation gate | 2026-12-13
+
+After recording H-A-947, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `b03da987b51b4111aa39f7cded87d4fb`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-population-activation-post-ledger-docs-20261213-04/`. Documentation consistency only. H7 remains open.
+### H-A-949 | Survival need and consumption source-contract evidence
+
+The H7 template now records direct source-contract evidence for `gameplay.survival.need_tick` and `gameplay.survival.consumption_accepted`. `SurvivalAuthority` is the direct writer under `actor_gameplay.survival_domain`, using `gameplay:survival:{actor_ref}`, project visibility, stream-head concurrency, pinned revisions and exact idempotency replay checks. `SurvivalProjector` rebuilds the event family and exposes checkpoint/tail projection through `SurvivalAuthority.projector(checkpoint_at=...)`. The bakery mirror is read-only for `need_tick`.
+
+Both rows remain `unmapped` because no Survival Pack FactType, central EventSchema registry declaration or authenticated L3 producer capability is present. Focused tests returned `60 passed, 2 warnings`; raw output is `F:/paralls-verification/thread-a/h7-survival-need-consumption-tests-20261213-01/pytest.log`. Evidence is `docs/verification/m5-5-h7-survival-need-consumption-evidence-20261213.md`. H7 remains open.
+### H-A-950 | H-A-949 documentation gate
+
+After recording H-A-949 and the Survival need/consumption evidence, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `1e3801a1cc184d2bac5f70ada4c8f35d`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-survival-need-consumption-docs-20261213-02/`. Documentation consistency only. H7 remains open.
+### H-A-951 | H-A-950 post-ledger documentation gate
+
+After recording H-A-950, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `cd994bfdc8644a3fbf742bd6580fd52e`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-survival-need-consumption-post-ledger-docs-20261213-03/`. Documentation consistency only. H7 remains open.
+### H-A-952 | Economy `purchase_posted` semantic ruling packet
+
+`gameplay.economy.purchase_posted` is emitted by both general quote settlement and Organization-scheduled procurement under `actor_gameplay.econ1_economy_domain` and the buyer stream family. The scheduled path has additional Organization schedule admission, recipient privacy, work-order provenance, source/read revision pins and actor-scoped receipt behavior. `EconomyProjector` has no dedicated buyer-scoped purchase projection.
+
+The owner-input row remains unresolved. The required ruling is whether both paths share one canonical fact with contract-specific provenance and receipts, or whether scheduled procurement receives a distinct event identity and migration read. Focused tests returned `21 passed, 2 warnings`; raw output is `F:/paralls-verification/thread-a/h7-economy-purchase-posted-conflict-tests-20261213-01/pytest.log`. Evidence: `docs/verification/m5-5-h7-economy-purchase-posted-ruling-packet-20261213.md`. H7 remains open.
+### H-A-953 | H-A-952 documentation gate
+
+After recording H-A-952 and the Economy `purchase_posted` ruling packet, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `eb34299ffc034901a0d465024453b5b2`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-economy-purchase-posted-ruling-docs-20261213-02/`. Documentation consistency only. H7 remains open.
+### H-A-954 | H-A-953 post-ledger documentation gate
+
+After recording H-A-953, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `7e2f2311f726475d88cf665f3c4e8dcb`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-economy-purchase-posted-post-ledger-docs-20261213-04/`. Documentation consistency only. H7 remains open.
+
+### H-A-955 | Production completion evidence source-contract evidence
+
+The H7 template now records direct source-contract evidence for `gameplay.construction_production.work_completion_evidence_recorded` while preserving its `unmapped` status. `ConstructionProductionAuthority.record_completed_work_evidence` writes the project-scoped, actor-visible event on `gameplay:construction_production:{facility_ref}` after completed-run, committed-contribution, canonical-evidence-ref and current-revision checks. Owner/actor views, Population Continuity admission, Bakery mirror consumption and checkpoint/tail replay are directly covered. No Production Pack FactType, central EventSchema registration or authenticated L3 capability was found. Focused tests returned `44 passed, 2 warnings`; raw output is `F:/paralls-verification/thread-a/h7-production-completion-evidence-tests-20261213-01/pytest.log`. Evidence is `docs/verification/m5-5-h7-production-completion-evidence-source-contract-20261213.md`. H7 remains open.
+
+### H-A-956 | H-A-955 documentation gate
+
+After recording H-A-955 and the Production completion evidence, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `3f2b49c6f201487987ddffb61a16eb73`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-production-completion-evidence-docs-20261213-01/`. Documentation consistency only. H7 remains open.
+
+### H-A-957 | H-A-956 post-ledger documentation gate
+
+After recording H-A-956, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `8391123871644e3eb7cc04dcc2f341f2`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-production-completion-evidence-post-ledger-docs-20261213-02/`. Documentation consistency only. H7 remains open.
+
+### H-A-958 | Facility operational verification source-contract evidence
+
+The H7 template now records direct source-contract evidence for `gameplay.construction_production.facility_operationally_verified` while preserving its `contract-only` status. `ConstructionProductionAuthority.verify_facility_operationally` writes one project-visible event on `gameplay:construction_production:{facility_ref}` after completed-run, source-provenance, facility-revision, one-time-state and current-head checks. The governed operational-verification contract, projector checkpoint/tail replay, public-use readers and commissioning-review source pins are directly covered. No Pack FactType, central EventSchema registration or authenticated L3 capability was found. Focused tests returned `9 passed, 1 warning`; raw output is `F:/paralls-verification/thread-a/h7-facility-operational-verification-tests-20261213-01/pytest.log`. Evidence is `docs/verification/m5-5-h7-facility-operational-verification-source-contract-20261213.md`. H7 remains open.
+
+### H-A-959 | H-A-958 documentation gate
+
+After recording H-A-958 and the Facility operational verification evidence, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `cb99aebcfadf4b1b8f18fb457957cc21`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-facility-operational-verification-docs-20261213-02/`. Documentation consistency only. H7 remains open.
+
+### H-A-960 | H-A-959 post-ledger documentation gate
+
+After recording H-A-959, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `3da0eb174c564a9081ef0bd77dcf5c3c`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-facility-operational-verification-post-ledger-docs-20261213-03/`. Documentation consistency only. H7 remains open.
+
+### H-A-961 | Facility public-use enablement source-contract evidence
+
+The H7 template now records direct source-contract evidence for `gameplay.construction_production.facility_public_use_enabled` across the oven and reinforced-mill writer paths while preserving its `contract-only` status. Both use `actor_gameplay.construction_production_domain`, `gameplay:construction_production:{facility_ref}`, `facility_ref` identity, project scope/visibility and current-head/source revision checks. The two governed lifecycle contracts retain variant-specific facility admission and reinforcement provenance, and the Construction projector, public-workshop and public-milling readers are directly covered. No Pack FactType, central EventSchema registration or authenticated L3 capability was found. Focused tests returned `8 passed, 1 warning`; raw output is `F:/paralls-verification/thread-a/h7-facility-public-use-tests-20261213-01/pytest.log`. Evidence is `docs/verification/m5-5-h7-facility-public-use-source-contract-20261213.md`. H7 remains open.
+
+### H-A-962 | H-A-961 documentation gate
+
+After recording H-A-961 and the Facility public-use evidence, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `1f29d7b7efe144029d33d7a6cd53fa8b`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-facility-public-use-docs-20261213-04/`. Documentation consistency only. H7 remains open.
+
+### H-A-963 | H-A-962 post-ledger documentation gate
+
+After recording H-A-962, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `1301c89b9e2c4aaaaf3198af9c8939c5`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-facility-public-use-post-ledger-docs-20261213-05/`. Documentation consistency only. H7 remains open.
+
+### H-A-964 | Public project step completion semantic ruling packet
+
+`gameplay.construction_production.public_project_step_completed` has two direct writers under the same Construction/Production principal, facility stream family, project visibility and governed lifecycle contract. The package-selected bounded-project-budget path emits `family_ref=bounded_project_budget@1` with package binding and source-work-order provenance. The fixed workshop-bench path emits `project-step:public-project:workshop-bench@1` from the exact work order. Economy budget readers branch on the family and source activity, so the owner-input row remains unresolved pending a ruling on shared canonical identity versus distinct event identities with migration reads. Focused tests returned `49 passed, 1 warning`; raw output is `F:/paralls-verification/thread-a/h7-public-project-step-conflict-tests-20261213-01/pytest.log`. Evidence is `docs/verification/m5-5-h7-public-project-step-completion-ruling-packet-20261213.md`. H7 remains open.
+
+### H-A-965 | H-A-964 documentation gate
+
+After recording H-A-964 and the public project step ruling packet, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `40ca8fdaecab4a9aaf8ad6896dcb137c`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-public-project-step-ruling-docs-20261213-06/`. Documentation consistency only. H7 remains open.
+
+### H-A-966 | H-A-965 post-ledger documentation gate
+
+After recording H-A-965, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `b7030cfda5ba461bb0f6c7528de28d04`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-public-project-step-ruling-post-ledger-docs-20261213-07/`. Documentation consistency only. H7 remains open.
+
+### H-A-967 | Facility decommission semantic ruling packet
+
+`gameplay.construction_production.facility_decommissioned` has two direct writers under the same Construction/Production principal, facility stream family, project visibility and terminal lifecycle outcome. The generic `facility_lifecycle_transition@1` path resolves an active Pack binding for the facility kind. The reinforced-mill path uses the fixed industrial-facilities v3 package, descriptor, capability and reinforcement provenance. The row remains unresolved pending a ruling on shared canonical lifecycle identity versus distinct event identities with migration reads. Focused tests returned `49 passed, 1 warning`; raw output is `F:/paralls-verification/thread-a/h7-facility-decommission-conflict-tests-20261213-08/pytest.log`. Evidence is `docs/verification/m5-5-h7-facility-decommission-ruling-packet-20261213.md`. H7 remains open.
+
+### H-A-968 | H-A-967 documentation gate
+
+After recording H-A-967 and the facility decommission ruling packet, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `c6b50fe8eece443197a54df02c620177`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-facility-decommission-ruling-docs-20261213-09/`. Documentation consistency only. H7 remains open.
+
+### H-A-969 | H-A-968 post-ledger documentation gate
+
+After recording H-A-968, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `0b19d085bdf14942ba98bcc858bda71f`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-facility-decommission-ruling-post-ledger-docs-20261213-10/`. Documentation consistency only. H7 remains open.
+
+### H-A-970 | Facility repair source-contract evidence
+
+The H7 template now records direct source-contract evidence for `gameplay.construction_production.facility_repaired` and `gameplay.construction_production.facility_repair_compensated`. `ConstructionProductionAuthority.settle_facility_repair` and `compensate_facility_repair` use `actor_gameplay.construction_production_domain`, `gameplay:construction_production:{facility_ref}`, project scope/visibility and the governed `inf:construction-facility-repair@1` contract. Repair and compensation source participants, projector validation, project receipts and checkpoint/tail replay are covered. Both rows remain `contract-only` in the original join. Focused tests returned `24 passed, 1 warning`; raw output is `F:/paralls-verification/thread-a/h7-facility-repair-tests-20261213-11/pytest.log`. Evidence is `docs/verification/m5-5-h7-facility-repair-source-contract-20261213.md`. H7 remains open.
+
+### H-A-971 | H-A-970 documentation gate
+
+After recording H-A-970 and the Facility repair evidence, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `c9a8836e8ea540a799a852b1adc6ec9b`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-facility-repair-docs-20261213-12/`. Documentation consistency only. H7 remains open.
+
+### H-A-972 | H-A-971 post-ledger documentation gate
+
+After recording H-A-971, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `8ef16f1ecf3049018cb57dabefee2138`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-facility-repair-post-ledger-docs-20261213-13/`. Documentation consistency only. H7 remains open.
+
+### H-A-973 | Facility transformation semantic ruling packet
+
+`gameplay.construction_production.facility_transformed` has package-declared transform, identity-upgrade, mill-reinforcement and bakery-reinforcement writers under the same Construction/Production principal, facility stream family, project visibility and projector branch. Their target kinds, package bindings, descriptors/digests, capability or family metadata and source predicates differ. The row remains unresolved pending a ruling on one canonical transformation fact with typed provenance versus distinct event identities and migration reads. Focused tests returned `71 passed, 1 warning`; raw output is `F:/paralls-verification/thread-a/h7-facility-transform-conflict-tests-20261213-14/pytest.log`. Evidence is `docs/verification/m5-5-h7-facility-transform-ruling-packet-20261213.md`. H7 remains open.
+
+### H-A-974 | H-A-973 documentation gate
+
+After recording H-A-973 and the facility transformation ruling packet, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `e2de98b020204107a3c74e75a8829cd7`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-facility-transform-ruling-docs-20261213-15/`. Documentation consistency only. H7 remains open.
+
+### H-A-975 | H-A-974 post-ledger documentation gate
+
+After recording H-A-974, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `5a6309720f664e4b82d784d1c20d4666`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-facility-transform-ruling-post-ledger-docs-20261213-16/`. Documentation consistency only. H7 remains open.
+
+### H-A-976 | Construction maintenance source-contract evidence
+
+The H7 template now records direct source-contract evidence for `maintenance_obligation_created`, `maintenance_state_applied` and `maintenance_state_obligation_opened`. Their writers share `actor_gameplay.construction_production_domain`, `gameplay:construction_production:{facility_ref}`, project scope/visibility and the Construction replay spine. The applied-state path is gated by the closed semantic state-owner contract, the opened path by `policy:construction_maintenance_state_expiry@1`, and Ecology consumer contracts read the obligation-created event. All three rows remain `contract-only` in the original join. Focused tests returned `72 passed, 1 warning`; raw output is `F:/paralls-verification/thread-a/h7-maintenance-source-contract-tests-20261213-17/pytest.log`. Evidence is `docs/verification/m5-5-h7-maintenance-source-contract-20261213.md`. H7 remains open.
+
+### H-A-977 | H-A-976 documentation gate
+
+After recording H-A-976 and the Construction maintenance evidence, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `1af403767a554eedb49caece0876abdc`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-maintenance-source-contract-docs-20261213-18/`. Documentation consistency only. H7 remains open.
+
+### H-A-978 | H-A-977 post-ledger documentation gate
+
+After recording H-A-977, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `6e55eb2dac6d46e58633115efe8d3d74`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw export: `F:/paralls-verification/thread-a/h7-maintenance-source-contract-post-ledger-docs-20261213-19/`. Documentation consistency only. H7 remains open.
+
+### H-A-979 | Facility acquisition source-contract evidence
+
+The H7 template now records direct source-contract evidence for `gameplay.construction_production.facility_acquired` while retaining its `unmapped` status. `ConstructionProductionAuthority.settle_facility_acquisition` is the sole direct writer under `actor_gameplay.construction_production_domain`, using project visibility on `gameplay:construction_production:{facility_ref}` with plot and facility revision pins and exact duplicate replay checks. Construction projector checkpoint/tail replay and bounded Economy, Inventory, Population Continuity, Organization/Government and Bakery readers validate the committed source. No Pack FactType, canonical primitive or authenticated L3 producer capability was inferred. Focused tests returned `78 passed, 1 warning`; raw output is `F:/paralls-verification/thread-a/h7-facility-acquisition-source-contract-tests-20261213-01/pytest.log`. Evidence is `docs/verification/m5-5-h7-facility-acquisition-source-contract-20261213.md`. H7 remains open.
+
+### H-A-980 | H-A-979 documentation gate
+
+After recording H-A-979 and the Facility acquisition evidence, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `79030e7fc9ad410da86ae8c565de7fd3`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw Harness export: `D:/codex-temp/user-temp/paralls-harness-79030e7fc9ad410da86ae8c565de7fd3/profiles/docs/1/`. Documentation consistency only. H7 remains open.
+
+### H-A-981 | H-A-980 post-ledger documentation gate
+
+After recording H-A-980, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `12ce02c42426481fad28f5124206909b`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw Harness export: `D:/codex-temp/user-temp/paralls-harness-12ce02c42426481fad28f5124206909b/profiles/docs/1/`. Documentation consistency only. H7 remains open.
+
+### H-A-982 | Production output certification source-contract evidence
+
+The H7 template now records direct source-contract evidence for `gameplay.construction_production.production_output_certified@1` while retaining its `unmapped` status. `ConstructionProductionAuthority.settle_production_output_certification` is the sole direct writer under `actor_gameplay.construction_production_domain`, using project visibility on `gameplay:construction_production:{facility_ref}` and a closed `production_output_certification@1` package binding with capability `capability:production-output-certification@1`. The generic projector and Inventory, Economy, Population Continuity and replay readers validate the source. `mill_flour_output_certified@1` is a separate event. No exact Pack FactType or canonical primitive was found. Focused tests returned `57 passed, 1 warning`; raw output is `F:/paralls-verification/thread-a/h7-production-output-certification-source-contract-tests-20261213-01/pytest.log`. Evidence is `docs/verification/m5-5-h7-production-output-certification-source-contract-20261213.md`. H7 remains open.
+
+### H-A-983 | H-A-982 documentation gate
+
+After recording H-A-982 and the Production output certification evidence, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `e56c7e7546d2453e87e81940d49a41bb`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw Harness export: `D:/codex-temp/user-temp/paralls-harness-e56c7e7546d2453e87e81940d49a41bb/profiles/docs/1/`. Documentation consistency only. H7 remains open.
+
+### H-A-984 | H-A-983 post-ledger documentation gate
+
+After recording H-A-983, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `553fffb115544e21a9e3d943ff34d02f`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw Harness export: `D:/codex-temp/user-temp/paralls-harness-553fffb115544e21a9e3d943ff34d02f/profiles/docs/1/`. Documentation consistency only. H7 remains open.
+
+### H-A-985 | Construction Job source-contract evidence
+
+The H7 template now records direct source-contract evidence for `construction_job_started@1`, `construction_job_completed@1` and `construction_job_failed@1` while retaining their `unmapped` statuses and distinct identities. All three use `actor_gameplay.construction_production_domain`, the project-visible plot stream and `job_ref` identity. Basic and packaged starts converge on one append method. Completion and failure are separate terminal appends accepted only from a started job. The projector validates lifecycle and source evidence and supports full and checkpoint/tail replay. The failure retry check is documented at its implemented event-family, command/transaction and failure-reason granularity. EventSchema declarations are explicit. The started placement descriptor identifies the target capability, stream and replay readers. No exact Pack FactType mapping was found. Focused tests returned `62 passed, 1 warning`; raw output is `F:/paralls-verification/thread-a/h7-construction-job-source-contract-tests-20261213-01/pytest.log`. Evidence is `docs/verification/m5-5-h7-construction-job-source-contract-20261213.md`. H7 remains open.
+
+### H-A-986 | H-A-985 documentation gate
+
+After recording H-A-985 and the Construction Job source-contract evidence, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `b7d58722e0f64a4db97185fb20a60bb9`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw Harness export: `D:/codex-temp/user-temp/paralls-harness-b7d58722e0f64a4db97185fb20a60bb9/profiles/docs/1/`. Documentation consistency only. H7 remains open.
+
+### H-A-987 | H-A-986 post-ledger documentation gate
+
+After recording H-A-986, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `48ffa15bf56e409db4aa0a3c390d2417`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw Harness export: `D:/codex-temp/user-temp/paralls-harness-48ffa15bf56e409db4aa0a3c390d2417/profiles/docs/1/`. Documentation consistency only. H7 remains open.
+
+### H-A-988 | H-A-987 post-ledger documentation gate
+
+After recording H-A-987, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `3962fd734d9b452dbc9fe217de61288b`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw Harness export: `D:/codex-temp/user-temp/paralls-harness-3962fd734d9b452dbc9fe217de61288b/profiles/docs/1/`. Documentation consistency only. H7 remains open.
+
+### H-A-989 | H7 semantic ruling packet cross-reference synchronization
+
+Synchronized the public project-step, facility-decommission and facility-transform owner-input rows with their existing ruling packets. The rows now record direct shared runtime owner/stream/scope/visibility evidence where established, point `decision_ref` to the packet and use `semantic-ruling-required`. Their `contract-only` source statuses remain unchanged. No FactType, primitive, canonical identity or ruling outcome was inferred. CSV validation confirmed 89 data rows and 26 columns with no malformed rows. Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `985ef279d46d4462902cb46cf6629c56`. Raw Harness export: `D:/codex-temp/user-temp/paralls-harness-985ef279d46d4462902cb46cf6629c56/profiles/docs/1/`. H7 remains open.
+
+### H-A-990 | H-A-989 post-ledger documentation gate
+
+After recording H-A-989, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `416d6332af5b4858bc1c709377357bcd`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw Harness export: `D:/codex-temp/user-temp/paralls-harness-416d6332af5b4858bc1c709377357bcd/profiles/docs/1/`. Documentation consistency only. H7 remains open.
+
+### H-A-991 | H-A-990 post-ledger documentation gate
+
+After recording H-A-990, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `03ebe8401b094749a44db64474bee772`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw Harness export: `D:/codex-temp/user-temp/paralls-harness-03ebe8401b094749a44db64474bee772/profiles/docs/1/`. Documentation consistency only. H7 remains open.
+
+### H-A-992 | Production output market eligibility source-contract evidence
+
+Updated the H7 row for `gameplay.economy.production_output_market_eligible@1` while preserving its `contract-only` status. `EconomyAuthorityService.record_production_output_market_eligibility` is the sole writer found. It validates project-visible Inventory custody and the linked Construction certification before appending an authority-only, account-neutral marker to `gameplay:economy` under the Economy owner and governed lifecycle contract. Direct EventSchema, operation descriptor capability, receipt and checkpoint/tail projection evidence are recorded. The projector currently keys rows by a fixed `eligibility_ref`, which does not establish the canonical identity key. No exact Pack FactType or primitive was found. Focused tests returned `44 passed, 1 warning`; raw output is `F:/paralls-verification/thread-a/h7-production-output-market-eligibility-tests-20261213-01/pytest.log`. Evidence is `docs/verification/m5-5-h7-production-output-market-eligibility-source-contract-20261213.md`. H7 remains open.
+
+### H-A-993 | H-A-992 documentation gate
+
+After recording H-A-992 and the production output market eligibility evidence, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `ab95cd19297546ecbde36940ae4350cf`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw Harness export: `D:/codex-temp/user-temp/paralls-harness-ab95cd19297546ecbde36940ae4350cf/profiles/docs/1/`. Documentation consistency only. H7 remains open.
+
+### H-A-994 | H-A-993 post-ledger documentation gate
+
+After recording H-A-993, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `df13bf04d2464883be882cd0fb0ca7b6`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw Harness export: `D:/codex-temp/user-temp/paralls-harness-df13bf04d2464883be882cd0fb0ca7b6/profiles/docs/1/`. Documentation consistency only. H7 remains open.
+
+### H-A-995 | H-A-994 post-ledger documentation gate
+
+After recording H-A-994, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `9f08afe35f784f9d9822b9af98a5a27c`. CSV validation confirmed 89 data rows and 26 columns. Python `3.12.2`, A-worktree import identity and `git diff --check` were verified. Raw Harness export: `D:/codex-temp/user-temp/paralls-harness-9f08afe35f784f9d9822b9af98a5a27c/profiles/docs/1/`. Documentation consistency only. H7 remains open.
+
+### H-A-996 | Economy account credit/debit semantic ruling packet
+
+`gameplay.economy.account_credited` and `gameplay.economy.account_debited` have four direct writer principals in the current source: `actor_gameplay.economy_domain`, `actor_gameplay.econ1_economy_domain`, `actor_gameplay.debt_domain` and `actor_gameplay.fixed_offer_purchase_domain`. The H7 crosswalk counts six governed contracts, while fixed-offer purchase is an additional direct writer outside that catalog set. All observed paths use `gameplay:economy`; their companion events, admission evidence, participants and visibility differ. The legacy FactType-domain mapping for `account_credited` does not establish canonical identity. Both CSV rows remain `contract-only` and carry `semantic-ruling-required`. Focused tests returned `85 passed, 1 warning`; raw output: `F:/paralls-verification/thread-a/h7-economy-account-credit-debit-tests-20261213-01/pytest.log`. Evidence: `docs/verification/m5-5-h7-economy-account-credit-debit-source-evidence-20261213.md`. H7 remains open.
+
+### H-A-997 | H-A-996 documentation gate
+
+After recording H-A-996, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `abdd246c798f46a69e223c214c9f7fbe`. CSV validation confirmed 89 data rows and 26 columns with the two original `contract-only` statuses preserved. Python `3.13.5`, A-worktree import identity and `git diff --check` were verified. Raw Harness export: `D:/codex-temp/user-temp/paralls-harness-abdd246c798f46a69e223c214c9f7fbe/profiles/docs/1/`. Documentation consistency only. H7 remains open.
+
+### H-A-998 | H-A-997 post-ledger documentation gate
+
+After synchronizing the account credit/debit evidence across board, handoff and daily, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `3aee97efa0da415093252c94751944af`. CSV validation confirmed 89 data rows and 26 columns. Both rows retain `contract-only` and carry the ruling packet reference. Python `3.13.5`, A-worktree import identity and `git diff --check` were verified. Raw Harness export: `D:/codex-temp/user-temp/paralls-harness-3aee97efa0da415093252c94751944af/profiles/docs/1/`. Documentation consistency only. H7 remains open.
+
+### H-A-999 | Economy owner-input reconciliation and dynamic quote source trace
+
+Revised the H-A-996 account credit/debit interpretation after checking the formal Owner guidance and the Goal 2 H7 mapping requirement. The four runtime/contract principals and shared `gameplay:economy` stream establish multiple observed producers. They do not establish competing canonical identities or mandate distinct event names. The Goal 2 gap matrix in `docs/verification/architecture-v2-goal2-gap-matrix-20261210.md` requires per-event canonical Owner, FactType, identity/stream, scope/visibility, authorized producer and cross-owner transaction mapping for trusted capability closure. It does not prescribe a split based on producer count. The H7 account rows remain `contract-only`, now use `source-contract-evidence`, and leave canonical fields unset. Evidence is `docs/verification/m5-5-h7-economy-account-credit-debit-source-evidence-20261213.md`.
+
+The CSV `purchase_posted` row now references existing H-A-952 and retains its original `unmapped` status. This cross-reference does not add another active ruling candidate.
+
+The `dynamic_quote_published` trace distinguishes the generic single-event publisher, the weather-front single-quote path that delegates to it, and fan-out's two quote-specific events in one atomic batch. Both governed contract entries declare `actor_gameplay.economy_domain`, `gameplay:economy`, project scope/visibility, `GameplayEventStore.append_batch` receipt and `EconomyProjector` replay. The exact Pack FactType/EventSchema mapping remains absent. Its row remains `contract-only` with bounded source evidence in `docs/verification/m5-5-h7-economy-dynamic-quote-source-contract-20261213.md`.
+
+Focused Economy/Ecology quote tests returned `43 passed, 1 warning` on Python `3.13.5`. They cover generic quote validation/idempotency, weather admission and stale-source rejection, fan-out atomicity/replay and governed contract metadata. Raw output: `F:/paralls-verification/thread-a/h7-economy-dynamic-quote-source-tests-20261213-01/pytest.log`. The account-pair tests from H-A-996 remain `85 passed, 1 warning`, raw output `F:/paralls-verification/thread-a/h7-economy-account-credit-debit-tests-20261213-01/pytest.log`. CSV shape remains 89 rows by 26 columns. H7 remains open.
+
+### H-A-1000 | H-A-999 documentation gate
+
+After recording H-A-999, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `89e2e1aa7e1542f28f8e93a7f6f0f6b3`. CSV validation confirmed 89 data rows and 26 columns. Account credit/debit and dynamic quote retain `contract-only` with `source-contract-evidence`; `purchase_posted` remains `unmapped` and links to H-A-952. Python `3.13.5`, A-worktree import identity and `git diff --check` were verified. Raw Harness export: `D:/codex-temp/user-temp/paralls-harness-89e2e1aa7e1542f28f8e93a7f6f0f6b3/profiles/docs/1/`. H7 remains open.
+
+### H-A-1001 | Economy package exchange and wage source-contract evidence
+
+Traced `gameplay.economy.package_declared_negotiated_exchange_settled` through the generic Economy settlement, declared/fixed-service family settlements and the reinforced-mill purchase caller. Each writer path appends the event in an atomic account debit/account credit/exchange batch on `gameplay:economy`. The current projector reads that stream and supports checkpoint/tail projection. Multiple source paths do not establish a canonical identity conflict.
+
+Traced `gameplay.economy.wage_accrued` through wage-obligation settlement, multi-owner commerce labor commitment, production-evidence admission and legacy accrual. The observed paths write worker wage streams under the Econ1 Economy implementation principal. Provenance and visibility vary, including actor-scoped visibility for production-evidence accrual. This source audit does not determine canonical identity or visibility.
+
+Both rows in the H7 owner-input CSV remain `contract-only` and now carry bounded `source-contract-evidence`. Exact Pack FactType, EventSchema, canonical identity and producer-capability fields remain unset. Focused tests returned `118 passed, 1 warning`. Evidence: `docs/verification/m5-5-h7-economy-package-exchange-wage-source-contract-20261213.md`.
+
+### H-A-1002 | H-A-1001 documentation gate
+
+After recording H-A-1001, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `16fb88ff9ab3458cae22b345be335e97`. CSV validation confirmed 89 data rows and 26 columns. Both rows retain `contract-only` and carry `source-contract-evidence`. Python `3.13.5`, A-worktree import identity and `git diff --check` were verified. Raw Harness export: `D:/codex-temp/user-temp/paralls-harness-16fb88ff9ab3458cae22b345be335e97/profiles/docs/1/`. H7 remains open.
+
+### H-A-1003 | H7 Economy multi-contract interpretation correction
+
+Revised `m5-5-h7-economy-multi-contract-transaction-matrix-20261212.md`, `m5-5-h7-economy-governed-contract-crosswalk-20261212.md` and `m5-5-h7-economy-canonical-gap-and-multi-contract-audit-20261212.md`. They now state that multiple contract entries establish metadata overlap and do not independently establish canonical identity conflicts, require semantic rulings or prescribe event splits. The Goal 2 per-event mapping fields and actual cross-owner transaction mapping remain required evidence for trusted capability closure. Account credit/debit cross-owner writer paths remain unresolved pending authoritative canonical mappings.
+
+Harness `docs` passed all six checks and cleanup, exit `0`; run ID `e3bc8a2d6f3c49128f1b6479b51b6604`. `git diff --check` passed. H7 and the staged shared EventStore capability decision remain open.
+
+### H-A-1004 | H-A-1003 documentation gate
+
+After recording H-A-1003, Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit `0`; run ID `cd5c6f96f3c34d5d8eeef61d05561b6d`. `git diff --check` passed. No `.harness` changes or retained Harness artifacts. H7 remains open.
+
+### H-A-1005 | Economy tax obligation settled source trace
+
+The current Economy persisted-writer inventory includes `gameplay.economy.tax_obligation_settled`, but the H7 owner-input CSV did not. Added the candidate row, preserving `contract-only` and leaving canonical mapping fields empty. Source tracing found the event in the government tax payment batch and in the standalone obligation lifecycle terminal fragment. Both use the Economy stream and authority-only visibility. Their payloads and named readers differ, which is recorded as source evidence without inferring a canonical identity conflict or event split.
+
+Focused tax obligation and payment-admission suites returned `24 passed, 1 warning`. Evidence: `docs/verification/m5-5-h7-economy-tax-obligation-settled-source-contract-20261213.md`. The CSV now contains 90 rows and 26 columns. H7 remains open.
+
+### H-A-1006 | H-A-1005 documentation gate
+
+After recording H-A-1005, Harness docs passed all six checks, overall_docs_passed=True, cleanup passed, exit 0; run ID c2a0c799707a461087a9b9968fb28073. CSV validation confirmed 90 data rows and 26 columns, including one tax_obligation_settled row with contract-only and source-contract-evidence. git diff --check passed. H7 remains open.
+
+### H-A-1007 | Economy batch-candidate inventory reconciliation
+
+Reconciled the 62-site, 38-event Economy persisted-batch candidate inventory against the H7 owner-input CSV. Added the 30 missing candidate rows, preserving prior rows and their statuses. The CSV now contains one row for each of the 38 candidates and 120 data rows overall. Twenty-six candidates have at least one governed contract and twelve remain `unmapped` by that catalog. Those counts do not establish canonical v2 mappings. Four cancellation/expiry helper outputs remain marked without a production caller found in the searched app tree.
+
+The 10-file focused Economy/commerce/tax/wage suite returned `119 passed, 1 warning`; raw output: `F:/paralls-verification/thread-a/economy-h7-candidate-closure-tests-20261213-01/pytest.log`. Evidence: `docs/verification/m5-5-h7-economy-candidate-inventory-reconciliation-20261213.md`. H7 and common-boundary capability enforcement remain open.
+
+### H-A-1008 | H-A-1007 documentation gate
+
+After recording H-A-1007, Harness docs passed all six checks, overall_docs_passed=True, cleanup passed, exit 0; run ID c9749465569d46a0a3aa16f44482a079. CSV validation confirmed 120 data rows and 26 columns, with each of the 38 raw Economy candidates represented once. Python 3.13.5, A-worktree import identity and git diff --check were verified. Raw Harness export: D:/codex-temp/user-temp/paralls-harness-c9749465569d46a0a3aa16f44482a079/profiles/docs/1/. H7 remains open.
+
+### H-A-1009 | Economy uncatalogued candidate source audit
+
+Audited the 12 Economy candidates without governed-contract catalog entries against current app, runtime and test call sites. The audit distinguishes direct append methods, app-callable reference/demo routes, fragment creation followed by owner/coordinator batch commit, and helper/read-only references. Commerce commitment and delivery events enter multi-owner owner-commit paths. Scheduled-transfer settlement enters through `EconomyTemporalConsumer` and the obligation coordinator. No app caller was found for scheduled-transfer cancellation/expiry fragment builders or `mark_overdue`. `purchase_posted` remains on H-A-952.
+
+Updated 11 CSV decision notes with source evidence. All 12 catalog-unmapped rows remain `unmapped`; canonical mapping fields remain empty. The CSV still has 120 rows and 26 columns and covers each of the 38 inventory candidates exactly once. Evidence: `docs/verification/m5-5-h7-economy-uncatalogued-candidate-source-audit-20261213.md`. Focused tests returned 88 passed, 1 warning. H7 and shared EventStore capability closure remain incomplete.
+
+### H-A-1010 | H-A-1009 documentation gate
+
+After recording H-A-1009, Harness docs passed all six checks, overall_docs_passed=True, cleanup passed, exit 0; run ID b2fca26438ee45a5aeb2c29e910ee0ae. CSV validation confirmed 120 data rows and 26 columns, with all 38 candidates represented once and all 12 catalog-unmapped candidates retaining unmapped status and blank canonical mapping fields. `git diff --check` passed. Raw Harness export: D:/codex-temp/user-temp/paralls-harness-b2fca26438ee45a5aeb2c29e910ee0ae/profiles/docs/1/. H7 remains open.
+
+### H-A-1011 | H-A-1010 post-ledger documentation gate
+
+After recording H-A-1010, Harness docs passed all six checks, overall_docs_passed=True, cleanup passed, exit 0; run ID 7ce078bdb6a74beb96d75c7445faa7f4. `git diff --check` passed and `git status --short -- .harness` was empty. Raw Harness export: D:/codex-temp/user-temp/paralls-harness-7ce078bdb6a74beb96d75c7445faa7f4/profiles/docs/1/. H7 remains open.
+
+### H-A-1012 | Contract/Debt candidate reconciliation
+
+Added the seven persisted Contract/Debt/OGS candidates from H-A-871 to the owner-input CSV, which now contains 127 unique event rows and 26 columns. Five simple-debt events remain `contract-only` with one governed contract each. `record_terminated` remains `unmapped`. OGS eligibility remains `unmapped` with its explicit v1 schema evidence recorded, but the current Stormnight factory does not register it. Updated the three existing generic Contract rows with bounded source evidence while preserving their statuses. Canonical mapping fields remain unset. Evidence: `docs/verification/m5-5-h7-contract-debt-candidate-reconciliation-20261213.md`. Focused tests returned 37 passed, 1 warning. H7 and common EventStore capability closure remain incomplete.
+
+### H-A-1013 | H-A-1012 documentation gate
+
+After recording H-A-1012, Harness docs passed all six checks, overall_docs_passed=True, cleanup passed, exit 0; run ID ed14475fa7c54c278604447dc098eab2. CSV validation confirmed 127 data rows and 26 columns, 127 unique names, and all seven H-A-871 candidates represented once. Their five contract-only and two unmapped statuses remain unchanged, with canonical mapping fields blank. `git diff --check` passed. Raw Harness export: D:/codex-temp/user-temp/paralls-harness-ed14475fa7c54c278604447dc098eab2/profiles/docs/1/. H7 remains open.
+
+### H-A-1014 | H-A-1013 post-ledger documentation gate
+
+After recording H-A-1013, Harness docs passed all six checks, overall_docs_passed=True, cleanup passed, exit 0; run ID e6e64aa00aba4e5bb1f124278168c836. `git diff --check` passed and `git status --short -- .harness` was empty. Raw Harness export: D:/codex-temp/user-temp/paralls-harness-e6e64aa00aba4e5bb1f124278168c836/profiles/docs/1/. H7 remains open.
+
+### H-A-1015 | Government candidate source-contract evidence
+
+Five existing Government `contract-only` candidates now have writer/append, governed-contract, stream/scope, reader/replay and downstream-consumer evidence. Their canonical Owner, FactType, EventSchema, identity and producer-capability fields remain unset. Focused tests returned 30 passed, 1 warning. See `docs/verification/m5-5-h7-government-candidate-source-contract-20261213.md`.
+
+### H-A-1016 | H-A-1015 documentation and CSV gate
+
+Harness `docs` passed all six checks, `overall_docs_passed=True`, cleanup passed, exit 0; run ID 8ac91a101c634ed2bc18e62d60be7376. CSV validation confirmed 127 rows, 127 unique event names and 26 columns. All five Government rows retain `contract-only`, use `source-contract-evidence`, and leave canonical mapping fields blank. `git diff --check` passed and `git status --short -- .harness` was empty. Raw report: D:/codex-temp/user-temp/paralls-harness-8ac91a101c634ed2bc18e62d60be7376/profiles/docs/1/. H7 remains open.
+
+### H-A-1017 | M5-5 H7 governed-contract catalog reconciliation | 2026-12-13
+
+- The current owner-input CSV has 127 unique rows. Reconciliation against six `GovernedAuthorityContractCatalog` partitions yields 3 `canonical-evidence`, 75 `contract-only`, and 49 `unmapped`, with zero CSV status/count mismatches. Its 89-name crosswalk slice is 3/50/36.
+- Sixteen candidate statuses and four distinct contract counts were corrected. Four Government platform append methods have no production caller found in the searched `backend/app` tree. Two branch-inspection event names remain scenario-only writer evidence on creator-debug streams.
+- Focused tests returned `91 passed, 2 warnings`. See `docs/verification/m5-5-h7-governed-contract-coverage-reconciliation-20261213.md` and A board H-A-1017.
+- This does not establish canonical mappings or trusted producer capability. The 267 append-site closure, shared EventStore capability ruling, integration, deployment and M8 remain open.
+
+### H-A-1018 | M5-5 H7 Frost Farm bound-command trace | 2026-12-13
+
+- Added `farm.crop_frost_evaluated` to the H7 owner-input CSV after tracing `FrostFarmAuthority.settle` through `SettlementPlan` to `GameplayEventStore.append_batch`. The package manifest marks it sample-only; no caller was found under `backend/app`, and no exact Stormnight, FactType or governed-contract mapping exists.
+- The 128-row CSV now contains 3 `canonical-evidence`, 75 `contract-only`, and 50 `unmapped` candidates. The new row keeps canonical mapping fields blank.
+- Focused settlement/replay tests returned `4 passed, 1 warning`. See `docs/verification/m5-5-h7-frost-farm-bound-command-trace-20261213.md` and A board H-A-1018.
+
+### H-A-1019 | M5-5 H7 Ability candidates and Equipment receipt digest | 2026-12-13
+
+- Added the three previously missing Ability event literals to the owner-input CSV. The 131 unique rows now classify as 3 `canonical-evidence`, 75 `contract-only`, and 53 `unmapped`. The three Ability candidates remain `unmapped` with canonical fields blank. `learned` has no `backend/app` caller found. Equipment production command composition can write the two grant lifecycle events.
+- Focused verification found and corrected receipt digest reconstruction in both Prediction Authority confirmation and Equipment command admission. Persisted model dumps contributed `event_time=None` although source Equipment event dictionaries omit that field. The seven-file Ability/Equipment selection returned `81 passed, 5 warnings`.
+- Evidence: `docs/verification/m5-5-h7-ability-writer-candidate-trace-20261213.md`; raw output: `F:/paralls-verification/thread-a/h7-ability-equipment-receipt-tests-20261213-01/pytest.log`.
+- This does not complete the 267-call writer-family inventory, canonical mapping, common EventStore capability enforcement, full backend, Harness `all`, integration, deployment or M8.
+
+### H-A-1020 | H-A-1019 documentation and CSV gate | 2026-12-13
+
+- Harness `docs` passed all six checks with cleanup passed, exit `0`, run ID `ce754652baf74522aac23a6e6552e26b`. The run included the new candidate evidence, daily entry, gap-matrix update, and H-A-1019 board/handoff records.
+- CSV validation confirmed 131 unique rows and 26 columns. `git diff --check` passed and `.harness` remained clean. Raw report: `F:/t/paralls-harness-ce754652baf74522aac23a6e6552e26b/profiles/docs/1/`.
+
+### H-A-1021 | H7 Economy residual literal and writer reconciliation | 2026-12-13
+
+- Continued the 92-literal Economy scan at source occurrence and append-path level. Ten persisted event writers were missing from the previous 38-event batch inventory. The other 44 non-batch literals are 23 command identifiers, 19 schema-helper declarations, and two dynamic prefix strings. Read/replay references were not counted as producers.
+- Added the ten event rows to the owner-input CSV with catalog-derived statuses and blank canonical mapping fields. CSV size is 141 unique rows by 26 columns, status counts 3/82/56. The 48-event Economy writer inventory contains the prior 38 plus the ten omitted events.
+- Focused verification returned `107 passed, 5 warnings`. Evidence: `docs/verification/m5-5-h7-economy-residual-literal-writer-reconciliation-20261213.md`; raw output: `F:/paralls-verification/thread-a/h7-economy-literal-residual-trace-tests-20261213-01/pytest.log`.
+- This remains a bounded four-source literal reconciliation. The 267-call writer family, canonical mappings, common EventStore enforcement, full backend, Harness `all`, integration, deployment and M8 remain open.
+
+### H-A-1022 | H-A-1021 documentation and full-catalog CSV gate | 2026-12-13
+
+- Harness `docs` passed all six checks and cleanup, exit `0`, run ID `95c04e3c0c9947ffa7e95865b95c3629`. The run includes the H-A-1021 Economy reconciliation report and linked ledger updates.
+- All 141 CSV rows were rejoined against six governed-contract catalog partitions with zero status or distinct-count mismatches. The ten new Economy event rows have no exact Stormnight registration. `git diff --check` passed and `.harness` is clean.
+
+### H-A-1023 | M5-5 H7 obligation lifecycle writer candidate trace | 2026-12-13
+
+Audited the 18 lifecycle event names declared by `ObligationLifecycleContractRegistry.closed_registrations()` against fragment construction and append paths. Sixteen names have current owner-side event construction and a route to `GameplayEventStore.append_batch`, so they were added to the H7 owner-input CSV. Construction due `obligation_settled` and `obligation_cancelled` appear in lifecycle metadata and generic coordinator logic, but the searched app tree contains no Construction-owned producer or caller for those event fragments. They remain excluded from the writer rows.
+
+The CSV now has 157 unique rows across 26 columns, with 3 `canonical-evidence`, 98 `contract-only`, and 56 `unmapped`. Reconciliation against all six current governed-contract catalog partitions found zero status and contract-count mismatches. The 16 candidates have no exact Pack FactType or Stormnight factory mapping. Four Construction start/maintenance events have direct EventSchema declarations. Canonical Owner, FactType, primitive, stream, identity, scope, visibility, and producer-capability fields remain unset.
+
+Nine focused Ecology frost/drought, Construction maintenance/run-start, Survival lifecycle, and generic obligation modules returned `109 passed, 1 warning`. Evidence: `docs/verification/m5-5-h7-obligation-lifecycle-writer-candidate-trace-20261213.md`; raw test output: `F:/paralls-verification/thread-a/h7-obligation-lifecycle-trace-tests-20261213-01/pytest.log`.
+
+This advances one bounded lifecycle-name slice. The 267-call writer-family closure, canonical mappings, shared EventStore capability enforcement, full backend, Harness `all`, integration, deployment, and M8 remain open.
+
+### H-A-1024 | H-A-1023 documentation and full-catalog CSV gate | 2026-12-13
+
+Harness `docs` passed all six checks with `overall_docs_passed=True`, cleanup passed, exit `0`, run ID `a10125e6e79240529dbedb6d3af44735`. The owner-input CSV has 157 unique rows and 26 columns. Reconciliation against six current governed-contract catalog partitions found zero status or distinct contract-count mismatches. The 16 lifecycle additions remain `contract-only` and have no canonical mapping fields. `git diff --check` passed and `.harness` was clean.
+
+### H-A-1025 | H-A-1024 post-ledger documentation gate | 2026-12-13
+
+After recording H-A-1024, Harness `docs` passed all six checks, cleanup passed, exit `0`, run ID `b86db88276414ac4ab282108f39664de`. The 157-row CSV reconciled against all six catalog partitions with zero status/count mismatches. `git diff --check` passed and `.harness` was clean. The A worktree remains on branch `thread-a/ownership-bond-followup-20261121` at HEAD `794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5`.
+
+### H-A-1026 | H7 Construction due lifecycle candidate correction | 2026-12-13
+
+The H-A-1023 exact-literal audit missed two event names passed as parameters to Construction lifecycle fragment builders. `ConstructionDueCompletionPolicy.build_fragment` delegates to the lifecycle-specific builder for settlement. `ConstructionProductionAuthority.build_obligation_cancellation_fragment` builds cancellation. The generic obligation coordinator creates the planned batch and `ConstructionProductionAuthority.commit_obligation_batch` verifies fragment equality and appends it. The searched `backend/app` tree has no caller for these builder APIs, but the Construction test module persists both paths through the owner wrapper, matching the existing candidate-inventory practice for callable writer APIs without app callers.
+
+Added both events to the H7 CSV as `unmapped` with zero governed contracts and blank canonical mappings. The CSV now contains 159 unique rows across 26 columns, with 3 `canonical-evidence`, 98 `contract-only`, and 58 `unmapped`. Six-catalog reconciliation found zero status/count mismatches. Seven focused wrapper/lifecycle modules returned `100 passed, 1 warning`. Evidence: `docs/verification/m5-5-h7-obligation-lifecycle-writer-candidate-trace-20261213.md`; raw output: `F:/paralls-verification/thread-a/h7-obligation-forwarding-wrapper-tests-20261213-01/pytest.log`.
+
+This corrects H-A-1023's exclusion of the two candidates. Their lack of an app caller remains explicit. H7 append-site closure and shared boundary enforcement remain incomplete.
+
+### H-A-1027 | M5-5 H7 obligation append-wrapper classification | 2026-12-13
+
+The current `append-payload-classification.csv` has five `commit_obligation_batch(batch)` append rows. A source audit classified the Construction, Ecology, Econ1 Economy, Economy, and Survival wrappers, their local owner/stream/fragment/revision checks, direct contract checks, and app callers. Each wrapper verifies submitted event equality against retained `OwnerAuthorizedFragment` records. Direct contract checks differ by domain. The fragment principal and idempotency principal are values carried in the submitted batch and do not establish caller-authenticated L3 authority at `GameplayEventStore.append_batch`.
+
+The seven-module owner-wrapper/lifecycle selection returned `100 passed, 1 warning`. Evidence: `docs/verification/m5-5-h7-obligation-append-forwarding-wrappers-20261213.md`; raw output: `F:/paralls-verification/thread-a/h7-obligation-forwarding-wrapper-tests-20261213-01/pytest.log`.
+
+This closes classification of five forwarding rows only. The broader 267-call closure and project-lead ruling on the shared append boundary remain open.
+
+### H-A-1028 | H-A-1026/H-A-1027 documentation and CSV gate | 2026-12-13
+
+Harness `docs` passed all six checks, cleanup passed, exit `0`, run ID `f5ebd55572fa46c7a58bbcf432047192`. The owner-input CSV has 159 unique rows across 26 columns. Reconciliation against the six current catalog partitions found zero status or distinct contract-count mismatches. The two Construction due candidates remain `unmapped`, with zero contracts and blank canonical fields. `git diff --check` passed and `.harness` was clean.
+
+### H-A-1029 | H-A-1028 post-ledger documentation gate | 2026-12-13
+
+After recording H-A-1028, Harness `docs` passed all six checks and cleanup, exit `0`, run ID `6d740ee2a3cd4af584ea8130f88f7b42`. The 159-row CSV reconciled against all six catalog partitions with zero status/count mismatches. `git diff --check` passed and `.harness` was clean. The A branch and HEAD did not move.
+
+### H-A-1030 | H-A-1029 test-log evidence and documentation gate | 2026-12-13
+
+Captured pytest stdout for the 9-module lifecycle selection and 7-module forwarding-wrapper selection as `F:/paralls-verification/thread-a/h7-obligation-lifecycle-trace-tests-20261213-01/pytest.log` and `F:/paralls-verification/thread-a/h7-obligation-forwarding-wrapper-tests-20261213-01/pytest.log`. Results were `109 passed, 1 warning` and `100 passed, 1 warning`. After updating evidence references, Harness `docs` passed all six checks and cleanup, exit `0`, run ID `cfb9ecdc9c4d429bbf5ce534792118e5`.
+
+### H-A-1031 | H-A-1030 post-ledger documentation gate | 2026-12-13
+
+After recording H-A-1030, Harness `docs` passed all six checks, cleanup passed, exit `0`, run ID `85c8bbb9d65c4ec983077b687dca7055`. `.harness` remained clean. The A branch and HEAD remain unchanged.
+
+
+### H-A-1032 | M5-5 H7 Debt domain writer-candidate trace | 2026-12-13
+
+Traced all nine literal `gameplay.debt.*` persisted event names from `DebtAuthorityService` through `DebtSettlementPlan` to `append_batch`, and confirmed the event-family reader in `DebtProjector`. The governed catalog declares the same nine event types under `inf:simple-debt-settlement@1`, giving each one `contract-only` status. `gameplay.debt.simple_settlement` is command-envelope metadata and was excluded from persisted event candidates.
+
+Added nine unique rows to the external owner-input CSV. The CSV now has 168 rows and 26 columns with 3 `canonical-evidence`, 107 `contract-only`, and 58 `unmapped`. Exact Pack FactType and Stormnight factory mappings were not found. Canonical Owner, FactType, primitive, EventSchema, stream identity, scope, visibility and producer capability remain unset. The focused Debt writer/projector selection returned `32 passed, 1 warning`. Harness `docs` passed all six checks and cleanup, exit `0`, run ID `b4d1b020efb14f17810216a1469d4804`. Evidence: `docs/verification/m5-5-h7-debt-domain-writer-candidate-trace-20261213.md`. H7 append-family closure and the shared boundary ruling remain open.
+
+
+### H-A-1033 | H-A-1032 post-ledger documentation gate | 2026-12-13
+
+Harness `docs` passed all six checks and cleanup, exit `0`, run ID `b4d1b020efb14f17810216a1469d4804`. The owner-input CSV has 168 unique rows, 26 columns and status counts 3/107/58. Each of the nine Debt events is contract-only with one governed contract and no canonical mapping fields. `git diff --check` passed and `.harness` remained clean.
+
+
+### H-A-1034 | M5-5 H7 combat durable-settlement candidate trace | 2026-12-13
+
+Traced `gameplay.combat.embodied_settlement_recorded` from `DurableEmbodiedCombatAdapter.settle_and_record` to the production WebSocket caller and its durable encounter stream. The event has replay/projection consumers and an explicit replay principal binding, but no exact governed contract, Pack FactType, EventSchema or Stormnight registration. Added it as `unmapped` with zero governed contracts and blank canonical mappings. The CSV now has 169 unique rows and status counts 3/107/59. Focused combat writer/replay tests returned `50 passed, 5 warnings`. Harness `docs` passed all six checks and cleanup, exit `0`, run ID `8bcd2116f5bb4ac998b47b15e4d50a22`. Evidence: `docs/verification/m5-5-h7-combat-durable-settlement-candidate-trace-20261213.md`.
+
+
+### H-A-1035 | H-A-1034 documentation and candidate CSV gate | 2026-12-13
+
+Harness `docs` passed all six checks and cleanup, exit `0`, run ID `8bcd2116f5bb4ac998b47b15e4d50a22`. The owner-input CSV has 169 unique rows, 26 columns and status counts 3/107/59. The combat settlement candidate is `unmapped` with zero contracts. The focused combat writer/replay selection returned `50 passed, 5 warnings`. `git diff --check` passed and `.harness` remained clean.
+
+
+### H-A-1036 | H-A-1035 post-ledger documentation gate | 2026-12-13
+
+Harness `docs` passed all six checks and cleanup, exit `0`, run ID `6970ef5028f7499592e23b576c3a9e27`. This pass covers the corrected H-A-1032 evidence link and H-A-1034 combat report. The CSV has 169 unique rows, 26 columns and status counts 3/107/59. Combat writer/replay tests returned `50 passed, 5 warnings`; `git diff --check` passed and `.harness` remained clean.
+
+
+### H-A-1037 | M5-5 H7 Production Process writer candidates | 2026-12-13
+
+Traced four persisted Process events through the A-owned Construction Production batch decorator and legacy finish reconciler. Exact EventSchema v1 digests and application schema factory registration are present. Each event appears in one `inf:construction-recipe-production@2` governed contract and has no exact Pack FactType mapping. The three additional schema declarations without app writer paths were excluded. Added four contract-only CSV rows with canonical Owner/FactType and producer capability unset. The CSV now has 173 unique rows and status counts 3/111/59. The four-module focused Process selection returned `97 passed, 5 warnings`. Harness `docs` passed all six checks and cleanup, exit `0`, run ID `bf9077658cad490cbd67afa60c433bfd`. Evidence: `docs/verification/m5-5-h7-production-process-event-writer-candidate-trace-20261213.md`.
+
+
+### H-A-1038 | H-A-1037 post-ledger docs gate | 2026-12-13
+
+After recording H-A-1037 and this gate, Harness `docs` passed all six checks and cleanup, exit `0`, run ID `e6a4532a995c472694ccbdaa4ae3aaa9`. CSV validation confirmed 173 unique rows, 26 columns, status counts 3/111/59, and four Process event rows with one governed contract and exact schema/factory registration. `git diff --check` passed and `.harness` remained clean.

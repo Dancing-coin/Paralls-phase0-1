@@ -1,0 +1,46 @@
+{
+  "head": "working-tree",
+  "description": "FactType cadence and host shape, remote step restriction and primitive compatibility",
+  "tests": [
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_fact_type_validates_declared_cadence_and_host[step-paralls]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_fact_type_validates_declared_cadence_and_host[step-population]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_fact_type_validates_declared_cadence_and_host[step-ue]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_fact_type_validates_declared_cadence_and_host[step-either]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_fact_type_validates_declared_cadence_and_host[step-machine]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_fact_type_validates_declared_cadence_and_host[window-machine]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_fact_type_validates_declared_cadence_and_host[invalid-cadence]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_fact_type_validates_declared_cadence_and_host[invalid-host]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

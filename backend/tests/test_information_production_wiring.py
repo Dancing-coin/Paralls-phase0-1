@@ -16,6 +16,7 @@ from app.gameplay.m6_5_siege_runtime import DEFAULT_MORALE_DEFINITIONS, build_m6
 from app.gameplay.morale_refold_runtime import MoraleRefoldAuthority
 from app.gameplay.p5.social_delivery import SocialDeliveryAuthority, SocialDeliveryWindow
 from app.gameplay.pool_runtime import PoolDefinition, PoolThreshold
+from app.gameplay.reference_data_runtime import ReferenceDatasetCommandReceipt, ReferenceDatasetRecord
 from app.gameplay.rule_pack_validator import load_pack
 from app.gameplay.settlement_plan import build_atomic_event_batch
 from app.services.authority_event_bus import InMemoryAuthorityEventBus
@@ -30,6 +31,9 @@ RECIPIENT = "character:defender-1"
 SIGNER = "authority:fixture-report-producer"
 SIGNING_FIXTURE = "fixture-key" * 4
 PUBLICATION_PATH = "/api/v2/siege/information/report-publication-input"
+REFERENCE_DATA_COMMAND_PATH = "/api/v2/information/reference-data-command"
+REFERENCE_DATA_SIGNER = "authority:reference_data:fixture"
+REFERENCE_DATA_SECRET = "reference-data-signing-secret-for-tests-32"
 
 
 def _store_with_delivery(
@@ -371,3 +375,105 @@ def test_report_publication_http_validation_omits_receipt_contents(monkeypatch):
 
     assert response.status_code == 422
     assert response.json() == {"detail": {"error_code": "information_report_receipt_invalid"}}
+
+
+def test_reference_data_http_command_uses_dedicated_signature_and_dispatches_outbox(monkeypatch):
+    from app import main
+
+    store = GameplayEventStore(event_schema_registry=create_stormnight_event_schema_registry())
+    runtime = build_m6_5_siege_runtime(
+        store=store,
+        morale_definitions=DEFAULT_MORALE_DEFINITIONS,
+        reference_data_authority_secrets={REFERENCE_DATA_SIGNER: REFERENCE_DATA_SECRET},
+    )
+    dispatched = []
+    monkeypatch.setattr(main, "m6_5_siege_runtime", runtime)
+    monkeypatch.setattr(main, "runtime_execution", None)
+    monkeypatch.setattr(
+        main,
+        "gameplay_outbox_dispatcher",
+        type("Dispatcher", (), {"dispatch_pending": lambda self, **kwargs: dispatched.append(kwargs)})(),
+        raising=False,
+    )
+    record = ReferenceDatasetRecord(
+        dataset_ref="dataset:prices:ingress",
+        provenance="authority fixture",
+        license_ref="license:approved",
+        schema_revision="1",
+        digest="sha256:dataset-ingress",
+        classification="reference",
+        allowed_scopes=("world:fixture",),
+        license_status="permitted",
+    )
+    unsigned = ReferenceDatasetCommandReceipt(
+        authority_ref=REFERENCE_DATA_SIGNER,
+        receipt_id="receipt:register:ingress",
+        command_type="information.register_dataset",
+        idempotency_key="idempotency:register:ingress",
+        expected_revision=0,
+        causation_id="cause:dataset-ingress",
+        correlation_id="correlation:dataset-ingress",
+        submitted_at="2026-12-11T00:00:00Z",
+        record=record,
+        signature="0" * 64,
+    )
+    signature = hmac.new(
+        REFERENCE_DATA_SECRET.encode(), unsigned.canonical_bytes(), hashlib.sha256,
+    ).hexdigest()
+    receipt = unsigned.model_copy(update={"signature": signature})
+
+    response = TestClient(main.component_app).post(
+        REFERENCE_DATA_COMMAND_PATH,
+        json=receipt.model_dump(mode="json"),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["committed"] is True
+    events = store.read_events()
+    assert len(events) == 1
+    assert events[0].event_type == "gameplay.reference_data.dataset_registered"
+    assert events[0].visibility_policy == "authority_only"
+    assert dispatched == [{"topic": "world.reference_data.scoped_projection"}]
+
+
+def test_reference_data_http_command_rejects_invalid_signature_without_writes(monkeypatch):
+    from app import main
+
+    store = GameplayEventStore(event_schema_registry=create_stormnight_event_schema_registry())
+    runtime = build_m6_5_siege_runtime(
+        store=store,
+        morale_definitions=DEFAULT_MORALE_DEFINITIONS,
+        reference_data_authority_secrets={REFERENCE_DATA_SIGNER: REFERENCE_DATA_SECRET},
+    )
+    monkeypatch.setattr(main, "m6_5_siege_runtime", runtime)
+    monkeypatch.setattr(main, "runtime_execution", None)
+    receipt = ReferenceDatasetCommandReceipt(
+        authority_ref=REFERENCE_DATA_SIGNER,
+        receipt_id="receipt:register:forged",
+        command_type="information.register_dataset",
+        idempotency_key="idempotency:register:forged",
+        expected_revision=0,
+        causation_id="cause:dataset-ingress",
+        correlation_id="correlation:dataset-ingress",
+        submitted_at="2026-12-11T00:00:00Z",
+        record=ReferenceDatasetRecord(
+            dataset_ref="dataset:prices:forged",
+            provenance="authority fixture",
+            license_ref="license:approved",
+            schema_revision="1",
+            digest="sha256:forged",
+            classification="reference",
+            allowed_scopes=("world:fixture",),
+            license_status="permitted",
+        ),
+        signature="0" * 64,
+    )
+
+    response = TestClient(main.component_app).post(
+        REFERENCE_DATA_COMMAND_PATH,
+        json=receipt.model_dump(mode="json"),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["failure"]["error_code"] == "reference_data_signature_invalid"
+    assert store.read_events() == []

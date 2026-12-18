@@ -1,12 +1,16 @@
 from __future__ import annotations
 
 import shutil
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import pytest
 
-from app.gameplay.event_schema_registry import create_stormnight_event_schema_registry
-from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
+from app.gameplay.event_schema_registry import create_stormnight_event_schema_registry, require_event_schema_ref
+from app.gameplay.event_store import (
+    DurableGameplayEventStore, GameplayEventStore, encode_durable_json,
+)
 from app.gameplay.fact_type_registry import FactTypeRegistry
 from app.gameplay.package_migration_runtime import (
     PackageArchive,
@@ -81,6 +85,137 @@ def test_package_archive_bootstrap_loads_directory_against_trusted_hash_pin() ->
     )
 
     assert archive.resolve(ref).content_hash == trusted_hash
+
+
+def test_ownership_bond_schema_v2_archive_cutover_preserves_v1_history() -> None:
+    pack_root = FACILITY_PACK.parent
+    legacy_ref = PackageRef("ownership_bonds", "1.0.0")
+    migrated_ref = PackageRef("ownership_bonds", "2.0.0")
+    legacy_directory = pack_root / "ownership_bonds"
+    migrated_directory = pack_root / "ownership_bonds_2_0_0"
+    owner_domains = {"Ownership": "ownership"}
+
+    legacy = load_pack(legacy_directory, handlers={}, owner_domains=owner_domains)
+    migrated = load_pack(migrated_directory, handlers={}, owner_domains=owner_domains)
+    legacy_fact = legacy.registry.facts["fact:ownership:*:bonds"]
+    migrated_fact = migrated.registry.facts["fact:ownership:*:bonds"]
+
+    assert legacy_fact.invariant_refs == ()
+    assert migrated_fact.invariant_refs == (
+        "B1", "B2", "B3", "B4", "B5", "B6", "B7",
+        "inv_transfer_needs_authority", "inv_distinct_rights_coexist",
+    )
+
+    archive = load_package_archive(
+        {legacy_ref: legacy_directory, migrated_ref: migrated_directory},
+        {legacy_ref: legacy.content_hash, migrated_ref: migrated.content_hash},
+        handlers={},
+        owner_domains=owner_domains,
+    )
+    store, authority = _authority(archive)
+    result = authority.migrate(
+        command_id="migrate-ownership-bond-schema-v2",
+        idempotency_key="idem:migrate-ownership-bond-schema-v2",
+        expected_revision=0,
+        from_packages=[legacy_ref],
+        to_packages=[migrated_ref],
+        migration_ref="migration:ownership-bonds-schema-v2",
+        affected_fact_types=["fact:ownership:*:bonds"],
+    )
+
+    assert result.committed
+    before_cutover = resolve_package_set_at(
+        store.read_stream("platform:rule-packs:world:test"), archive, 0,
+    )
+    after_cutover = resolve_package_set_at(
+        store.read_stream("platform:rule-packs:world:test"), archive, result.global_sequence_range[1],
+    )
+
+    assert tuple((pack.pack_id, pack.version, pack.content_hash) for pack in before_cutover) == (
+        (legacy.pack_id, legacy.version, legacy.content_hash),
+    )
+    assert tuple((pack.pack_id, pack.version, pack.content_hash) for pack in after_cutover) == (
+        (migrated.pack_id, migrated.version, migrated.content_hash),
+    )
+
+
+def test_information_schema_v2_package_set_cutover_preserves_v1_archive() -> None:
+    from app.gameplay.m6_5_siege_runtime import M6_5_RESOLVER_HANDLERS
+
+    pack_root = FACILITY_PACK.parent
+    old_reference_data = PackageRef("reference_data", "1.0.0")
+    old_information = PackageRef("county_siege_information", "2.0.0")
+    new_reference_data = PackageRef("reference_data", "2.0.0")
+    new_information = PackageRef("county_siege_information", "2.1.0")
+    directories = {
+        old_reference_data: pack_root / "reference_data",
+        old_information: pack_root / "county_siege_information_2_0_0",
+        new_reference_data: pack_root / "reference_data_2_0_0",
+        new_information: pack_root / "county_siege_information_2_1_0",
+    }
+    parent_directories = {
+        (ref.pack_id, ref.pack_version): directory
+        for ref, directory in directories.items()
+    }
+    owner_domains = {"Information": "information"}
+    command_fact_outputs = {
+        "information.publish_siege_report": {"fact:information:siege:report"},
+        "information.update_knowledge": {"fact:information:siege:report_knowledge"},
+    }
+    packages = {
+        ref: load_pack(
+            directory,
+            handlers=M6_5_RESOLVER_HANDLERS,
+            parent_packs=parent_directories,
+            owner_domains=owner_domains,
+            command_fact_outputs=command_fact_outputs,
+        )
+        for ref, directory in directories.items()
+    }
+    archive = load_package_archive(
+        directories,
+        {ref: package.content_hash for ref, package in packages.items()},
+        handlers=M6_5_RESOLVER_HANDLERS,
+        owner_domains=owner_domains,
+        command_fact_outputs=command_fact_outputs,
+    )
+    store, authority = _authority(archive)
+    old_set = [old_reference_data, old_information]
+    new_set = [new_reference_data, new_information]
+    result = authority.migrate(
+        command_id="migrate-information-schema-v2",
+        idempotency_key="idem:migrate-information-schema-v2",
+        expected_revision=0,
+        from_packages=old_set,
+        to_packages=new_set,
+        migration_ref="migration:information-schema-v2",
+        affected_fact_types=[
+            "fact:information:*:dataset_status",
+            "fact:information:siege:report",
+            "fact:information:siege:report_knowledge",
+        ],
+    )
+
+    assert result.committed
+    events = store.read_stream("platform:rule-packs:world:test")
+    before_cutover = resolve_package_set_at(events, archive, 0)
+    after_cutover = resolve_package_set_at(events, archive, result.global_sequence_range[1])
+    assert {(pack.pack_id, pack.version) for pack in before_cutover} == {
+        ("reference_data", "1.0.0"), ("county_siege_information", "2.0.0"),
+    }
+    assert {(pack.pack_id, pack.version) for pack in after_cutover} == {
+        ("reference_data", "2.0.0"), ("county_siege_information", "2.1.0"),
+    }
+    facts = {fact.fact_type_id: fact for pack in after_cutover for fact in pack.registry.facts.values()}
+    assert facts["fact:information:*:dataset_status"].invariant_refs == (
+        "M1", "M2", "M3", "M4", "M5", "information.dataset_lifecycle@1",
+    )
+    assert facts["fact:information:siege:report"].invariant_refs == (
+        "M1", "M2", "M3", "M4", "M5", "information.report_source_pinned@1",
+    )
+    assert facts["fact:information:siege:report_knowledge"].invariant_refs == (
+        "M1", "M2", "M3", "M4", "M5", "information.knowledge_after_delivery@1",
+    )
 
 
 def test_package_archive_bootstrap_requires_a_trusted_hash_for_every_directory() -> None:
@@ -337,6 +472,107 @@ def test_durable_migration_reopens_and_replays_at_historical_sequence(tmp_path) 
         reopened.close()
 
 
+def test_migration_cannot_commit_against_an_unread_future_revision(tmp_path, monkeypatch) -> None:
+    old, middle, new = (PackageRef("rules", str(version)) for version in (1, 2, 3))
+    archive = _archive([_pack(ref.pack_id, ref.pack_version) for ref in (old, middle, new)])
+    path = tmp_path / "migration-race.db"
+    stream_id = "platform:rule-packs:world:test"
+    registry = create_stormnight_event_schema_registry()
+    first = DurableGameplayEventStore(path, event_schema_registry=registry)
+    second = DurableGameplayEventStore(path, event_schema_registry=registry)
+    try:
+        first_owner = PackageMigrationAuthority(first, archive, "world:test")
+        second_owner = PackageMigrationAuthority(second, archive, "world:test")
+        read_stream = first.read_stream
+
+        def read_then_commit(requested_stream_id: str):
+            snapshot = read_stream(requested_stream_id)
+            assert snapshot == []
+            committed = second_owner.migrate(
+                command_id="migrate-intervening", idempotency_key="idem:migrate-intervening",
+                expected_revision=0, from_packages=[old], to_packages=[middle],
+                migration_ref="migration:rules-2", affected_fact_types=[],
+            )
+            assert committed.committed
+            return snapshot
+
+        monkeypatch.setattr(first, "read_stream", read_then_commit)
+        rejected = first_owner.migrate(
+            command_id="migrate-future", idempotency_key="idem:migrate-future",
+            expected_revision=1, from_packages=[old], to_packages=[new],
+            migration_ref="migration:rules-3", affected_fact_types=[],
+        )
+
+        assert not rejected.committed
+        assert rejected.failure is not None and rejected.failure.error_code == "revision_conflict"
+        assert rejected.failure.expected_revision == 1
+        assert rejected.failure.actual_revision == 0
+        assert rejected.failure.stream_id == stream_id
+    finally:
+        second.close()
+        first.close()
+
+    reopened = DurableGameplayEventStore(path)
+    try:
+        events = reopened.read_stream(stream_id)
+        assert len(events) == 1
+        assert len(reopened.read_transactions()) == 1
+        assert resolve_package_set_at(events, archive, events[0].global_sequence) == (archive.resolve(middle),)
+    finally:
+        reopened.close()
+
+
+@pytest.mark.parametrize("receipt_state", ["intact", "invalid-position"])
+def test_concurrent_package_migration_recovers_validated_receipt(tmp_path, monkeypatch, receipt_state):
+    old, new = PackageRef("rules", "1"), PackageRef("rules", "2")
+    archive = _archive([_pack("rules", "1"), _pack("rules", "2")])
+    path = tmp_path / "migration-receipt.sqlite3"
+    args = dict(
+        command_id="migrate-concurrent", idempotency_key="idem:migrate-concurrent",
+        expected_revision=0, from_packages=[old], to_packages=[new],
+        migration_ref="migration:rules-2", affected_fact_types=[],
+    )
+    with closing(DurableGameplayEventStore(path)) as first, closing(DurableGameplayEventStore(path)) as second:
+        original_append = first.append_batch
+        expected_receipt = None
+        expected_snapshot = None
+
+        def commit_from_second_connection(batch):
+            nonlocal expected_receipt, expected_snapshot
+            result = PackageMigrationAuthority(second, archive, "world:test").migrate(**args)
+            assert result.committed
+            expected_receipt = result.model_copy(update={"idempotency_status": "duplicate_replayed"})
+            if receipt_state == "invalid-position":
+                with closing(sqlite3.connect(path)) as connection, connection:
+                    broken = result.model_copy(update={"global_sequence_range": (2, 2)})
+                    connection.execute(
+                        "UPDATE transactions SET result=? WHERE transaction_id=?",
+                        (encode_durable_json(broken.model_dump_json()), result.transaction_id),
+                    )
+            expected_snapshot = second.export_snapshot()
+            return original_append(batch)
+
+        monkeypatch.setattr(first, "append_batch", commit_from_second_connection)
+        authority = PackageMigrationAuthority(first, archive, "world:test")
+        if receipt_state == "intact":
+            assert authority.migrate(**args) == expected_receipt
+        else:
+            with pytest.raises(PackageMigrationError, match="owner_replay_transaction_mismatch"):
+                authority.migrate(**args)
+        assert expected_snapshot is not None
+        assert first.export_snapshot() == expected_snapshot
+
+    with closing(DurableGameplayEventStore(path)) as reopened:
+        authority = PackageMigrationAuthority(reopened, archive, "world:test")
+        assert len(reopened.read_events()) == 1
+        if receipt_state == "intact":
+            assert authority.migrate(**args) == expected_receipt
+        else:
+            with pytest.raises(PackageMigrationError, match="owner_replay_transaction_mismatch"):
+                authority.migrate(**args)
+        assert reopened.export_snapshot() == expected_snapshot
+
+
 def test_changed_duplicate_payload_is_rejected_without_writing() -> None:
     old = _pack("rules", "1")
     new = _pack("rules", "2")
@@ -396,3 +632,219 @@ def test_rejected_migration_writes_nothing(expected_revision, from_packages, to_
     assert not result.committed
     assert result.failure is not None and result.failure.error_code == error_code
     assert store.read_stream("platform:rule-packs:world:test") == []
+
+
+def test_morale_presence_schema_v2_cutover_preserves_v1_archive() -> None:
+    from app.gameplay.m6_5_siege_runtime import (
+        M6_5_OWNER_DOMAINS,
+        M6_5_RESOLVER_HANDLERS,
+    )
+
+    pack_root = FACILITY_PACK.parent
+    legacy_ref = PackageRef("county_siege_morale_presence", "1.0.3")
+    migrated_ref = PackageRef("county_siege_morale_presence", "1.0.4")
+    legacy_directory = pack_root / "county_siege_morale_presence_1_0_3"
+    migrated_directory = pack_root / "county_siege_morale_presence_1_0_4"
+    parent_packs = {
+        ("county_siege_facility", "1.0.1"): pack_root / "county_siege_facility_1_0_1",
+    }
+    command_fact_outputs = {
+        "morale.refold": {"fact:unit:garrison-east:morale"},
+        "presence.reevaluate": {"place:gate-03:passability"},
+    }
+    legacy = load_pack(
+        legacy_directory,
+        handlers=M6_5_RESOLVER_HANDLERS,
+        parent_packs=parent_packs,
+        owner_domains=M6_5_OWNER_DOMAINS,
+        command_fact_outputs=command_fact_outputs,
+    )
+    migrated = load_pack(
+        migrated_directory,
+        handlers=M6_5_RESOLVER_HANDLERS,
+        parent_packs=parent_packs,
+        owner_domains=M6_5_OWNER_DOMAINS,
+        command_fact_outputs=command_fact_outputs,
+    )
+
+    assert legacy.registry.facts["fact:unit:garrison-east:morale"].invariant_refs == ()
+    assert migrated.registry.facts["fact:unit:garrison-east:morale"].invariant_refs == (
+        "P1", "P2", "P3", "P4", "P5", "P6", "P7", "MORALE_D8_NARROW@1",
+    )
+    assert migrated.registry.facts["fact:place:gate-03:passability"].invariant_refs == (
+        "L1", "L2", "L3", "L4", "L5",
+    )
+
+    archive = _archive([legacy, migrated])
+    store, authority = _authority(archive)
+    result = authority.migrate(
+        command_id="migrate-morale-presence-schema-v2",
+        idempotency_key="idem:migrate-morale-presence-schema-v2",
+        expected_revision=0,
+        from_packages=[legacy_ref],
+        to_packages=[migrated_ref],
+        migration_ref="migration:morale-presence-schema-v2",
+        affected_fact_types=[
+            "fact:unit:garrison-east:morale",
+            "fact:place:gate-03:passability",
+        ],
+    )
+
+    assert result.committed
+    events = store.read_stream("platform:rule-packs:world:test")
+    assert tuple(
+        (pack.pack_id, pack.version) for pack in resolve_package_set_at(events, archive, 0)
+    ) == ((legacy.pack_id, legacy.version),)
+    assert tuple(
+        (pack.pack_id, pack.version)
+        for pack in resolve_package_set_at(events, archive, result.global_sequence_range[1])
+    ) == ((migrated.pack_id, migrated.version),)
+
+
+def test_facility_schema_v2_partial_cutover_preserves_unregistered_threshold_v1(tmp_path):
+    from app.gameplay.m6_5_siege_runtime import (
+        M6_5_OWNER_DOMAINS,
+        M6_5_RESOLVER_HANDLERS,
+        load_m6_5_package,
+    )
+
+    pack_root = FACILITY_PACK.parent
+    legacy_ref = PackageRef("county_siege_morale_presence", "1.0.4")
+    migrated_ref = PackageRef("county_siege_morale_presence", "1.0.5")
+    parent_packs = {
+        ("county_siege_facility", "1.0.1"): pack_root / "county_siege_facility_1_0_1",
+        ("county_siege_facility", "1.0.2"): pack_root / "county_siege_facility_1_0_2",
+    }
+    command_fact_outputs = {
+        "morale.refold": {"fact:unit:garrison-east:morale"},
+        "presence.reevaluate": {"place:gate-03:passability"},
+    }
+    legacy = load_pack(
+        pack_root / "county_siege_morale_presence_1_0_4",
+        handlers=M6_5_RESOLVER_HANDLERS,
+        parent_packs=parent_packs,
+        owner_domains=M6_5_OWNER_DOMAINS,
+        command_fact_outputs=command_fact_outputs,
+    )
+    migrated = load_pack(
+        pack_root / "county_siege_morale_presence_1_0_5",
+        handlers=M6_5_RESOLVER_HANDLERS,
+        parent_packs=parent_packs,
+        owner_domains=M6_5_OWNER_DOMAINS,
+        command_fact_outputs=command_fact_outputs,
+    )
+
+    assert legacy.registry.facts["fact:facility:gate-03:durability"].invariant_refs == ()
+    assert migrated.registry.facts["fact:facility:gate-03:durability"].invariant_refs == (
+        "P1", "P2", "P3", "P4", "P5", "P6", "P7",
+    )
+    assert migrated.registry.facts["fact:facility:gate-03:latch-durability"].invariant_refs == (
+        "P1", "P2", "P3", "P4", "P5", "P6", "P7",
+    )
+    assert migrated.registry.facts["fact:facility:gate-03:latch"].invariant_refs == (
+        "M1", "M2", "M3", "M4", "M5",
+    )
+    assert migrated.registry.facts["fact:facility:gate-03:integrity"].invariant_refs == ()
+    assert load_m6_5_package().version == "1.0.5"
+
+    archive = _archive([legacy, migrated])
+    database_path = tmp_path / "facility-package-cutover.db"
+    store = DurableGameplayEventStore(
+        database_path,
+        event_schema_registry=create_stormnight_event_schema_registry(),
+    )
+    authority = PackageMigrationAuthority(store, archive, "world:test")
+    result = authority.migrate(
+        command_id="migrate-facility-schema-v2-partial",
+        idempotency_key="idem:migrate-facility-schema-v2-partial",
+        expected_revision=0,
+        from_packages=[legacy_ref],
+        to_packages=[migrated_ref],
+        migration_ref="migration:facility-schema-v2-partial",
+        affected_fact_types=[
+            "fact:facility:gate-03:durability",
+            "fact:facility:gate-03:latch-durability",
+            "fact:facility:gate-03:latch",
+        ],
+    )
+
+    assert result.committed and result.global_sequence_range is not None
+    cutover_sequence = result.global_sequence_range[1]
+    store.close()
+
+    reopened = DurableGameplayEventStore(database_path)
+    try:
+        events = reopened.read_stream("platform:rule-packs:world:test")
+        assert len(events) == 1
+        assert events[0].event_type == "pack.migrated"
+        assert events[0].schema_version == 1
+        assert tuple(
+            (pack.pack_id, pack.version, pack.content_hash)
+            for pack in resolve_package_set_at(events, archive, 0)
+        ) == ((legacy.pack_id, legacy.version, legacy.content_hash),)
+        after_cutover = resolve_package_set_at(events, archive, cutover_sequence)
+        assert tuple(
+            (pack.pack_id, pack.version, pack.content_hash) for pack in after_cutover
+        ) == ((migrated.pack_id, migrated.version, migrated.content_hash),)
+        retry = PackageMigrationAuthority(reopened, archive, "world:test").migrate(
+            command_id="migrate-facility-schema-v2-partial",
+            idempotency_key="idem:migrate-facility-schema-v2-partial",
+            expected_revision=0,
+            from_packages=[legacy_ref],
+            to_packages=[migrated_ref],
+            migration_ref="migration:facility-schema-v2-partial",
+            affected_fact_types=[
+                "fact:facility:gate-03:durability",
+                "fact:facility:gate-03:latch-durability",
+                "fact:facility:gate-03:latch",
+            ],
+        )
+        assert retry.idempotency_status == "duplicate_replayed"
+        assert len(reopened.read_stream("platform:rule-packs:world:test")) == 1
+    finally:
+        reopened.close()
+
+
+def test_life_state_schema_v2_package_cutover_preserves_v1_archive():
+    pack_root = FACILITY_PACK.parent
+    legacy_ref = PackageRef("life_state", "1.0.0")
+    migrated_ref = PackageRef("life_state", "2.0.0")
+    legacy_directory = pack_root / "life_state"
+    migrated_directory = pack_root / "life_state_2_0_0"
+    owner_domains = {"LifeState": "lifestate"}
+    legacy = load_pack(legacy_directory, handlers={}, owner_domains=owner_domains)
+    migrated = load_pack(migrated_directory, handlers={}, owner_domains=owner_domains)
+
+    assert legacy.registry.facts["fact:character:*:lifestate"].invariant_refs == ()
+    assert migrated.registry.facts["fact:character:*:lifestate"].invariant_refs == (
+        "M1", "M2", "M3", "M4", "M5",
+        "inv_death_requires_basis", "inv_health_zero_not_dead",
+    )
+    fact = migrated.registry.facts["fact:character:*:lifestate"]
+    assert migrated.registry.fact_types_for_event("gameplay.character.life_state_changed", 1) == (fact,)
+    assert migrated.registry.fact_types_for_event("gameplay.character.life_state_changed", 2) == (fact,)
+    assert migrated.registry.fact_types_for_event("gameplay.machine.transitioned", 2) == (fact,)
+    assert fact.event_schema_ref == "life_state@v2"
+    require_event_schema_ref(create_stormnight_event_schema_registry(), "life_state@v2")
+
+    archive = _archive([legacy, migrated])
+    store, authority = _authority(archive)
+    result = authority.migrate(
+        command_id="migrate-life-state-schema-v2",
+        idempotency_key="idem:migrate-life-state-schema-v2",
+        expected_revision=0,
+        from_packages=[legacy_ref],
+        to_packages=[migrated_ref],
+        migration_ref="migration:life-state-schema-v2",
+        affected_fact_types=["fact:character:*:lifestate"],
+    )
+
+    assert result.committed
+    events = store.read_stream("platform:rule-packs:world:test")
+    assert tuple((pack.pack_id, pack.version) for pack in resolve_package_set_at(events, archive, 0)) == (
+        (legacy.pack_id, legacy.version),
+    )
+    assert tuple(
+        (pack.pack_id, pack.version)
+        for pack in resolve_package_set_at(events, archive, result.global_sequence_range[1])
+    ) == ((migrated.pack_id, migrated.version),)

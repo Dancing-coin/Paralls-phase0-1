@@ -239,6 +239,30 @@ def test_pause_exact_replay_changed_duplicate_and_conflict_are_zero_write(tmp_pa
     reopened.close()
 
 
+def test_pause_retry_requires_original_control_revision_after_sqlite_reopen(tmp_path):
+    path = tmp_path / "migration-control.sqlite3"
+    store = DurableGameplayEventStore(path)
+    try:
+        assert _materialized(store).committed
+        first = _pause(ResourceMigrationControlAuthority(store=store))
+        assert first.committed
+    finally:
+        store.close()
+
+    reopened = DurableGameplayEventStore(path)
+    try:
+        owner = ResourceMigrationControlAuthority(store=reopened)
+        before = reopened.export_snapshot()
+        assert _pause(owner) == first.model_copy(update={"idempotency_status": "duplicate_replayed"})
+        current_revision = reopened.get_stream_head(CONTROL_STREAM)
+        assert current_revision == 1
+        with pytest.raises(ValueError, match="^resource_migration_idempotency_reused$"):
+            _pause(owner, expected_control_revision=current_revision)
+        assert reopened.export_snapshot() == before
+    finally:
+        reopened.close()
+
+
 def test_durable_reopen_drains_existing_consume_and_release(tmp_path):
     path = tmp_path / "migration-drain.sqlite3"
     store = DurableGameplayEventStore(path)

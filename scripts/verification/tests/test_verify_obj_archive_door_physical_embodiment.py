@@ -362,10 +362,15 @@ def test_archive_door_role_scene_uses_the_current_active_skin_contract() -> None
     skin_text = (
         ROOT / "scripts" / "character" / "KnightRoleSkin.gd"
     ).read_text(encoding="utf-8")
+    adapter_text = (
+        ROOT / "scripts" / "character" / "CharacterPackagePresentationAdapter.gd"
+    ).read_text(encoding="utf-8")
 
     assert 'path="res://assets/active/crusader_knight/crusader_knight.glb"' in scene_text
     assert 'path="res://scripts/character/KnightRoleSkin.gd"' in scene_text
-    assert "func resolve_motion_realization(semantic_action_id: String, claims: Array[StringName] = []) -> Dictionary:" in skin_text
+    assert 'extends "res://scripts/character/CharacterPackagePresentationAdapter.gd"' in skin_text
+    assert "func resolve_motion_realization(semantic_action_id: String" in skin_text
+    assert "func resolve_motion_realization(semantic_action_id: String, claims: Array[StringName] = []) -> Dictionary:" in adapter_text
     assert "func apply_presentation_input(next_input: Dictionary) -> Dictionary:" in skin_text
 
 

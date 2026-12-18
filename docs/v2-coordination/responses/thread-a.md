@@ -42,3 +42,8 @@ A 完成 BOUNDARIES.md 第五节的队列项时，在此追加，写明完成日
 - 说明：A 已交付 Organization-owned `gameplay.organization.membership_qualification_recorded@1` 历史资格流、半开有效 tick 区间、source stream/revision、durable receipt 校验与 `qualification_at` 历史读取，并要求调用方绑定服务端 `authoritative_tick`。Facility/Production→Presence 的 source/event-time/revision 与 passability 输入合同也已交付。合同见 `docs/verification/m2-2-organization-qualification-20261201.md` 与 `docs/verification/m2-2-facility-presence-source-contract-20261201.md`。
 - 验证：A-tip 七文件定向组合 `112 passed, 6 warnings`，Python `3.12.2`、SQLite `3.43.1`、`app.__file__` 均核验；证据与原始输出见 `docs/verification/m2-2-input-contracts-current-tip-20261201.md` 和 `F:/paralls-verification/thread-a/a-owned-input-contracts-final-20261201-2d38f923/`。
 - B 后续：实现并验证主体 `GameplayReadAs` 的 selector、session binding、跨角色/跨阵营隔离、历史时点、过期资格统一拒绝、durable reopen 与 checkpoint + tail replay。此交付不完成 M2-2/U7。
+
+## A-QUEUE-STATUS-RECHECK-20261217 | 队列 0/0.5 已完成并由 integration 标签解锁
+- 本文件前面的队列状态表保留了任务启动时的 `未完成` 快照。后续 `A-QUEUE-UNLOCK-20261121` 是该快照的完成通知，记录完成日期、合并 SHA 和 B 的开工条件，优先按该通知理解当前状态。
+- `integration-2026-11-21` 标签当前解析到 `0e67fe812280e7e518c84c27653153f5a69f2330`，包含合并 SHA `3d6c72095fdcd2cbc9e0e4484e70a6010e7cdc87`。A 当前 HEAD 与 B 的 `thread-b/contract-r2-20261129` 均包含该合并点。
+- 本追加澄清不扩大前置交付范围，不关闭 Bond 后续生命周期工作，也不修改 BOUNDARIES 的共同控制内容。

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from contextlib import closing
+
 import pytest
 
 from app.gameplay import contract_runtime
@@ -10,7 +12,7 @@ from app.gameplay.contract_runtime import (
     ContractTermsDefinition,
     ContractTermsRegistry,
 )
-from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
 from test_inf3s_government_drought_assessment_contract import _intent, _setup
 
 
@@ -71,7 +73,8 @@ def _request(store: GameplayEventStore, source_event_id: str, **updates: object)
 def test_exact_inf3s_assessment_contract_fulfills_with_fixed_two_event_vector_and_replay() -> None:
     store, contracts, source_event_id = _create_assessment_contract()
 
-    result = contracts.fulfill_municipal_drought_assessment_by_policy(_request(store, source_event_id))
+    request = _request(store, source_event_id)
+    result = contracts.fulfill_municipal_drought_assessment_by_policy(request)
 
     assert result.committed, result.failure
     events = [store.get_event(event_id) for event_id in result.committed_event_ids]
@@ -89,6 +92,76 @@ def test_exact_inf3s_assessment_contract_fulfills_with_fixed_two_event_vector_an
     projection = ContractProjector().rebuild(store.read_events())
     assert projection.contracts[events[0].payload["contract_id"]].status == "fulfilled"
     assert projection == ContractProjector().rebuild(store.read_events(), checkpoint_at=events[0].global_sequence - 1)
+
+    key = (contracts._PRINCIPAL, request.idempotency_key)
+    store._idempotency_results[key] = result.model_copy(
+        update={"transaction_id": "transaction:missing"},
+        deep=True,
+    )
+    before = store.export_snapshot()
+
+    replay = contracts.fulfill_municipal_drought_assessment_by_policy(request)
+
+    assert not replay.committed
+    assert replay.failure is not None
+    assert replay.failure.error_code == (
+        "municipal_drought_fulfillment_replay_transaction_mismatch"
+    )
+    assert store.export_snapshot() == before
+
+
+def test_municipal_historical_receipts_replay_after_write_route_change(tmp_path, monkeypatch) -> None:
+    import test_inf3s_government_drought_assessment_contract as creation
+
+    database = tmp_path / "municipal-contract.sqlite"
+    with monkeypatch.context() as fixture:
+        fixture.setattr(
+            creation.advisory_fixture, "GameplayEventStore", lambda: DurableGameplayEventStore(database)
+        )
+        store, _, government, weather_event_id = _setup()
+    with closing(store):
+        advisory = government.issue_drought_advisory(_intent(store, weather_event_id))
+        assert advisory.committed, advisory.failure
+        (advisory_event_id,) = advisory.committed_event_ids
+        advisory_event = store.get_event(advisory_event_id)
+        create_request = creation._request(store, advisory_event_id)
+        created = creation._contracts(store).create_municipal_drought_assessment_from_advisory(create_request)
+        assert created.committed, created.failure
+        (created_event_id,) = created.committed_event_ids
+        fulfill_request = _request(store, created_event_id)
+        fulfilled = _contracts(store).fulfill_municipal_drought_assessment_by_policy(fulfill_request)
+        assert fulfilled.committed, fulfilled.failure
+        snapshot = store.export_snapshot()
+
+    with closing(DurableGameplayEventStore(database)) as store:
+        expected_read_pins = {advisory_event.stream_id: advisory_event.stream_revision}
+        creation_batch = store.get_transaction(created.transaction_id)
+        fulfillment_batch = store.get_transaction(fulfilled.transaction_id)
+        assert creation_batch.expected_stream_revisions == {"gameplay:contracts": 0}
+        assert fulfillment_batch.expected_stream_revisions == {"gameplay:contracts": 1}
+        assert creation_batch.read_stream_revisions == fulfillment_batch.read_stream_revisions == expected_read_pins
+        assert created.resulting_stream_revisions == {"gameplay:contracts": 1}
+        assert fulfilled.resulting_stream_revisions == {"gameplay:contracts": 3}
+        assert store.get_stream_head("gameplay:contracts") == 3
+        assert store.export_snapshot() == snapshot
+
+        service = _contracts(store)
+        expected_create = created.model_copy(update={"idempotency_status": "duplicate_replayed"})
+        expected_fulfill = fulfilled.model_copy(update={"idempotency_status": "duplicate_replayed"})
+        assert service.create_municipal_drought_assessment_from_advisory(create_request) == expected_create
+        assert service.fulfill_municipal_drought_assessment_by_policy(fulfill_request) == expected_fulfill
+        assert store.export_snapshot() == snapshot
+
+        alternate_stream = "fixture:alternate-municipal-write-stream"
+        monkeypatch.setattr(ContractAuthorityService, "_STREAM", alternate_stream)
+        assert service.create_municipal_drought_assessment_from_advisory(create_request) == expected_create
+        assert service.fulfill_municipal_drought_assessment_by_policy(fulfill_request) == expected_fulfill
+        changed = service.create_municipal_drought_assessment_from_advisory(
+            create_request.model_copy(update={"expected_contract_revision": 1}),
+        )
+        assert not changed.committed and changed.failure.error_code == "idempotency_key_reused"
+        assert store.get_stream_head(alternate_stream) == 0
+        assert store.export_snapshot() == snapshot
 
 
 def test_fulfillment_duplicate_and_stale_or_forged_source_are_zero_write() -> None:

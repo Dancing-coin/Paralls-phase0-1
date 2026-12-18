@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from contextlib import closing
+import sqlite3
+
 import pytest
 
 from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
@@ -17,31 +20,31 @@ def _history(store):
         right_id="right:title", idempotency_key="title", causation_id="cause",
         correlation_id="corr",
     ).committed
-    assert service.grant_bond(**grant("north", 1, term_expires_at=10)).committed
+    assert service.grant_bond(**grant("north", 0, term_expires_at=10)).committed
     assert service.transfer_bond(
-        **command("transfer", 2), bond_ref="bond:north", new_bond_ref="bond:bob",
+        **command("transfer", 1), bond_ref="bond:north", new_bond_ref="bond:bob",
         new_subject="actor:bob", source_event_ref="evt:source",
     ).committed
     assert service.supersede_bond(
-        **command("supersede", 4), old_bond_ref="bond:bob",
+        **command("supersede", 3), old_bond_ref="bond:bob",
         new_bond_ref="bond:replacement", subject_ref="actor:bob",
         target_ref=TARGET, bond_type="custody", scope="region:north",
         source_event_ref="evt:source", term_expires_at=11,
         attributes={"capacity": "20.0"},
     ).committed
     assert service.expire_bond(
-        **(command("expire", 6) | {"world_tick": 11}), bond_ref="bond:replacement",
+        **(command("expire", 5) | {"world_tick": 11}), bond_ref="bond:replacement",
     ).committed
-    assert service.grant_bond(**grant("revoke-me", 7, target_ref="item:evidence")).committed
+    assert service.grant_bond(**grant("revoke-me", 6, target_ref="item:evidence")).committed
     assert service.revoke_bond(
-        **command("revoke", 8), bond_ref="bond:revoke-me", reason_code="party_requested",
+        **command("revoke", 7), bond_ref="bond:revoke-me", reason_code="party_requested",
     ).committed
     return service
 
 
 @pytest.mark.parametrize("durable", [False, True], ids=["memory", "sqlite"])
 @pytest.mark.parametrize("cut", [0, 2, 3, 4, 5, 6, 7, 8, 10])
-def test_ownership_checkpoint_restores_lifecycle_and_legacy_indexes(tmp_path, durable, cut):
+def test_ownership_checkpoint_restores_lifecycle_and_legacy_indexes(tmp_path, monkeypatch, durable, cut):
     path = tmp_path / "ownership.sqlite"
     store = DurableGameplayEventStore(path) if durable else GameplayEventStore()
     try:
@@ -61,11 +64,13 @@ def test_ownership_checkpoint_restores_lifecycle_and_legacy_indexes(tmp_path, du
         assert projector.rebuild(events, checkpoint=checkpoint) == expected
         assert projector.rebuild(events, checkpoint_at=cut) == expected
         store.save_projection_checkpoint(checkpoint)
-        assert service.transfer_title(
-            command_id="cmd:title-transfer", asset_ref=TARGET, right_id="right:title",
-            from_holder_ref="actor:alice", to_holder_ref="actor:carol",
-            idempotency_key="title-transfer", causation_id="cause", correlation_id="corr",
-        ).committed
+        transfer = {
+            "command_id": "cmd:title-transfer", "asset_ref": TARGET, "right_id": "right:title",
+            "from_holder_ref": "actor:alice", "to_holder_ref": "actor:carol",
+            "idempotency_key": "title-transfer", "causation_id": "cause", "correlation_id": "corr",
+        }
+        transferred = service.transfer_title(**transfer)
+        assert transferred.committed
         final = projector.rebuild(store.read_events())
         assert final.rights["right:title"].holder_ref == "actor:carol"
         assert projector.rebuild_from_store(store) == final
@@ -73,13 +78,40 @@ def test_ownership_checkpoint_restores_lifecycle_and_legacy_indexes(tmp_path, du
         if durable:
             store.close()
             store = DurableGameplayEventStore(path)
-        restored = projector.rebuild_from_store(store)
+        rebuild = projector.rebuild
+        used_checkpoints = []
+
+        def observe_rebuild(events, *, checkpoint=None):
+            used_checkpoints.append(checkpoint)
+            return rebuild(events, checkpoint=checkpoint)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(projector, "rebuild", observe_rebuild)
+            restored = projector.rebuild_from_store(store)
+        assert used_checkpoints == [checkpoint]
         assert restored == final
         assert store.export_snapshot() == saved
-        without = GameplayEventStore.from_snapshot(saved | {"projection_checkpoints": []})
-        assert projector.rebuild_from_store(without) == final
         with pytest.raises(TypeError):
             restored.bonds["bond:replacement"].attributes["capacity"] = "999"
+
+        without_checkpoint = saved | {"projection_checkpoints": []}
+        if durable:
+            assert store.get_projection_checkpoint(checkpoint.checkpoint_id) == checkpoint
+            final_events = store.read_events()
+            assert final_events[-1].global_sequence > checkpoint.last_global_sequence
+            state_digest = projector.create_checkpoint(final_events).projection_hash
+            store.close()
+            with closing(sqlite3.connect(path)) as connection, connection:
+                deleted = connection.execute("DELETE FROM checkpoints WHERE id = ?", (checkpoint.checkpoint_id,))
+                assert deleted.rowcount == 1
+            store = DurableGameplayEventStore(path)
+            assert projector.create_checkpoint(store.read_events()).projection_hash == state_digest
+            retry = OwnershipAuthorityService(store=store).transfer_title(**transfer)
+            assert retry == transferred.model_copy(update={"idempotency_status": "duplicate_replayed"})
+        else:
+            store = GameplayEventStore.from_snapshot(without_checkpoint)
+        assert projector.rebuild_from_store(store) == final
+        assert store.export_snapshot() == without_checkpoint
     finally:
         if durable:
             store.close()

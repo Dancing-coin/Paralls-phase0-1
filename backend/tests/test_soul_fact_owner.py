@@ -1,9 +1,17 @@
 """Registered Soul facts require live owner-backed anchor admission."""
 import importlib
+import json
+import sqlite3
+from contextlib import closing
 
 import pytest
 
-from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
+from app.gameplay.event_store import (
+    DurableGameplayEventStore,
+    GameplayEventStore,
+    decode_durable_json,
+    encode_durable_json,
+)
 from app.population_continuity.presence_runtime import CharacterDespawnRequest
 from test_soul_anchor_owner import ACTOR, PROFILE, RESOURCE, WORLD, _owner, _request, _sources
 
@@ -195,6 +203,55 @@ def test_original_fact_receipt_corruption_rejected(monkeypatch):
     assert not owner.settle(_command()).committed
     with pytest.raises(ValueError):
         owner.projection(_command())
+
+
+@pytest.mark.parametrize('operation', ['retry', 'projection'])
+@pytest.mark.parametrize('changed_command', [False, True], ids=['original', 'changed-command'])
+def test_original_fact_receipt_command_id_after_reopen(tmp_path, operation, changed_command):
+    path = tmp_path / 'fact-receipt.sqlite3'
+    command = _command()
+    with closing(DurableGameplayEventStore(path)) as store:
+        _, _, owner = _setup(store)
+        issued = owner.settle(command)
+        assert issued.committed and not issued.zero_write
+        original = store.get_event(issued.committed_event_ids[0])
+        assert original.command_id
+
+    if changed_command:
+        with closing(sqlite3.connect(path)) as connection, connection:
+            raw = connection.execute(
+                'SELECT result FROM transactions WHERE transaction_id=?',
+                (original.transaction_id,),
+            ).fetchone()[0]
+            receipt = json.loads(decode_durable_json(raw))
+            assert receipt['command_id'] == original.command_id
+            receipt['command_id'] = 'different-soul-fact-command'
+            connection.execute(
+                'UPDATE transactions SET result=? WHERE transaction_id=?',
+                (encode_durable_json(json.dumps(receipt)), original.transaction_id),
+            )
+
+    with closing(DurableGameplayEventStore(path)) as reopened:
+        _, _, owner = _setup(reopened, initialize=False, registrations=())
+        before = reopened.export_snapshot()
+        assert reopened.get_event(original.event_id) == original
+        if operation == 'projection':
+            if changed_command:
+                with pytest.raises(ValueError, match='soul_fact_history_invalid'):
+                    owner.projection(command)
+            else:
+                state = owner.projection(command)
+                assert state['active']
+                assert state['original_fact_ref'] == original.event_id
+        else:
+            retry = owner.settle(command)
+            if changed_command:
+                assert not retry.committed
+                assert retry.stop_reason == 'soul_fact_history_invalid'
+            else:
+                assert retry.committed and retry.zero_write
+                assert retry.committed_event_ids == issued.committed_event_ids
+        assert reopened.export_snapshot() == before
 
 
 def test_revoke_cannot_change_package_version_or_fact_policy():

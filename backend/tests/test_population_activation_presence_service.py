@@ -77,6 +77,10 @@ def _service():
     return store, service
 
 
+def _life_events(store):
+    return store.read_stream("gameplay:character:life:character:char_a")
+
+
 def test_activation_presence_reuses_activation_receipt_after_partial_success():
     store, service = _service()
     first = service.commit_and_spawn(
@@ -95,12 +99,17 @@ def test_activation_presence_reuses_activation_receipt_after_partial_success():
     assert retry.presence is not None and retry.presence.committed
     assert len(store.read_stream("population:world:bakery")) == 1
     assert len(store.read_stream("presence:world:bakery")) == 1
-    alive = store.read_events(event_type="gameplay.character.life_state_changed")
+    alive = _life_events(store)
     assert len(alive) == 1
-    assert alive[0].payload["from_state"] == "unknown"
-    assert alive[0].payload["to_state"] == "alive"
-    assert alive[0].payload["incarnation"] == 1
+    from app.gameplay.life_state_runtime import canonical_life_state_payload
+    payload = canonical_life_state_payload(store, alive[0])
+    assert payload["from_state"] == "unknown"
+    assert payload["to_state"] == "alive"
+    assert payload["incarnation"] == 1
     assert alive[0].schema_version == 2
+    transaction = store.get_transaction(alive[0].transaction_id)
+    assert transaction is not None
+    assert [entry.topic for entry in transaction.outbox_entries] == ["gameplay.machine.transitioned"]
 
 
 def test_activation_presence_rejects_without_existing_grant_and_writes_nothing():
@@ -175,7 +184,7 @@ def test_activation_presence_partial_success_recovers_after_durable_reopen(tmp_p
     assert retry.presence is not None and retry.presence.committed
     assert len(reopened.read_stream("population:world:bakery")) == 1
     assert len(reopened.read_stream("presence:world:bakery")) == 1
-    assert len(reopened.read_events(event_type="gameplay.character.life_state_changed")) == 1
+    assert len(_life_events(reopened)) == 1
     reopened.close()
 
 
@@ -237,7 +246,7 @@ def test_activation_resource_handoff_durable_receipt_later_tick_and_new_authorit
     }
     assert len(events) == 3 and len({event.transaction_id for event in events}) == 1
     assert all(event.visibility_policy == "authority_only" for event in events)
-    assert len(store.read_events(event_type="gameplay.character.life_state_changed")) == 1
+    assert len(_life_events(store)) == 1
     ids = first.resources.committed_event_ids
     store.close()
 
@@ -273,9 +282,10 @@ def test_presence_despawn_and_new_incarnation_do_not_repeat_alive_transition():
     )
     assert second.presence is not None and second.presence.committed
     assert second.presence.incarnation == 2
-    alive = store.read_events(event_type="gameplay.character.life_state_changed")
+    alive = _life_events(store)
     assert len(alive) == 1
-    assert alive[0].payload["incarnation"] == 1
+    from app.gameplay.life_state_runtime import canonical_life_state_payload
+    assert canonical_life_state_payload(store, alive[0])["incarnation"] == 1
 
 
 def test_initial_alive_lifecycle_recovers_after_durable_reopen(tmp_path):
@@ -286,7 +296,7 @@ def test_initial_alive_lifecycle_recovers_after_durable_reopen(tmp_path):
         _proposal(), presence_idempotency_key="presence:life-durable", presence_expected_revision=0
     )
     assert first.presence is not None and first.presence.committed
-    initial_events = store.read_events(event_type="gameplay.character.life_state_changed")
+    initial_events = _life_events(store)
     assert len(initial_events) == 1
     event_ids = [event.event_id for event in initial_events]
     store.close()
@@ -297,7 +307,7 @@ def test_initial_alive_lifecycle_recovers_after_durable_reopen(tmp_path):
         _proposal(), presence_idempotency_key="presence:life-durable", presence_expected_revision=0
     )
     assert retry.presence is not None and retry.presence.idempotency_status == "duplicate_replayed"
-    assert [event.event_id for event in reopened.read_events(event_type="gameplay.character.life_state_changed")] == event_ids
+    assert [event.event_id for event in _life_events(reopened)] == event_ids
     reopened.close()
 
 
@@ -313,7 +323,7 @@ def test_initial_alive_owner_replays_its_durable_receipt_after_reopen(tmp_path):
     assert result.presence is not None and result.presence.committed
     activation = store.get_event(result.activation.committed_event_ids[0])
     presence = store.get_event(result.presence.committed_event_ids[0])
-    original = store.read_events(event_type="gameplay.character.life_state_changed")[0]
+    original = _life_events(store)[0]
     store.close()
 
     reopened = DurableGameplayEventStore(path)
@@ -330,7 +340,7 @@ def test_initial_alive_owner_replays_its_durable_receipt_after_reopen(tmp_path):
     assert replay.committed
     assert replay.idempotency_status == "duplicate_replayed"
     assert replay.committed_event_ids == [original.event_id]
-    assert len(reopened.read_events(event_type="gameplay.character.life_state_changed")) == 1
+    assert len(_life_events(reopened)) == 1
     reopened.close()
 
 
@@ -376,7 +386,7 @@ def test_application_retry_rejects_tampered_initial_alive_transaction():
     first = service.commit_and_spawn(
         _proposal(), presence_idempotency_key="presence:life-tampered", presence_expected_revision=0
     )
-    alive = store.read_events(event_type="gameplay.character.life_state_changed")[0]
+    alive = _life_events(store)[0]
     original = store.get_transaction(alive.transaction_id)
     get_transaction = store.get_transaction
     tampered = original.model_copy(update={"events": [
@@ -540,3 +550,57 @@ def test_activation_resource_duplicate_rejects_tampered_receipt_metadata(tmp_pat
     assert retry.recovery_required
     assert retry.resource_stop_reason == "resource_idempotency_key_reused"
     reopened.close()
+
+
+def test_initial_alive_emits_machine_transition_v2_fact():
+    store, service = _service()
+    result = service.commit_and_spawn(
+        _proposal(),
+        presence_idempotency_key="presence:machine-v2-alive",
+        presence_expected_revision=0,
+    )
+
+    assert result.life_state is not None and result.life_state.committed
+    event = store.get_event(result.life_state.committed_event_ids[0])
+    assert event.event_type == "gameplay.machine.transitioned"
+    assert event.schema_version == 2
+    assert event.stream_id == "gameplay:character:life:character:char_a"
+    assert event.payload == {
+        "fact_type": "fact:character:*:lifestate",
+        "from_state": "unknown",
+        "to_state": "alive",
+        "condition_ref": "policy:character-life-state-presence-admission@1",
+        "condition_revision": 1,
+        "evidence_refs": [
+            result.activation.committed_event_ids[0],
+            result.presence.committed_event_ids[0],
+        ],
+    }
+
+
+def test_machine_life_state_payload_resolves_authoritative_presence_sources():
+    from app.gameplay.life_state_runtime import canonical_life_state_payload
+
+    store, service = _service()
+    result = service.commit_and_spawn(
+        _proposal(),
+        presence_idempotency_key="presence:machine-v2-payload",
+        presence_expected_revision=0,
+    )
+    event = store.get_event(result.life_state.committed_event_ids[0])
+
+    payload = canonical_life_state_payload(store, event)
+
+    assert payload == {
+        "actor_ref": "character:char_a",
+        "world_ref": "world:bakery",
+        "incarnation": 1,
+        "from_state": "unknown",
+        "to_state": "alive",
+        "source_activation_event_id": result.activation.committed_event_ids[0],
+        "source_presence_event_id": result.presence.committed_event_ids[0],
+        "source_activation_revision": 1,
+        "source_presence_revision": 1,
+        "policy_revision": "policy:character-life-state-presence-admission@1",
+        "visibility_policy": "project",
+    }

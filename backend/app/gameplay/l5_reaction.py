@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import deque
-from collections.abc import Mapping, Set
+from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from app.gameplay.fact_type_registry import ResolverInputError, freeze
@@ -47,7 +47,6 @@ def compile_reactions(
 
     reactions = []
     reaction_ids = set()
-    priorities_by_trigger = {}
     for declaration in declarations:
         if not isinstance(declaration, Mapping):
             raise ReactionRejected("reaction_schema_invalid", "reaction")
@@ -119,23 +118,29 @@ def compile_reactions(
             priority=priority,
             cooldown_world_ticks=cooldown,
         ))
-        trigger_key = pattern, trigger_kind, trigger_value
-        priorities_by_trigger.setdefault(trigger_key, []).append(priority)
+    validate_reaction_priorities(reactions)
+    validate_reaction_cycles(reactions, command_fact_outputs)
+    return tuple(reactions)
 
+
+def validate_reaction_priorities(reactions: Sequence[Reaction]) -> None:
+    priorities_by_trigger: dict[tuple[str, str, str], list[int]] = {}
+    for reaction in reactions:
+        trigger_key = reaction.trigger_pattern, reaction.trigger_kind, reaction.trigger_value
+        priorities_by_trigger.setdefault(trigger_key, []).append(reaction.priority)
     for priorities in priorities_by_trigger.values():
         ordered = sorted(priorities)
         if ordered != list(range(ordered[0], ordered[0] + len(ordered))):
             raise ReactionRejected("reaction_priority_invalid", "priority")
 
-    _reject_cycles(reactions, command_fact_outputs)
-    return tuple(reactions)
 
-
-def _reject_cycles(
-    reactions: list[Reaction],
+def validate_reaction_cycles(
+    reactions: Sequence[Reaction],
     command_fact_outputs: Mapping[str, Set[str]],
 ) -> None:
     edges = {reaction.reaction_id: set() for reaction in reactions}
+    if len(edges) != len(reactions):
+        raise ReactionRejected("reaction_id_duplicate", "reaction_id")
     incoming = dict.fromkeys(edges, 0)
     for source in reactions:
         output_facts = command_fact_outputs[source.command_type]

@@ -75,6 +75,28 @@ def test_resolver_input_undeclared_during_actual_evaluation():
     assert accessed == ["executed"]
 
 
+def test_resolver_rejects_missing_write_declaration():
+    data = declarations()
+    spec = model([])
+    del spec["writes_fact_types"]
+    data["models"] = {"credential@1": spec}
+    data["handlers"] = {"credential@1": lambda inputs, params: True}
+
+    with pytest.raises(RegistrationRejected, match="resolver_writes_undeclared"):
+        FactTypeRegistry.compile(**data)
+
+
+def test_resolver_accepts_explicit_empty_write_set():
+    data = declarations()
+    spec = model([])
+    spec["writes_fact_types"] = []
+    data["models"] = {"credential@1": spec}
+    data["handlers"] = {"credential@1": lambda inputs, params: True}
+
+    registry = FactTypeRegistry.compile(**data)
+    assert registry.models["credential@1"].writes_fact_types == ()
+
+
 def test_resolver_layer_output_must_be_in_model_write_set():
     data = declarations()
     model_spec = model([])

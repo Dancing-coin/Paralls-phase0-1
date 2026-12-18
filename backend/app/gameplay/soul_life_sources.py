@@ -6,6 +6,7 @@ from types import MappingProxyType
 from typing import Mapping
 
 from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.life_state_runtime import canonical_life_state_payload
 from app.gameplay.owner_runtime_base import replay_duplicate
 
 
@@ -51,13 +52,23 @@ class SoulLifeSourceReader:
         read_revisions = {stream: head}
         last_sequence = 0
         for revision, event in enumerate(events, 1):
-            if (event.stream_revision != revision or event.schema_version != 2
-                    or event.event_type != "gameplay.character.life_state_changed"
-                    or event.visibility_policy != "project"
-                    or event.payload.get("actor_ref") != f"character:{actor_ref}"):
+            if (event.stream_revision != revision
+                    or event.schema_version not in {1, 2}
+                    or event.event_type not in {
+                        "gameplay.character.life_state_changed",
+                        "gameplay.machine.transitioned",
+                    }
+                    or event.visibility_policy != "project"):
                 raise ValueError("soul_life_source_history")
-            self._validate_receipt(event)
-            payload = event.payload
+            try:
+                payload = canonical_life_state_payload(
+                    self._store, event, validate_sources=False,
+                )
+            except ValueError as error:
+                raise ValueError("soul_life_source_history") from error
+            if payload.get("actor_ref") != f"character:{actor_ref}":
+                raise ValueError("soul_life_source_history")
+            self._validate_receipt(event, payload)
             target = payload.get("to_state")
             if payload.get("from_state") != state or target not in {"alive", "dead"}:
                 raise ValueError("soul_life_source_transition")
@@ -73,7 +84,7 @@ class SoulLifeSourceReader:
             else:
                 if payload.get("policy_revision") != "policy:character-life-state-case-death@2":
                     raise ValueError("soul_life_source_death_policy")
-                self._validate_death_link(event)
+                self._validate_death_link(event, payload)
                 confirmation = self._store.get_event(payload["source_confirmation_event_id"])
                 source_events = (self._store.get_event(confirmation.payload["source_event_id"]), confirmation)
             for source in source_events:
@@ -87,12 +98,12 @@ class SoulLifeSourceReader:
         return SoulLifeSource(actor_ref, world_ref, incarnation, state, MappingProxyType(read_revisions),
                               tuple(refs), last_sequence)
 
-    def _validate_receipt(self, event) -> None:
+    def _validate_receipt(self, event, payload) -> None:
         tx = self._store.get_transaction(event.transaction_id)
         if tx is None or event not in tx.events or len(tx.events) != 1:
             raise ValueError("soul_life_source_receipt")
         record = tx.idempotency_record
-        if event.payload.get("to_state") == "alive":
+        if payload.get("to_state") == "alive":
             expected = "authority:character:life-state:presence-admission"
         else:
             expected = "authority:character:life-state"
@@ -106,7 +117,7 @@ class SoulLifeSourceReader:
                 payload_digest=record.payload_digest,
                 error_factory=ValueError,
                 missing_result_code="soul_life_source_receipt",
-                expected_event_types=("gameplay.character.life_state_changed",),
+                expected_event_types=(event.event_type,),
                 expected_command_id=event.command_id,
                 expected_transaction_id=tx.transaction_id,
             )
@@ -135,8 +146,7 @@ class SoulLifeSourceReader:
                 or not self._activation_receipt_matches(activation)):
             raise ValueError("soul_life_source_presence_link")
 
-    def _validate_death_link(self, event) -> None:
-        payload = event.payload
+    def _validate_death_link(self, event, payload) -> None:
         try:
             source = self._store.get_event(payload["source_confirmation_event_id"])
         except (KeyError, TypeError):

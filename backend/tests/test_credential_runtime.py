@@ -6,7 +6,11 @@ from app.gameplay.credential_runtime import CredentialAuthorityService, Credenti
 from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
 from app.gameplay.credential_v2_event_schema import credential_holder_stream_id, credential_link_stream_id
 from app.gameplay.inventory_runtime import ContainerSpec, InventoryAuthorityService, InventoryDefinitionRegistry, ItemDefinition
-from app.gameplay.ownership_runtime import OwnershipAuthorityService, OwnershipProjector
+from app.gameplay.ownership_runtime import (
+    OwnershipAuthorityService,
+    OwnershipProjector,
+    bond_fact_type_id,
+)
 
 
 ASSET = "land:observatory"
@@ -157,7 +161,7 @@ def test_credential_presentation_requires_item_presence_and_right_holder() -> No
         term_expires_at=10,
         source_event_ref=source_event_ref,
         world_tick=1,
-        expected_ownership_revision=store.get_stream_head("gameplay:ownership"),
+        expected_ownership_revision=store.get_stream_head(bond_fact_type_id("asset:title")),
         idempotency_key=bond_ref,
         causation_id="cause",
         correlation_id="corr",
@@ -307,7 +311,7 @@ def test_issue_pins_inventory_head_from_the_event_snapshot(
                 subject_ref="actor:alice", target_ref=ASSET, bond_type="ownership",
                 scope="asset:title", term_expires_at=10,
                 source_event_ref=store.read_events()[0].event_id, world_tick=1,
-                expected_ownership_revision=store.get_stream_head("gameplay:ownership"),
+                expected_ownership_revision=store.get_stream_head(bond_fact_type_id("asset:title")),
                 idempotency_key=bond_ref, causation_id="cause", correlation_id="corr",
             ).committed
             args.pop("right_id")
@@ -400,7 +404,7 @@ def test_issue_pins_ownership_head_from_the_event_snapshot(
                 subject_ref="actor:alice", target_ref=ASSET, bond_type="ownership",
                 scope="asset:title", term_expires_at=10,
                 source_event_ref=store.read_events()[0].event_id, world_tick=1,
-                expected_ownership_revision=store.get_stream_head("gameplay:ownership"),
+                expected_ownership_revision=store.get_stream_head(bond_fact_type_id("asset:title")),
                 idempotency_key=bond_ref, causation_id="cause", correlation_id="corr",
             ).committed
             args.pop("right_id")
@@ -422,11 +426,28 @@ def test_issue_pins_ownership_head_from_the_event_snapshot(
             nonlocal after_ownership_commit
             events = read_events()
             monkeypatch.setattr(store, "read_events", read_events)
-            assert ownership.transfer_title(
-                command_id="cmd:concurrent-title-transfer", asset_ref=ASSET,
-                right_id=RIGHT, from_holder_ref="actor:alice", to_holder_ref="actor:bob",
-                idempotency_key="concurrent-title-transfer", causation_id="cause", correlation_id="corr",
-            ).committed
+            if schema_version == 3:
+                assert ownership.grant_bond(
+                    command_id="cmd:concurrent-bond-grant",
+                    bond_ref="bond:concurrent-scope-update",
+                    subject_ref="actor:bob",
+                    target_ref="land:concurrent-scope-update",
+                    bond_type="ownership",
+                    scope="asset:title",
+                    term_expires_at=None,
+                    source_event_ref=store.read_events()[0].event_id,
+                    world_tick=3,
+                    expected_ownership_revision=1,
+                    idempotency_key="bond:concurrent-scope-update",
+                    causation_id="cause",
+                    correlation_id="corr",
+                ).committed
+            else:
+                assert ownership.transfer_title(
+                    command_id="cmd:concurrent-title-transfer", asset_ref=ASSET,
+                    right_id=RIGHT, from_holder_ref="actor:alice", to_holder_ref="actor:bob",
+                    idempotency_key="concurrent-title-transfer", causation_id="cause", correlation_id="corr",
+                ).committed
             after_ownership_commit = store.export_snapshot()
             return events
 
@@ -460,7 +481,11 @@ def test_issue_pins_ownership_head_from_the_event_snapshot(
         assert store.export_snapshot() == committed
         links = CredentialProjector().rebuild(read_events()).links
         assert links[args["credential_id"]].status == "active"
-        assert OwnershipProjector().rebuild(read_events()).rights[RIGHT].holder_ref == "actor:bob"
+        rights = OwnershipProjector().rebuild(read_events()).rights
+        if schema_version == 3:
+            assert rights[RIGHT].holder_ref == "actor:alice"
+        else:
+            assert rights[RIGHT].holder_ref == "actor:bob"
     finally:
         if durable:
             store.close()
@@ -599,6 +624,48 @@ def test_credential_stale_commit_rejects_without_partial_writes(kind: str, monke
     assert store.read_events() == before
 
 
+def test_bond_credential_issue_pins_its_scope_stream_and_rejects_stale_revision(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store, _, service = _setup()
+    bond_ref = "bond:credential-cas"
+    bond_stream = bond_fact_type_id("asset:title")
+    assert OwnershipAuthorityService(store=store).grant_bond(
+        command_id="cmd:credential-cas-bond",
+        bond_ref=bond_ref,
+        subject_ref="actor:alice",
+        target_ref=ASSET,
+        bond_type="ownership",
+        scope="asset:title",
+        term_expires_at=20,
+        source_event_ref=store.read_events()[0].event_id,
+        world_tick=1,
+        expected_ownership_revision=store.get_stream_head(bond_stream),
+        idempotency_key=bond_ref,
+        causation_id="cause",
+        correlation_id="corr",
+    ).committed
+    service.activate_v2_authority()
+    command, args = _credential_command(service, "issue")
+    args.pop("right_id")
+    args.update(bond_ref=bond_ref, world_tick=2)
+    before = store.read_events()
+    append = store.append_batch
+
+    def append_with_stale_bond_revision(batch, **kwargs):
+        if batch["command_id"] == args["command_id"] and bond_stream in batch["expected_stream_revisions"]:
+            batch["expected_stream_revisions"][bond_stream] -= 1
+        return append(batch, **kwargs)
+
+    monkeypatch.setattr(store, "append_batch", append_with_stale_bond_revision)
+    result = command(**args)
+
+    assert not result.committed
+    assert result.failure is not None
+    assert result.failure.error_code == "revision_conflict"
+    assert store.read_events() == before
+
+
 @pytest.mark.parametrize("checkpoint_stage", ["before-issue", "after-issue"])
 @pytest.mark.parametrize("schema_version", [1, 2, 3], ids=["legacy-v1", "right-v2", "bond-v3"])
 def test_credential_retry_and_presentation_across_checkpoint_tail(
@@ -618,7 +685,7 @@ def test_credential_retry_and_presentation_across_checkpoint_tail(
                 subject_ref="actor:alice", target_ref=ASSET, bond_type="ownership",
                 scope="asset:title", term_expires_at=10,
                 source_event_ref=store.read_events()[0].event_id, world_tick=1,
-                expected_ownership_revision=store.get_stream_head("gameplay:ownership"),
+                expected_ownership_revision=store.get_stream_head(bond_fact_type_id("asset:title")),
                 idempotency_key=bond_ref, causation_id="cause", correlation_id="corr",
             ).committed
             issue_args.pop("right_id")

@@ -1,0 +1,36 @@
+{
+  "head": "working-tree",
+  "description": "Source rule packs enforce FactType principal selector syntax before inheriting and narrowing",
+  "tests": [
+    {
+      "test_name": "tests/test_pack_visibility_learners.py::test_source_learner_syntax[direct-empty-reference]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_visibility_learners.py::test_source_learner_syntax[direct-nested-group]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_visibility_learners.py::test_source_learner_syntax[direct-valid-role]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_visibility_learners.py::test_source_learner_syntax[narrowed-empty-reference]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_visibility_learners.py::test_source_learner_syntax[narrowed-nested-group]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_visibility_learners.py::test_source_learner_syntax[narrowed-valid-role]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

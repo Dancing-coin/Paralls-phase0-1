@@ -1,7 +1,7 @@
 import pytest
 
 from app.gameplay.event_store import GameplayEventStore
-from app.gameplay.l5_reaction import compile_reactions
+from app.gameplay.l5_reaction import ReactionRejected, compile_reactions
 from app.gameplay.l5_dispatch_runtime import (
     L5ReactionDispatcher,
     TrustedGameplayCommandGateway,
@@ -175,4 +175,93 @@ def test_reaction_dispatch_rejects_an_unregistered_condition():
             reactions=reactions,
             gateway=gateway,
             fact_type_for=lambda _event: None,
+        )
+
+
+@pytest.mark.parametrize("second_priority", [10, 11, 12])
+def test_dispatcher_validates_priorities_across_separately_compiled_reactions(second_priority):
+    outputs = {"command.follow": {"fact:test:subject:output"}}
+    gateway = TrustedGameplayCommandGateway(
+        handlers={"command.follow": lambda _command: None},
+        command_fact_outputs=outputs,
+    )
+    declarations = [
+        {
+            "reaction_id": reaction_id,
+            "on": {"fact_type_pattern": "fact:test:*:input", "event_type": "test.input"},
+            "emit": {"command_type": "command.follow"},
+            "priority": priority,
+        }
+        for reaction_id, priority in (("first", 10), ("second", second_priority))
+    ]
+    reactions = (
+        compile_reactions(declarations[:1], command_fact_outputs=outputs)
+        + compile_reactions(declarations[1:], command_fact_outputs=outputs)
+    )
+    if second_priority == 11:
+        L5ReactionDispatcher(
+            reactions=reactions, gateway=gateway, fact_type_for=lambda _event: None,
+        )
+    else:
+        with pytest.raises(ReactionRejected, match="reaction_priority_invalid"):
+            L5ReactionDispatcher(
+                reactions=reactions, gateway=gateway, fact_type_for=lambda _event: None,
+            )
+
+
+@pytest.mark.parametrize("second_output", ["fact:test:subject:a", "fact:test:subject:c"])
+def test_dispatcher_validates_cycles_across_separately_compiled_reactions(second_output):
+    outputs = {
+        "command.b": {"fact:test:subject:b"},
+        "command.next": {second_output},
+    }
+    first = compile_reactions([{
+        "reaction_id": "a_to_b",
+        "on": {"fact_type_pattern": "fact:test:*:a", "event_type": "test.a"},
+        "emit": {"command_type": "command.b"},
+    }], command_fact_outputs=outputs)
+    second = compile_reactions([{
+        "reaction_id": "b_to_next",
+        "on": {"fact_type_pattern": "fact:test:*:b", "event_type": "test.b"},
+        "emit": {"command_type": "command.next"},
+    }], command_fact_outputs=outputs)
+    gateway = TrustedGameplayCommandGateway(
+        handlers={command_type: lambda _command: None for command_type in outputs},
+        command_fact_outputs=outputs,
+    )
+
+    if second_output == "fact:test:subject:a":
+        with pytest.raises(ReactionRejected, match="reaction_cycle_detected"):
+            L5ReactionDispatcher(
+                reactions=first + second,
+                gateway=gateway,
+                fact_type_for=lambda _event: None,
+            )
+    else:
+        L5ReactionDispatcher(
+            reactions=first + second,
+            gateway=gateway,
+            fact_type_for=lambda _event: None,
+        )
+
+
+def test_dispatcher_rejects_duplicate_ids_across_compiled_reactions():
+    outputs = {"command.follow": {"fact:test:subject:output"}}
+    gateway = TrustedGameplayCommandGateway(
+        handlers={"command.follow": lambda _command: None},
+        command_fact_outputs=outputs,
+    )
+    compiled = []
+    for pattern, priority in (("fact:test:*:input", 10), ("fact:test:subject:input", 11)):
+        compiled.extend(compile_reactions([{
+            "reaction_id": "follow_input",
+            "on": {"fact_type_pattern": pattern, "event_type": "test.input"},
+            "emit": {"command_type": "command.follow"},
+            "priority": priority,
+        }], command_fact_outputs=outputs))
+
+    with pytest.raises(ReactionRejected, match="^reaction_id_duplicate: reaction_id$"):
+        L5ReactionDispatcher(
+            reactions=tuple(compiled), gateway=gateway,
+            fact_type_for=lambda _event: "fact:test:subject:input",
         )

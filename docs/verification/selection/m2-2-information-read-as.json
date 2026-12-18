@@ -13,7 +13,32 @@
       "failures": []
     },
     {
+      "test_name": "tests/test_siege_information_runtime.py::test_information_report_historical_read_survives_committed_delivery_expiry",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
       "test_name": "tests/test_websocket_connection_context.py::test_information_report_read_uses_bound_actor_scope_and_authoritative_world_clock",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_read_as.py::test_report_dependent_reads_require_supported_visibility_model[delay-morale]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_read_as.py::test_report_dependent_reads_require_supported_visibility_model[delay-knowledge]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_read_as.py::test_report_dependent_reads_require_supported_visibility_model[distortion-morale]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_read_as.py::test_report_dependent_reads_require_supported_visibility_model[distortion-knowledge]",
       "outcome": "passed",
       "failures": []
     }

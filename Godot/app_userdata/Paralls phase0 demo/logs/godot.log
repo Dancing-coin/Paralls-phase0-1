@@ -1,0 +1,16 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+SCRIPT ERROR: Parse Error: Could not find type "CharacterEmbodimentAssetRegistry" in the current scope.
+   at: GDScript::reload (res://scripts/verification/Task8RegistryProbe.gd:25)
+SCRIPT ERROR: Parse Error: Could not find type "CharacterEmbodimentAssetRegistry" in the current scope.
+   at: GDScript::reload (res://scripts/verification/Task8RegistryProbe.gd:38)
+SCRIPT ERROR: Parse Error: Could not find type "CharacterEmbodimentAssetRegistry" in the current scope.
+   at: GDScript::reload (res://scripts/verification/Task8RegistryProbe.gd:45)
+SCRIPT ERROR: Parse Error: Cannot infer the type of "unarmed" variable because the value doesn't have a set type.
+   at: GDScript::reload (res://scripts/verification/Task8RegistryProbe.gd:26)
+SCRIPT ERROR: Parse Error: Cannot infer the type of "full_body" variable because the value doesn't have a set type.
+   at: GDScript::reload (res://scripts/verification/Task8RegistryProbe.gd:27)
+SCRIPT ERROR: Parse Error: Cannot infer the type of "hitscan" variable because the value doesn't have a set type.
+   at: GDScript::reload (res://scripts/verification/Task8RegistryProbe.gd:28)
+ERROR: Failed to load script "res://scripts/verification/Task8RegistryProbe.gd" with error "Parse error".
+   at: load (modules/gdscript/gdscript.cpp:2907)

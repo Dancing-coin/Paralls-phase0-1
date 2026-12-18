@@ -87,7 +87,10 @@ class EconomyRandomCommandService:
             trigger = self.store.append_batch(batch)
         if not trigger.committed or len(trigger.committed_event_ids) != 1:
             raise ValueError("economy_random_trigger_commit_failed")
-        event = self.store.get_event(trigger.committed_event_ids[0])
+        try:
+            event = self.store.get_event(trigger.committed_event_ids[0])
+        except KeyError as exc:
+            raise ValueError("economy_random_trigger_identity_conflict") from exc
         transaction = self.store.get_transaction(trigger.transaction_id)
         origin = event.payload.get("binding_origin")
         if (set(event.payload) != {*payload, "binding_origin"}
@@ -98,6 +101,8 @@ class EconomyRandomCommandService:
                 or event.command_id != command_id
                 or event.event_type != "economy.random.command.requested@1"
                 or event.schema_version != 1 or event.stream_id != stream
+                or trigger.global_sequence_range != (event.global_sequence, event.global_sequence)
+                or trigger.resulting_stream_revisions != {event.stream_id: event.stream_revision}
                 or event.visibility_policy != "authority_only"
                 or event.causation_id != f"controller-command:{command.request_id}"
                 or event.correlation_id != operation or transaction is None

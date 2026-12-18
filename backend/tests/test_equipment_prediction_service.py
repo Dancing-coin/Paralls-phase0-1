@@ -2,11 +2,16 @@ from __future__ import annotations
 
 import pytest
 
+from app.gameplay.ability_runtime import AbilityDefinitionRegistry
 from app.gameplay.event_store import DurableGameplayEventStore
-from app.gameplay.equipment_runtime import EquipmentRuntimeError
+from app.gameplay.equipment_runtime import EquipmentDefinitionRegistry, EquipmentRuntimeError, EquipmentSlotDefinition
+from app.gameplay.inventory_runtime import ContainerSpec, InventoryAuthorityService, InventoryDefinitionRegistry
+from app.gameplay.modifier_runtime import ModifierDefinitionRegistry
 from app.gameplay.prediction_authority import PredictionAuthority
+from app.gameplay.resource_modifier_admission import ResourceModifierMappingRegistry, register_mana_focus_content
+from app.services.equipment_command_service import EquipmentCommandService, EquipmentWorldScope
 from app.services.equipment_prediction_service import EquipmentPredictionService
-from test_equipment_command_service import _command, _setup
+from test_equipment_command_service import ACTOR, WORLD, _admit_presence, _auth, _command, _setup
 
 
 @pytest.mark.parametrize("confirmed", [False, True])
@@ -64,6 +69,121 @@ def test_equipment_preview_confirm_uses_real_owner_receipt(tmp_path):
     assert result.owner is not None and result.owner.committed
     assert result.confirmation is not None and result.confirmation.committed
     assert prediction.prediction.state("equipment-pred:1").status == "confirmed"
+    store.close()
+
+
+def test_prediction_confirm_ignores_other_actor_equipment_loadout_events(tmp_path):
+    store, auth, equipment = _setup(tmp_path)
+    prediction = _prediction(store, auth, equipment)
+    command = _command()
+    opened = prediction.preview(command, connection_ref="connection:equipment",
+                                prediction_id="equipment-pred:actor-filter", idempotency_key="pred:actor-filter")
+    assert opened.prediction.committed
+
+    assert store.append_batch({
+        "transaction_id": "tx:char-b-equipment-activation",
+        "command_id": "cmd:char-b-equipment-activation",
+        "expected_stream_revisions": {"gameplay:equipment:char_b": 0},
+        "pinned_revisions": {},
+        "events": [{
+            "event_id": "evt:char-b-equipment-activation",
+            "event_type": "gameplay.equipment.activation_started",
+            "schema_version": 1,
+            "stream_id": "gameplay:equipment:char_b",
+            "stream_revision": 0,
+            "global_sequence": 0,
+            "transaction_id": "tx:char-b-equipment-activation",
+            "command_id": "cmd:char-b-equipment-activation",
+            "causation_id": "cause:char-b-equipment-activation",
+            "correlation_id": "corr:char-b-equipment-activation",
+            "visibility_policy": "authority_only",
+            "payload": {
+                "actor_ref": "char_b",
+                "activation_id": "activation:char_b:sword",
+                "item_id": "sword:char_b",
+                "profile_id": "profile:sword",
+                "slot_key": "right_hand",
+                "slot_keys": ["right_hand"],
+                "equipment_location": "equipment:right_hand",
+                "ability_grant_ids": [],
+                "modifier_instance_ids": [],
+            },
+        }],
+        "idempotency_record": {
+            "principal_ref": "test:equipment-fixture",
+            "idempotency_key": "char-b-equipment-activation",
+            "payload_digest": "char-b-equipment-activation",
+        },
+        "outbox_entries": [],
+        "result_digest": "char-b-equipment-activation",
+        "projection_refresh_hints": [],
+    }).committed
+
+    result = prediction.confirm(command, connection_ref="connection:equipment",
+        prediction_id="equipment-pred:actor-filter", confirm_idempotency_key="pred:actor-filter:confirm")
+
+    assert result.owner is not None and result.owner.committed
+    assert result.confirmation is not None and result.confirmation.committed
+    owner_events = [store.get_event(event_id) for event_id in result.owner.committed_event_ids]
+    equipment_event = next(event for event in owner_events
+                           if event.event_type == "gameplay.equipment.activation_started")
+    assert equipment_event.payload["actor_ref"] == command.actor_ref
+    store.close()
+
+
+def test_prediction_confirm_reaches_resource_bridge_through_nested_store_proxy(tmp_path, monkeypatch):
+    store = DurableGameplayEventStore(tmp_path / "equipment-prediction-bridge.sqlite")
+    auth = _auth()
+    inventory = InventoryDefinitionRegistry()
+    equipment_registry = EquipmentDefinitionRegistry()
+    modifiers = ModifierDefinitionRegistry()
+    mappings = ResourceModifierMappingRegistry()
+    register_mana_focus_content(inventory=inventory, equipment=equipment_registry,
+                                modifiers=modifiers, mappings=mappings)
+    equipment = EquipmentCommandService(
+        store=store, controller_auth=auth,
+        scope_resolver=lambda: EquipmentWorldScope(WORLD, "timeline:main"),
+        inventory_registry=inventory, equipment_registry=equipment_registry,
+        ability_registry=AbilityDefinitionRegistry(), modifier_registry=modifiers,
+        slots=(EquipmentSlotDefinition("charm"),), resource_modifier_mappings=mappings,
+    )
+    _admit_presence(store)
+    inventory_owner = InventoryAuthorityService(store=store, registry=inventory)
+    assert inventory_owner.create_container(
+        command_id="prediction:bag", actor_ref=ACTOR,
+        spec=ContainerSpec("container:bag", 10, 10, 4),
+        idempotency_key="prediction:bag", causation_id="cause", correlation_id="corr",
+    ).committed
+    assert inventory_owner.instantiate(
+        command_id="prediction:item", actor_ref=ACTOR, item_id="focus:prediction",
+        definition_id="item:mana-focus-charm@1", quantity=1, container_id="container:bag",
+        idempotency_key="prediction:item", causation_id="cause", correlation_id="corr",
+    ).committed
+    prediction = _prediction(store, auth, equipment)
+    command = _command(item_id="focus:prediction", slot_key="charm", idempotency_key="prediction:equip")
+    opened = prediction.preview(
+        command, connection_ref="connection:equipment", prediction_id="prediction:bridge",
+        idempotency_key="prediction:bridge:open",
+    )
+    assert opened.prediction.committed
+
+    resource_stream = f"gameplay:resources:{ACTOR}"
+    read_streams = []
+    original_read_stream = store.read_stream
+
+    def trace_read_stream(stream_id, *args, **kwargs):
+        read_streams.append(stream_id)
+        return original_read_stream(stream_id, *args, **kwargs)
+
+    monkeypatch.setattr(store, "read_stream", trace_read_stream)
+    result = prediction.confirm(
+        command, connection_ref="connection:equipment", prediction_id="prediction:bridge",
+        confirm_idempotency_key="prediction:bridge:confirm",
+    )
+
+    assert result.owner is not None and result.owner.committed
+    assert result.confirmation is not None and result.confirmation.committed
+    assert resource_stream in read_streams
     store.close()
 
 

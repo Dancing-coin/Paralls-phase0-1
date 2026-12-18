@@ -1,0 +1,36 @@
+{
+  "head": "working-tree",
+  "description": "Treasury collector receipt integrity on SQLite reopen and concurrent append",
+  "tests": [
+    {
+      "test_name": "tests/test_treasury_reopen.py::test_treasury_collector_validates_sqlite_reopened_receipt[intact]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_treasury_reopen.py::test_treasury_collector_validates_sqlite_reopened_receipt[command_id]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_treasury_reopen.py::test_treasury_collector_validates_sqlite_reopened_receipt[global_sequence_range]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_treasury_reopen.py::test_treasury_collector_validates_sqlite_reopened_receipt[committed_event_ids]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_treasury_reopen.py::test_treasury_collector_validates_duplicate_discovered_during_append[intact]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_treasury_reopen.py::test_treasury_collector_validates_duplicate_discovered_during_append[damaged]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

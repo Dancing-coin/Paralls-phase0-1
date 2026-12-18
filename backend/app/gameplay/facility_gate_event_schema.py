@@ -10,6 +10,11 @@ FACILITY_GATE_EVENT_SCHEMAS = (
         1,
         "sha256:facility:machine-transitioned:v1",
     ),
+    EventSchemaRegistration(
+        GATE_LATCH_EVENT,
+        2,
+        "sha256:machine:transitioned:v2-state-fields",
+    ),
 )
 
 

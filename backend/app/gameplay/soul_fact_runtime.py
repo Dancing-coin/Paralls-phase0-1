@@ -250,6 +250,7 @@ class SoulFactAuthority:
                 or batch.idempotency_record.principal_ref != _PRINCIPAL
                 or receipt.committed_event_ids != [event.event_id]
                 or receipt.transaction_id != batch.transaction_id
+                or receipt.command_id != batch.command_id
                 or receipt.global_sequence_range != (event.global_sequence, event.global_sequence)
                 or receipt.resulting_stream_revisions != {stream: event.stream_revision}
                 or receipt.idempotency_status != 'new_commit'
@@ -317,7 +318,16 @@ class SoulFactAuthority:
                     raise ValueError('soul_fact_anchor_cut_conflict')
                 expected_reads[source] = revision
             life_stream = f'gameplay:character:life:character:{actor}'
-            expected_reads[life_stream] = 0
+            life_revision = batch.read_stream_revisions.get(life_stream)
+            try:
+                self._anchors._life_source_refs(
+                    actor=actor, world=payload['world_ref'], incarnation=incarnation,
+                    revision=life_revision, sequence=event.global_sequence,
+                    presence_refs=set(activation.source_event_refs) | {item.event_id for item in presence_events},
+                )
+            except ValueError as exc:
+                raise ValueError('soul_fact_anchor_cut_missing') from exc
+            expected_reads[life_stream] = life_revision
         if expected_reads != batch.read_stream_revisions:
             raise ValueError('soul_fact_anchor_cut_missing')
         for source, revision in expected_reads.items():

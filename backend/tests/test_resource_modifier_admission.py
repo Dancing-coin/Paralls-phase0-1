@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import closing
 from decimal import Decimal
 import pytest
 
@@ -12,7 +13,7 @@ from app.gameplay.models import AppendBatchResult, GameplayFailure
 from app.gameplay.resource_body_runtime import BodyRuntimeProjection, ResourceBodyRuntimeProjector
 from app.gameplay.resource_modifier_admission import ResourceModifierBridgeOwner, ResourceModifierMappingRegistry, register_mana_focus_content
 from app.gameplay.resource_recovery import ResourceRecoveryAuthorityService
-from test_resource_recovery import _cadence
+from test_resource_recovery import _append, _cadence
 
 
 ACTOR = "actor:mana-focus-test"
@@ -31,18 +32,25 @@ def _system(store):
     return inventory, service
 
 
-def _seed(store, inventory):
+def _seed(store, inventory, *, stamina_first=False):
+    if stamina_first:
+        assert _append(store, f"gameplay:resources:{ACTOR}", [("gameplay.resource.materialized", {
+            "actor_ref": ACTOR, "resource_id": "core.stamina", "minimum": 0, "maximum": 10,
+            "current": 1, "definition_version": "v1", "materialized_world_tick": 0,
+            "world_ref": "world", "timeline_ref": "timeline", "recovery_amount": 1,
+            "recovery_period_world_ticks": 5,
+        })], "stamina").committed
     owner = InventoryAuthorityService(store=store, registry=inventory)
     assert owner.create_container(command_id="cmd:bag", actor_ref=ACTOR, spec=ContainerSpec("container:bag", 20, 20, 4), idempotency_key="bag", causation_id="cause", correlation_id="corr").committed
     assert owner.instantiate(command_id="cmd:focus", actor_ref=ACTOR, item_id="item:mana-focus-charm:one", definition_id="item:mana-focus-charm@1", quantity=1, container_id="container:bag", idempotency_key="focus", causation_id="cause", correlation_id="corr").committed
     stream = f"gameplay:resources:{ACTOR}"
-    batch = {"transaction_id":"tx:mana","command_id":"cmd:mana","expected_stream_revisions":{stream:0},"events":[{"event_id":"evt:mana","event_type":"gameplay.resource.materialized","schema_version":1,"stream_id":stream,"stream_revision":0,"global_sequence":0,"transaction_id":"tx:mana","command_id":"cmd:mana","causation_id":"cause","correlation_id":"corr","visibility_policy":"authority_only","payload":{"actor_ref":ACTOR,"resource_id":"core.mana","minimum":0,"maximum":10,"current":4,"definition_version":"mana@1","resource_schema":"resource.v2","capacity":10,"base_capacity":10,"locked":0,"debt":0,"debt_ceiling":0,"materialized_world_tick":0,"world_ref":"world","timeline_ref":"timeline","recovery_amount":1,"recovery_period_world_ticks":5,"modifier_ledger":[],"modifier_ledger_digest":"sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"}}],"idempotency_record":{"principal_ref":"test","idempotency_key":"mana","payload_digest":"d"},"outbox_entries":[],"result_digest":"d","projection_refresh_hints":[]}
+    batch = {"transaction_id":"tx:mana","command_id":"cmd:mana","expected_stream_revisions":{stream:store.get_stream_head(stream)},"events":[{"event_id":"evt:mana","event_type":"gameplay.resource.materialized","schema_version":1,"stream_id":stream,"stream_revision":0,"global_sequence":0,"transaction_id":"tx:mana","command_id":"cmd:mana","causation_id":"cause","correlation_id":"corr","visibility_policy":"authority_only","payload":{"actor_ref":ACTOR,"resource_id":"core.mana","minimum":0,"maximum":10,"current":4,"definition_version":"mana@1","resource_schema":"resource.v2","capacity":10,"base_capacity":10,"locked":0,"debt":0,"debt_ceiling":0,"materialized_world_tick":0,"world_ref":"world","timeline_ref":"timeline","recovery_amount":1,"recovery_period_world_ticks":5,"modifier_ledger":[],"modifier_ledger_digest":"sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"}}],"idempotency_record":{"principal_ref":"test","idempotency_key":"mana","payload_digest":"d"},"outbox_entries":[],"result_digest":"d","projection_refresh_hints":[]}
     assert store.append_batch(batch).committed
 
 
-def _equip(store):
+def _equip(store, *, stamina_first=False):
     inventory, service = _system(store)
-    _seed(store, inventory)
+    _seed(store, inventory, stamina_first=stamina_first)
     result = service.equip(command_id="cmd:equip-focus", actor_ref=ACTOR, item_id="item:mana-focus-charm:one", source_container_id="container:bag", slot_key="charm", body=BodyRuntimeProjection(ACTOR, {}, {}, {}, "body"), idempotency_key="equip-focus", causation_id="cause:equip", correlation_id="corr:equip")
     assert result.committed
     return inventory, service, result
@@ -220,3 +228,37 @@ def test_recovery_after_real_equipment_detach_uses_payload_source_transaction(tm
     assert tail == full
     assert full.entries["core.mana"].modifier_ledger == ()
     store.close()
+
+
+@pytest.mark.parametrize("revoked", [False, True], ids=["intact", "revoked-second-resource-boundary"])
+def test_recovery_retry_rechecks_equipment_boundary_for_every_resource(tmp_path, revoked):
+    path = tmp_path / "multi-resource-recovery.sqlite"
+    request = dict(actor_ref=ACTOR, world_ref="world", timeline_ref="timeline",
+                   confirmed_world_tick=40, idempotency_key="multi-resource-recovery", expected_revision=3)
+    with closing(DurableGameplayEventStore(path)) as store:
+        _equip(store, stamina_first=True)
+        equipment_boundary, = _cadence(store, 20).committed_event_ids
+        latest_boundary, = _cadence(store, 40).committed_event_ids
+        receipt = ResourceRecoveryAuthorityService(store=store).recover(**request)
+        assert receipt.committed
+        stamina, mana = [store.get_event(event_id) for event_id in receipt.committed_event_ids]
+        assert stamina.payload["resource_id"] == "core.stamina"
+        assert stamina.payload["modifier_effective_boundaries"] == []
+        assert mana.payload["resource_id"] == "core.mana"
+        assert mana.payload["cadence_event_id"] == latest_boundary
+        boundary, = mana.payload["modifier_effective_boundaries"]
+        assert boundary["cadence_event_id"] == equipment_boundary
+        if revoked:
+            assert _append(store, "population-cadence-revocation:world", [
+                ("population.cadence.revoked", {"source_cadence_event_id": equipment_boundary}),
+            ], "revoke-equipment-boundary", principal="world_admin").committed
+
+    with closing(DurableGameplayEventStore(path)) as reopened:
+        owner = ResourceRecoveryAuthorityService(store=reopened)
+        before = reopened.export_snapshot()
+        if revoked:
+            with pytest.raises(ValueError, match="^resource_recovery_population_revoked$"):
+                owner.recover(**request)
+        else:
+            assert owner.recover(**request) == receipt.model_copy(update={"idempotency_status": "duplicate_replayed"})
+        assert reopened.export_snapshot() == before

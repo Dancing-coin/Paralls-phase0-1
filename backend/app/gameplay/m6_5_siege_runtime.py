@@ -24,6 +24,8 @@ from app.gameplay.information_runtime import (
     InformationReportPublicationResult,
     SiegeReportPublicationReceipt,
 )
+from app.gameplay.information_resolver_runtime import INFORMATION_RESOLVER_HANDLERS
+from app.gameplay.reference_data_runtime import ReferenceDataAuthority
 from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.read_as import GameplayReadAs
 from app.gameplay.l5_dispatch_runtime import (
@@ -57,14 +59,22 @@ from app.gameplay.rule_pack_validator import LoadedPack, load_pack
 from app.gameplay.package_migration_runtime import PackageArchive, PackageRef
 
 
-M6_5_PACK = Path(__file__).resolve().parents[3] / "packs" / "county_siege_morale_presence_1_0_3"
+M6_5_PACK = Path(__file__).resolve().parents[3] / "packs" / "county_siege_morale_presence_1_0_5"
 M6_5_LEGACY_PACK = Path(__file__).resolve().parents[3] / "packs" / "county_siege_morale_presence"
 FACILITY_PACK = Path(__file__).resolve().parents[3] / "packs" / "county_siege_facility"
 FACILITY_V1_0_1_PACK = Path(__file__).resolve().parents[3] / "packs" / "county_siege_facility_1_0_1"
+FACILITY_V1_0_2_PACK = Path(__file__).resolve().parents[3] / "packs" / "county_siege_facility_1_0_2"
 INFORMATION_PACK = Path(__file__).resolve().parents[3] / "packs" / "county_siege_information"
+INFORMATION_OWNER_PACK = Path(__file__).resolve().parents[3] / "packs" / "county_siege_information_2_1_0"
+REFERENCE_DATA_PACK = Path(__file__).resolve().parents[3] / "packs" / "reference_data_2_0_0"
+OWNERSHIP_BOND_PACK = Path(__file__).resolve().parents[3] / "packs" / "ownership_bonds_2_0_0"
 MORALE_OWNER_DOMAINS = {
     "Morale": "morale",
     "Presence": "presence",
+}
+M6_5_OWNER_DOMAINS = {
+    **MORALE_OWNER_DOMAINS,
+    "Production": "facility_impact",
 }
 INFORMATION_DELIVERY_EVENT_TYPE = "gameplay.social.delivery_recorded@2"
 DEFAULT_MORALE_DEFINITIONS = MappingProxyType({
@@ -111,26 +121,66 @@ M6_5_RESOLVER_HANDLERS = {
     "facility_gate_impact@1": _resolve_facility_gate_impact,
     "presence_assessment@1": _resolve_presence_assessment,
     "morale_refold@1": _resolve_morale_refold,
+    **INFORMATION_RESOLVER_HANDLERS,
 }
+
+
+def load_information_owner_pack() -> LoadedPack:
+    return load_pack(
+        INFORMATION_OWNER_PACK,
+        handlers=M6_5_RESOLVER_HANDLERS,
+        parent_packs={("reference_data", "2.0.0"): REFERENCE_DATA_PACK},
+        owner_domains={"Information": "information"},
+        command_fact_outputs={
+            "information.publish_siege_report": {INFORMATION_REPORT_FACT_TYPE},
+            "information.update_knowledge": {INFORMATION_KNOWLEDGE_FACT_TYPE},
+        },
+    )
+
+
+def morale_refold_fact_outputs(registry: FactTypeRegistry) -> set[str]:
+    return {fact.fact_type_id for fact in registry.facts.values() if fact.owner_ref == "Morale"} or {
+        definition.fact_type for definition in DEFAULT_MORALE_DEFINITIONS.values()
+    }
 
 
 def _morale_definitions_from_pack(
     pack: LoadedPack,
 ) -> Mapping[tuple[str, str], PoolDefinition]:
-    model = pack.registry.models.get("morale_refold@1")
-    if model is None:
+    morale_facts = [fact for fact in pack.registry.facts.values() if fact.owner_ref == "Morale"]
+    if not morale_facts and pack.pack_id == "county_siege_morale_presence" and pack.version in ("1.0.0", "1.0.1"):
         return {}
-    if len(model.writes_fact_types) != 1:
+    if len(morale_facts) != 1 or morale_facts[0].primitive != "pool":
+        raise ValueError("m6_5_morale_fact_binding_invalid")
+
+    fact = morale_facts[0]
+    fact_type = fact.fact_type_id
+    model = pack.registry.models.get(fact.refold_model_ref)
+    owner = pack.registry.owner_declarations.get(fact.owner_ref)
+    if (
+        model is None
+        or owner is None
+        or model.model_ref not in owner.resolvers
+        or model.owner_ref != fact.owner_ref
+    ):
+        raise ValueError("m6_5_morale_resolver_binding_invalid")
+    if (
+        model.writes_fact_types != (fact_type,)
+        or model.output_schema != "morale_refold_output@1"
+    ):
         raise ValueError("m6_5_morale_resolver_output_invalid")
-    fact_type = model.writes_fact_types[0]
+    if model.input_schema != "morale_refold_input@1" or set(model.reads) != {"living_count", "member_count"}:
+        raise ValueError("m6_5_morale_resolver_input_invalid")
+
     params = model.params
     pool = pack.pool_defs[fact_type]
-    aggregation = next((
+    aggregations = [
         spec for spec in pack.aggregation_models.values()
         if spec.get("refold_model_ref") == model.model_ref
-    ), None)
-    if aggregation is None:
-        raise ValueError("m6_5_morale_aggregation_model_missing")
+    ]
+    if len(aggregations) != 1 or "casualty" not in aggregations[0].get("refold_triggers", ()):
+        raise ValueError("m6_5_morale_aggregation_binding_invalid")
+    aggregation = aggregations[0]
     thresholds = tuple(
         PoolThreshold(
             threshold["state"],
@@ -226,12 +276,11 @@ def load_m6_5_package(
             handlers=M6_5_RESOLVER_HANDLERS,
             parent_packs={
                 ("county_siege_facility", "1.0.1"): FACILITY_V1_0_1_PACK,
+                ("county_siege_facility", "1.0.2"): FACILITY_V1_0_2_PACK,
             },
-            owner_domains=MORALE_OWNER_DOMAINS,
+            owner_domains=M6_5_OWNER_DOMAINS,
             command_fact_outputs={
-                "morale.refold": {
-                    definition.fact_type for definition in DEFAULT_MORALE_DEFINITIONS.values()
-                },
+                "morale.refold": morale_refold_fact_outputs,
                 "presence.reevaluate": {"place:gate-03:passability"},
             },
         )
@@ -303,6 +352,7 @@ class M6_5SiegeRuntime:
     facility: FacilityIntegrityAuthority | None
     layered_facility: FacilityGateLayeredAuthority | None
     information: InformationAuthority
+    reference_data: ReferenceDataAuthority
     read_as: GameplayReadAs
     impact_pipeline: Pipeline | None
     impact_registry: FactTypeRegistry
@@ -501,7 +551,12 @@ class M6_5SiegeRuntime:
             PRESENCE_ASSESSMENT_INPUT_EVENT: PresenceAssessmentReceipt,
             PRESENCE_ASSESSMENT_INPUT_EVENT_V2: PresenceAssessmentReceiptV2,
         }
-        for event in self.physical_inputs.store().read_events():
+        assessment_input_events = (
+            event
+            for event_type in assessment_events
+            for event in self.physical_inputs.store().read_events(event_type=event_type)
+        )
+        for event in sorted(assessment_input_events, key=lambda item: item.global_sequence):
             receipt_model = assessment_events.get(event.event_type)
             if receipt_model is None:
                 continue
@@ -521,6 +576,7 @@ def build_m6_5_siege_runtime(
     facility: FacilityIntegrityAuthority | None = None,
     layered_facility: FacilityGateLayeredAuthority | None = None,
     information_report_authority_secrets: Mapping[str, str] | None = None,
+    reference_data_authority_secrets: Mapping[str, str] | None = None,
     world_tick_provider: Callable[[], int | None] | None = None,
     package_archive: PackageArchive | None = None,
     package_refs: Mapping[str, PackageRef] | None = None,
@@ -547,47 +603,61 @@ def build_m6_5_siege_runtime(
         resolver=presence_resolver,
         evidence_event_principals=evidence_event_principals,
     )
-    information = InformationAuthority(
-        store=store, report_authority_secrets=information_report_authority_secrets,
-    )
-    command_outputs = {
-        "morale.refold": {definition.fact_type for definition in morale_definitions.values()},
-        "presence.reevaluate": {presence.stream_id("gate-03")},
-    }
     pack = load_m6_5_package(package_archive, package_refs)
     information_ref = None if package_refs is None else package_refs.get("information")
     if package_refs is not None and not isinstance(information_ref, PackageRef):
         raise ValueError("m6_5_package_consumer_package_refs_missing")
     package_morale_definitions = _morale_definitions_from_pack(pack)
+    morale_resolver = calculate_morale_percentage
     if package_morale_definitions:
         morale_definitions = package_morale_definitions
-    morale_model = pack.registry.models.get("morale_refold@1")
-    morale_resolver = None
-    if morale_model is not None:
-        morale_resolver = lambda living_count, member_count: Decimal(
-            pack.registry.evaluate(
-                morale_model.model_ref,
-                {"living_count": living_count, "member_count": member_count},
-            )["value"]
-        )
+        definition, = morale_definitions.values()
+        model_ref = definition.refold_model_ref
+
+        def resolve_declared_morale(living_count: int, member_count: int) -> Decimal:
+            output = pack.registry.evaluate(
+                model_ref, {"living_count": living_count, "member_count": member_count},
+            )
+            return Decimal(output["value"])
+
+        morale_resolver = resolve_declared_morale
     morale = MoraleRefoldAuthority(
         store=store,
         definitions=morale_definitions,
-        **({"refold_resolver": morale_resolver} if morale_resolver is not None else {}),
+        refold_resolver=morale_resolver,
     )
+    command_outputs = {
+        "morale.refold": {definition.fact_type for definition in morale_definitions.values()},
+        "presence.reevaluate": {presence.stream_id("gate-03")},
+    }
     impact_pipeline = pack.pipelines.get("impact_gate")
     information_outputs = {
         "information.update_knowledge": {INFORMATION_KNOWLEDGE_FACT_TYPE},
     }
     if package_archive is None:
-        information_pack = load_pack(
-            INFORMATION_PACK,
-            handlers={},
-            owner_domains={"Information": "information"},
-            command_fact_outputs=information_outputs,
-        )
+        information_pack = load_information_owner_pack()
     else:
         information_pack = package_archive.resolve(information_ref)
+    information = InformationAuthority(
+        store=store,
+        report_authority_secrets=information_report_authority_secrets,
+        resolver_registry=information_pack.registry,
+    )
+    reference_data = ReferenceDataAuthority(
+        store=store,
+        authority_secrets=reference_data_authority_secrets,
+    )
+    if package_archive is None:
+        ownership_bond_pack = load_pack(
+            OWNERSHIP_BOND_PACK,
+            handlers={},
+            owner_domains={"Ownership": "ownership"},
+        )
+    else:
+        ownership_bond_ref = package_refs.get("ownership_bonds")
+        if not isinstance(ownership_bond_ref, PackageRef):
+            raise ValueError("m6_5_package_consumer_package_refs_missing")
+        ownership_bond_pack = package_archive.resolve(ownership_bond_ref)
     all_command_outputs = {**command_outputs, **information_outputs}
     gateway = TrustedGameplayCommandGateway(
         handlers={
@@ -626,19 +696,34 @@ def build_m6_5_siege_runtime(
         facility=facility,
         layered_facility=layered_facility,
         information=information,
+        reference_data=reference_data,
         read_as=GameplayReadAs(
             authority=information,
             registry=FactTypeRegistry(
-                facts={**pack.registry.facts, **information_pack.registry.facts},
-                models={**pack.registry.models, **information_pack.registry.models},
-                machines={**pack.registry.machines, **information_pack.registry.machines},
+                facts={
+                    **pack.registry.facts,
+                    **information_pack.registry.facts,
+                    **ownership_bond_pack.registry.facts,
+                },
+                models={
+                    **pack.registry.models,
+                    **information_pack.registry.models,
+                    **ownership_bond_pack.registry.models,
+                },
+                machines={
+                    **pack.registry.machines,
+                    **information_pack.registry.machines,
+                    **ownership_bond_pack.registry.machines,
+                },
                 owner_declarations={
                     **pack.registry.owner_declarations,
                     **information_pack.registry.owner_declarations,
+                    **ownership_bond_pack.registry.owner_declarations,
                 },
             ),
             morale=morale,
             presence=presence,
+            ownership_store=store,
         ),
         impact_pipeline=impact_pipeline,
         impact_registry=pack.registry,

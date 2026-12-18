@@ -1,0 +1,86 @@
+{
+  "head": "working-tree",
+  "description": "Rule pack source field and primitive compatibility before full FactType replacement",
+  "tests": [
+    {
+      "test_name": "tests/test_pack_facttype_source_fields.py::test_pack_rejects_incompatible_field_in_source[aggregation-direct]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_facttype_source_fields.py::test_pack_rejects_incompatible_field_in_source[aggregation-inherited]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_facttype_source_fields.py::test_pack_rejects_incompatible_field_in_source[aggregation-replaced]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_facttype_source_fields.py::test_pack_rejects_incompatible_field_in_source[refold-model-direct]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_facttype_source_fields.py::test_pack_rejects_incompatible_field_in_source[refold-model-inherited]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_facttype_source_fields.py::test_pack_rejects_incompatible_field_in_source[refold-model-replaced]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_facttype_source_fields.py::test_pack_rejects_incompatible_field_in_source[state-set-direct]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_facttype_source_fields.py::test_pack_rejects_incompatible_field_in_source[state-set-inherited]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_facttype_source_fields.py::test_pack_rejects_incompatible_field_in_source[state-set-replaced]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_facttype_source_fields.py::test_pack_rejects_incompatible_field_in_source[bond-types-direct]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_facttype_source_fields.py::test_pack_rejects_incompatible_field_in_source[bond-types-inherited]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_facttype_source_fields.py::test_pack_rejects_incompatible_field_in_source[bond-types-replaced]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_facttype_source_fields.py::test_pack_rejects_incompatible_field_in_source[place-kind-direct]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_facttype_source_fields.py::test_pack_rejects_incompatible_field_in_source[place-kind-inherited]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_facttype_source_fields.py::test_pack_rejects_incompatible_field_in_source[place-kind-replaced]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_facttype_source_fields.py::test_pack_accepts_compatible_aggregation_in_replaced_source",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

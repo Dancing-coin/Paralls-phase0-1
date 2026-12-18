@@ -115,3 +115,12 @@ U4 已验证于上表两条命令路径。U5 的现有重放与版本冲突有�
 
 - Raw outputs and environment: `F:\paralls-verification\thread-a\m3-2-current-tip-33d75978-20261206-01\`.
 - This is current-tip focused and frozen-selection evidence. Full backend, Harness `all`, deployment, live Unreal, complete siege, and integration application were not run. This evidence does not close M3-2's full gate or Architecture v2. No runtime files or integration/main refs changed.
+
+## Current mixed A-worktree verification, 2026-12-11
+
+- A HEAD: `794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5`; the worktree contains unrelated uncommitted Architecture v2 work.
+- Python `3.12.2`; SQLite `3.43.1`; `app.__file__` resolved inside this A worktree. `PYTHONPATH` pointed to its `backend`; pytest temporary paths were under `F:/pv/m32-current-a-20261211-01`.
+- Focused suite over `test_owner_runtime_base.py`, Credential runtime/presentation/reference-chain tests returned `74 passed, 2 warnings`, exit `0`.
+- Registered M3-2 selection returned `selected=7 problems=0 improvements=0`, exit `0`.
+- Raw outputs: `F:/paralls-verification/thread-a/m32-current-a-20261211-01/environment.log`, `focused.log`, and `selection.log`; selection details are under `selection/`.
+- This revalidates existing M3-2 code and Credential/LandRight consumers at mixed-worktree scope. It does not establish a single-commit or clean-checkout result, does not broaden adoption to every Owner, and does not run full backend, Harness `all`, integration or M8. M3-2 remains `待门禁`.

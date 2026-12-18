@@ -1,6 +1,8 @@
+from contextlib import closing
 from decimal import Decimal
 from hashlib import sha256
 import json
+import sqlite3
 
 import pytest
 
@@ -9,7 +11,7 @@ from app.gameplay.event_schema_registry import (
     create_stormnight_event_schema_registry,
     gameplay_schema_event_types,
 )
-from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
+from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore, encode_durable_json
 from app.gameplay.pool_event_schema import register_pool_event_schemas
 from app.gameplay.pool_runtime import (
     PoolAuthorityService,
@@ -816,6 +818,61 @@ def test_pool_rejects_invalid_aggregation_and_owner_fragment_inputs():
             correlation_id="corr:pool",
         )
 
+
+@pytest.mark.parametrize("damage", [False, True], ids=["intact", "invalid-position"])
+def test_pool_adjust_revalidates_receipt_when_append_discovers_duplicate(tmp_path, monkeypatch, damage):
+    path = tmp_path / "pool.sqlite"
+    request = dict(
+        fact_type=FACT_TYPE, delta=Decimal("-25"), reason_code="manual_authority",
+        command_id="pool:race", idempotency_key="pool:race", expected_revision=1,
+        causation_id="evt:seed", correlation_id="corr:pool",
+    )
+    with (
+        closing(DurableGameplayEventStore(path)) as first,
+        closing(DurableGameplayEventStore(path)) as second,
+    ):
+        _, service, definition = service_with_pool(store=first)
+        writer = PoolAuthorityService(store=second, definitions=(definition,), owner_ref=PRINCIPAL)
+        original_append = first.append_batch
+        receipt = None
+        snapshot = None
+
+        def commit_from_second_connection(batch):
+            nonlocal receipt, snapshot
+            receipt = writer.adjust(**request)
+            assert receipt.committed and len(receipt.committed_event_ids) == 2
+            if damage:
+                first_sequence, last_sequence = receipt.global_sequence_range
+                changed = receipt.model_copy(
+                    update={"global_sequence_range": (first_sequence + 1, last_sequence + 1)}
+                )
+                with closing(sqlite3.connect(path)) as connection, connection:
+                    connection.execute(
+                        "UPDATE transactions SET result=? WHERE transaction_id=?",
+                        (encode_durable_json(changed.model_dump_json()), receipt.transaction_id),
+                    )
+            snapshot = second.export_snapshot()
+            return original_append(batch)
+
+        monkeypatch.setattr(first, "append_batch", commit_from_second_connection)
+        if damage:
+            with pytest.raises(PoolError, match="^pool_replay_transaction_mismatch$"):
+                service.adjust(**request)
+        else:
+            retried = service.adjust(**request)
+        assert receipt is not None
+        assert first.export_snapshot() == snapshot
+
+    with closing(DurableGameplayEventStore(path)) as reopened:
+        reader = PoolAuthorityService(store=reopened, definitions=(definition,), owner_ref=PRINCIPAL)
+        assert len(reopened.read_stream(FACT_TYPE)) == 3
+        if damage:
+            with pytest.raises(PoolError, match="^pool_replay_transaction_mismatch$"):
+                reader.adjust(**request)
+        else:
+            expected = receipt.model_copy(update={"idempotency_status": "duplicate_replayed"})
+            assert retried == reader.adjust(**request) == expected
+        assert reopened.export_snapshot() == snapshot
 
 def test_pool_initialize_event_time_persists_and_participates_in_idempotency(tmp_path):
     database_path = tmp_path / "pool-initialize-event-time.db"

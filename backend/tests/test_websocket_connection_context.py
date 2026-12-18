@@ -6,6 +6,115 @@ from app.ws_protocol import Envelope
 from app.gameplay.models import AtomicEventBatch, GameplayEvent, GameplayOutboxEntry, IdempotencyRecord
 
 
+def test_ownership_bond_read_requires_bound_actor_and_preserves_private_historical_scope(monkeypatch):
+    import app.main as main
+    from test_ownership_bond_read_as import _reader_and_store
+    from app.gameplay.ownership_runtime import OwnershipAuthorityService, bond_fact_type_id
+
+    reset_runtime_state()
+    reader, store = _reader_and_store(main.gameplay_event_store)
+    source = store.read_events()[0]
+    authority = OwnershipAuthorityService(store=store)
+    assert authority.grant_bond(
+        command_id="cmd:route-bond-grant",
+        bond_ref="bond:route-private",
+        subject_ref="character:subject",
+        target_ref="character:target",
+        bond_type="affiliation",
+        scope="region:north",
+        term_expires_at=20,
+        source_event_ref=source.event_id,
+        world_tick=5,
+        expected_ownership_revision=0,
+        idempotency_key="bond:route-private",
+        causation_id=source.event_id,
+        correlation_id="corr:route-private",
+    ).committed
+    assert authority.revoke_bond(
+        command_id="cmd:route-bond-revoke",
+        bond_ref="bond:route-private",
+        reason_code="party_requested",
+        world_tick=10,
+        expected_ownership_revision=1,
+        idempotency_key="revoke:route-private",
+        causation_id=source.event_id,
+        correlation_id="corr:route-private",
+    ).committed
+    main.m6_5_siege_runtime = type(
+        "SiegeRuntimeStub", (), {"read_as": reader}
+    )()
+    world_tick = 12
+    monkeypatch.setattr(main, "_session_world_clock_tick", lambda: world_tick)
+
+    credential = main.websocket_session_auth_service.create_trusted_local_launch_credential(
+        principal_ref="principal:bond-reader",
+        allowed_actor_refs=("character:subject", "character:target", "character:outsider"),
+        issued_at=1,
+        expires_at=30,
+    )
+    context = WebSocketConnectionContext(remote_host="127.0.0.1", observed_at=2)
+    _handle_envelope(
+        Envelope(message_type="websocket_session_bind", payload={
+            "credential_kind": "trusted_local_launch",
+            "credential": credential,
+            "protocol_version": 1,
+        }),
+        connection_context=context,
+    )
+
+    fact_type_ref = bond_fact_type_id("region:north")
+
+    unbound = _handle_envelope(
+        Envelope(message_type="ownership_bond_read", payload={
+            "actor_ref": "character:subject",
+            "fact_type_ref": fact_type_ref,
+            "as_of_tick": 7,
+        }),
+        connection_context=WebSocketConnectionContext(
+            remote_host="127.0.0.1", observed_at=2,
+        ),
+    )[0]["payload"]
+    invalid = _handle_envelope(
+        Envelope(message_type="ownership_bond_read", payload={
+            "actor_ref": "character:subject",
+            "fact_type_ref": fact_type_ref,
+            "as_of_tick": 7,
+            "scope": "region:north",
+        }),
+        connection_context=context,
+    )[0]["payload"]
+
+    def read(actor_ref, as_of_tick=7):
+        return _handle_envelope(
+            Envelope(message_type="ownership_bond_read", payload={
+                "actor_ref": actor_ref,
+                "fact_type_ref": fact_type_ref,
+                "as_of_tick": as_of_tick,
+            }),
+            connection_context=context,
+        )[0]["payload"]
+
+    before_read = store.export_snapshot()
+    subject = read("character:subject")
+    target = read("character:target")
+    outsider = read("character:outsider")
+    current = read("character:subject", as_of_tick=10)
+    future = read("character:subject", as_of_tick=13)
+    world_tick = 7
+    at_authoritative_tick = read("character:subject")
+
+    assert subject["accepted"] is True
+    assert subject["facts"][0]["value"]["bond_ref"] == "bond:route-private"
+    assert target["accepted"] is True
+    assert at_authoritative_tick == subject
+    assert outsider == {"accepted": False, "error_code": "ownership_bond_read_unavailable"}
+    assert unbound == {"accepted": False, "error_code": "websocket_session_required"}
+    assert invalid == {"accepted": False, "error_code": "ownership_bond_read_input_invalid"}
+    assert current == outsider
+    assert future == outsider
+    assert store.export_snapshot() == before_read
+
+
 def _commit_project_drought_advisory(store, *, jurisdiction_ref: str) -> None:
     stream_id = f"gameplay:government:advisory:{jurisdiction_ref}"
     event = GameplayEvent(

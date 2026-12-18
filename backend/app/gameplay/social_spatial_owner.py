@@ -10,6 +10,7 @@ from typing import Any
 
 from app.gameplay.event_store import GameplayEventStore, GameplayEventStoreSnapshotError
 from app.gameplay.models import AppendBatchResult, GameplayFailure
+from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.settlement_plan import build_atomic_event_batch
 
 
@@ -75,9 +76,14 @@ class SocialSpatialOwner:
         }
         if source_read_set is not None or source_context is not None:
             payload.update(source_read_set=reads, source_context=dict(source_context or {}))
-        prior = self.store.get_by_idempotency(SOCIAL_SPATIAL_PRINCIPAL, idempotency_key)
-        if prior is not None:
-            return self._replay_or_reject(prior, payload, stream_id, request_ref, idempotency_key, causation_id, correlation_id)
+        try:
+            prior = self.store.get_by_idempotency(SOCIAL_SPATIAL_PRINCIPAL, idempotency_key)
+            if prior is not None:
+                return self._replay_receipt(
+                    prior, payload, stream_id, request_ref, idempotency_key, causation_id, correlation_id, reads,
+                )
+        except (KeyError, ValueError, GameplayEventStoreSnapshotError):
+            return self._reject(request_ref, "social_spatial_idempotency_key_reused")
         if any(self.store.get_stream_head(stream) != revision for stream, revision in reads.items()):
             return self._reject(request_ref, "social_spatial_source_stale")
         return self.store.append_batch(build_atomic_event_batch(
@@ -100,22 +106,39 @@ class SocialSpatialOwner:
             events.extend(self.store.read_stream(f"gameplay:character:social-spatial:{candidate}", event_type=SOCIAL_SPATIAL_EVENT))
         return [dict(event.payload, event_id=event.event_id, stream_revision=event.stream_revision) for event in events]
 
-    def _replay_or_reject(self, prior: AppendBatchResult, payload: dict[str, Any], stream_id: str,
-                          command_id: str, idempotency_key: str, causation_id: str, correlation_id: str) -> AppendBatchResult:
-        try:
-            if not prior.committed or len(prior.committed_event_ids) != 1:
-                raise ValueError
-            event = self.store.get_event(prior.committed_event_ids[0])
-            tx = self.store.get_transaction(prior.transaction_id)
-            valid = (tx is not None and event.event_type == SOCIAL_SPATIAL_EVENT and event.stream_id == stream_id
-                     and event.command_id == command_id and event.causation_id == causation_id
-                     and event.correlation_id == correlation_id and event.payload == payload
-                     and self.store.transaction_owns_event(transaction_id=prior.transaction_id, event_id=event.event_id, principal_ref=SOCIAL_SPATIAL_PRINCIPAL))
-        except (KeyError, ValueError, GameplayEventStoreSnapshotError):
-            valid = False
-        if not valid:
-            return self._reject(command_id, "social_spatial_idempotency_key_reused")
-        return prior.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+    def _replay_receipt(
+        self, prior: AppendBatchResult, payload: dict[str, Any], stream_id: str,
+        command_id: str, idempotency_key: str, causation_id: str, correlation_id: str,
+        reads: dict[str, int],
+    ) -> AppendBatchResult:
+        tx = self.store.get_transaction(prior.transaction_id)
+        if tx is None or len(tx.events) != 1:
+            raise ValueError("social_spatial_transaction_invalid")
+        event, = tx.events
+        if (
+            event.stream_id != stream_id or event.causation_id != causation_id
+            or event.correlation_id != correlation_id or event.payload != payload
+            or tx.read_stream_revisions != reads or tx.pinned_revisions != reads
+        ):
+            raise ValueError("social_spatial_transaction_mismatch")
+        # The original write fence is part of the request digest.
+        batch = build_atomic_event_batch(
+            command_id=command_id, principal_ref=SOCIAL_SPATIAL_PRINCIPAL, stream_id=stream_id,
+            expected_revision=tx.expected_stream_revisions[stream_id],
+            event_specs=((SOCIAL_SPATIAL_EVENT, payload),),
+            idempotency_key=idempotency_key, causation_id=causation_id, correlation_id=correlation_id,
+            read_stream_revisions=reads, pinned_revisions=reads,
+        )
+        result = replay_duplicate(
+            self.store, principal=SOCIAL_SPATIAL_PRINCIPAL, idempotency_key=idempotency_key,
+            payload_digest=batch.idempotency_record.payload_digest, error_factory=ValueError,
+            missing_result_code="social_spatial_receipt_missing",
+            expected_event_types=(SOCIAL_SPATIAL_EVENT,), expected_command_id=command_id,
+            expected_transaction_id=batch.transaction_id,
+        )
+        if result is None:
+            raise ValueError("social_spatial_receipt_missing")
+        return result
 
     @staticmethod
     def _reject(command_id: str, code: str) -> AppendBatchResult:

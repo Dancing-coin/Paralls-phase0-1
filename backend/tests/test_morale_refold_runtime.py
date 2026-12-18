@@ -1,6 +1,10 @@
+from contextlib import closing
 from decimal import Decimal
 from hashlib import sha256
 import json
+import sqlite3
+
+import pytest
 
 from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
 from app.gameplay.morale_refold_runtime import (
@@ -106,6 +110,43 @@ def _authority(store):
     )
 
 
+@pytest.mark.parametrize("value", [
+    pytest.param(Decimal("NaN"), id="non-finite"),
+    pytest.param(Decimal("101"), id="out-of-bounds"),
+])
+def test_morale_invalid_resolver_value_leaves_pool_uninitialized(value):
+    store = GameplayEventStore()
+    member = "character:defender-0"
+    _seed_garrison(store, members=(member,))
+    casualty = _append(
+        store,
+        principal="authority:character:life-state",
+        stream_id=f"gameplay:character:life:{member}",
+        event_type="gameplay.character.life_state_changed",
+        payload={"actor_ref": member, "from_state": "alive", "to_state": "dead"},
+        command_id="life-dead:invalid-morale-value",
+    )
+    definition = PoolDefinition(
+        fact_type=MORALE_FACT,
+        lower=Decimal("0"),
+        upper=Decimal("100"),
+        initial=Decimal("100"),
+        aggregation_mode="distribution",
+        refold_model_ref="morale_refold@1",
+    )
+    authority = MoraleRefoldAuthority(
+        store=store,
+        definitions={(ORGANIZATION, ROLE): definition},
+        refold_resolver=lambda _living, _members: value,
+    )
+
+    result = authority.refold_after_casualty(death_event_id=casualty.event_id)
+
+    assert not result.committed
+    assert result.failure.error_code == "morale_refold_output_invalid"
+    assert store.read_stream(MORALE_FACT) == []
+
+
 def test_morale_refold_uses_historical_roster_and_life_states_at_death():
     store = GameplayEventStore()
     members = tuple(f"character:defender-{index}" for index in range(4))
@@ -172,6 +213,21 @@ def test_morale_refold_uses_historical_roster_and_life_states_at_death():
     assert retry.committed_event_ids == result.committed_event_ids
 
 
+def _morale_state_digest(projection):
+    payload = {
+        "fact_type": projection.fact_type,
+        "lower": str(projection.lower),
+        "upper": str(projection.upper),
+        "value": str(projection.value),
+        "reservations": sorted(projection.reservations),
+        "integrated_windows": sorted(projection.integrated_windows),
+        "active_thresholds": sorted(projection.active_thresholds),
+        "source_revision": projection.source_revision,
+    }
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return "sha256:" + sha256(encoded).hexdigest()
+
+
 def test_morale_pool_rebuild_digest_matches_after_durable_reopen_without_checkpoint(tmp_path):
     database_path = tmp_path / "morale-pool-rebuild.db"
     store = DurableGameplayEventStore(database_path)
@@ -197,25 +253,77 @@ def test_morale_pool_rebuild_digest_matches_after_durable_reopen_without_checkpo
     try:
         after = _authority(reopened).projection(MORALE_FACT)
 
-        def state_digest(projection):
-            payload = {
-                "fact_type": projection.fact_type,
-                "lower": str(projection.lower),
-                "upper": str(projection.upper),
-                "value": str(projection.value),
-                "reservations": sorted(projection.reservations),
-                "integrated_windows": sorted(projection.integrated_windows),
-                "active_thresholds": sorted(projection.active_thresholds),
-                "source_revision": projection.source_revision,
-            }
-            encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
-            return "sha256:" + sha256(encoded).hexdigest()
-
-        assert state_digest(after) == state_digest(before)
+        assert _morale_state_digest(after) == _morale_state_digest(before)
         assert after == before
         assert after.value == Decimal("75")
     finally:
         reopened.close()
+
+
+def test_morale_pool_rebuild_digest_matches_after_removing_durable_checkpoint(tmp_path, monkeypatch):
+    database_path = tmp_path / "morale-checkpoint-loss.db"
+    members = tuple(f"character:checkpoint-loss-defender-{index}" for index in range(4))
+    projector = PoolProjector()
+    casualties = []
+    with closing(DurableGameplayEventStore(database_path)) as store:
+        _seed_garrison(store, members=members)
+        authority = _authority(store)
+        for member, tick in zip(members[:2], (41, 42), strict=True):
+            death = _append(
+                store,
+                principal="authority:character:life-state",
+                stream_id=f"gameplay:character:life:{member}",
+                event_type="gameplay.character.life_state_changed",
+                payload={"actor_ref": member, "from_state": "alive", "to_state": "dead"},
+                command_id=f"life-dead:checkpoint-loss:{tick}",
+                event_time=tick,
+            )
+            receipt = authority.refold_after_casualty(death_event_id=death.event_id)
+            assert receipt.committed
+            casualties.append((death.event_id, receipt))
+            if tick == 41:
+                checkpoint = projector.create_checkpoint(store.read_stream(MORALE_FACT))
+                assert checkpoint.source_revision_vector == {MORALE_FACT: 2}
+                store.save_projection_checkpoint(checkpoint)
+
+    with closing(DurableGameplayEventStore(database_path)) as store:
+        assert store.get_projection_checkpoint(checkpoint.checkpoint_id) == checkpoint
+        snapshot = store.export_snapshot()
+        events = store.read_stream(MORALE_FACT)
+        tail = [event.event_id for event in events if event.global_sequence > checkpoint.last_global_sequence]
+        assert tail == casualties[-1][1].committed_event_ids
+        used_checkpoints = []
+        original_rebuild = PoolProjector.rebuild
+
+        def observe_rebuild(self, events, *, definitions=None, checkpoint=None):
+            used_checkpoints.append(checkpoint)
+            return original_rebuild(self, events, definitions=definitions, checkpoint=checkpoint)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(PoolProjector, "rebuild", observe_rebuild)
+            before = _authority(store).projection(MORALE_FACT)
+        assert used_checkpoints == [checkpoint]
+        assert before.value == Decimal("50")
+        assert before.source_revision == 3
+        state_digest = _morale_state_digest(before)
+
+    # Simulate checkpoint loss in the test-owned archive without changing any events.
+    with closing(sqlite3.connect(database_path)) as connection, connection:
+        deleted = connection.execute("DELETE FROM checkpoints WHERE id = ?", (checkpoint.checkpoint_id,))
+        assert deleted.rowcount == 1
+
+    with closing(DurableGameplayEventStore(database_path)) as store:
+        assert store.get_projection_checkpoint(checkpoint.checkpoint_id) is None
+        expected_snapshot = snapshot | {"projection_checkpoints": []}
+        assert store.export_snapshot() == expected_snapshot
+        authority = _authority(store)
+        rebuilt = authority.projection(MORALE_FACT)
+        assert rebuilt == before
+        assert _morale_state_digest(rebuilt) == state_digest
+        for death_event_id, receipt in casualties:
+            retry = authority.refold_after_casualty(death_event_id=death_event_id)
+            assert retry == receipt.model_copy(update={"idempotency_status": "duplicate_replayed"})
+        assert store.export_snapshot() == expected_snapshot
 
 
 def test_morale_refold_with_missing_member_life_state_writes_nothing():

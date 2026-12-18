@@ -1,0 +1,36 @@
+{
+  "head": "working-tree",
+  "description": "Trusted startup package Morale Resolver selection, event model reference, SQLite history and retry, and invalid-result zero write",
+  "tests": [
+    {
+      "test_name": "tests/test_m6_5_siege_runtime.py::test_m6_5_morale_uses_archived_model_in_dispatch_and_reopen[legacy-1-0-0]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_m6_5_siege_runtime.py::test_m6_5_morale_uses_archived_model_in_dispatch_and_reopen[legacy-1-0-1]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_m6_5_siege_runtime.py::test_m6_5_morale_uses_archived_model_in_dispatch_and_reopen[declared-1-0-2]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_m6_5_siege_runtime.py::test_m6_5_morale_uses_archived_model_in_dispatch_and_reopen[alternate-declared-model]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_refold_runtime.py::test_morale_invalid_resolver_value_leaves_pool_uninitialized[non-finite]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_morale_refold_runtime.py::test_morale_invalid_resolver_value_leaves_pool_uninitialized[out-of-bounds]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

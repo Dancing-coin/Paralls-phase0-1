@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import pytest
+
 from app.gameplay.contract_runtime import ContractAuthorityService, ContractProjector, ContractTermsDefinition, ContractTermsRegistry
-from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
 from app.gameplay.contract_runtime import GovernmentDroughtAssessmentContractIntentV1
+import test_infra_weather_front_government_drought_advisory as advisory_fixture
 from test_infra_weather_front_government_drought_advisory import JURISDICTION, _intent, _setup
 
 
@@ -66,4 +69,120 @@ def test_foreign_or_stale_advisory_and_changed_duplicate_are_zero_write() -> Non
     assert first.committed
     assert not stale.committed and stale.failure is not None
     assert not changed.committed and changed.failure is not None and changed.failure.error_code == "idempotency_key_reused"
+    assert store.export_snapshot() == before
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("command_id", "command:other"),
+        ("expected_advisory_revision", 2),
+        ("expected_contract_revision", 1),
+        ("causation_id", "cause:other"),
+        ("correlation_id", "corr:other"),
+        ("submitted_at", "2026-08-26T01:00:00Z"),
+        ("advisory_event_id", "event:other"),
+    ],
+)
+def test_changed_municipal_contract_retry_is_rejected_without_writes(field: str, value: object) -> None:
+    store, _ecology, government, weather_event_id = _setup()
+    advisory = government.issue_drought_advisory(_intent(store, weather_event_id))
+    assert advisory.committed
+    contracts = _contracts(store)
+    request = _request(store, advisory.committed_event_ids[0])
+    first = contracts.create_municipal_drought_assessment_from_advisory(request)
+    assert first.committed
+    before = store.export_snapshot()
+
+    exact = contracts.create_municipal_drought_assessment_from_advisory(request)
+    changed = contracts.create_municipal_drought_assessment_from_advisory(
+        request.model_copy(update={field: value})
+    )
+
+    assert exact.committed and exact.idempotency_status == "duplicate_replayed"
+    assert not changed.committed
+    assert changed.failure is not None and changed.failure.error_code == "idempotency_key_reused"
+    assert store.export_snapshot() == before
+
+
+def test_changed_municipal_contract_retry_key_does_not_write() -> None:
+    store, _ecology, government, weather_event_id = _setup()
+    advisory = government.issue_drought_advisory(_intent(store, weather_event_id))
+    contracts = _contracts(store)
+    request = _request(store, advisory.committed_event_ids[0])
+    assert contracts.create_municipal_drought_assessment_from_advisory(request).committed
+    before = store.export_snapshot()
+
+    changed = contracts.create_municipal_drought_assessment_from_advisory(
+        request.model_copy(update={"idempotency_key": "contract:other"})
+    )
+
+    assert not changed.committed
+    assert changed.failure is not None and changed.failure.error_code == "revision_conflict"
+    assert store.export_snapshot() == before
+
+
+def test_municipal_contract_retry_checks_original_digest_after_durable_reopen(monkeypatch, tmp_path) -> None:
+    database = tmp_path / "municipal-contract.sqlite"
+    monkeypatch.setattr(advisory_fixture, "GameplayEventStore", lambda: DurableGameplayEventStore(database))
+    store, _ecology, government, weather_event_id = _setup()
+    advisory = government.issue_drought_advisory(_intent(store, weather_event_id))
+    request = _request(store, advisory.committed_event_ids[0])
+    original = _contracts(store).create_municipal_drought_assessment_from_advisory(request)
+    assert original.committed
+    store.close()
+
+    reopened = DurableGameplayEventStore(database)
+    try:
+        before = reopened.export_snapshot()
+        contracts = _contracts(reopened)
+        exact = contracts.create_municipal_drought_assessment_from_advisory(request)
+        changed = contracts.create_municipal_drought_assessment_from_advisory(
+            request.model_copy(update={"submitted_at": "2026-08-26T01:00:00Z"})
+        )
+        assert exact.committed and exact.idempotency_status == "duplicate_replayed"
+        assert exact.committed_event_ids == original.committed_event_ids
+        assert not changed.committed
+        assert changed.failure is not None and changed.failure.error_code == "idempotency_key_reused"
+        assert reopened.export_snapshot() == before
+    finally:
+        reopened.close()
+
+
+def test_duplicate_rejects_a_valid_receipt_belonging_to_another_idempotency_key() -> None:
+    store, _ecology, government, weather_event_id = _setup()
+    advisory = government.issue_drought_advisory(_intent(store, weather_event_id))
+    assert advisory.committed
+    contracts = _contracts(store)
+    request = _request(store, advisory.committed_event_ids[0])
+    first = contracts.create_municipal_drought_assessment_from_advisory(request)
+    assert first.committed
+    created = store.get_event(first.committed_event_ids[0])
+
+    alternate_command_id = "command:municipal-drought-contract:alternate"
+    alternate = contracts._append(
+        alternate_command_id,
+        "contract:municipal-drought-assessment:alternate:v1",
+        "sha256:alternate-contract-receipt",
+        [
+            contracts._event(
+                alternate_command_id,
+                1,
+                created.event_type,
+                created.payload,
+                created.causation_id,
+                created.correlation_id,
+            )
+        ],
+        store.get_stream_head("gameplay:contracts"),
+    )
+    assert alternate.committed
+    store._idempotency_results[(contracts._PRINCIPAL, request.idempotency_key)] = alternate
+    before = store.export_snapshot()
+
+    replay = contracts.create_municipal_drought_assessment_from_advisory(request)
+
+    assert not replay.committed
+    assert replay.failure is not None
+    assert replay.failure.error_code == "idempotency_key_reused"
     assert store.export_snapshot() == before

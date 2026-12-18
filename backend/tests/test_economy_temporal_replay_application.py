@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from copy import deepcopy
+import json
 
 import pytest
 
@@ -15,7 +16,7 @@ from app.world_runtime.replay_checkpoint import replay_scoped_tail
 from test_infra_ecology_drought_state_obligation import _apply as apply_drought_state, STREAM as ECOLOGY_STREAM
 from test_infra_ecology_process_lifecycle import _envelope as ecology_envelope, _record as record_ecology_process
 from test_world_batch_settlement_application import inputs, submit
-from test_world_replay_checkpoint_application import capture, tail_call
+from test_world_replay_checkpoint_application import _rebuild_after_checkpoint_deletion, capture, tail_call
 from test_status_application_lifecycle import application
 
 
@@ -121,7 +122,7 @@ async def test_economy_temporal_application_checkpoint_tail_survives_durable_reo
 
 
 @pytest.mark.asyncio
-async def test_economy_and_ecology_share_application_checkpoint_tail_after_durable_restart(application):
+async def test_economy_and_ecology_share_application_checkpoint_tail_after_durable_restart(application, record_property):
     main, start, advance = application
     await start()
     await advance(86400)
@@ -159,12 +160,19 @@ async def test_economy_and_ecology_share_application_checkpoint_tail_after_durab
     await advance(172800)
     assert old_economy.last_errors == () and old_economy.last_results[0].committed
     assert old_ecology.last_errors == () and old_ecology.last_results[0].committed
+    receipts = (old_economy.last_results[0], old_ecology.last_results[0])
     tail = await tail_call(main, checkpoint_ref="replay:economy-ecology-joint")
     assert tail.status == "verified", tail.diagnostics
     final = tail.payload["participants"]
     assert {"economy_temporal", "ecology_temporal"} <= set(final)
     assert final["economy_temporal"]["state"]["terminal"]
     assert final["ecology_temporal"]["state"]["terminal"]
+    participant_names = ("economy_temporal", "ecology_temporal")
+    for name, receipt in zip(participant_names, receipts, strict=True):
+        assert [row["event_id"] for row in final[name]["event_refs"]
+                if row["transaction_id"] == receipt.transaction_id] == receipt.committed_event_ids
+        assert [row["event_id"] for row in tail.payload["events"]
+                if row["transaction_id"] == receipt.transaction_id] == receipt.committed_event_ids
 
     await main._stop_population_runtime_on_shutdown()
     assert old_store._closed
@@ -176,6 +184,7 @@ async def test_economy_and_ecology_share_application_checkpoint_tail_after_durab
     result = await tail_call(main, tail.payload, checkpoint_ref="replay:economy-ecology-joint")
     assert result.status == "verified", result.diagnostics
     assert result.result["full_digest"] == result.result["result_digest"]
+    assert result.result["full_digest"] == tail.payload["result_digest"]
     assert result.result["participants"] == final
 
     damaged = deepcopy(tail.payload)
@@ -185,6 +194,48 @@ async def test_economy_and_ecology_share_application_checkpoint_tail_after_durab
     rejected = await tail_call(main, damaged, checkpoint_ref="replay:economy-ecology-joint")
     assert rejected.status == "divergent"
     assert rejected.diagnostics == ("replay_participant_scope_conflict",)
+
+    def owner_views():
+        economy = main.economy_temporal_consumer.authority
+        ecology = main.ecology_temporal_consumer.authority
+        accounts = economy._projector.rebuild(main.gameplay_event_store.read_events()).accounts
+        balances = tuple(accounts[f"account:app-replay:{actor}"].balance for actor in ("alice", "bob"))
+        return balances, ecology.drought_state_replay(), ecology.regional_projection(scope="authority")
+
+    before_deletion = await _submit_runtime(main, owner_views)
+    assert before_deletion[0] == (7, 3)
+    assert before_deletion[1].state[ECOLOGY_STREAM]["last_event_type"] == "gameplay.ecology.drought_state_obligation_settled"
+    # Startup reconstructs the live timeline. Compare deletion with the fresh restarted cut.
+    restarted = await tail_call(main, checkpoint_ref="replay:economy-ecology-joint")
+    assert restarted.status == "verified", restarted.diagnostics
+    assert restarted.payload["to_sequence"] == tail.payload["to_sequence"]
+    restarted_participants = restarted.payload["participants"]
+    assert all(restarted_participants[name] == final[name] for name in participant_names)
+    rebuilt = await _rebuild_after_checkpoint_deletion(main, start, "replay:economy-ecology-joint")
+    assert rebuilt == restarted_participants
+    assert await _submit_runtime(main, owner_views) == before_deletion
+
+    def replay_commits():
+        reopened = main.gameplay_event_store
+        before = reopened.export_snapshot()
+        owners = (main.economy_temporal_consumer.authority, main.ecology_temporal_consumer.authority)
+        for owner, original in zip(owners, receipts, strict=True):
+            batch = reopened.get_transaction(original.transaction_id)
+            assert batch is not None
+            assert owner.commit_obligation_batch(batch) == original.model_copy(
+                update={"idempotency_status": "duplicate_replayed"},
+            )
+        assert reopened.export_snapshot() == before
+
+    await _submit_runtime(main, replay_commits)
+    record_property("joint_temporal_rebuild", json.dumps({
+        "to_sequence": restarted.payload["to_sequence"],
+        "submitted_tail_digest": tail.payload["result_digest"],
+        "post_restart_digest": restarted.payload["result_digest"],
+        "timeline_revision_before_restart": final["timeline"]["authoritative_revision"],
+        "timeline_revision_after_restart": rebuilt["timeline"]["authoritative_revision"],
+        "terminal_event_ids": [receipt.committed_event_ids for receipt in receipts],
+    }))
 
 
 @pytest.mark.asyncio

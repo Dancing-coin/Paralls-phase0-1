@@ -1,0 +1,166 @@
+{
+  "head": "working-tree",
+  "description": "Typed Contract concurrent exact retry on revision and projection reads and append, across four service families",
+  "tests": [
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[contract-head-create-workshop]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[contract-head-create-milling]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[contract-head-create-commissioning]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[contract-head-create-municipal]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[contract-head-fulfill-workshop]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[contract-head-fulfill-milling]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[contract-head-fulfill-commissioning]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[contract-head-fulfill-municipal]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[projection-create-workshop]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[projection-create-milling]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[projection-create-commissioning]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[projection-create-municipal]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[projection-fulfill-workshop]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[projection-fulfill-milling]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[projection-fulfill-commissioning]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[projection-fulfill-municipal]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[append-create-workshop]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[append-create-milling]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[append-create-commissioning]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[append-create-municipal]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[append-fulfill-workshop]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[append-fulfill-milling]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[append-fulfill-commissioning]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[append-fulfill-municipal]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[damaged-append-create-workshop]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[damaged-append-create-milling]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[damaged-append-create-commissioning]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[damaged-append-create-municipal]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[damaged-append-fulfill-workshop]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[damaged-append-fulfill-milling]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[damaged-append-fulfill-commissioning]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_typed_contract_concurrent_receipts.py::test_typed_contract_concurrent_exact_retry[damaged-append-fulfill-municipal]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

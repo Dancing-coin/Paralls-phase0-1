@@ -1,0 +1,66 @@
+{
+  "head": "working-tree",
+  "description": "Ecology persistent crop and drought state retry receipts after SQLite reopen",
+  "tests": [
+    {
+      "test_name": "tests/test_ecology_state_r2.py::test_ecology_state_retry_checks_durable_receipt[intact-frost_apply]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ecology_state_r2.py::test_ecology_state_retry_checks_durable_receipt[command_id-frost_apply]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ecology_state_r2.py::test_ecology_state_retry_checks_durable_receipt[global_sequence_range-frost_apply]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ecology_state_r2.py::test_ecology_state_retry_checks_durable_receipt[resulting_stream_revisions-frost_apply]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ecology_state_r2.py::test_ecology_state_retry_checks_durable_receipt[intact-drought_apply]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ecology_state_r2.py::test_ecology_state_retry_checks_durable_receipt[command_id-drought_apply]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ecology_state_r2.py::test_ecology_state_retry_checks_durable_receipt[global_sequence_range-drought_apply]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ecology_state_r2.py::test_ecology_state_retry_checks_durable_receipt[resulting_stream_revisions-drought_apply]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ecology_state_r2.py::test_ecology_state_retry_checks_durable_receipt[intact-frost_dispel]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ecology_state_r2.py::test_ecology_state_retry_checks_durable_receipt[command_id-frost_dispel]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ecology_state_r2.py::test_ecology_state_retry_checks_durable_receipt[global_sequence_range-frost_dispel]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ecology_state_r2.py::test_ecology_state_retry_checks_durable_receipt[resulting_stream_revisions-frost_dispel]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

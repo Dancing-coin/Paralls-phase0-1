@@ -37,6 +37,19 @@ def test_settings_read_population_roster_from_env(monkeypatch) -> None:
     assert reloaded.settings.population_roster_path == "backend/assets/population/story.json"
 
 
+def test_settings_read_reference_data_authority_signers_from_env(monkeypatch) -> None:
+    signer = "authority:reference_data:production"
+    secret = "reference-data-production-secret-at-least-32"
+    monkeypatch.setenv(
+        "REFERENCE_DATA_AUTHORITY_SECRETS_JSON",
+        json.dumps({signer: secret}),
+    )
+
+    reloaded = importlib.reload(config_module)
+
+    assert reloaded.settings.reference_data_authority_secrets == {signer: secret}
+
+
 def test_settings_read_tts_provider_and_voice_map_from_env(monkeypatch) -> None:
     monkeypatch.setenv("TTS_MODE", "openai_compatible")
     monkeypatch.setenv("TTS_PROVIDER_ENDPOINT", "https://tts.example.test/v1/audio/speech")

@@ -233,3 +233,47 @@ def test_pack_rejects_unknown_reaction_reference_in_play_pattern(composition_pac
             owner_domains={"Ownership": "ownership"},
             command_fact_outputs={"ownership.issue": {"fact:credential:deed:link"}},
         )
+
+
+@pytest.mark.parametrize("parent_writes", [
+    pytest.param(True, id="superseded-direct-writes"),
+    pytest.param(False, id="valid-override"),
+])
+def test_pack_checks_reaction_emit_writes_before_overlay(composition_pack, tmp_path, parent_writes):
+    parent_reaction = composition_pack / "reactions" / "issue.yaml"
+    original = parent_reaction.read_text(encoding="utf-8")
+    if parent_writes:
+        parent_reaction.write_text(
+            original + '    writes: ["fact:credential:deed:link"]\n',
+            encoding="utf-8",
+        )
+
+    child = tmp_path / "overlay"
+    (child / "reactions").mkdir(parents=True)
+    (child / "pack.yaml").write_text(
+        'pack_id: "credential_overlay"\npack_version: "1.0.1"\nschema_version: 1\n'
+        'parent_pack:\n  pack_id: "credential_reference"\n  pack_version: "1.0.0"\n'
+        'contents:\n  reactions: ["issue"]\n',
+        encoding="utf-8",
+    )
+    (child / "reactions" / "issue.yaml").write_text(
+        original.replace('event_type: "gameplay.credential.recorded"',
+                         'event_type: "gameplay.credential.revised"'),
+        encoding="utf-8",
+    )
+    options = {
+        "handlers": {"credential_command@1": lambda inputs, params: True},
+        "parent_packs": {("credential_reference", "1.0.0"): composition_pack},
+        "owner_domains": {"Ownership": "ownership"},
+        "command_fact_outputs": {"ownership.issue": {"fact:credential:deed:link"}},
+    }
+    if not parent_writes:
+        loaded = load_pack(child, **options)
+        assert loaded.reactions["issue_after_record"].trigger_value == "gameplay.credential.revised"
+        assert loaded.reactions["issue_after_record"].command_type == "ownership.issue"
+        return
+
+    with pytest.raises(RegistrationRejected, match="pattern_declares_writes") as rejected:
+        load_pack(child, **options)
+    issue, = rejected.value.violations
+    assert (issue.target, Path(issue.file), issue.line) == ("issue_after_record", parent_reaction, 1)

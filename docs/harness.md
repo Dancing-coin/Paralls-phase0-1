@@ -21,6 +21,14 @@ python scripts/verification/harness.py --suite stage3-population-continuity --ex
 
 该 suite 只串行消费本轮生成的 predecessor reports，不读取或复制仓库外旧报告；它不启动 Godot、calibration/evaluation 或训练流程。
 
+Phase 1 与 Econ1 的前置验收使用显式依赖 suite，确保 Gameplay contract、P1B/P1C、Econ1 域验收、P1D bakery 与 P1E generalization 在同一 Harness run 中按顺序生成并消费报告：
+
+```powershell
+python scripts/verification/harness.py --suite phase1-econ1-dependency-chain --export-evidence G:\HarnessEvidence\phase1-econ1-dependency-chain-<UTC>
+```
+
+该 suite 包含 P1D 的 Godot runtime 镜像检查。它验证这组 Phase 1/Econ1 profile 的依赖链，不替代 `all`、生产 Siming、Handoff 或集成验收。
+
 默认运行输出位于系统临时目录，正常、失败及可捕获取消后由顶层清理；必要证据在清理前用 `--export-evidence` 导出到仓库外不存在或为空的目录。保留契约见 `.harness/retention-policy.json`。最终摘要必须区分验证失败、环境缺失和清理失败；已有 backend 的生命周期不属于本轮。
 
 ## Population runtime correctness

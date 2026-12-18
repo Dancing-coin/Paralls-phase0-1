@@ -1,15 +1,19 @@
 from __future__ import annotations
 
+from contextlib import closing
 from dataclasses import replace
 from hashlib import sha256
 import json
+import sqlite3
 
 import pytest
 
+from app.character_agent.profile.registry import CharacterProfileRegistry
 from app.gameplay.closed_generic_gameplay_families import (
     OwnerBoundEnvironmentConsumerContent,
     OwnerBoundEnvironmentConsumerIntent,
 )
+from app.gameplay.event_store import DurableGameplayEventStore, decode_durable_json, encode_durable_json
 from app.gameplay.patch_runtime import (
     CapabilityBindingRequest,
     GameplayPatchManifest,
@@ -21,9 +25,11 @@ from app.gameplay.patch_runtime import (
     TypedReadRequirement,
 )
 from app.gameplay.settlement_plan import build_atomic_event_batch
+from app.gameplay.shared_contracts import GameplayCommandEnvelope
 from app.gameplay.survival_runtime import SurvivalAuthority
+from app.population_continuity.activation import ProfileActivationAuthority
 from closed_generic_manifest_fixtures import load_manifest
-from test_infra_weather_front_survival_cold import _seed, PROFILE_REF
+from test_infra_weather_front_survival_cold import PROFILE_DIR, PROFILE_REF, _seed
 
 
 def _digest(value: object) -> str:
@@ -773,6 +779,132 @@ def test_owner_bound_environment_consumer_replays_duplicate_and_matches_tail() -
     assert tuple(store.read_events()) == before
     assert full.states == tail.states
     assert full.source_revision_vector == tail.source_revision_vector
+
+
+@pytest.mark.parametrize("receipt_field", ["intact", "command_id", "global_sequence_range"])
+def test_owner_bound_environment_consumer_validates_durable_receipt(tmp_path, receipt_field):
+    seed, weather_id, assignment_id = _seed(source_weather_ref="weather:rain")
+    manifest = _manifest(
+        package_revision="package:environment-rain@1",
+        definition_ref="definition:environment-rain@1",
+        source_event_family_ref="event:weather-front-rain@1",
+        target_state_definition_ref="definition:survival-hydrated@1",
+        policy_revision_ref="policy:weather-front-survival-hydration@1",
+    )
+    intent = OwnerBoundEnvironmentConsumerIntent(
+        weather_event_id=weather_id,
+        region_assignment_event_id=assignment_id,
+        command_id="command:environment-family",
+        correlation_id="corr:environment-family",
+    )
+    path = tmp_path / "survival.db"
+    with closing(DurableGameplayEventStore(path)) as store:
+        store.restore_snapshot(seed.export_snapshot())
+        receipt = _authority(manifest, store=store).settle_owner_bound_environment_consumer(intent=intent)
+        assert receipt.committed
+
+    if receipt_field != "intact":
+        with closing(sqlite3.connect(path)) as connection, connection:
+            raw, = connection.execute(
+                "SELECT result FROM transactions WHERE transaction_id=?", (receipt.transaction_id,)
+            ).fetchone()
+            changed = json.loads(decode_durable_json(raw))
+            if receipt_field == "command_id":
+                changed[receipt_field] = "unrelated-command"
+            else:
+                first, last = changed[receipt_field]
+                changed[receipt_field] = [first + 1, last + 1]
+            assert connection.execute(
+                "UPDATE transactions SET result=? WHERE transaction_id=?",
+                (encode_durable_json(json.dumps(changed)), receipt.transaction_id),
+            ).rowcount == 1
+
+    with closing(DurableGameplayEventStore(path)) as reopened:
+        before = reopened.export_snapshot()
+        authority = _authority(manifest, store=reopened)
+        result = authority.settle_owner_bound_environment_consumer(intent=intent)
+        if receipt_field == "intact":
+            expected = receipt.model_copy(update={"idempotency_status": "duplicate_replayed"})
+            assert result == expected
+            repeated_source = intent.model_copy(update={"command_id": "command:environment-repeated"})
+            assert authority.settle_owner_bound_environment_consumer(intent=repeated_source) == expected
+            changed_correlation = intent.model_copy(update={"correlation_id": "corr:environment-changed"})
+            rejected = authority.settle_owner_bound_environment_consumer(intent=changed_correlation)
+            assert rejected.failure.error_code == "idempotency_key_reused"
+        else:
+            assert not result.committed
+            assert result.failure is not None
+            assert result.failure.error_code == "owner_replay_transaction_mismatch"
+        assert reopened.export_snapshot() == before
+
+
+def test_owner_bound_environment_consumer_rejects_changed_assignment_after_reopen(tmp_path):
+    seed, weather_id, assignment_id = _seed(source_weather_ref="weather:rain")
+    manifest = _manifest(
+        package_revision="package:environment-rain@1",
+        definition_ref="definition:environment-rain@1",
+        source_event_family_ref="event:weather-front-rain@1",
+        target_state_definition_ref="definition:survival-hydrated@1",
+        policy_revision_ref="policy:weather-front-survival-hydration@1",
+    )
+    intent = OwnerBoundEnvironmentConsumerIntent(
+        weather_event_id=weather_id,
+        region_assignment_event_id=assignment_id,
+        command_id="command:environment-family",
+        correlation_id="corr:environment-family",
+    )
+    path = tmp_path / "survival.db"
+    with closing(DurableGameplayEventStore(path)) as store:
+        store.restore_snapshot(seed.export_snapshot())
+        receipt = _authority(manifest, store=store).settle_owner_bound_environment_consumer(intent=intent)
+        assert receipt.committed, receipt.failure
+
+        assignment = store.get_event(assignment_id)
+        world_ref = assignment.payload["world_ref"]
+        region_ref = assignment.payload["region_ref"]
+        source_stream_id = assignment.payload["source_stream_id"]
+        activation = ProfileActivationAuthority(
+            registry=CharacterProfileRegistry.from_directory(PROFILE_DIR),
+            store=store,
+        )
+        reassigned = activation.assign_profile_region(
+            command=GameplayCommandEnvelope(
+                command_id="command:weather-survival:reassign",
+                command_type="population.activation.assign_region",
+                command_version=1,
+                principal_ref="world_runtime.activation_authority",
+                actor_ref=PROFILE_REF,
+                project_ref="project:weather-survival",
+                idempotency_key="weather-survival:reassign",
+                expected_revisions={assignment.stream_id: store.get_stream_head(assignment.stream_id)},
+                read_set_revisions={source_stream_id: store.get_stream_head(source_stream_id)},
+                causation_id="cause:weather-survival:reassign",
+                correlation_id=intent.correlation_id,
+                source_ref="world_runtime.activation_authority",
+                submitted_at="2026-08-16T00:00:00Z",
+                payload={"region_ref": region_ref, "visibility_scope": "project"},
+            ),
+            world_ref=world_ref,
+            profile_ref=PROFILE_REF,
+            region_ref=region_ref,
+            region_evidence_event_id=assignment.payload["source_event_id"],
+        )
+        assert reassigned.committed, reassigned
+        new_assignment = store.read_stream(assignment.stream_id)[-1]
+        assert new_assignment.event_type == assignment.event_type
+        assert new_assignment.event_id != assignment_id
+
+    with closing(DurableGameplayEventStore(path)) as reopened:
+        authority = _authority(manifest, store=reopened)
+        before = reopened.export_snapshot()
+        duplicate = authority.settle_owner_bound_environment_consumer(intent=intent)
+        assert duplicate == receipt.model_copy(update={"idempotency_status": "duplicate_replayed"})
+
+        changed = intent.model_copy(update={"region_assignment_event_id": new_assignment.event_id})
+        rejected = authority.settle_owner_bound_environment_consumer(intent=changed)
+        assert not rejected.committed
+        assert rejected.failure.error_code == "idempotency_key_reused"
+        assert reopened.export_snapshot() == before
 
 
 def test_owner_bound_environment_consumer_replay_rejects_tampered_family_provenance() -> None:

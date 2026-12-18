@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from contextlib import closing
+import sqlite3
+
 import pytest
 
 from app.gameplay.credential_runtime import (
@@ -7,7 +10,7 @@ from app.gameplay.credential_runtime import (
     CredentialRuntimeError,
 )
 from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
-from app.gameplay.ownership_runtime import OwnershipAuthorityService
+from app.gameplay.ownership_runtime import OwnershipAuthorityService, bond_fact_type_id
 from test_credential_runtime import ASSET, _credential_command, _setup
 
 
@@ -20,7 +23,7 @@ def _configured(store, version):
             subject_ref="actor:alice", target_ref=ASSET, bond_type="ownership",
             scope="asset:title", term_expires_at=10,
             source_event_ref=store.read_events()[0].event_id, world_tick=1,
-            expected_ownership_revision=store.get_stream_head("gameplay:ownership"),
+            expected_ownership_revision=store.get_stream_head(bond_fact_type_id("asset:title")),
             idempotency_key="bond:checkpoint", causation_id="cause", correlation_id="corr",
         ).committed
         issue.pop("right_id")
@@ -83,15 +86,33 @@ def test_credential_checkpoint_restores_normal_writer_lifecycle(tmp_path, durabl
             store = DurableGameplayEventStore(path)
         assert store.export_snapshot() == saved
         assert projector.rebuild_from_store(store) == expected
-        without_checkpoints = GameplayEventStore.from_snapshot(
-            saved | {"projection_checkpoints": []},
-        )
-        assert projector.rebuild_from_store(without_checkpoints) == expected
         validator = CredentialPresentationValidator(store=store, inventory_registry=registry)
-        assert validator.verify_right_holder_presentation(
+        presentation = validator.verify_right_holder_presentation(
             credential_id=issue["credential_id"], presenter_ref="actor:alice", world_tick=9,
-        ).error_code == "credential_not_active"
+        )
+        assert presentation.error_code == "credential_not_active"
         assert store.export_snapshot() == saved
+
+        without_checkpoints = saved | {"projection_checkpoints": []}
+        if durable:
+            assert store.get_projection_checkpoint(active_checkpoint.checkpoint_id) == active_checkpoint
+            state_digest = projector.create_checkpoint(final_events).projection_hash
+            assert final_events[-1].global_sequence > active_checkpoint.last_global_sequence
+            store.close()
+            with closing(sqlite3.connect(path)) as connection, connection:
+                for checkpoint_id in {checkpoint.checkpoint_id, active_checkpoint.checkpoint_id}:
+                    deleted = connection.execute("DELETE FROM checkpoints WHERE id = ?", (checkpoint_id,))
+                    assert deleted.rowcount == 1
+            store = DurableGameplayEventStore(path)
+            assert projector.create_checkpoint(store.read_events()).projection_hash == state_digest
+            reopened_validator = CredentialPresentationValidator(store=store, inventory_registry=registry)
+            assert reopened_validator.verify_right_holder_presentation(
+                credential_id=issue["credential_id"], presenter_ref="actor:alice", world_tick=9,
+            ) == presentation
+        else:
+            store = GameplayEventStore.from_snapshot(without_checkpoints)
+        assert projector.rebuild_from_store(store) == expected
+        assert store.export_snapshot() == without_checkpoints
     finally:
         if durable:
             store.close()

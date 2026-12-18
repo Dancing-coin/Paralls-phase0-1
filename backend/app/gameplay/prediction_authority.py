@@ -12,6 +12,7 @@ from typing import Any
 
 from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.models import AtomicEventBatch, AppendBatchResult, GameplayEvent, GameplayFailure, IdempotencyRecord
+from app.gameplay.owner_runtime_base import replay_duplicate
 
 
 class PredictionError(ValueError):
@@ -70,12 +71,15 @@ class PredictionAuthority:
             opened = existing[0].payload
             if opened != payload:
                 return self._rejected(state, idempotency_key, "prediction_identity_conflict")
-            transaction = self.store.get_transaction(existing[0].transaction_id)
-            if transaction is not None:
-                prior = self.store.get_by_idempotency(self.principal, transaction.idempotency_record.idempotency_key)
-                if (prior is not None and transaction.idempotency_record.idempotency_key == idempotency_key
-                        and transaction.idempotency_record.payload_digest == _digest({"event_type": "gameplay.prediction.provisional_opened", "payload": payload})):
-                    return prior.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+            opened_tx = f"prediction-tx:{prediction_id}:provisional_opened:{idempotency_key}"
+            if existing[0].transaction_id == opened_tx:
+                return self._replay_receipt(
+                    idempotency_key,
+                    _digest({"event_type": existing[0].event_type, "payload": payload}),
+                    expected_event_types=(existing[0].event_type,),
+                    expected_command_id=command_id,
+                    expected_transaction_id=opened_tx,
+                )
             return self._rejected(state, idempotency_key, "prediction_already_open")
         return self._append(
             prediction_id=prediction_id, command_id=command_id,
@@ -112,7 +116,13 @@ class PredictionAuthority:
                 or record.idempotency_key != owner_idempotency_key
                 or transaction.transaction_id != receipt.transaction_id
                 or transaction.command_id != receipt.command_id
-                or not transaction.events):
+                or not transaction.events
+                or receipt.global_sequence_range != (
+                    transaction.events[0].global_sequence, transaction.events[-1].global_sequence
+                )
+                or receipt.resulting_stream_revisions != {
+                    event.stream_id: event.stream_revision for event in transaction.events
+                }):
             return self._rejected(state, idempotency_key, "prediction_owner_receipt_invalid")
         for event in transaction.events:
             try:
@@ -120,13 +130,16 @@ class PredictionAuthority:
             except KeyError:
                 return self._rejected(state, idempotency_key, "prediction_owner_event_refs_invalid")
             if (persisted != event or event.transaction_id != receipt.transaction_id
+                    or event.command_id != receipt.command_id
                     or not self.store.transaction_owns_event(transaction_id=receipt.transaction_id,
                         event_id=event.event_id, principal_ref=owner_principal)):
                 return self._rejected(state, idempotency_key, "prediction_owner_receipt_invalid")
         if state.operation == "equipment_overlay":
             # Equipment's owner contract hashes its pre-append event dictionaries.
             # Store-assigned revisions/sequences must be normalized to that contract.
-            raw = [event.model_copy(update={"stream_revision": 0, "global_sequence": 0}).model_dump()
+            raw = [event.model_copy(update={"stream_revision": 0, "global_sequence": 0}).model_dump(
+                exclude={"event_time"}
+            )
                    for event in transaction.events]
             if transaction.result_digest != _digest(raw).removeprefix("sha256:"):
                 return self._rejected(state, idempotency_key, "prediction_owner_receipt_invalid")
@@ -260,30 +273,58 @@ class PredictionAuthority:
         return AppendBatchResult(committed=False, transaction_id=f"prediction:rejected:{key}", command_id=f"prediction:{key}",
                                  idempotency_status="rejected", failure=GameplayFailure(error_code=code, message=code, failed_stage="idempotency"))
 
-    def _prior_lifecycle(self, key: str, event_type: str, payload: dict[str, Any] | None = None) -> AppendBatchResult | None:
-        result = self.store.get_by_idempotency(self.principal, key)
-        if result is None:
+    def _replay_receipt(
+        self, key: str, payload_digest: str, *,
+        expected_event_types: tuple[str, ...] | None = None,
+        expected_command_id: str | None = None,
+        expected_transaction_id: str | None = None,
+    ) -> AppendBatchResult:
+        try:
+            receipt = replay_duplicate(
+                self.store,
+                principal=self.principal,
+                idempotency_key=key,
+                payload_digest=payload_digest,
+                error_factory=PredictionError,
+                missing_result_code="prediction_replay_receipt_invalid",
+                transaction_mismatch_code="prediction_replay_receipt_invalid",
+                event_count_mismatch_code="prediction_replay_receipt_invalid",
+                event_missing_code="prediction_replay_receipt_invalid",
+                expected_event_types=expected_event_types,
+                expected_command_id=expected_command_id,
+                expected_transaction_id=expected_transaction_id,
+            )
+        except PredictionError as error:
+            return self._rejected_raw(key, str(error))
+        if receipt is None or len(receipt.committed_event_ids) != 1:
+            return self._rejected_raw(key, "prediction_replay_receipt_invalid")
+        event = self.store.get_event(receipt.committed_event_ids[0])
+        if payload_digest != _digest({"event_type": event.event_type, "payload": event.payload}):
+            return self._rejected_raw(key, "prediction_replay_receipt_invalid")
+        return receipt
+
+    def _prior_lifecycle(self, key: str, event_type: str, payload: dict[str, Any]) -> AppendBatchResult | None:
+        record = self.store.get_idempotency_record(self.principal, key)
+        if record is None:
             return None
-        transaction = self.store.get_transaction(result.transaction_id)
-        if transaction is None or len(transaction.events) != 1:
-            return None
-        if transaction.events[0].event_type != event_type:
-            return None
-        if payload is not None and transaction.idempotency_record.payload_digest != _digest({"event_type": event_type, "payload": payload}):
-            return self._rejected_raw(key, "idempotency_key_reused")
-        return result.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+        return self._replay_receipt(key, _digest({"event_type": event_type, "payload": payload}),
+                                    expected_event_types=(event_type,))
 
     def _prior_confirm(self, prediction_id: str, key: str, principal: str, owner_key: str) -> AppendBatchResult | None:
-        result = self.store.get_by_idempotency(self.principal, key)
-        if result is None:
+        record = self.store.get_idempotency_record(self.principal, key)
+        if record is None:
             return None
-        transaction = self.store.get_transaction(result.transaction_id)
-        if transaction is None or len(transaction.events) != 1 or transaction.events[0].event_type != "gameplay.prediction.confirmed":
-            return None
-        payload = transaction.events[0].payload
-        if payload.get("prediction_id") != prediction_id or payload.get("owner_principal") != principal or payload.get("owner_idempotency_key") != owner_key:
+        receipt = self._replay_receipt(key, record.payload_digest)
+        if not receipt.committed:
+            return receipt
+        event = self.store.get_event(receipt.committed_event_ids[0])
+        payload = event.payload
+        if (event.event_type != "gameplay.prediction.confirmed"
+                or payload.get("prediction_id") != prediction_id
+                or payload.get("owner_principal") != principal
+                or payload.get("owner_idempotency_key") != owner_key):
             return self._rejected_raw(key, "idempotency_key_reused")
-        return result.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+        return receipt
 
     def _append(self, *, prediction_id: str, command_id: str, idempotency_key: str, stream: str, event_type: str, payload: dict[str, Any], expected_revision: int | None = None) -> AppendBatchResult:
         revision = self.store.get_stream_head(stream) if expected_revision is None else expected_revision
@@ -294,7 +335,14 @@ class PredictionAuthority:
         batch = AtomicEventBatch(transaction_id=tx, command_id=command_id, expected_stream_revisions={stream: revision},
                                  events=[event], idempotency_record=IdempotencyRecord(principal_ref=self.principal, idempotency_key=idempotency_key,
                                  payload_digest=_digest({"event_type": event_type, "payload": payload})), result_digest=_digest((tx, event_type, payload)))
-        return self.store.append_batch(batch)
+        result = self.store.append_batch(batch)
+        if result.idempotency_status == "duplicate_replayed":
+            return self._replay_receipt(
+                idempotency_key, batch.idempotency_record.payload_digest,
+                expected_event_types=(event_type,), expected_command_id=command_id,
+                expected_transaction_id=tx,
+            )
+        return result
 
     @staticmethod
     def _stream(prediction_id: str) -> str:

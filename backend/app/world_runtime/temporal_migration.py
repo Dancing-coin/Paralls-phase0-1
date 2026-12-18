@@ -8,6 +8,7 @@ from fractions import Fraction
 from hashlib import sha256
 import json
 
+from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.status_tags import StatusTagTemporalContext
 from .temporal_contracts import ClockMapping, SimulationTime, TemporalProfile, population_cadence_pins_match
 
@@ -32,11 +33,15 @@ def _stream(driver):
     return f"temporal-activation:{driver.clock.timeline.timeline_id}"
 
 
+def _payload_digest(payload):
+    return "sha256:" + sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
 def _append(driver, key, kind, payload):
     store = driver.world_runtime.store
     command = f"{_stream(driver)}:{key}:{kind}"
     stream = _stream(driver)
-    digest = "sha256:" + sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+    digest = _payload_digest(payload)
     result = store.append_batch({
         "transaction_id": f"tx:{command}", "command_id": command,
         "expected_stream_revisions": {stream: store.get_stream_head(stream)},
@@ -52,6 +57,29 @@ def _append(driver, key, kind, payload):
     if not result.committed:
         raise ValueError(result.failure.error_code if result.failure else "temporal_migration_commit_failed")
     return result
+
+
+def _committed_receipt(driver, event):
+    key = event.payload["request"]["migration_id"]
+    command = f"{_stream(driver)}:{key}:committed"
+    error = "temporal_migration_receipt_invalid"
+    receipt = replay_duplicate(
+        driver.world_runtime.store,
+        principal="world_runtime.time_migration",
+        idempotency_key=command,
+        payload_digest=_payload_digest(event.payload),
+        error_factory=ValueError,
+        missing_result_code=error,
+        transaction_mismatch_code=error,
+        event_count_mismatch_code=error,
+        event_missing_code=error,
+        expected_event_types=("world_runtime.time_migration.committed",),
+        expected_command_id=command,
+        expected_transaction_id=event.transaction_id,
+    )
+    if receipt is None or receipt.committed_event_ids != [event.event_id]:
+        raise ValueError(error)
+    return receipt.model_copy(update={"idempotency_status": "new_commit"})
 
 
 def _context(driver, profile, mapping, tick):
@@ -76,6 +104,7 @@ def restore_clock(driver):
     for event in records:
         if event.event_type != "world_runtime.time_migration.committed":
             continue
+        _committed_receipt(driver, event)
         request = event.payload["request"]
         profile, mapping = _profile(request["profile"]), _mapping(request["mapping"])
         coordinate = Fraction(driver.current_tick) / profile.step_duration
@@ -161,6 +190,7 @@ def submit_migration(driver, consumer, *, migration_id, advancement_owner_ref, b
             if any(request[key] != value for key, value in identity.items()):
                 raise ValueError("temporal_migration_identity_reused")
             if event.event_type.endswith(".committed"):
+                receipt = _committed_receipt(driver, event)
                 needs_activation = driver.clock.temporal_profile.revision != request["profile"]["revision"]
                 if needs_activation:
                     new, mapping = _profile(request["profile"]), _mapping(request["mapping"])
@@ -168,8 +198,7 @@ def submit_migration(driver, consumer, *, migration_id, advancement_owner_ref, b
                 if needs_activation or driver.migration_pending:
                     _bindings(consumer, driver, request)
                     driver.migration_pending = False
-                return driver.world_runtime.store.get_by_idempotency(
-                    "world_runtime.time_migration", f"{_stream(driver)}:{migration_id}:committed")
+                return receipt
         elif event.event_type.endswith(".committed"):
             raise ValueError("temporal_migration_sequence_not_admitted")
     if driver.migration_pending:

@@ -1,4 +1,5 @@
 {
+  "head": "7d60bf766dbde51d9590a75c9d13fa5016d705d2",
   "description": "Exact committed Morale source revision at a historical tick, same-tick delivery isolation, SQLite reopen, checkpoint and nonempty tail, invalid and absent revisions, committed receipt and zero-write reads",
   "tests": [
     {

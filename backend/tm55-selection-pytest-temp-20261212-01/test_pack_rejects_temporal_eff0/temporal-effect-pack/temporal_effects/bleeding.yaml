@@ -1,0 +1,5 @@
+"bleeding":
+  process_fact_type_ref: "fact:facility:gate-03:latch"
+  pool_fact_type_ref: "fact:facility:gate-03:integrity"
+  tick_policy_ref: "tick:daily@1"
+  exit_condition_ref: "condition:bleeding_stopped@1"

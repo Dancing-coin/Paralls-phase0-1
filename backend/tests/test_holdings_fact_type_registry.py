@@ -62,7 +62,7 @@ resolve_order:
   identity: "entity_ref"
   event_schema_ref: "holdings@v1"
   visibility:
-    class: "authority_only"
+    class: "private"
 """,
         encoding="utf-8",
     )

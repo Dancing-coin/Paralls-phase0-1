@@ -297,25 +297,46 @@ def resolve_event_schema_ref(schema_ref: object) -> tuple[tuple[str, int], ...]:
 
     holdings_entries = tuple((event_type, 1) for event_type in HOLDINGS_EVENT_TYPES)
     from app.gameplay.place_event_schema import PLACE_EVENT_SCHEMAS
+    from app.gameplay.ownership_event_schema import OWNERSHIP_BOND_EVENT_TYPES
 
     place_entries = tuple(
         (registration.event_type, registration.schema_version)
         for registration in PLACE_EVENT_SCHEMAS
     )
+    from app.gameplay.reference_data_event_schema import REFERENCE_DATA_EVENT_TYPES
+
     references = {
+        "reference_data_dataset_status_v1": tuple(
+            (event_type, 1) for event_type in REFERENCE_DATA_EVENT_TYPES
+        ),
         "pool@v1": pool_entries,
         "gameplay.pool@1": pool_entries,
         "holdings@v1": holdings_entries,
         "gameplay.holdings@1": holdings_entries,
         "place@v1": place_entries,
-        "machine@v1": (("gameplay.machine.transitioned", 1),),
+        "life_state@v1": (
+            ("gameplay.character.life_state_changed", 1),
+            ("gameplay.character.life_state_changed", 2),
+        ),
+        "life_state@v2": (
+            ("gameplay.character.life_state_changed", 1),
+            ("gameplay.character.life_state_changed", 2),
+            ("gameplay.machine.transitioned", 2),
+        ),
+        "machine@v1": (
+            ("gameplay.machine.transitioned", 1),
+            ("gameplay.machine.pending", 1),
+            ("gameplay.machine.locked", 1),
+        ),
         "gameplay.machine.transitioned@1": (("gameplay.machine.transitioned", 1),),
+        "gameplay.machine.transitioned@2": (("gameplay.machine.transitioned", 2),),
         "gameplay.information.siege_report_published@1": (
             ("gameplay.information.siege_report_published@1", 1),
         ),
         "gameplay.information.knowledge_updated@1": (
             ("gameplay.information.knowledge_updated@1", 1),
         ),
+        "ownership.bond@1": tuple((event_type, 1) for event_type in OWNERSHIP_BOND_EVENT_TYPES),
     }
     if schema_ref == "credential_link_legacy_v1":
         from app.gameplay.credential_v2_event_schema import CREDENTIAL_V1_EVENT_TYPES
@@ -516,11 +537,14 @@ def create_stormnight_event_schema_registry() -> EventSchemaRegistry:
     from app.gameplay.holdings_event_schema import register_holdings_event_schemas
     from app.gameplay.place_event_schema import register_place_event_schemas
     from app.gameplay.facility_gate_event_schema import register_facility_gate_event_schemas
+    from app.gameplay.machine_event_schema import register_machine_event_schemas
     from app.gameplay.siege_physical_input_event_schema import (
         register_siege_physical_input_event_schemas,
     )
     from app.gameplay.information_event_schema import register_information_event_schemas
     from app.gameplay.organization_qualification_event_schema import register_organization_qualification_event_schemas
+    from app.gameplay.production_process_event_schema import register_production_process_event_schemas
+    from app.gameplay.reference_data_event_schema import register_reference_data_event_schemas
     from app.gameplay.ownership_event_schema import register_ownership_event_schemas
     registry = EventSchemaRegistry()
     for registration in ECONOMY_RANDOM_COMMAND_SCHEMAS:
@@ -531,11 +555,14 @@ def create_stormnight_event_schema_registry() -> EventSchemaRegistry:
     register_holdings_event_schemas(registry)
     register_place_event_schemas(registry)
     register_facility_gate_event_schemas(registry)
+    register_machine_event_schemas(registry)
     register_siege_physical_input_event_schemas(registry)
     register_social_delivery_event_schemas(registry)
     register_information_event_schemas(registry)
     register_organization_qualification_event_schemas(registry)
+    register_production_process_event_schemas(registry)
     register_ownership_event_schemas(registry)
+    register_reference_data_event_schemas(registry)
     registry.register(_ORGANIZATION_MEMBERSHIP_SCHEMA)
     for registration in PLATFORM_PACKAGE_MIGRATION_EVENT_SCHEMAS:
         registry.register(registration)

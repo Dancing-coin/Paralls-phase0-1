@@ -1,11 +1,18 @@
 from __future__ import annotations
 
+from contextlib import closing
 from hashlib import sha256
 import json
+import sqlite3
 
 import pytest
 
-from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.event_store import (
+    DurableGameplayEventStore,
+    GameplayEventStore,
+    decode_durable_json,
+    encode_durable_json,
+)
 from app.gameplay.patch_rule_settlement import (
     GameplayPatchRuleSettlementError,
     GameplayPatchRuleSettlementService,
@@ -123,6 +130,58 @@ def test_resource_consume_rule_settles_through_one_authority_batch() -> None:
         "gameplay.patch.rule_settled",
     ]
     assert ResourceBodyRuntimeProjector().rebuild_resources(ACTOR, store.read_events()).entries["core.stamina"].current == 7
+
+
+@pytest.mark.parametrize("field", ["intact", "command_id", "global_sequence_range"])
+def test_rule_settlement_retry_recovers_original_result_after_reopen(tmp_path, field):
+    path = tmp_path / "settlement.sqlite3"
+    registry = _registry()
+    command = _command(registry)
+    projector = ResourceBodyRuntimeProjector()
+
+    def settle(store, registry):
+        service = GameplayPatchRuleSettlementService(
+            store=store, patch_registry=registry,
+            evaluator=GameplayRuleEvaluator(patch_registry=registry, capability_registry=CapabilityRegistry()),
+        )
+        return service.evaluate_and_settle(
+            command, context=_context(), resources=projector.rebuild_resources(ACTOR, store.read_events()),
+        )
+
+    with closing(DurableGameplayEventStore(path)) as store:
+        _materialize_stamina(store)
+        original = settle(store, registry)
+        assert original.changed and original.append_result.committed
+        receipt = original.append_result
+
+    if field != "intact":
+        with closing(sqlite3.connect(path)) as connection, connection:
+            raw, = connection.execute(
+                "SELECT result FROM transactions WHERE transaction_id=?", (receipt.transaction_id,),
+            ).fetchone()
+            result = json.loads(decode_durable_json(raw))
+            if field == "command_id":
+                result[field] = "cmd:unrelated"
+            else:
+                first, last = result[field]
+                result[field] = [first + 1, last + 1]
+            assert connection.execute(
+                "UPDATE transactions SET result=? WHERE transaction_id=?",
+                (encode_durable_json(json.dumps(result)), receipt.transaction_id),
+            ).rowcount == 1
+
+    with closing(DurableGameplayEventStore(path)) as store:
+        before = store.export_snapshot()
+        reopened_registry = _registry()
+        if field == "intact":
+            replayed = settle(store, reopened_registry)
+            assert replayed.accepted and not replayed.changed
+            assert replayed.evaluation_output_digest == original.evaluation_output_digest
+            assert replayed.append_result == receipt.model_copy(update={"idempotency_status": "duplicate_replayed"})
+        else:
+            with pytest.raises(GameplayPatchRuleSettlementError, match="^patch_rule_receipt_invalid$"):
+                settle(store, reopened_registry)
+        assert store.export_snapshot() == before
 
 
 def test_unsupported_effect_or_insufficient_resource_fails_without_any_settlement_write() -> None:

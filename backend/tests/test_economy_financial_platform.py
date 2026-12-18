@@ -1,3 +1,7 @@
+from contextlib import closing
+import json
+import sqlite3
+
 import pytest
 
 from app.gameplay.economy_financial_platform import (
@@ -13,7 +17,7 @@ from app.gameplay.economy_financial_platform import (
     SecurityHoldingCommand,
     SecurityHoldingRecord,
 )
-from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore, decode_durable_json, encode_durable_json
 
 
 def _credit_command(*, command_id: str = "cmd:credit", idempotency_key: str = "idem:credit", expected_revision: int = 0, principal_limit_minor: int = 120) -> CreditFacilityCommand:
@@ -187,3 +191,97 @@ def test_security_holding_model_rejects_zero_units_before_write() -> None:
         _security_command(units=0)
 
     assert store.read_events() == []
+
+
+
+@pytest.mark.parametrize(("method", "make_command"), [
+    ("record_credit_facility", _credit_command),
+    ("record_insurance_policy", _insurance_command),
+    ("record_security_holding", _security_command),
+    ("record_insolvency_resolution", _insolvency_command),
+], ids=["credit", "insurance", "security", "insolvency"])
+@pytest.mark.parametrize("receipt_field", ["intact", "command_id", "global_sequence_range"])
+def test_financial_family_validates_durable_receipt(tmp_path, method, make_command, receipt_field):
+    path = tmp_path / "financial.sqlite3"
+    command = make_command()
+    with closing(DurableGameplayEventStore(path)) as store:
+        authority = EconomyFinancialPlatformAuthority(store=store)
+        receipt = getattr(authority, method)(command)
+        assert receipt.committed
+        projection = EconomyFinancialPlatformProjector().rebuild(store.read_events())
+
+    if receipt_field != "intact":
+        with closing(sqlite3.connect(path)) as connection, connection:
+            raw, = connection.execute(
+                "SELECT result FROM transactions WHERE transaction_id=?", (receipt.transaction_id,)
+            ).fetchone()
+            receipt_json = json.loads(decode_durable_json(raw))
+            if receipt_field == "command_id":
+                receipt_json[receipt_field] = "cmd:unrelated"
+            else:
+                first, last = receipt_json[receipt_field]
+                receipt_json[receipt_field] = [first + 1, last + 1]
+            assert connection.execute(
+                "UPDATE transactions SET result=? WHERE transaction_id=?",
+                (encode_durable_json(json.dumps(receipt_json)), receipt.transaction_id),
+            ).rowcount == 1
+
+    with closing(DurableGameplayEventStore(path)) as reopened:
+        authority = EconomyFinancialPlatformAuthority(store=reopened)
+        settle = getattr(authority, method)
+        before = reopened.export_snapshot()
+        if receipt_field == "intact":
+            assert settle(command) == receipt.model_copy(update={"idempotency_status": "duplicate_replayed"})
+            changed = command.model_copy(update={"command_id": "cmd:changed"})
+            with pytest.raises(EconomyFinancialPlatformError, match="^economy_financial_idempotency_key_reused$"):
+                settle(changed)
+        else:
+            with pytest.raises(EconomyFinancialPlatformError, match="^economy_financial_idempotency_receipt_invalid$"):
+                settle(command)
+        assert reopened.export_snapshot() == before
+        assert EconomyFinancialPlatformProjector().rebuild(reopened.read_events()) == projection
+
+
+
+@pytest.mark.parametrize(("submission", "error_code"), [
+    ("exact", None),
+    ("changed_payload", "economy_financial_idempotency_key_reused"),
+    ("new_key", "economy_financial_revision_conflict"),
+])
+def test_financial_retry_when_other_connection_commits_before_head_read(
+    tmp_path, monkeypatch, submission, error_code,
+):
+    path = tmp_path / "financial.sqlite3"
+    original = _credit_command()
+    if submission == "changed_payload":
+        retry = _credit_command(principal_limit_minor=240)
+    elif submission == "new_key":
+        retry = _credit_command(command_id="cmd:credit:new", idempotency_key="idem:credit:new")
+    else:
+        retry = original
+
+    with closing(DurableGameplayEventStore(path)) as reader, closing(DurableGameplayEventStore(path)) as writer:
+        authority = EconomyFinancialPlatformAuthority(store=reader)
+        other = EconomyFinancialPlatformAuthority(store=writer)
+        read_head = reader.get_stream_head
+        committed = None
+        before_retry = None
+
+        def commit_then_read_head(stream_id):
+            nonlocal committed, before_retry
+            if committed is None:
+                committed = other.record_credit_facility(original)
+                assert committed.committed
+                before_retry = writer.export_snapshot()
+            return read_head(stream_id)
+
+        monkeypatch.setattr(reader, "get_stream_head", commit_then_read_head)
+        if error_code is None:
+            result = authority.record_credit_facility(retry)
+            assert committed is not None
+            assert result == committed.model_copy(update={"idempotency_status": "duplicate_replayed"})
+        else:
+            with pytest.raises(EconomyFinancialPlatformError, match=f"^{error_code}$"):
+                authority.record_credit_facility(retry)
+        assert before_retry is not None
+        assert reader.export_snapshot() == before_retry

@@ -9,7 +9,7 @@ from app.gameplay.ecology_runtime import (
     HazardRecord,
     ResourceNode,
 )
-from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
 from app.gameplay.construction_production_runtime import ConstructionProductionAuthority, Facility, Recipe
 from app.gameplay.shared_contracts import GameplayCommandEnvelope
 
@@ -300,3 +300,58 @@ def ecology_replay_hash(events, *, checkpoint_at: int | None = None) -> str:
         return replay.full_replay(events).projection_hash
     checkpoint = replay.create_checkpoint(events[:checkpoint_at])
     return replay.checkpoint_plus_tail_replay(checkpoint, events[checkpoint_at:]).projection_hash
+
+
+def test_seasonal_maintenance_retry_after_ecology_advances() -> None:
+    store = GameplayEventStore()
+    ecology, construction, run, intent = _seasonal_intent(store)
+    arguments = dict(command=intent.command, admission=intent.admission, run=run,
+        obligation_ref="obligation:retry", command_id="command:retry", idempotency_key="seasonal:retry",
+        causation_id="cause", correlation_id="corr", expected_revision=0)
+    first = construction.settle_canonical_seasonal_maintenance(**arguments)
+    assert first.committed
+    assert ecology.advance_seasonal_process(
+        envelope=_envelope(command_id="command:advance:retry", key="ecology:advance:retry", expected_revision=9, tick=4),
+        policy=EcologySeasonalProcessPolicy(), region_ref="region:process",
+    ).committed
+    before = store.export_snapshot()
+    retry = construction.settle_canonical_seasonal_maintenance(**arguments)
+    assert retry.idempotency_status == "duplicate_replayed"
+    changed = construction.settle_canonical_seasonal_maintenance(**{**arguments, "command": intent.command.model_copy(update={"ecology_stream_revision": intent.command.ecology_stream_revision + 1})})
+    assert changed.failure is not None and changed.failure.error_code == "idempotency_key_reused"
+    assert store.export_snapshot() == before
+
+
+def test_seasonal_maintenance_retry_after_ecology_advances_and_store_reopens(tmp_path) -> None:
+    path = tmp_path / "seasonal-maintenance.sqlite3"
+    store = DurableGameplayEventStore(path)
+    ecology, construction, run, intent = _seasonal_intent(store)
+    arguments = dict(command=intent.command, admission=intent.admission, run=run,
+        obligation_ref="obligation:durable-retry", command_id="command:durable-retry",
+        idempotency_key="seasonal:durable-retry", causation_id="cause:durable-retry",
+        correlation_id="corr:durable-retry", expected_revision=0)
+    first = construction.settle_canonical_seasonal_maintenance(**arguments)
+    assert first.committed
+    assert ecology.advance_seasonal_process(
+        envelope=_envelope(command_id="command:durable-advance", key="ecology:durable-advance", expected_revision=9, tick=4),
+        policy=EcologySeasonalProcessPolicy(), region_ref="region:process",
+    ).committed
+    before = store.export_snapshot()
+    store.close()
+
+    reopened = DurableGameplayEventStore(path)
+    try:
+        construction = ConstructionProductionAuthority(store=reopened)
+        retry = construction.settle_canonical_seasonal_maintenance(**arguments)
+        assert retry.idempotency_status == "duplicate_replayed"
+        assert retry.transaction_id == first.transaction_id
+        assert retry.committed_event_ids == first.committed_event_ids
+        assert reopened.export_snapshot() == before
+
+        changed = construction.settle_canonical_seasonal_maintenance(
+            **{**arguments, "obligation_ref": "obligation:changed"}
+        )
+        assert changed.failure is not None and changed.failure.error_code == "idempotency_key_reused"
+        assert reopened.export_snapshot() == before
+    finally:
+        reopened.close()

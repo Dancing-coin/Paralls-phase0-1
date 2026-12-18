@@ -1,0 +1,46 @@
+{
+  "head": "working-tree",
+  "description": "H3 Rule Pack admission checks explicit empty learner sets for active channels and accepts the valid no-channel control",
+  "tests": [
+    {
+      "test_name": "tests/test_pack_visibility_learners.py::test_pack_requires_learners_for_declared_delivery_channel[direct-empty-direct]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_visibility_learners.py::test_pack_requires_learners_for_declared_delivery_channel[direct-empty-report]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_visibility_learners.py::test_pack_requires_learners_for_declared_delivery_channel[direct-direct-with-learner]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_visibility_learners.py::test_pack_requires_learners_for_declared_delivery_channel[direct-debug-without-learner]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_visibility_learners.py::test_pack_requires_learners_for_declared_delivery_channel[parent-empty-direct]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_visibility_learners.py::test_pack_requires_learners_for_declared_delivery_channel[parent-empty-report]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_visibility_learners.py::test_pack_requires_learners_for_declared_delivery_channel[parent-direct-with-learner]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pack_visibility_learners.py::test_pack_requires_learners_for_declared_delivery_channel[parent-debug-without-learner]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

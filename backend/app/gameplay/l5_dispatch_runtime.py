@@ -7,7 +7,12 @@ from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from types import MappingProxyType
 
-from app.gameplay.l5_reaction import Reaction, is_gameplay_output_type
+from app.gameplay.l5_reaction import (
+    Reaction,
+    is_gameplay_output_type,
+    validate_reaction_cycles,
+    validate_reaction_priorities,
+)
 from app.gameplay.models import AtomicEventBatch, GameplayEvent
 
 
@@ -85,6 +90,8 @@ class L5ReactionDispatcher:
         }
         if unknown_conditions:
             raise ValueError("l5_condition_unknown")
+        validate_reaction_priorities(reactions)
+        validate_reaction_cycles(reactions, gateway.command_fact_outputs)
         self._reactions = tuple(sorted(reactions, key=lambda reaction: reaction.priority))
         self._gateway = gateway
         self._fact_type_for = fact_type_for

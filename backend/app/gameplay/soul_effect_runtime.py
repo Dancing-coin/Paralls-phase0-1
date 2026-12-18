@@ -17,6 +17,8 @@ from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.models import StrictGameplayModel
 from app.gameplay.settlement_plan import build_multi_stream_atomic_event_batch
 from app.gameplay.soul_fact_runtime import SoulFactAuthority
+from app.gameplay.soul_life_sources import SoulLifeSourceReader
+from app.gameplay.soul_presence_sources import SoulPresenceSourceReader
 from app.gameplay.soul_vulnerability import SoulVulnerabilityReader, SoulVulnerabilityRegistration
 from app.population_continuity.activation_sources import ActivationSourceReader
 
@@ -405,8 +407,10 @@ class SoulEffectAuthority:
             producer_ref=old_activation_sources._producer)
         presence = copy(old_presence)
         presence.store, presence._sources = past, activation_sources
-        presence_sources = copy(old_anchors._presence)
-        presence_sources._store, presence_sources._presence = past, presence
+        presence_sources = SoulPresenceSourceReader(
+            presence=presence,
+            life_sources=SoulLifeSourceReader(store=past) if old_anchors._presence._life_sources is not None else None,
+        )
         resources = copy(old_anchors._resources)
         resources._store = past
         anchors = copy(old_anchors)

@@ -1,0 +1,66 @@
+{
+  "head": "working-tree",
+  "description": "Generic Contract exact retry receipts and optimistic revision binding to the projection snapshot",
+  "tests": [
+    {
+      "test_name": "tests/test_contract_runtime.py::test_generic_contract_exact_retry_after_projection_read_race[create]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_contract_runtime.py::test_generic_contract_exact_retry_after_projection_read_race[fulfill]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_contract_runtime.py::test_generic_contract_exact_retry_after_projection_read_race[terminate]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_contract_runtime.py::test_generic_contract_exact_retry_after_projection_read_race[complete]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_contract_runtime.py::test_generic_contract_validates_append_time_duplicate[intact]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_contract_runtime.py::test_generic_contract_validates_append_time_duplicate[event-count-mismatch]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_contract_runtime.py::test_generic_contract_rejects_append_after_projection_changes[create]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_contract_runtime.py::test_generic_contract_rejects_append_after_projection_changes[fulfill]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_contract_runtime.py::test_generic_contract_rejects_append_after_projection_changes[terminate]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_contract_runtime.py::test_generic_contract_rejects_append_after_projection_changes[complete]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_contract_runtime.py::test_contract_revision_fence_includes_debt_on_shared_stream[before-snapshot]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_contract_runtime.py::test_contract_revision_fence_includes_debt_on_shared_stream[after-snapshot]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

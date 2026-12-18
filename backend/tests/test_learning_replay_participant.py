@@ -8,7 +8,7 @@ from app.gameplay.event_store import GameplayEventStore
 from test_registered_learning_authority import setup, source
 from test_status_application_lifecycle import application
 from test_world_batch_settlement_application import inputs, submit
-from test_world_replay_checkpoint_application import capture, tail_call
+from test_world_replay_checkpoint_application import _rebuild_after_checkpoint_deletion, capture, tail_call
 
 
 def participant(store, **kwargs):
@@ -82,7 +82,11 @@ def test_learning_corruption_rejects_without_writes(fault, monkeypatch):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("learn_before_cut", [False, True])
 async def test_learning_application_cut_tail_reopens_and_rejects_tampering(application, learn_before_cut):
+    from app.character_agent.skills.catalog import create_runtime_skill_registry
+    from app.character_agent.skills.learning_authority import LearningCommitRequest, RegisteredLearningAuthority
+    from app.gameplay.settlement_plan import build_atomic_event_batch
     from app.world_runtime.replay_checkpoint import _tail_hash
+    from test_registered_learning_authority import rule
 
     main, start, advance = application
     await start()
@@ -90,31 +94,92 @@ async def test_learning_application_cut_tail_reopens_and_rejects_tampering(appli
     plan, window = inputs(main)
     assert (await submit(main, plan=plan, window=window, budget=1)).receipts
 
+    actor = "char_a"
+    world = main.character_agent_runtime._learning_world_ref
+    registration = rule(world_ref=world)
+    practice_stream = f"practice:{actor}"
+
+    def writer():
+        return RegisteredLearningAuthority(
+            store=main.gameplay_event_store, registry=create_runtime_skill_registry(), rules=[registration],
+        )
+
     def learn():
-        store, owner, _, request = setup(main.gameplay_event_store)
-        return owner.settle(request, caller_principal="service:learning")
+        practice = main.gameplay_event_store.append_batch(build_atomic_event_batch(
+            command_id="practice:learning-replay", principal_ref="authority:practice", stream_id=practice_stream,
+            expected_revision=0, event_specs=(("lesson.practice_committed", {
+                "actor_id": actor, "world_ref": world, "accepted": True,
+            }),), idempotency_key="practice:learning-replay", causation_id="cause", correlation_id="corr",
+        ))
+        assert practice.committed, practice.failure
+        request = LearningCommitRequest(
+            command_id="learn:replay", idempotency_key="learning:replay", actor_id=actor, world_ref=world,
+            object_id=registration.object_id, rule_digest=registration.digest,
+            operation=registration.operation, stage=registration.stage, method=registration.method,
+            evidence_refs=tuple(practice.committed_event_ids), expected_source_revisions={practice_stream: 1},
+            expected_revision=0, causation_id="cause", correlation_id="corr",
+        )
+        receipt = writer().settle(request, caller_principal="service:learning")
+        assert receipt.committed, receipt.failure
+        return request, receipt
 
     if learn_before_cut:
-        assert (await asyncio.wrap_future(main.runtime_execution.submit(learn))).committed
-    cut = await capture(main)
+        request, original = await asyncio.wrap_future(main.runtime_execution.submit(learn))
+    checkpoint_ref = "replay:learning"
+    cut = await capture(main, ref=checkpoint_ref)
     assert cut.status == "consistent", cut.diagnostics
-    assert "learning" in cut.checkpoint.state["participants"]
+    stream = RegisteredLearningAuthority.stream_id(world, actor)
+    saved_learning = cut.checkpoint.state["participants"]["learning"]
+    assert (stream in saved_learning["streams"]) == learn_before_cut
     if not learn_before_cut:
-        assert (await asyncio.wrap_future(main.runtime_execution.submit(learn))).committed
-    tail = await tail_call(main)
+        request, original = await asyncio.wrap_future(main.runtime_execution.submit(learn))
+    tail = await tail_call(main, checkpoint_ref=checkpoint_ref)
     assert tail.status == "verified", tail.diagnostics
+    tail_ids = {row["event_id"] for row in tail.payload["events"]}
+    assert bool(tail_ids.intersection(original.committed_event_ids)) == (not learn_before_cut)
     await main._stop_population_runtime_on_shutdown()
     await start()
     before = await asyncio.wrap_future(main.runtime_execution.submit(
         lambda: main.gameplay_event_store.export_snapshot()))
-    replayed = await tail_call(main, tail.payload)
+    replayed = await tail_call(main, tail.payload, checkpoint_ref=checkpoint_ref)
     assert replayed.status == "verified", replayed.diagnostics
     assert replayed.result["full_digest"] == replayed.result["result_digest"]
-    assert replayed.result["participants"]["learning"]["streams"]
+    learning = replayed.result["participants"]["learning"]
     bad = deepcopy(tail.payload)
     row = next(iter(bad["participants"]["learning"]["streams"].values()))
     row["states"][0]["rank"] = "master"
     bad["digest"] = _tail_hash(bad)
-    assert (await tail_call(main, bad)).status != "verified"
+    assert (await tail_call(main, bad, checkpoint_ref=checkpoint_ref)).status != "verified"
     assert await asyncio.wrap_future(main.runtime_execution.submit(
         lambda: main.gameplay_event_store.export_snapshot())) == before
+
+    def owner_views():
+        runtime = main.character_agent_runtime
+        return (
+            runtime._learning_snapshot(actor),
+            runtime._learning_authority.read_snapshot(
+                world_ref=world, actor_id=actor, boundary_sequence=cut.checkpoint.last_global_sequence,
+            ),
+            runtime._learning_snapshot("char_b"),
+        )
+
+    views = await asyncio.wrap_future(main.runtime_execution.submit(owner_views))
+    current, historical, another_actor = views
+    assert current.revision == 1
+    assert current.source_event_refs == tuple(original.committed_event_ids)
+    assert current.states[0].skill_id == "observation"
+    assert current.states[0].visibility["scope"] == "actor_private:char_a"
+    assert current.model_dump(mode="json") == learning["streams"][stream]
+    assert historical.revision == int(learn_before_cut)
+    assert another_actor.revision == 0 and another_actor.states == ()
+    rebuilt = await _rebuild_after_checkpoint_deletion(main, start, checkpoint_ref)
+    assert rebuilt["learning"] == learning
+    assert await asyncio.wrap_future(main.runtime_execution.submit(owner_views)) == views
+
+    store = main.gameplay_event_store
+    before_retry = await asyncio.wrap_future(main.runtime_execution.submit(store.export_snapshot))
+    retry = await asyncio.wrap_future(main.runtime_execution.submit(
+        lambda: writer().settle(request, caller_principal="service:learning"),
+    ))
+    assert retry == original
+    assert await asyncio.wrap_future(main.runtime_execution.submit(store.export_snapshot)) == before_retry

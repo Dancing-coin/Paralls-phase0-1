@@ -2,7 +2,11 @@ from copy import deepcopy
 
 import pytest
 
-from app.gameplay.fact_type_registry import FactTypeRegistry, RegistrationRejected
+from app.gameplay.fact_type_registry import (
+    FactTypeRegistry,
+    RegistrationRejected,
+    ResolverCapabilityRegistration,
+)
 
 FACT = "fact:credential:*:link"
 MACHINE = "machine_def/credential_link@1"
@@ -15,6 +19,9 @@ def declarations():
         machines={MACHINE: dict(states=["absent", "issued", "revoked", "superseded"],
             terminal_states=["revoked", "superseded"], transitions=[["absent", "issued"], ["issued", "revoked"], ["issued", "superseded"]])},
         owners=["Credential"], resolve_order={"before": [], "unrelated": [FACT]}, models={}, handlers={},
+        resolver_capabilities={"credential@1": ResolverCapabilityRegistration(
+            ("restricted_inputs", "versioned_params"), True,
+        )},
     )
 
 
@@ -26,6 +33,16 @@ def test_machine_topology_and_terminal_invariant():
     data["machines"][MACHINE]["transitions"].append(["revoked", "issued"])
     with pytest.raises(RegistrationRejected, match="facttype_machine_invalid"):
         FactTypeRegistry.compile(**data)
+
+
+def test_machine_compilation_preserves_explicit_terminal_reentry():
+    data = declarations()
+    data["machines"][MACHINE]["reentrant_terminal_states"] = ["revoked"]
+    data["machines"][MACHINE]["transitions"].append(["revoked", "issued"])
+
+    registry = FactTypeRegistry.compile(**data)
+
+    assert registry.machines[MACHINE]["reentrant_terminal_states"] == ("revoked",)
 
 
 def test_topology_uses_stable_ids_and_dense_order_and_rejects_cycles():
@@ -78,6 +95,10 @@ def test_code_and_data_models_share_registration_and_evaluation():
         determinism_policy=dict(numeric_precision="fixed_point", rounding="floor", iteration_order="resolution_order", random="none"))
     data["models"] = {"code@1": dict(common, implementation="code"), "data@1": dict(common, implementation="data", evaluator_ref="compare@1")}
     data["handlers"] = {"code@1": condition, "compare@1": condition}
+    data["resolver_capabilities"] = {
+        resolver_ref: ResolverCapabilityRegistration(("restricted_inputs", "versioned_params"), True)
+        for resolver_ref in ("code@1", "compare@1")
+    }
     registry = FactTypeRegistry.compile(**data)
     assert set(registry.models) == {"code@1", "data@1"}
     assert registry.evaluate("code@1", {"threshold": 2}) is True
@@ -137,6 +158,7 @@ def test_registry_rejects_state_set_on_non_machine_primitive():
     "owner_of(fact:organization:*:roster)",
     "holder_of(bond:gate:owner)",
     "recipient_of(subject)",
+    "bond_party",
 ])
 def test_registry_accepts_supported_learnable_by_selectors(selector):
     data = declarations()

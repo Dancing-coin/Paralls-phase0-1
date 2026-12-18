@@ -11,6 +11,26 @@
       "test_name": "tests/test_soul_life_sources.py::test_life_source_rejects_linked_source_receipt_command_id_mismatch",
       "outcome": "passed",
       "failures": []
+    },
+    {
+      "test_name": "tests/test_soul_fact_owner.py::test_original_fact_receipt_command_id_after_reopen[original-retry]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_soul_fact_owner.py::test_original_fact_receipt_command_id_after_reopen[original-projection]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_soul_fact_owner.py::test_original_fact_receipt_command_id_after_reopen[changed-command-retry]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_soul_fact_owner.py::test_original_fact_receipt_command_id_after_reopen[changed-command-projection]",
+      "outcome": "passed",
+      "failures": []
     }
   ]
 }

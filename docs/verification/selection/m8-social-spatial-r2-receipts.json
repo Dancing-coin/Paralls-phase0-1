@@ -1,0 +1,31 @@
+{
+  "head": "working-tree",
+  "description": "M8 Social Spatial R2 SQLite reopen, typed ingress receipt validation and historical source pins",
+  "tests": [
+    {
+      "test_name": "tests/test_character_execution_contract.py::test_social_spatial_ingress_recovers_original_owner_receipt_without_current_visibility[intact]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_character_execution_contract.py::test_social_spatial_ingress_recovers_original_owner_receipt_without_current_visibility[global_sequence]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_character_execution_contract.py::test_social_spatial_ingress_recovers_original_owner_receipt_without_current_visibility[stream_revision]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_character_execution_contract.py::test_social_spatial_ingress_recovers_original_owner_receipt_without_current_visibility[invalid_result]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_social_spatial_owner.py::test_social_spatial_source_pins_recover_after_durable_reopen_and_source_change",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

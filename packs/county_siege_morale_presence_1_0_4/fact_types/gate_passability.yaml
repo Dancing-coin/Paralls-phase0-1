@@ -1,0 +1,16 @@
+"fact:place:gate-03:passability":
+  owner_ref: "Presence"
+  primitive: "place"
+  place_kind: "passability"
+  identity: "entity_ref"
+  visibility:
+    class: "faction"
+    learnable_by: ["faction:zhaoling-garrison"]
+    channel: "direct"
+    persistence: "permanent"
+  event_schema_ref: "place@v1"
+  invariant_refs: ["L1", "L2", "L3", "L4", "L5"]
+  cadence: "event"
+  host: "ue"
+  unknown_policy: "reject"
+

@@ -1,0 +1,131 @@
+{
+  "head": "working-tree",
+  "description": "Prediction lifecycle and linked Equipment receipts after durable reopen",
+  "tests": [
+    {
+      "test_name": "tests/test_prediction_r2.py::test_prediction_lifecycle_validates_reopened_receipt[intact-open]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_prediction_r2.py::test_prediction_lifecycle_validates_reopened_receipt[intact-confirm]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_prediction_r2.py::test_prediction_lifecycle_validates_reopened_receipt[intact-reject]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_prediction_r2.py::test_prediction_lifecycle_validates_reopened_receipt[intact-revoke]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_prediction_r2.py::test_prediction_lifecycle_validates_reopened_receipt[intact-expire]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_prediction_r2.py::test_prediction_lifecycle_validates_reopened_receipt[command_id-open]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_prediction_r2.py::test_prediction_lifecycle_validates_reopened_receipt[command_id-confirm]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_prediction_r2.py::test_prediction_lifecycle_validates_reopened_receipt[command_id-reject]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_prediction_r2.py::test_prediction_lifecycle_validates_reopened_receipt[command_id-revoke]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_prediction_r2.py::test_prediction_lifecycle_validates_reopened_receipt[command_id-expire]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_prediction_r2.py::test_prediction_lifecycle_validates_reopened_receipt[global_sequence_range-open]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_prediction_r2.py::test_prediction_lifecycle_validates_reopened_receipt[global_sequence_range-confirm]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_prediction_r2.py::test_prediction_lifecycle_validates_reopened_receipt[global_sequence_range-reject]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_prediction_r2.py::test_prediction_lifecycle_validates_reopened_receipt[global_sequence_range-revoke]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_prediction_r2.py::test_prediction_lifecycle_validates_reopened_receipt[global_sequence_range-expire]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_prediction_r2.py::test_prediction_validates_reopened_linked_equipment_receipt_positions[intact-False]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_prediction_r2.py::test_prediction_validates_reopened_linked_equipment_receipt_positions[intact-True]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_prediction_r2.py::test_prediction_validates_reopened_linked_equipment_receipt_positions[command_id-False]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_prediction_r2.py::test_prediction_validates_reopened_linked_equipment_receipt_positions[command_id-True]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_prediction_r2.py::test_prediction_validates_reopened_linked_equipment_receipt_positions[global_sequence_range-False]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_prediction_r2.py::test_prediction_validates_reopened_linked_equipment_receipt_positions[global_sequence_range-True]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_prediction_r2.py::test_prediction_validates_reopened_linked_equipment_receipt_positions[resulting_stream_revisions-False]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_prediction_r2.py::test_prediction_validates_reopened_linked_equipment_receipt_positions[resulting_stream_revisions-True]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_prediction_r2.py::test_prediction_validates_reopened_linked_equipment_receipt_positions[idempotency_key-False]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_prediction_r2.py::test_prediction_validates_reopened_linked_equipment_receipt_positions[idempotency_key-True]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

@@ -11,6 +11,7 @@ from typing import Mapping, Sequence
 
 from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.models import AppendBatchResult, OwnerAuthorizedFragment
+from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.settlement_plan import build_atomic_event_batch
 
 
@@ -106,7 +107,11 @@ class EconomyPlatformAuthority:
         if not all(isinstance(value, str) and value for value in (command_id, idempotency_key, event_type, subject_ref, causation_id, correlation_id)):
             raise EconomyPlatformRuntimeError("economy_platform_input_invalid")
         stream_id = f"gameplay:economy:{subject_ref}"
-        if self._store.get_stream_head(stream_id) != expected_revision:
+        cross_owner_recipe = event_type in {
+            "gameplay.economy.organization_recipe_accepted@1",
+            "gameplay.economy.government_recipe_accepted@1",
+        }
+        if cross_owner_recipe and self._store.get_stream_head(stream_id) != expected_revision:
             raise EconomyPlatformRuntimeError("economy_platform_revision_conflict")
         batch = build_atomic_event_batch(
             command_id=command_id,
@@ -120,6 +125,31 @@ class EconomyPlatformAuthority:
             read_stream_revisions={stream_id: expected_revision},
             pinned_revisions=dict(pinned_revisions or {}),
         )
+        def replay_committed() -> AppendBatchResult | None:
+            receipt_error = "economy_platform_receipt_invalid"
+            return replay_duplicate(
+                self._store,
+                principal=self._PRINCIPAL,
+                idempotency_key=idempotency_key,
+                payload_digest=batch.idempotency_record.payload_digest,
+                error_factory=EconomyPlatformRuntimeError,
+                missing_result_code=receipt_error,
+                transaction_mismatch_code=receipt_error,
+                event_count_mismatch_code=receipt_error,
+                event_missing_code=receipt_error,
+                expected_event_types=(event_type,),
+                expected_command_id=command_id,
+                expected_transaction_id=batch.transaction_id,
+            )
+        if not cross_owner_recipe:
+            duplicate = replay_committed()
+            if duplicate is not None:
+                return duplicate
+            if self._store.get_stream_head(stream_id) != expected_revision:
+                duplicate = replay_committed()
+                if duplicate is not None:
+                    return duplicate
+                raise EconomyPlatformRuntimeError("economy_platform_revision_conflict")
         batch = batch.model_copy(update={
             "owner_fragments": [OwnerAuthorizedFragment(
                 fragment_id=f"fragment:economy-platform:{command_id}",
@@ -132,7 +162,13 @@ class EconomyPlatformAuthority:
                 event_visibility_policies={stream_id: ("authority_only",)},
             )]
         }, deep=True)
-        return self._store.append_batch(batch)
+        result = self._store.append_batch(batch)
+        if not cross_owner_recipe and result.idempotency_status == "duplicate_replayed":
+            duplicate = replay_committed()
+            if duplicate is None:
+                raise EconomyPlatformRuntimeError("economy_platform_receipt_invalid")
+            return duplicate
+        return result
 
     def record_currency_issuance(self, *, command_id: str, idempotency_key: str, currency_ref: str, amount_minor: int, issuer_ref: str, policy_revision: str, expected_revision: int, causation_id: str, correlation_id: str) -> AppendBatchResult:
         if not currency_ref.startswith("currency:") or amount_minor <= 0 or not issuer_ref or not policy_revision:

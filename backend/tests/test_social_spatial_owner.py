@@ -104,6 +104,8 @@ def test_social_spatial_source_pins_recover_after_durable_reopen_and_source_chan
     assert receipt.committed
     transaction = store.get_transaction(receipt.transaction_id)
     assert transaction.read_stream_revisions == request["source_read_set"]
+    second = dict(request, request_ref="execution:turn:2:0", idempotency_key="exec:2")
+    assert SocialSpatialOwner(store=store).submit(**second).committed
     _source_event(store, stream, "population.presence.despawned", {"world_ref": "world:demo", "character_ref": "character:char_a", "incarnation": 1, "reason": "test"})
     store.close()
 
@@ -111,8 +113,7 @@ def test_social_spatial_source_pins_recover_after_durable_reopen_and_source_chan
     owner = SocialSpatialOwner(store=store)
     before = store.get_last_global_sequence()
     replay = owner.submit(**request)
-    assert replay.committed_event_ids == receipt.committed_event_ids
-    assert replay.idempotency_status == "duplicate_replayed"
+    assert replay == receipt.model_copy(update={"idempotency_status": "duplicate_replayed"})
     changed = owner.submit(**dict(request, source_read_set={stream: 2}))
     assert not changed.committed
     assert store.get_last_global_sequence() == before

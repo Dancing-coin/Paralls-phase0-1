@@ -27,14 +27,14 @@ func _run_probe() -> void:
 
 	var extractor = SCENE_EXTRACTOR.new()
 	var space_model: Dictionary = extractor.extract(main_demo)
-	var space_artifact: String = extractor.write_artifact(space_model)
+	var space_artifact := _write_json(".harness/verification/l1-space-model-runtime.json", space_model)
 
 	var occupancy = OCCUPANCY_SAMPLER.new()
 	occupancy.initialize_from_space_model(space_model)
 	occupancy.apply_actor_zone("char_b", "zone_focus", "raw_fact_event:actor_entered_zone:probe")
 	occupancy.apply_object_state("obj_letter", "zone_focus", "visible", ["inspect", "read"], false, "object_state_result:obj_letter:probe")
 	occupancy.apply_environment_field("zone_focus", "reduced", "dense", "environment_state_result:env_lamp:probe")
-	var occupancy_artifact: String = occupancy.write_artifact()
+	var occupancy_artifact := _write_json(".harness/verification/l1-occupancy-runtime.json", occupancy.snapshot())
 
 	var projection = PROJECTION_BRIDGE.new()
 	var projected_facts: Array[Dictionary] = projection.project_probe_facts("char_b", "obj_letter", "zone_focus", occupancy.snapshot())

@@ -188,6 +188,25 @@ class CanonicalCombatTargetReader:
     def __init__(self, *, store: GameplayEventStore) -> None:
         self.store = store
 
+    def read_life_state_events_for_actor(self, actor_ref: str) -> list[Any]:
+        from app.gameplay.life_state_runtime import read_life_state_events
+
+        events = list(read_life_state_events(self.store, actor_ref))
+        machine_events = [event for event in events if event.event_type == "gameplay.machine.transitioned"]
+        cutover_sequence = machine_events[0].global_sequence if machine_events else None
+        alias_suffix = actor_ref.removeprefix("character:")
+        if alias_suffix != actor_ref:
+            alias_stream = f"gameplay:character:life:{alias_suffix}"
+            for event in self.store.read_stream(alias_stream):
+                if (event.event_type != "gameplay.character.life_state_changed"
+                        or event.schema_version not in {1, 2}
+                        or event.payload.get("actor_ref") != actor_ref
+                        or event.payload.get("to_state") not in {"unknown", "alive", "dead"}
+                        or cutover_sequence is not None and event.global_sequence > cutover_sequence):
+                    raise ValueError("life_state_history_invalid")
+                events.append(event)
+        return events
+
     def resolve_current_sources(self, *, actor_ref: str, target_ref: str,
                                 world_ref: str, timeline_ref: str) -> dict[str, Any] | None:
         """Resolve current canonical source refs; never accepts caller refs."""
@@ -205,9 +224,7 @@ class CanonicalCombatTargetReader:
                 presence.append(candidates[-1])
             life = []
             for actor in (actor_ref, target_ref):
-                candidates = [row for suffix in {actor, actor.removeprefix("character:")}
-                              for row in self.store.read_stream(f"gameplay:character:life:{suffix}")
-                              if row.payload.get("actor_ref") == actor]
+                candidates = self.read_life_state_events_for_actor(actor)
                 if not candidates:
                     return None
                 life.append(max(candidates, key=lambda row: row.global_sequence))
@@ -251,9 +268,7 @@ class CanonicalCombatTargetReader:
                 if not rows:
                     return None
                 presence.append(rows[-1])
-                rows = [row for suffix in aliases
-                        for row in self.store.read_stream(f"gameplay:character:life:{suffix}")
-                        if row.payload.get("actor_ref") == actor]
+                rows = self.read_life_state_events_for_actor(actor)
                 if not rows:
                     return None
                 life.append(max(rows, key=lambda row: row.global_sequence))
@@ -335,36 +350,78 @@ class CanonicalCombatTargetReader:
             if (presence.schema_version != 1 or presence.visibility_policy != "project"
                     or presence.event_type != "population.presence.spawned"
                     or presence.stream_id != f"presence:{world_ref}"
-                    or presence.payload.get("world_ref") != world_ref
-                    or life.event_type != "gameplay.character.life_state_changed"
-                    or life.visibility_policy != "project"
-                    or life.payload.get("actor_ref") != actor_ref
-                    or life.payload.get("to_state") not in eligible_life_states):
+                    or presence.payload.get("world_ref") != world_ref):
+                return False
+            if life.event_type == "gameplay.machine.transitioned" and life.schema_version == 2:
+                try:
+                    from app.gameplay.life_state_runtime import canonical_life_state_payload
+
+                    life_payload = canonical_life_state_payload(self.store, life)
+                except ValueError:
+                    return False
+                life_principal = "authority:character:life-state:presence-admission"
+            elif (life.event_type == "gameplay.character.life_state_changed"
+                  and life.schema_version in {1, 2}):
+                life_payload = life.payload
+                life_principal = (
+                    "authority:character:life-state:presence-admission"
+                    if life.schema_version == 2 else LIFE_PRINCIPAL
+                )
+            else:
+                return False
+            if (life.visibility_policy != "project"
+                    or life_payload.get("actor_ref") != actor_ref
+                    or life_payload.get("to_state") not in eligible_life_states):
                 return False
             incarnation = presence.payload.get("incarnation")
             if type(incarnation) is not int or incarnation < 1 or incarnation_ref != f"{actor_ref}@{incarnation}":
                 return False
-            if life.schema_version == 2:
-                life_principal = "authority:character:life-state:presence-admission"
+            if life.event_type == "gameplay.machine.transitioned":
                 if (presence.payload.get("character_ref") != actor_ref
-                        or "timeline_ref" in presence.payload or "timeline_ref" in life.payload
                         or life.stream_id != f"gameplay:character:life:{actor_ref}"
-                        or life.payload.get("world_ref") != world_ref
-                        or life.payload.get("incarnation") != incarnation
-                        or life.payload.get("from_state") != "unknown" or life.payload.get("to_state") != "alive"
-                        or life.payload.get("policy_revision") != "policy:character-life-state-presence-admission@1"
-                        or life.payload.get("source_presence_event_id") != presence.event_id
-                        or life.payload.get("source_presence_revision") != presence.stream_revision
-                        or life.payload.get("source_activation_event_id") != presence.payload.get("source_activation_event_id")):
+                        or life_payload.get("world_ref") != world_ref
+                        or life_payload.get("incarnation") != incarnation
+                        or life_payload.get("from_state") != "unknown"
+                        or life_payload.get("to_state") != "alive"
+                        or life_payload.get("policy_revision") != "policy:character-life-state-presence-admission@1"
+                        or life_payload.get("source_presence_event_id") != presence.event_id
+                        or life_payload.get("source_presence_revision") != presence.stream_revision
+                        or life_payload.get("source_activation_event_id") != presence.payload.get("source_activation_event_id")):
                     return False
-                activation = self.store.get_event(life.payload["source_activation_event_id"])
+                activation = self.store.get_event(life_payload["source_activation_event_id"])
                 activation_tx = self.store.get_transaction(activation.transaction_id)
                 if (activation.event_type != "population.activation.committed"
                         or activation.schema_version != 1 or activation.visibility_policy != "project"
                         or activation.stream_id != f"population:{world_ref}"
                         or activation.payload.get("profile_ref") != actor_ref
                         or activation.payload.get("world_ref") != world_ref
-                        or life.payload.get("source_activation_revision") != activation.stream_revision
+                        or life_payload.get("source_activation_revision") != activation.stream_revision
+                        or not activation.global_sequence < presence.global_sequence < life.global_sequence
+                        or activation_tx is None
+                        or not activation_tx.idempotency_record.principal_ref.startswith(("population:", "world_runtime."))
+                        or activation not in activation_tx.events):
+                    return False
+            elif life.schema_version == 2:
+                if (presence.payload.get("character_ref") != actor_ref
+                        or "timeline_ref" in presence.payload or "timeline_ref" in life_payload
+                        or life.stream_id != f"gameplay:character:life:{actor_ref}"
+                        or life_payload.get("world_ref") != world_ref
+                        or life_payload.get("incarnation") != incarnation
+                        or life_payload.get("from_state") != "unknown"
+                        or life_payload.get("to_state") != "alive"
+                        or life_payload.get("policy_revision") != "policy:character-life-state-presence-admission@1"
+                        or life_payload.get("source_presence_event_id") != presence.event_id
+                        or life_payload.get("source_presence_revision") != presence.stream_revision
+                        or life_payload.get("source_activation_event_id") != presence.payload.get("source_activation_event_id")):
+                    return False
+                activation = self.store.get_event(life_payload["source_activation_event_id"])
+                activation_tx = self.store.get_transaction(activation.transaction_id)
+                if (activation.event_type != "population.activation.committed"
+                        or activation.schema_version != 1 or activation.visibility_policy != "project"
+                        or activation.stream_id != f"population:{world_ref}"
+                        or activation.payload.get("profile_ref") != actor_ref
+                        or activation.payload.get("world_ref") != world_ref
+                        or life_payload.get("source_activation_revision") != activation.stream_revision
                         or not activation.global_sequence < presence.global_sequence < life.global_sequence
                         or activation_tx is None
                         or not activation_tx.idempotency_record.principal_ref.startswith(("population:", "world_runtime."))
@@ -374,7 +431,7 @@ class CanonicalCombatTargetReader:
                 life_principal = LIFE_PRINCIPAL
                 if (presence.payload.get("character_ref") != actor_ref.removeprefix("character:")
                         or presence.payload.get("timeline_ref") != timeline_ref
-                        or life.payload.get("timeline_ref") != timeline_ref
+                        or life_payload.get("timeline_ref") != timeline_ref
                         or life.stream_id != f"gameplay:character:life:{actor_ref.removeprefix('character:')}"):
                     return False
             else:
@@ -395,10 +452,10 @@ class CanonicalCombatTargetReader:
     def _current_life(self, event: Any, actor_ref: str) -> bool:
         # Both contracts exist in the store. A newer transition in either
         # registered stream must supersede the supplied eligibility fact.
-        streams = {f"gameplay:character:life:{actor_ref}",
-                   f"gameplay:character:life:{actor_ref.removeprefix('character:')}"}
-        rows = [row for stream in streams for row in self.store.read_stream(stream)
-                if row.payload.get("actor_ref") == actor_ref]
+        try:
+            rows = self.read_life_state_events_for_actor(actor_ref)
+        except (KeyError, TypeError, ValueError):
+            return False
         return bool(rows) and max(rows, key=lambda row: row.global_sequence).event_id == event.event_id
 
     def _current_faction(self, event: Any, *, actor_ref: str, target_ref: str,

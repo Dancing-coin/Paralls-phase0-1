@@ -7,7 +7,8 @@ from typing import Literal
 from pydantic import ConfigDict, Field
 
 from app.gameplay.event_store import GameplayEventStore
-from app.gameplay.models import AppendBatchResult, GameplayOutboxEntry, OwnerAuthorizedFragment, StrictGameplayModel
+from app.gameplay.models import AppendBatchResult, GameplayEvent, GameplayOutboxEntry, OwnerAuthorizedFragment, StrictGameplayModel
+from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.replay import GameplayProjectionReplay
 from app.gameplay.settlement_plan import build_multi_stream_atomic_event_batch_from_fragments
 from app.gameplay.shared_contracts import GameplayCommandEnvelope
@@ -103,22 +104,12 @@ class CivilizationCapabilityAuthority:
     ) -> AppendBatchResult:
         if not capability_ref or not jurisdiction_ref:
             return self._rejected(envelope, "civilization_capability_identity_invalid")
-        stream_id = self.capability_stream_id(jurisdiction_ref=jurisdiction_ref)
-        if not self._is_owner(envelope):
-            return self._rejected(envelope, "civilization_capability_authority_required")
-        existing_idempotency = self.store.get_by_idempotency(envelope.principal_ref, envelope.idempotency_key)
-        projected = self._project_authority().get((jurisdiction_ref, capability_ref))
-        if existing_idempotency is None and projected is None:
-            return self._rejected(envelope, "civilization_capability_unknown")
         return self._append(
             envelope=envelope,
-            stream_id=stream_id,
+            jurisdiction_ref=jurisdiction_ref,
+            capability_ref=capability_ref,
             operation="revoked",
-            payload={
-                "capability_ref": capability_ref,
-                "jurisdiction_ref": jurisdiction_ref,
-                "prior_capability_revision": int(projected["capability_revision"]) if projected is not None else 0,
-            },
+            payload={"capability_ref": capability_ref, "jurisdiction_ref": jurisdiction_ref},
             visibility="authority_only",
         )
 
@@ -133,7 +124,7 @@ class CivilizationCapabilityAuthority:
     ) -> CivilizationCapabilityViewResult:
         if now_tick < 0:
             return CivilizationCapabilityViewResult(accepted=False, error_code="civilization_capability_tick_invalid")
-        projection = self._project_authority()
+        projection = self._project_authority(self._events())
         selected = projection.get((jurisdiction_ref, capability_ref))
         if selected is None:
             known_jurisdictions = {key[0] for key in projection if key[1] == capability_ref}
@@ -169,23 +160,12 @@ class CivilizationCapabilityAuthority:
         record: CivilizationCapabilityRecord,
         operation: Literal["activated", "corrected"],
     ) -> AppendBatchResult:
-        if not self._is_owner(envelope):
-            return self._rejected(envelope, "civilization_capability_authority_required")
-        stream_id = self.capability_stream_id(jurisdiction_ref=record.jurisdiction_ref)
-        existing_idempotency = self.store.get_by_idempotency(envelope.principal_ref, envelope.idempotency_key)
-        projected = self._project_authority().get((record.jurisdiction_ref, record.capability_ref))
-        if existing_idempotency is None and operation == "corrected" and (projected is None or projected["status"] == "revoked"):
-            return self._rejected(envelope, "civilization_capability_correction_unavailable")
-        payload = record.model_dump(mode="json")
-        if operation == "activated":
-            payload["prior_capability_revision"] = 0
-        else:
-            payload["prior_capability_revision"] = max(int(projected["capability_revision"]) - 1, 0) if projected is not None else 0
         return self._append(
             envelope=envelope,
-            stream_id=stream_id,
+            jurisdiction_ref=record.jurisdiction_ref,
+            capability_ref=record.capability_ref,
             operation=operation,
-            payload=payload,
+            payload=record.model_dump(mode="json"),
             visibility=record.visibility,
         )
 
@@ -193,16 +173,39 @@ class CivilizationCapabilityAuthority:
         self,
         *,
         envelope: GameplayCommandEnvelope,
-        stream_id: str,
+        jurisdiction_ref: str,
+        capability_ref: str,
         operation: Literal["activated", "corrected", "revoked"],
         payload: dict[str, object],
         visibility: CapabilityVisibility,
     ) -> AppendBatchResult:
-        if envelope.expected_revisions != {stream_id: self.store.get_stream_head(stream_id)} and self.store.get_by_idempotency(envelope.principal_ref, envelope.idempotency_key) is None:
+        if not self._is_owner(envelope):
+            return self._rejected(envelope, "civilization_capability_authority_required")
+        stream_id = self.capability_stream_id(jurisdiction_ref=jurisdiction_ref)
+        expected_revision = envelope.expected_revisions.get(stream_id)
+        if expected_revision is None or len(envelope.expected_revisions) != 1:
             return self._rejected(envelope, "revision_conflict")
+        prior_revision = 0
+        if operation != "activated":
+            events = self.store.read_stream(stream_id, to_revision=expected_revision)
+            projected = self._project_authority(events).get((jurisdiction_ref, capability_ref))
+            if self.store.get_idempotency_record(envelope.principal_ref, envelope.idempotency_key) is None:
+                observed_revision = events[-1].stream_revision if events else 0
+                if observed_revision != expected_revision:
+                    return self._rejected(envelope, "revision_conflict")
+                if operation == "corrected" and (projected is None or projected["status"] == "revoked"):
+                    return self._rejected(envelope, "civilization_capability_correction_unavailable")
+                if projected is None:
+                    return self._rejected(envelope, "civilization_capability_unknown")
+            if projected is not None:
+                prior_revision = int(projected["capability_revision"])
+                if operation == "corrected":
+                    # Preserve the v1 correction payload used for existing receipt digests.
+                    prior_revision = max(prior_revision - 1, 0)
+        payload["prior_capability_revision"] = prior_revision
         try:
             fragment = OwnerAuthorizedFragment(
-                fragment_id=f"fragment:civilization-capability:{operation}:{payload['capability_ref']}:{envelope.command_id}",
+                fragment_id=f"fragment:civilization-capability:{operation}:{capability_ref}:{envelope.command_id}",
                 owner_principal_ref=self._PRINCIPAL,
                 source_rule_ref=f"civilization-capability:{operation}:v1",
                 expected_revisions=dict(envelope.expected_revisions),
@@ -241,11 +244,29 @@ class CivilizationCapabilityAuthority:
             )
         except ValueError as exc:
             return self._rejected(envelope, str(exc))
-        return self.store.append_batch(batch)
+        result = self.store.append_batch(batch)
+        if result.idempotency_status != "duplicate_replayed":
+            return result
+        try:
+            verified = replay_duplicate(
+                self.store, principal=envelope.principal_ref, idempotency_key=envelope.idempotency_key,
+                payload_digest=batch.idempotency_record.payload_digest, error_factory=ValueError,
+                missing_result_code="civilization_capability_replay_missing_result",
+                transaction_mismatch_code="civilization_capability_replay_transaction_mismatch",
+                event_count_mismatch_code="civilization_capability_replay_event_count_mismatch",
+                event_missing_code="civilization_capability_replay_event_missing",
+                expected_event_types=(event.event_type,), expected_command_id=batch.command_id,
+                expected_transaction_id=batch.transaction_id,
+            )
+        except ValueError as exc:
+            return self._rejected(envelope, str(exc))
+        if verified is None:
+            return self._rejected(envelope, "civilization_capability_replay_missing_result")
+        return verified
 
-    def _project_authority(self) -> dict[tuple[str, str], dict[str, object]]:
+    def _project_authority(self, events: list[GameplayEvent]) -> dict[tuple[str, str], dict[str, object]]:
         projection: dict[tuple[str, str], dict[str, object]] = {}
-        for event in self._events():
+        for event in events:
             payload = event.payload
             jurisdiction_ref = str(payload.get("jurisdiction_ref", ""))
             capability_ref = str(payload.get("capability_ref", ""))

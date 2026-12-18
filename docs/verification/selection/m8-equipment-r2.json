@@ -1,0 +1,36 @@
+{
+  "head": "794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5",
+  "description": "Equipment and equipment-container retries verify the original durable receipt positions after SQLite reopen.",
+  "tests": [
+    {
+      "test_name": "tests/test_equipment_runtime.py::test_equipment_duplicate_verifies_durable_receipt_positions[intact-equip]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_equipment_runtime.py::test_equipment_duplicate_verifies_durable_receipt_positions[intact-container-move]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_equipment_runtime.py::test_equipment_duplicate_verifies_durable_receipt_positions[sequence-range-equip]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_equipment_runtime.py::test_equipment_duplicate_verifies_durable_receipt_positions[sequence-range-container-move]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_equipment_runtime.py::test_equipment_duplicate_verifies_durable_receipt_positions[stream-revisions-equip]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_equipment_runtime.py::test_equipment_duplicate_verifies_durable_receipt_positions[stream-revisions-container-move]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

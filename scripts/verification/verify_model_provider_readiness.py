@@ -4,7 +4,7 @@ import json
 import sys
 from pathlib import Path
 
-from common import repo_root
+from common import repo_root, verification_dir
 
 
 PROJECT_ROOT = repo_root()
@@ -90,7 +90,9 @@ def _validate_report(report: ModelProviderReadinessReport) -> list[str]:
 def main() -> int:
     report = build_model_provider_readiness_report()
     errors = _validate_report(report)
-    json_path, markdown_path = write_model_provider_readiness_report(report, project_root=PROJECT_ROOT)
+    json_path, markdown_path = write_model_provider_readiness_report(
+        report, output_dir=verification_dir(PROJECT_ROOT)
+    )
     print(f"model_provider_readiness_report_json={json_path}")
     print(f"model_provider_readiness_report_md={markdown_path}")
     print(f"model_provider_readiness_overall_passed={report.overall_passed}")

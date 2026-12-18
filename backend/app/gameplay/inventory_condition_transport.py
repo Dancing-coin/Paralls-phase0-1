@@ -7,7 +7,8 @@ from typing import Literal, Mapping, Sequence
 from pydantic import ConfigDict, Field
 from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.inventory_runtime import InventoryAuthorityService, InventoryDefinitionRegistry
-from app.gameplay.models import AppendBatchResult, OwnerAuthorizedFragment, StrictGameplayModel
+from app.gameplay.models import AppendBatchResult, GameplayFailure, OwnerAuthorizedFragment, StrictGameplayModel
+from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.settlement_plan import build_atomic_event_batch
 
 
@@ -74,7 +75,24 @@ class InventoryConditionTransportAuthority(InventoryAuthorityService):
         stream = f"gameplay:inventory:platform:{subject_ref}"
         batch = build_atomic_event_batch(command_id=command_id, principal_ref=self._PRINCIPAL, stream_id=stream, expected_revision=expected_revision, event_specs=((event_type, dict(payload)),), idempotency_key=idempotency_key, causation_id=causation_id, correlation_id=correlation_id)
         fragment = OwnerAuthorizedFragment(fragment_id=f"fragment:inventory-condition:{command_id}", owner_principal_ref=self._PRINCIPAL, source_rule_ref="inventory-condition-transport:owner-local@1", expected_revisions={stream: expected_revision}, read_set_revisions={stream: expected_revision}, pinned_revisions={stream: expected_revision}, event_specs={stream: ((event_type, dict(payload)),)}, event_visibility_policies={stream: ("project",)})
-        return self.store.append_batch(batch.model_copy(update={"owner_fragments": [fragment]}, deep=True))
+        result = self.store.append_batch(batch.model_copy(update={"owner_fragments": [fragment]}, deep=True))
+        if result.idempotency_status != "duplicate_replayed":
+            return result
+
+        duplicate = replay_duplicate(
+            self.store,
+            principal=self._PRINCIPAL,
+            idempotency_key=idempotency_key,
+            payload_digest=batch.idempotency_record.payload_digest,
+            error_factory=InventoryConditionTransportError,
+            missing_result_code="inventory_transport_idempotency_missing_result",
+            expected_event_types=(event_type,),
+            expected_command_id=command_id,
+            expected_transaction_id=batch.transaction_id,
+        )
+        if duplicate is None:
+            raise InventoryConditionTransportError("inventory_transport_idempotency_missing_result")
+        return duplicate
 
     def record_condition(self, *, command_id: str, idempotency_key: str, record: ConditionRecord, expected_revision: int, causation_id: str, correlation_id: str) -> AppendBatchResult:
         if not record.policy_ref.startswith("policy:"): raise InventoryConditionTransportError("inventory_condition_policy_invalid")
@@ -85,10 +103,41 @@ class InventoryConditionTransportAuthority(InventoryAuthorityService):
         return self._commit(command_id=command_id, idempotency_key=idempotency_key, subject_ref=f"transport:{record.transport_ref}", expected_revision=expected_revision, event_type="gameplay.inventory.transport_in_transit@1", payload={"record": record.model_dump(mode="json")}, causation_id=causation_id, correlation_id=correlation_id)
 
     def transition_transport(self, *, command_id: str, idempotency_key: str, transport_ref: str, status: Literal["delivered", "lost", "rejected"], expected_revision: int, causation_id: str, correlation_id: str) -> AppendBatchResult:
-        current = self.projector.rebuild(self.store.read_events()).transports.get(transport_ref)
-        if current is None or current.status != "in_transit": raise InventoryConditionTransportError("inventory_transport_state_invalid")
+        subject_ref = f"transport:{transport_ref}"
+        stream_id = f"gameplay:inventory:platform:{subject_ref}"
+        events = self.store.read_stream(stream_id, to_revision=expected_revision)
+        observed_revision = events[-1].stream_revision if events else 0
+        if expected_revision > observed_revision:
+            return AppendBatchResult(
+                committed=False,
+                transaction_id=f"transaction:{command_id}",
+                command_id=command_id,
+                idempotency_status="rejected",
+                failure=GameplayFailure(
+                    error_code="revision_conflict",
+                    message="stream revision conflict",
+                    failed_stage="revision_check",
+                    expected_revision=expected_revision,
+                    actual_revision=observed_revision,
+                    stream_id=stream_id,
+                ),
+            )
+
+        # Reuse the state at the command's revision for durable exact retries.
+        current = self.projector.rebuild(events).transports.get(transport_ref)
+        if current is None or current.status != "in_transit":
+            raise InventoryConditionTransportError("inventory_transport_state_invalid")
         record = current.model_copy(update={"status": status})
-        return self._commit(command_id=command_id, idempotency_key=idempotency_key, subject_ref=f"transport:{transport_ref}", expected_revision=expected_revision, event_type=f"gameplay.inventory.transport_{status}@1", payload={"record": record.model_dump(mode="json")}, causation_id=causation_id, correlation_id=correlation_id)
+        return self._commit(
+            command_id=command_id,
+            idempotency_key=idempotency_key,
+            subject_ref=subject_ref,
+            expected_revision=expected_revision,
+            event_type=f"gameplay.inventory.transport_{status}@1",
+            payload={"record": record.model_dump(mode="json")},
+            causation_id=causation_id,
+            correlation_id=correlation_id,
+        )
 
 
 __all__ = ["ConditionRecord", "InventoryConditionTransportAuthority", "InventoryConditionTransportError", "InventoryConditionTransportProjection", "InventoryConditionTransportProjector", "TransportRecord"]

@@ -1,7 +1,9 @@
 """Scoped replay through the serialized application ingress, without owner writes."""
 import asyncio
+from contextlib import closing
 from copy import deepcopy
 import json
+import sqlite3
 
 import pytest
 from test_status_application_lifecycle import application, _apply
@@ -20,6 +22,65 @@ async def tail_call(main, tail=None, checkpoint_ref="replay:test", **kw):
     return await asyncio.wrap_future(main.submit_replay_tail(
         checkpoint_ref=checkpoint_ref, tail=tail,
         advancement_owner_ref=main._population_runtime_driver.clock.timeline.advancement_owner_ref, **kw))
+
+
+async def _rebuild_after_checkpoint_deletion(main, start, checkpoint_ref, *, also_delete=()):
+    # Startup may recover pending projection work at the same event position.
+    # Capture the stable post-startup head before changing the checkpoint table.
+    baseline = await tail_call(main, checkpoint_ref=checkpoint_ref)
+    assert baseline.status == "verified", baseline.diagnostics
+    verified = await tail_call(main, baseline.payload, checkpoint_ref=checkpoint_ref)
+    assert verified.status == "verified", verified.diagnostics
+
+    store = main.gameplay_event_store
+    before = await asyncio.wrap_future(main.runtime_execution.submit(store.export_snapshot))
+    checkpoint_refs = (checkpoint_ref, *also_delete)
+    await main._stop_population_runtime_on_shutdown()
+    with closing(sqlite3.connect(store._snapshot_path)) as connection, connection:
+        for ref in checkpoint_refs:
+            assert connection.execute("DELETE FROM checkpoints WHERE id = ?", (ref,)).rowcount == 1
+    await start()
+    reopened = main.gameplay_event_store
+    assert reopened is not store
+    assert all(reopened.get_projection_checkpoint(ref) is None for ref in checkpoint_refs)
+    after = await asyncio.wrap_future(main.runtime_execution.submit(reopened.export_snapshot))
+    assert after == before | {"projection_checkpoints": [
+        row for row in before["projection_checkpoints"] if row["checkpoint_id"] not in checkpoint_refs
+    ]}
+
+    rebuilt_ref = f"{checkpoint_ref}:rebuilt"
+    rebuilt = await capture(main, ref=rebuilt_ref)
+    assert rebuilt.status == "consistent", rebuilt.diagnostics
+    head = await tail_call(main, checkpoint_ref=rebuilt_ref)
+    assert head.status == "verified", head.diagnostics
+    assert head.payload["events"] == []
+    assert head.payload["to_sequence"] == baseline.payload["to_sequence"]
+    assert head.payload["participants"] == verified.result["participants"]
+    assert head.payload["result_digest"] == verified.result["full_digest"]
+    return head.payload["participants"]
+
+
+async def _check_social_rebuild_after_deletion(main, start, checkpoint_ref, participants):
+    social = participants["social"]
+    delivery = participants["social_delivery"]
+    scopes = delivery["recipients"] if "recipients" in delivery else {delivery["recipient_ref"]: delivery}
+
+    def owner_views():
+        return (
+            main.social_fact_authority_service.view_for(recipient_ref=social["recipient_ref"], now=social["now"]),
+            {ref: main.social_delivery_caller.authority.view_for(recipient_ref=ref, world_now=scope["now"])
+             for ref, scope in scopes.items()},
+        )
+
+    views = await asyncio.wrap_future(main.runtime_execution.submit(owner_views))
+    social_view, delivery_views = views
+    assert social_view.projection_hash == social["projection_hash"]
+    assert {ref: view.projection_hash for ref, view in delivery_views.items()} == {
+        ref: scope["projection_hash"] for ref, scope in scopes.items()
+    }
+    rebuilt = await _rebuild_after_checkpoint_deletion(main, start, checkpoint_ref)
+    assert rebuilt["social"] == social and rebuilt["social_delivery"] == delivery
+    assert await asyncio.wrap_future(main.runtime_execution.submit(owner_views)) == views
 
 
 @pytest.mark.asyncio
@@ -59,11 +120,149 @@ async def test_application_durable_cut_tail_full_replay_and_old_migration_pins(a
 
 
 @pytest.mark.asyncio
-async def test_siege_physical_input_participant_survives_durable_cut_tail(application):
+async def test_status_expiry_and_pending_work_survive_application_checkpoint_deletion(application):
+    main, start, advance = application
+    await start()
+    actor = "actor:configured"
+    due = "tag:status-replay-due"
+    future = "tag:status-replay-future"
+    checkpoint_ref = "replay:status-before-expiry"
+
+    applied = await _apply(main, "status-replay-due", duration=172800)
+    scheduled = await _apply(main, "status-replay-future", "other", duration=259200)
+    assert applied.append_result.committed and scheduled.append_result.committed
+    await advance(86400)
+    plan, window = inputs(main)
+    await submit(main, plan=plan, window=window, budget=1)
+
+    cut = await capture(main, ref=checkpoint_ref)
+    assert cut.status == "consistent", cut.diagnostics
+    prefix = cut.checkpoint.state["participants"]["status"]
+    assert {work["ordering_key"][1] for work in prefix["pending_work"]} == {due, future}
+    work = await asyncio.wrap_future(main.runtime_execution.submit(lambda: next(
+        candidate for candidate in main.status_temporal_consumer.pending_work()
+        if candidate.ordering_key == (actor, due)
+    )))
+
+    await advance(172800)
+    (expired,) = main.status_temporal_consumer.last_results
+    assert expired.accepted and expired.append_result.committed
+    tail = await tail_call(main, checkpoint_ref=checkpoint_ref)
+    assert tail.status == "verified", tail.diagnostics
+    (event,) = [row for row in tail.payload["events"] if row["event_type"] == "gameplay.status_tag.expired"]
+    assert event["payload"]["instance_id"] == due
+    assert [event["event_id"]] == expired.append_result.committed_event_ids
+    status = tail.payload["participants"]["status"]
+    participant = status["actors"][actor]
+    assert set(participant["projection"]["active_instances"]) == {future}
+    assert {tag: definition["definition_version"] for tag, definition in participant["definitions"].items()} == {
+        "timed": "1", "other": "1",
+    }
+    assert [work_row["ordering_key"] for work_row in status["pending_work"]] == [[actor, future]]
+
+    await main._stop_population_runtime_on_shutdown()
+    await start()
+    rebuilt = await _rebuild_after_checkpoint_deletion(main, start, checkpoint_ref)
+    assert rebuilt["status"] == status
+
+    def retry_expiration():
+        store = main.gameplay_event_store
+        before = store.export_snapshot()
+        context = main.status_temporal_consumer.context(main._population_runtime_driver, actor)
+        retry = main.status_tag_service.submit_expiration_request(work, temporal=context)
+        assert store.export_snapshot() == before
+        return retry
+
+    retry = await asyncio.wrap_future(main.runtime_execution.submit(retry_expiration))
+    assert retry.accepted and retry.append_result == expired.append_result
+    assert retry.projection == expired.projection
+
+
+@pytest.mark.asyncio
+async def test_life_state_application_rebuilds_after_checkpoint_deletion(application):
+    from app.gameplay.life_state_runtime import CaseDeathLifeStateCaller
+    from test_life_state_case_death_caller import _seed
+
+    main, start, advance = application
+    await start()
+    await advance(86400)
+    plan, window = inputs(main)
+    await submit(main, plan=plan, window=window, budget=1)
+    store = main.gameplay_event_store
+    _, confirmation_id = await asyncio.wrap_future(main.runtime_execution.submit(lambda: _seed(store)))
+    checkpoint_ref = "replay:life-state-before-death"
+    cut = await capture(main, ref=checkpoint_ref)
+    assert cut.status == "consistent", cut.diagnostics
+    assert cut.checkpoint.state["participants"]["life_state"]["actors"] == {}
+
+    command = dict(
+        confirmation_event_id=confirmation_id, expected_source_revision=2,
+        command_id="life:application-replay", idempotency_key="life:application-replay",
+        causation_id=confirmation_id, correlation_id="life:application-replay",
+    )
+
+    async def submit_death():
+        return await asyncio.wrap_future(main.runtime_execution.submit(lambda:
+            CaseDeathLifeStateCaller(store=main.gameplay_event_store).record_confirmed_case_death(**command)
+        ))
+
+    original = (await submit_death()).result
+    assert original.committed
+    tail = await tail_call(main, checkpoint_ref=checkpoint_ref)
+    assert tail.status == "verified", tail.diagnostics
+    life_state = tail.payload["participants"]["life_state"]
+    assert life_state["actors"]["character:death:1"]["state"] == "dead"
+    assert [event["event_id"] for event in life_state["event_refs"]] == list(original.committed_event_ids)
+    assert life_state["event_refs"][0]["event_type"] == "gameplay.machine.transitioned"
+    replayed = await tail_call(main, tail.payload, checkpoint_ref=checkpoint_ref)
+    assert replayed.status == "verified", replayed.diagnostics
+    assert replayed.result["full_digest"] == replayed.result["result_digest"]
+    await main._stop_population_runtime_on_shutdown()
+    await start()
+    store = main.gameplay_event_store
+    recovered_tail = await tail_call(main, checkpoint_ref=checkpoint_ref)
+    assert recovered_tail.status == "verified", recovered_tail.diagnostics
+    assert recovered_tail.payload["participants"]["life_state"] == life_state
+    recovered = await tail_call(main, recovered_tail.payload, checkpoint_ref=checkpoint_ref)
+    assert recovered.status == "verified", recovered.diagnostics
+    before = await asyncio.wrap_future(main.runtime_execution.submit(store.export_snapshot))
+
+    database_path = store._snapshot_path
+    await main._stop_population_runtime_on_shutdown()
+    with closing(sqlite3.connect(database_path)) as connection, connection:
+        deleted = connection.execute("DELETE FROM checkpoints WHERE id = ?", (checkpoint_ref,))
+        assert deleted.rowcount == 1
+    await start()
+    reopened = main.gameplay_event_store
+    assert reopened is not store
+    assert reopened.get_projection_checkpoint(checkpoint_ref) is None
+    after = await asyncio.wrap_future(main.runtime_execution.submit(reopened.export_snapshot))
+    assert after == before | {
+        "projection_checkpoints": [
+            checkpoint for checkpoint in before["projection_checkpoints"]
+            if checkpoint["checkpoint_id"] != checkpoint_ref
+        ],
+    }
+
+    retry = (await submit_death()).result
+    assert retry == original.model_copy(update={"idempotency_status": "duplicate_replayed"})
+    assert await asyncio.wrap_future(main.runtime_execution.submit(reopened.export_snapshot)) == after
+    rebuilt = await capture(main, ref="replay:life-state-rebuilt")
+    assert rebuilt.status == "consistent", rebuilt.diagnostics
+    assert rebuilt.checkpoint.state["participants"]["life_state"] == life_state
+    rebuilt_tail = await tail_call(main, checkpoint_ref="replay:life-state-rebuilt")
+    assert rebuilt_tail.status == "verified", rebuilt_tail.diagnostics
+    assert rebuilt_tail.payload["events"] == []
+    assert rebuilt_tail.payload["result_digest"] == recovered.result["full_digest"]
+
+
+@pytest.mark.asyncio
+async def test_siege_physical_input_participant_survives_durable_cut_tail(application, record_property):
     import hashlib
     import hmac
     from decimal import Decimal
 
+    from app.gameplay.event_store import DurableGameplayEventStore
     from app.gameplay.facility_gate_layered_runtime import FacilityGateLayeredAuthority
     from app.gameplay.pool_runtime import PoolDefinition, PoolThreshold
     from app.gameplay.siege_physical_input_runtime import (
@@ -102,10 +301,18 @@ async def test_siege_physical_input_participant_survives_durable_cut_tail(applic
 
     authority_ref = "ue:checkpoint-physics"
     secret = "fixture-key"
-    authority = SiegePhysicalInputAuthority(
-        store=main.gameplay_event_store,
-        authority_secrets={authority_ref: secret},
-    )
+    def input_authority():
+        return SiegePhysicalInputAuthority(
+            store=main.gameplay_event_store,
+            authority_secrets={authority_ref: secret},
+        )
+
+    async def execute(operation):
+        return await asyncio.wrap_future(main.runtime_execution.submit(operation))
+
+    store = main.gameplay_event_store
+    assert isinstance(store, DurableGameplayEventStore)
+    authority = input_authority()
     unsigned = GateImpactReceiptV2(
         authority_ref=authority_ref,
         receipt_id="impact:checkpoint-replay",
@@ -124,17 +331,21 @@ async def test_siege_physical_input_participant_survives_durable_cut_tail(applic
     receipt = unsigned.model_copy(update={
         "signature": hmac.new(secret.encode(), unsigned.canonical_bytes(), hashlib.sha256).hexdigest(),
     })
-    evidence = await asyncio.wrap_future(main.runtime_execution.submit(
-        lambda: authority.record_gate_impact_v2(receipt)
-    ))
+    evidence = await execute(lambda: authority.record_gate_impact_v2(receipt))
     assert evidence.committed
     impact_event = main.gameplay_event_store.get_event(evidence.committed_event_ids[0])
-    damage = await asyncio.wrap_future(main.runtime_execution.submit(lambda: facility.apply_signed_impact(
+    damage = await execute(lambda: facility.apply_signed_impact(
         input_authority=authority,
         authority_ref=authority_ref,
         receipt_id=receipt.receipt_id,
-    )))
+    ))
     assert damage.committed
+
+    checkpoint_ref = "replay:siege-physical-input"
+    cut = await capture(main, ref=checkpoint_ref)
+    assert cut.status == "consistent", cut.diagnostics
+    participant = cut.checkpoint.state["participants"]["siege_physical_inputs"]
+    assert [row["event_id"] for row in participant["event_refs"]] == [impact_event.event_id]
     unsigned_assessment = PresenceAssessmentReceiptV2(
         authority_ref=authority_ref,
         receipt_id="assessment:checkpoint-presence",
@@ -156,20 +367,19 @@ async def test_siege_physical_input_participant_survives_durable_cut_tail(applic
             secret.encode(), unsigned_assessment.canonical_bytes(), hashlib.sha256
         ).hexdigest(),
     })
-    assessment_result = await asyncio.wrap_future(main.runtime_execution.submit(
-        lambda: authority.record_presence_assessment(assessment)
-    ))
+    assessment_result = await execute(lambda: authority.record_presence_assessment(assessment))
     assert assessment_result.committed
+    (assessment_id,) = assessment_result.committed_event_ids
+    assessment_event = store.get_event(assessment_id)
 
-    cut = await capture(main, ref="replay:siege-physical-input")
-    assert cut.status == "consistent", cut.diagnostics
-    participant = cut.checkpoint.state["participants"]["siege_physical_inputs"]
-    assert [item["event_type"] for item in participant["event_refs"]] == [
-        GATE_IMPACT_INPUT_EVENT_V2,
-        PRESENCE_ASSESSMENT_INPUT_EVENT_V2,
-    ]
-    tail = await tail_call(main, checkpoint_ref="replay:siege-physical-input")
+    tail = await tail_call(main, checkpoint_ref=checkpoint_ref)
     assert tail.status == "verified", tail.diagnostics
+    physical_inputs = tail.payload["participants"]["siege_physical_inputs"]
+    assert [(row["event_id"], row["event_type"]) for row in physical_inputs["event_refs"]] == [
+        (impact_event.event_id, GATE_IMPACT_INPUT_EVENT_V2),
+        (assessment_id, PRESENCE_ASSESSMENT_INPUT_EVENT_V2),
+    ]
+    assert [row["event_id"] for row in tail.payload["events"]] == [assessment_id]
 
     changed = deepcopy(tail.payload)
     changed["participants"].pop("siege_physical_inputs")
@@ -177,10 +387,48 @@ async def test_siege_physical_input_participant_survives_durable_cut_tail(applic
     rejected = await tail_call(
         main,
         tail=changed,
-        checkpoint_ref="replay:siege-physical-input",
+        checkpoint_ref=checkpoint_ref,
     )
     assert rejected.status in {"incomplete", "divergent"}
     assert rejected.result is None
+
+    await main._stop_population_runtime_on_shutdown()
+    await start()
+    assert main.gameplay_event_store is not store
+    restored = await tail_call(main, tail.payload, checkpoint_ref=checkpoint_ref)
+    assert restored.status == "verified", restored.diagnostics
+    assert restored.result["full_digest"] == tail.payload["result_digest"]
+    assert restored.result["participants"]["siege_physical_inputs"] == physical_inputs
+
+    rebuilt = await _rebuild_after_checkpoint_deletion(main, start, checkpoint_ref)
+    assert rebuilt["siege_physical_inputs"] == physical_inputs
+    reopened = main.gameplay_event_store
+    assert reopened.get_last_global_sequence() == tail.payload["to_sequence"]
+
+    def verify_originals():
+        reader = input_authority()
+        assert reader.gate_impact_event_v2(
+            authority_ref=authority_ref, receipt_id=receipt.receipt_id,
+        ) == impact_event
+        assert reader.presence_assessment_event(
+            authority_ref=authority_ref, receipt_id=assessment.receipt_id,
+        ) == assessment_event
+        assert reader.record_gate_impact_v2(receipt) == evidence.model_copy(
+            update={"idempotency_status": "duplicate_replayed"},
+        )
+        assert reader.record_presence_assessment(assessment) == assessment_result.model_copy(
+            update={"idempotency_status": "duplicate_replayed"},
+        )
+
+    before = await execute(reopened.export_snapshot)
+    await execute(verify_originals)
+    assert await execute(reopened.export_snapshot) == before
+    record_property("siege_physical_inputs_r3", json.dumps({
+        "from_sequence": cut.checkpoint.last_global_sequence,
+        "to_sequence": tail.payload["to_sequence"],
+        "event_ids": [impact_event.event_id, assessment_id],
+        "checkpoint_deletion_original_retries": 2,
+    }))
 
 
 @pytest.mark.asyncio
@@ -663,6 +911,7 @@ async def test_second_social_delivery_recipient_joins_same_durable_cut(applicati
         assert rejected.status in {"incomplete", "divergent"} and rejected.result is None, fault
         assert await asyncio.wrap_future(main.runtime_execution.submit(
             lambda: main.gameplay_event_store.export_snapshot())) == before
+    await _check_social_rebuild_after_deletion(main, start, "replay:multi-social-delivery", replayed.result["participants"])
 
 
 @pytest.mark.asyncio
@@ -715,8 +964,10 @@ async def test_first_social_delivery_after_empty_cut_replays_after_restart(appli
 
 @pytest.mark.asyncio
 async def test_social_population_participant_survives_durable_reopen_and_checkpoint_tail(application):
+    from app.gameplay.p5.social_knowledge import SocialFactAuthority
     from app.services.siming_population_capability import PopulationSimulationCapability
     from app.population_continuity.social_owner_adapter import SocialPopulationSignalOwnerExecutor
+    from test_p5_social_knowledge import _record_command, _registry, _relationship_payload, _request
     from test_siming_population_social_signal_vertical import _read_set
 
     main, start, advance = application
@@ -758,6 +1009,20 @@ async def test_social_population_participant_survives_durable_reopen_and_checkpo
     cut = await capture(main, ref="replay:social-population")
     assert cut.status == "consistent", cut.diagnostics
 
+    def add_public_relationship():
+        registry = _registry()
+        owner = SocialFactAuthority(registry=registry, store=main.gameplay_event_store)
+        relationship = _relationship_payload(decay_rate_per_day=0.0)
+        reads = {relationship["relationship_ref"]: 0}
+        fields = dict(relationship_fact=relationship, expected_revisions=reads, read_revisions=reads)
+        result = owner.resolve(
+            command=_record_command(**fields), request=_request(registry, **fields),
+            now="2026-08-11T00:00:00Z",
+        )
+        assert result.receipt is not None and result.receipt.committed, result
+        return relationship["relationship_ref"]
+
+    relationship_ref = await asyncio.wrap_future(main.runtime_execution.submit(add_public_relationship))
     tail = await tail_call(main, checkpoint_ref="replay:social-population")
     assert tail.status == "verified", tail.diagnostics
     assert "social" in tail.payload["participants"]
@@ -793,7 +1058,10 @@ async def test_social_population_participant_survives_durable_reopen_and_checkpo
     replayed = await tail_call(main, tail=tail.payload, checkpoint_ref="replay:social-population")
     assert replayed.status == "verified", replayed.diagnostics
     assert replayed.result["full_digest"] == replayed.result["result_digest"]
-    assert "social" in replayed.result["participants"]
+    participants = replayed.result["participants"]
+    relationship_rows = participants["social"]["projection"]["relationship_facts"]
+    assert [row["relationship_ref"] for row in relationship_rows] == [relationship_ref]
+    await _check_social_rebuild_after_deletion(main, start, "replay:social-population", participants)
 
 
 @pytest.mark.asyncio
@@ -940,7 +1208,9 @@ async def test_combat_common_participant_survives_application_restart_and_checkp
             idempotency_key="threat:application-common-cut",
         )
         assert threat.committed, threat.failure
-    await asyncio.wrap_future(main.runtime_execution.submit(owner_vertical))
+        return attempt, source, threat
+
+    attempt, source, threat = await asyncio.wrap_future(main.runtime_execution.submit(owner_vertical))
     tail = await tail_call(main, checkpoint_ref="replay:combat-common-cut")
     assert tail.status == "verified", tail.diagnostics
     combat_types = {row["event_type"] for row in tail.payload["participants"]["combat"]["event_refs"]}
@@ -969,6 +1239,34 @@ async def test_combat_common_participant_survives_application_restart_and_checkp
     rejected = await tail_call(main, omitted, checkpoint_ref="replay:combat-common-cut")
     assert rejected.status in {"incomplete", "divergent"}
     assert rejected.result is None
+
+    def owner_views():
+        authority = main.combat_threat_authority
+        scope = dict(world_ref=world, timeline_ref=timeline, encounter_ref=source.encounter_ref)
+        return (
+            authority.encounter_projection(**scope, checkpoint_at=cut.checkpoint.last_global_sequence),
+            authority.encounter_projection(**scope),
+        )
+
+    views = await asyncio.wrap_future(main.runtime_execution.submit(owner_views))
+    assert views[0]["state"] == "unavailable" and views[0]["rows"] == []
+    assert views[1]["state"] == "active"
+    assert views[1]["rows"] == [{"actor_ref": "character:char_a", "target_ref": "character:char_b", "threat": 20}]
+    participants = await _rebuild_after_checkpoint_deletion(main, start, "replay:combat-common-cut")
+    assert participants["combat"] == replayed.result["participants"]["combat"]
+    assert participants["combat"]["source_refs"]
+    assert await asyncio.wrap_future(main.runtime_execution.submit(owner_views)) == views
+
+    store = main.gameplay_event_store
+    before_retry = await asyncio.wrap_future(main.runtime_execution.submit(store.export_snapshot))
+    retry = await asyncio.wrap_future(main.runtime_execution.submit(lambda:
+        main.durable_embodied_combat_adapter.consume_committed_hit(
+            attempt, source=source, command_id="threat:application-common-cut",
+            idempotency_key="threat:application-common-cut",
+        )
+    ))
+    assert retry == threat.model_copy(update={"idempotency_status": "duplicate_replayed"})
+    assert await asyncio.wrap_future(main.runtime_execution.submit(store.export_snapshot)) == before_retry
 
 
 @pytest.mark.asyncio
@@ -1085,3 +1383,360 @@ async def test_population_activation_presence_application_checkpoint_tail_and_ne
     replayed = await tail_call(main, tail=tail.payload, checkpoint_ref="replay:presence-app")
     assert replayed.status == "verified", replayed.diagnostics
     assert replayed.result["full_digest"] == replayed.result["result_digest"]
+
+    def owner_views():
+        authority = main.population_presence_authority
+        return (
+            main.population_activation_authority.projection(proposal.world_ref),
+            authority.projection(proposal.world_ref, checkpoint_at=cut.checkpoint.last_global_sequence),
+            authority.projection(proposal.world_ref),
+        )
+
+    views = await asyncio.wrap_future(main.runtime_execution.submit(owner_views))
+    assert views[0][proposal.profile_ref]["status"] == "active"
+    assert views[1] == {proposal.profile_ref: {"incarnation": 1, "status": "present"}}
+    assert views[2] == {}
+    participants = await _rebuild_after_checkpoint_deletion(
+        main, start, "replay:presence-app", also_delete=("replay:before-presence-app",),
+    )
+    assert participants["presence"] == replayed.result["participants"]["presence"]
+    assert await asyncio.wrap_future(main.runtime_execution.submit(owner_views)) == views
+
+    store = main.gameplay_event_store
+    before_retry = await asyncio.wrap_future(main.runtime_execution.submit(store.export_snapshot))
+    retry = await asyncio.wrap_future(main.submit_population_activation_presence(
+        proposal=proposal, presence_idempotency_key="presence:app-presence",
+        presence_expected_revision=0,
+    ))
+    assert retry.activation == result.activation.model_copy(update={"idempotency_status": "duplicate_replayed"})
+    duplicate_presence = {"idempotency_status": "duplicate_replayed", "zero_write": True}
+    assert retry.presence == result.presence.model_copy(update=duplicate_presence)
+    assert retry.life_state.committed and retry.life_state.committed_event_ids == result.life_state.committed_event_ids
+    retry_despawn = await asyncio.wrap_future(main.runtime_execution.submit(lambda:
+        main.population_presence_authority.despawn(CharacterDespawnRequest(
+            world_ref=proposal.world_ref, character_ref=proposal.profile_ref, incarnation=1,
+            idempotency_key="despawn:app-presence", expected_revision=1, reason="contract-test",
+        ))
+    ))
+    assert retry_despawn == despawn.model_copy(update=duplicate_presence)
+    assert await asyncio.wrap_future(main.runtime_execution.submit(store.export_snapshot)) == before_retry
+
+
+@pytest.mark.asyncio
+async def test_civilization_capability_application_checkpoint_deletion(application):
+    from app.gameplay.civilization_capability_runtime import CivilizationCapabilityAuthority
+    from app.population_continuity.capability_input import FrozenCapabilityEligibilityInput
+    from test_infra_civilization_capability_read import _envelope, _record
+
+    main, start, advance = application
+    await start()
+    await advance(86400)
+    plan, window = inputs(main)
+    await submit(main, plan=plan, window=window, budget=1)
+
+    async def execute(operation):
+        return await asyncio.wrap_future(main.runtime_execution.submit(operation))
+
+    initial = _record(visibility="authority_only")
+    corrected = _record(policy_revision="policy:2", visibility="authority_only")
+    reactivated = _record(policy_revision="policy:3", visibility="authority_only")
+    subject = {"capability_ref": initial.capability_ref, "jurisdiction_ref": initial.jurisdiction_ref}
+    stream = CivilizationCapabilityAuthority.capability_stream_id(jurisdiction_ref=initial.jurisdiction_ref)
+    operations = (
+        ("activate", {"record": initial}),
+        ("correct", {"record": corrected}),
+        ("revoke", subject),
+        ("activate", {"record": reactivated}),
+    )
+    requests = [
+        (
+            method,
+            _envelope(
+                command_id=f"command:capability:r3:{revision}",
+                idempotency_key=f"capability:r3:{revision}",
+                expected_revision=revision,
+            ),
+            arguments,
+        )
+        for revision, (method, arguments) in enumerate(operations)
+    ]
+
+    def apply(request):
+        method, envelope, arguments = request
+        owner = CivilizationCapabilityAuthority(store=main.gameplay_event_store)
+        return getattr(owner, method)(envelope=envelope, **arguments)
+
+    receipts = [await execute(lambda: apply(requests[0]))]
+    assert receipts[0].committed
+    checkpoint_ref = "replay:capability-after-activation"
+    cut = await capture(main, ref=checkpoint_ref)
+    assert cut.status == "consistent", cut.diagnostics
+    assert receipts[0].committed_event_ids[0] in cut.checkpoint.applied_event_ids
+
+    for request in requests[1:]:
+        receipt = await execute(lambda: apply(request))
+        assert receipt.committed, receipt
+        receipts.append(receipt)
+
+    def reads():
+        store = main.gameplay_event_store
+        owner = CivilizationCapabilityAuthority(store=store)
+        visible = owner.view_for(**subject, reader_scope="authority", now_tick=10)
+        denied = owner.view_for(**subject, reader_scope="public", now_tick=10)
+        stale = owner.view_for(**subject, reader_scope="authority", now_tick=10, expected_capability_revision=2)
+        return visible, denied, stale, owner.replay().projection_hash
+
+    visible, denied, stale, _ = state = await execute(reads)
+    assert visible.accepted and visible.view is not None
+    assert visible.view.policy_revision == "policy:3"
+    assert visible.view.capability_revision == 1
+    ids = [receipt.committed_event_ids[0] for receipt in receipts]
+    assert visible.view.source_event_refs == (ids[-1],)
+    assert await execute(lambda: main.gameplay_event_store.get_stream_head(stream)) == 4
+    assert denied.error_code == "civilization_capability_scope_denied"
+    assert stale.error_code == "civilization_capability_revision_conflict"
+    frozen = FrozenCapabilityEligibilityInput.freeze(
+        view=visible.view, evaluated_tick=10, source_revision_vector={stream: 4},
+    )
+    assert (await execute(lambda: frozen.validate_against(store=main.gameplay_event_store))).accepted
+    tail = await tail_call(main, checkpoint_ref=checkpoint_ref)
+    assert tail.status == "verified", tail.diagnostics
+    assert [row["event_id"] for row in tail.payload["events"] if row["event_id"] in ids] == ids[1:]
+
+    await main._stop_population_runtime_on_shutdown()
+    await start()
+    assert await execute(reads) == state
+    await _rebuild_after_checkpoint_deletion(main, start, checkpoint_ref)
+    assert await execute(reads) == state
+    assert (await execute(lambda: frozen.validate_against(store=main.gameplay_event_store))).accepted
+    before = await execute(main.gameplay_event_store.export_snapshot)
+    for request, receipt in zip(requests, receipts, strict=True):
+        assert await execute(lambda: apply(request)) == receipt.model_copy(
+            update={"idempotency_status": "duplicate_replayed"},
+        )
+    assert await execute(main.gameplay_event_store.export_snapshot) == before
+
+
+@pytest.mark.asyncio
+async def test_soul_life_state_application_checkpoint_deletion(application, monkeypatch, record_property):
+    from app.gameplay.soul_effect_runtime import SoulEffectAuthority
+    from app.gameplay.soul_fact_runtime import SoulFactAuthority
+    from app.gameplay.soul_life_sources import SoulLifeSourceReader
+    from app.gameplay.soul_presence_sources import SoulPresenceSourceReader
+    from app.gameplay.soul_runtime import SoulAnchorAuthority
+    from app.gameplay.soul_sources import SoulResourceSourcePin
+    from app.population_continuity.models import ActivationGrant, ActivationProposal
+    from app.population_continuity.presence_runtime import CharacterDespawnRequest
+    from test_soul_anchor_owner import (
+        ACTOR, PROFILE, WORLD, _registration as anchor_registration, _request as anchor_request, _sources,
+    )
+    from test_soul_effect_owner import _registration as effect_registration, _request as effect_request
+    from test_soul_fact_owner import _command, _registration as fact_registration
+    from test_soul_vulnerability import _gate
+
+    main, start, advance = application
+
+    async def execute(operation):
+        return await asyncio.wrap_future(main.runtime_execution.submit(operation))
+
+    grant = ActivationGrant(
+        profile_ref=PROFILE, world_ref=WORLD,
+        package_revision="package:bakery-authored-agents:v1",
+        policy_revision="policy:population:v1", scope_grant=("actor:self",),
+    )
+    monkeypatch.setattr(main.settings, "population_activation_grants", (grant,))
+    await start()
+    await advance(86400)
+    plan, window = inputs(main)
+    assert (await submit(main, plan=plan, window=window, budget=1)).receipts
+    proposal = ActivationProposal(
+        proposal_id="proposal:soul-r3", **grant.model_dump(), activation_reason="population-cadence",
+        cadence_class="simulation", expected_revisions={f"population:{WORLD}": 0},
+        idempotency_key="activation:soul-r3", correlation_id="corr:soul-r3",
+        source_ref=main.settings.population_activation_producer_ref,
+    )
+    population = await asyncio.wrap_future(main.submit_population_activation_presence(
+        proposal=proposal, presence_idempotency_key="presence:soul-r3", presence_expected_revision=0,
+    ))
+    assert population.activation.committed and population.presence.committed and population.life_state.committed
+    assert population.resources is not None and population.resources.committed
+    life_id, = population.life_state.committed_event_ids
+    timeline = main._population_runtime_driver.clock.timeline.timeline_id
+    anchor_policy = anchor_registration(
+        timeline_ref=timeline,
+        resource_pins=(SoulResourceSourcePin(
+            actor_ref=ACTOR, world_ref=WORLD, timeline_ref=timeline,
+            resource_id="core.stamina", definition_version="character-template:char_a@1",
+        ),),
+    )
+
+    # The fixture composes Soul on the application store with explicit test policies.
+    def owners(*, registered):
+        store = main.gameplay_event_store
+        _, _, resources = _sources(store, spawn=False)
+        anchors = SoulAnchorAuthority(
+            store=store, resource_sources=resources,
+            presence_sources=SoulPresenceSourceReader(
+                presence=main.population_presence_authority,
+                life_sources=SoulLifeSourceReader(store=store),
+            ),
+            registrations=(anchor_policy,) if registered else (),
+        )
+        facts = SoulFactAuthority(
+            anchors=anchors,
+            registrations=tuple(fact_registration(kind) for kind in ("link", "grant")) if registered else (),
+        )
+        effects = SoulEffectAuthority(
+            facts=facts, vulnerability=_gate(anchors, None if registered else ()),
+            registrations=(effect_registration(),) if registered else (),
+        )
+        return anchors, facts, effects
+
+    anchors, facts, effects = await execute(lambda: owners(registered=True))
+    anchor = anchor_request()
+    anchored = await execute(lambda: anchors.issue(anchor))
+    assert anchored.committed, anchored
+    fact_receipts = []
+    for revision, kind in enumerate(("link", "grant")):
+        command = _command(rule_ref=f"rule:{kind}", expected_revision=revision, idempotency_key=f"fact:{kind}")
+        issued = await execute(lambda: facts.settle(command))
+        assert issued.committed, issued
+        fact_receipts.append((command, issued))
+    link = fact_receipts[0][0]
+    bind = effect_request()
+    bound = await execute(lambda: effects.settle(bind))
+    assert bound.committed, bound
+    link_state = await execute(lambda: facts.projection(link))
+    assert link_state["active"]
+    checkpoint = "replay:soul-bound"
+    cut = await capture(main, ref=checkpoint)
+    assert cut.status == "consistent", cut.diagnostics
+    cut_soul = cut.checkpoint.state["participants"]["soul"]
+    initial_ids = [row["event_id"] for row in cut_soul["event_refs"]]
+    assert initial_ids == [*anchored.committed_event_ids, *fact_receipts[0][1].committed_event_ids,
+                           *fact_receipts[1][1].committed_event_ids, *bound.committed_event_ids]
+    assert life_id in {row["event_id"] for row in cut_soul["source_refs"]}
+
+    unbind = effect_request(
+        operation="unbind", original_effect_ref=bound.committed_event_ids[0],
+        expected_revision=1, idempotency_key="effect:reverse",
+    )
+    unbound = await execute(lambda: effects.settle(unbind))
+    assert unbound.committed, unbound
+    revoke = _command(
+        operation="revoke", original_fact_ref=link_state["original_fact_ref"],
+        expected_revision=2, idempotency_key="soul-fact:revoke",
+    )
+    revoked = await execute(lambda: facts.settle(revoke))
+    assert revoked.committed, revoked
+    despawn = await execute(lambda: main.population_presence_authority.despawn(CharacterDespawnRequest(
+        world_ref=WORLD, character_ref=PROFILE, incarnation=1, expected_revision=1,
+        idempotency_key="presence:soul-r3:despawn", reason="replay-test",
+    )))
+    assert despawn.committed
+    tail = await tail_call(main, checkpoint_ref=checkpoint)
+    assert tail.status == "verified", tail.diagnostics
+    expected_events = [*unbound.committed_event_ids, *revoked.committed_event_ids]
+    assert [row["event_id"] for row in tail.payload["events"] if row["event_type"].startswith("soul.")] == expected_events
+
+    await main._stop_population_runtime_on_shutdown()
+    await start()
+    replayed = await tail_call(main, tail.payload, checkpoint_ref=checkpoint)
+    assert replayed.status == "verified", replayed.diagnostics
+    soul = replayed.result["participants"]["soul"]
+    assert [row["event_id"] for row in soul["event_refs"]] == initial_ids + expected_events
+    assert "soul:bounded" not in repr(soul) and "binding:ritual" not in repr(soul)
+
+    def owner_views(anchor_owner, fact_owner, effect_owner):
+        return (
+            anchor_owner.projection(world_ref=WORLD, actor_ref=ACTOR),
+            fact_owner.projection(link),
+            effect_owner.projection(world_ref=WORLD, target_ref=ACTOR),
+        )
+
+    cold = await execute(lambda: owners(registered=False))
+    baseline = await execute(lambda: owner_views(*cold))
+    assert baseline[0]["incarnation"] == 1
+    assert baseline[1]["active"] is False
+    assert baseline[2]["active"] is False
+    participants = await _rebuild_after_checkpoint_deletion(main, start, checkpoint)
+    assert participants["soul"] == soul
+
+    restored = await execute(lambda: owners(registered=False))
+    assert await execute(lambda: owner_views(*restored)) == baseline
+    restored_anchors, restored_facts, restored_effects = restored
+    store = main.gameplay_event_store
+    stable = await execute(store.export_snapshot)
+    for settle, request, original in (
+        (restored_anchors.issue, anchor, anchored),
+        *((restored_facts.settle, command, receipt) for command, receipt in fact_receipts),
+        (restored_facts.settle, revoke, revoked),
+        (restored_effects.settle, bind, bound),
+        (restored_effects.settle, unbind, unbound),
+    ):
+        retry = await execute(lambda: settle(request))
+        assert retry == original.model_copy(update={"zero_write": True})
+    assert await execute(store.export_snapshot) == stable
+    record_property("soul_rebuild", json.dumps({
+        "participant_digest": soul["view_digest"],
+        "event_ids": initial_ids + expected_events,
+        "life_source_event_id": life_id,
+        "pinned_sources": len(soul["source_refs"]),
+        "exact_zero_write_retries": 6,
+    }))
+
+    from app.gameplay.event_store import decode_durable_json, encode_durable_json
+
+    rebuilt_ref = f"{checkpoint}:rebuilt"
+    rejected_receipts = []
+    for kind, receipt in (
+        ("anchor", anchored), ("fact", fact_receipts[0][1]), ("effect", bound),
+    ):
+        store = main.gameplay_event_store
+        event_id, = receipt.committed_event_ids
+        original_event = await execute(lambda: store.get_event(event_id))
+        await main._stop_population_runtime_on_shutdown()
+        with closing(sqlite3.connect(store._snapshot_path)) as connection, connection:
+            assert connection.execute("DELETE FROM checkpoints WHERE id = ?", (rebuilt_ref,)).rowcount == 1
+            raw, = connection.execute(
+                "SELECT result FROM transactions WHERE transaction_id = ?",
+                (original_event.transaction_id,),
+            ).fetchone()
+            changed = json.loads(decode_durable_json(raw))
+            assert changed["command_id"] == original_event.command_id
+            changed["command_id"] = f"command:soul-replay:tampered:{kind}"
+            assert connection.execute(
+                "UPDATE transactions SET result = ? WHERE transaction_id = ?",
+                (encode_durable_json(json.dumps(changed)), original_event.transaction_id),
+            ).rowcount == 1
+        await start()
+        reopened = main.gameplay_event_store
+        assert reopened is not store
+        assert reopened.get_projection_checkpoint(rebuilt_ref) is None
+        assert await execute(lambda: reopened.get_event(event_id)) == original_event
+        before = await execute(reopened.export_snapshot)
+        rejected = await capture(main, ref=rebuilt_ref)
+        assert rejected.status == "incomplete", (kind, rejected.diagnostics)
+        assert rejected.checkpoint is None
+        assert rejected.diagnostics == ("replay_soul_original_receipt_invalid",)
+        assert reopened.get_projection_checkpoint(rebuilt_ref) is None
+        assert await execute(reopened.export_snapshot) == before
+        rejected_receipts.append(kind)
+
+        await main._stop_population_runtime_on_shutdown()
+        with closing(sqlite3.connect(reopened._snapshot_path)) as connection, connection:
+            assert connection.execute(
+                "UPDATE transactions SET result = ? WHERE transaction_id = ?",
+                (raw, original_event.transaction_id),
+            ).rowcount == 1
+        await start()
+        assert main.gameplay_event_store is not reopened
+        intact = await capture(main, ref=rebuilt_ref)
+        assert intact.status == "consistent", intact.diagnostics
+        assert intact.checkpoint.state["participants"]["soul"] == soul
+        intact_tail = await tail_call(main, checkpoint_ref=rebuilt_ref)
+        assert intact_tail.status == "verified", intact_tail.diagnostics
+        assert intact_tail.payload["events"] == []
+        restored = await execute(lambda: owners(registered=False))
+        assert await execute(lambda: owner_views(*restored)) == baseline
+    record_property("soul_command_id_rejections", json.dumps(rejected_receipts))

@@ -18,6 +18,7 @@ from pydantic import ConfigDict, Field, model_validator
 
 from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.models import AppendBatchResult, GameplayEvent, StrictGameplayModel
+from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.patch_runtime import (
     GameplayPatchManifest,
     GameplayPatchRegistry,
@@ -158,8 +159,28 @@ class GameplayPatchLifecycleAuthorityService:
         command: PatchCandidateInstallCommand,
         context: PatchLifecycleAuthorityContext,
     ) -> GameplayPatchLifecycleAuthorityResult:
-        self._validate_context(command.authority_principal, context)
+        if command.authority_principal != context.authority_principal:
+            raise GameplayPatchLifecycleAuthorityError("authority_principal_mismatch")
         self._validate_install_digest(command)
+        receipt_error = "patch_idempotency_recovery_required"
+        receipt = replay_duplicate(
+            self._store,
+            principal=self._PRINCIPAL,
+            idempotency_key=command.idempotency_key,
+            payload_digest=command.payload_digest,
+            error_factory=GameplayPatchLifecycleAuthorityError,
+            missing_result_code=receipt_error,
+            transaction_mismatch_code=receipt_error,
+            event_count_mismatch_code=receipt_error,
+            event_missing_code=receipt_error,
+            expected_event_types=("gameplay.patch.candidate_installed",),
+            expected_command_id=command.command_id,
+            expected_transaction_id=f"tx:{command.command_id}",
+        )
+        if receipt is not None:
+            self._require_existing_candidate(command.manifest)
+            return GameplayPatchLifecycleAuthorityResult(True, False, self._registry.active_patch_set, receipt)
+        self._validate_context(command.authority_principal, context)
         try:
             self._registry.validate_install_many((command.manifest,))
         except GameplayPatchRuntimeError as exc:
@@ -206,18 +227,26 @@ class GameplayPatchLifecycleAuthorityService:
         if command.authority_principal != context.authority_principal:
             raise GameplayPatchLifecycleAuthorityError("authority_principal_mismatch")
         self._validate_active_set_digest(command)
-        existing = self._store.get_idempotency_record(self._PRINCIPAL, command.idempotency_key)
-        if existing is not None:
-            if existing.payload_digest != command.payload_digest:
-                raise GameplayPatchLifecycleAuthorityError("idempotency_key_reused")
-            append_result = self._store.get_by_idempotency(self._PRINCIPAL, command.idempotency_key)
-            if append_result is None:
-                raise GameplayPatchLifecycleAuthorityError("patch_idempotency_recovery_required")
+        receipt_error = "patch_idempotency_recovery_required"
+        append_result = replay_duplicate(
+            self._store,
+            principal=self._PRINCIPAL,
+            idempotency_key=command.idempotency_key,
+            payload_digest=command.payload_digest,
+            error_factory=GameplayPatchLifecycleAuthorityError,
+            missing_result_code=receipt_error,
+            transaction_mismatch_code=receipt_error,
+            event_count_mismatch_code=receipt_error,
+            event_missing_code=receipt_error,
+            expected_command_id=command.command_id,
+            expected_transaction_id=f"tx:{command.command_id}",
+        )
+        if append_result is not None:
             return GameplayPatchLifecycleAuthorityResult(
                 True,
                 False,
                 self._registry.active_patch_set,
-                append_result.model_copy(update={"idempotency_status": "duplicate_replayed"}),
+                append_result,
             )
         self._validate_context(command.authority_principal, context)
         current = self._registry.active_patch_set

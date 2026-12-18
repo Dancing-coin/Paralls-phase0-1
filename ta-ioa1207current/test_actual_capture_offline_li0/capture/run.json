@@ -1,0 +1,7 @@
+{
+  "population": 100,
+  "seed": 31,
+  "seconds": 3,
+  "mode": "one_x",
+  "provider_mode": "local_probe"
+}

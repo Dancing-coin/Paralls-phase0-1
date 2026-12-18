@@ -373,6 +373,17 @@ class DurableEmbodiedCombatAdapter:
             faction = self._store.get_event(source.faction_source_event_id)
         except KeyError:
             return False
+        from app.gameplay.life_state_runtime import canonical_life_state_payload
+
+        try:
+            life_payloads = [
+                canonical_life_state_payload(self._store, event)
+                if event.event_type == "gameplay.machine.transitioned" and event.schema_version == 2
+                else event.payload
+                for event in life_events
+            ]
+        except ValueError:
+            return False
         actor_ref = attempt.actor_ref.removeprefix("character:")
         target_ref = attempt.target_refs[0].removeprefix("character:") if len(attempt.target_refs) == 1 else ""
         expected_presence = tuple(
@@ -382,8 +393,8 @@ class DurableEmbodiedCombatAdapter:
                 (presence_events[1], life_events[1], attempt.target_refs[0], source.target_incarnation_ref),
             )
         )
-        expected_life = ((life_events[0], attempt.actor_ref),
-                         (life_events[1], attempt.target_refs[0] if attempt.target_refs else ""))
+        expected_life = ((life_events[0], life_payloads[0], attempt.actor_ref),
+                         (life_events[1], life_payloads[1], attempt.target_refs[0] if attempt.target_refs else ""))
         life_principals = tuple(
             LIFE_PRESENCE_ADMISSION_PRINCIPAL if event.schema_version == 2 else LIFE_STATE_SOURCE_PRINCIPAL
             for event in life_events
@@ -406,14 +417,21 @@ class DurableEmbodiedCombatAdapter:
             )
             and all(self._current_presence(source.world_ref, character_ref, event.event_id)
                     for event, character_ref, _ in expected_presence)
-            and all(event.event_type == "gameplay.character.life_state_changed" and event.visibility_policy == "project" and event.schema_version in {1, 2} for event in life_events)
-            and all(event.payload.get("timeline_ref") == source.timeline_ref for event in life_events if event.schema_version == 1)
-            and all(str(event.payload.get("actor_ref")) == actor_ref for event, actor_ref in expected_life)
             and all(
-                event.stream_id == f"gameplay:character:life:{expected_actor if event.schema_version == 2 else expected_actor.removeprefix('character:')}"
-                for event, expected_actor in expected_life
+                event.visibility_policy == "project"
+                and ((event.event_type == "gameplay.character.life_state_changed" and event.schema_version in {1, 2})
+                     or (event.event_type == "gameplay.machine.transitioned" and event.schema_version == 2))
+                for event in life_events
             )
-            and all(event.payload.get("to_state") not in {"dead", "despawned"} for event in life_events)
+            and all(payload.get("timeline_ref") == source.timeline_ref
+                    for event, payload in zip(life_events, life_payloads)
+                    if event.event_type == "gameplay.character.life_state_changed" and event.schema_version == 1)
+            and all(str(payload.get("actor_ref")) == actor_ref for _, payload, actor_ref in expected_life)
+            and all(
+                event.stream_id == f"gameplay:character:life:{expected_actor if event.event_type == 'gameplay.machine.transitioned' or event.schema_version == 2 else expected_actor.removeprefix('character:')}"
+                for event, _, expected_actor in expected_life
+            )
+            and all(payload.get("to_state") not in {"dead", "despawned"} for payload in life_payloads)
             and all(self._store.read_stream(event.stream_id)[-1].event_id == event.event_id for event in life_events)
             and faction.visibility_policy == "project"
             and faction.payload.get("hostile") is True

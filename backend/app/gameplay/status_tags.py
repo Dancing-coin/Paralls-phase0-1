@@ -15,6 +15,7 @@ from pydantic import ConfigDict, Field
 from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.effective_stats import ModifierOperation, StackingPolicy, StatModifier
 from app.gameplay.models import AppendBatchResult, GameplayEvent, StrictGameplayModel
+from app.gameplay.owner_runtime_base import replay_duplicate
 from app.world_runtime.temporal_contracts import ClockMapping, ScheduledWork, SimulationTime
 
 
@@ -312,22 +313,41 @@ class StatusTagAuthorityService:
             "new_context": _temporal_context_digest_value(new_context),
         }
         migration_input_digest = "sha256:" + _digest(migration_input)
-        existing = self._store.get_by_idempotency(self._PRINCIPAL, key)
-        if existing is not None:
-            prior_events = tuple(self._store.get_event(event_id) for event_id in existing.committed_event_ids)
-            exact = (
-                len(prior_events) == 1
-                and prior_events[0].event_type == "gameplay.status_tag.time_migrated"
-                and prior_events[0].command_id == f"time-migration:{migration_id}:{actor_ref}"
-                and prior_events[0].causation_id == migration_id
-                and prior_events[0].correlation_id == migration_id
-                and prior_events[0].payload.get("migration_id") == migration_id
-                and prior_events[0].payload.get("actor_ref") == actor_ref
-                and prior_events[0].payload.get("migration_input_digest") == migration_input_digest
+        command_id = f"time-migration:{migration_id}:{actor_ref}"
+        transaction_id = f"tx:{command_id}"
+        event_type = "gameplay.status_tag.time_migrated"
+        record = self._store.get_idempotency_record(self._PRINCIPAL, key)
+        if record is not None:
+            receipt = replay_duplicate(
+                self._store,
+                principal=self._PRINCIPAL,
+                idempotency_key=key,
+                payload_digest=record.payload_digest,
+                error_factory=StatusTagError,
+                missing_result_code="idempotency_receipt_invalid",
+                transaction_mismatch_code="idempotency_receipt_invalid",
+                event_count_mismatch_code="idempotency_receipt_invalid",
+                event_missing_code="idempotency_receipt_invalid",
+                expected_event_types=(event_type,),
+                expected_command_id=command_id,
+                expected_transaction_id=transaction_id,
             )
-            if not exact:
+            if receipt is None:
+                raise StatusTagError("idempotency_receipt_invalid")
+            event = self._store.get_event(receipt.committed_event_ids[0])
+            if event.payload.get("migration_input_digest") != migration_input_digest:
                 raise ValueError("idempotency_key_reused")
-            return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+            if (
+                event.stream_id != stream_id
+                or event.stream_revision != expected_revision + 1
+                or record.payload_digest != "sha256:" + _digest(event.payload)
+                or event.causation_id != migration_id
+                or event.correlation_id != migration_id
+                or event.payload.get("migration_id") != migration_id
+                or event.payload.get("actor_ref") != actor_ref
+            ):
+                raise StatusTagError("idempotency_receipt_invalid")
+            return receipt
         if self._store.get_stream_head(stream_id) != expected_revision:
             raise ValueError("status_tag_revision_stale")
         projection = self._projector.rebuild(actor_ref, self._store.read_stream(stream_id))
@@ -361,8 +381,6 @@ class StatusTagAuthorityService:
                    "migration_input_digest": migration_input_digest,
                    "instances": rows}
         digest = "sha256:" + _digest(payload)
-        command_id = f"time-migration:{migration_id}:{actor_ref}"
-        transaction_id = f"tx:{command_id}"
         result = self._store.append_batch({
             "transaction_id": transaction_id, "command_id": command_id,
             "expected_stream_revisions": {stream_id: expected_revision}, "pinned_revisions": {},
@@ -379,6 +397,25 @@ class StatusTagAuthorityService:
             raise ValueError(result.failure.error_code if result.failure else "status_tag_migration_failed")
         return result
 
+    def _replay_receipt(self, receipt_key: str, payload_digest: str) -> AppendBatchResult | None:
+        receipt = replay_duplicate(
+            self._store,
+            principal=self._PRINCIPAL,
+            idempotency_key=receipt_key,
+            payload_digest=payload_digest,
+            error_factory=StatusTagError,
+            missing_result_code="idempotency_receipt_invalid",
+            transaction_mismatch_code="idempotency_receipt_invalid",
+            event_count_mismatch_code="idempotency_receipt_invalid",
+            event_missing_code="idempotency_receipt_invalid",
+        )
+        if receipt is None:
+            return None
+        if len(receipt.committed_event_ids) != 1:
+            raise StatusTagError("idempotency_receipt_invalid")
+        # StatusTag returns the original commit receipt on retry.
+        return receipt.model_copy(update={"idempotency_status": "new_commit"})
+
     def apply(
         self,
         command: StatusTagCommand,
@@ -392,17 +429,9 @@ class StatusTagAuthorityService:
         projection = self._projector.rebuild(command.actor_ref, self._store.read_stream(stream_id))
         receipt_key = f"{command.actor_ref}:{command.idempotency_key}"
         fingerprint = _request_fingerprint(command, temporal, expires_after_steps)
-        existing = self._store.get_idempotency_record(self._PRINCIPAL, receipt_key)
-        if existing is not None:
-            if existing.payload_digest != command.payload_digest:
-                raise StatusTagError("idempotency_key_reused")
-            original = self._store.get_by_idempotency(self._PRINCIPAL, receipt_key)
-            if original is None or not original.committed or len(original.committed_event_ids) != 1:
-                raise StatusTagError("idempotency_receipt_invalid")
-            try:
-                event = self._store.get_event(original.committed_event_ids[0])
-            except KeyError as exc:
-                raise StatusTagError("idempotency_receipt_invalid") from exc
+        original = self._replay_receipt(receipt_key, command.payload_digest)
+        if original is not None:
+            event = self._store.get_event(original.committed_event_ids[0])
             if event.stream_id != stream_id or event.command_id != command.command_id:
                 raise StatusTagError("idempotency_key_reused")
             saved = event.payload.get("request_fingerprint")
@@ -489,18 +518,10 @@ class StatusTagAuthorityService:
             raise ValueError("status_tag_expiration_revision_missing")
         digest = "sha256:" + sha256(json.dumps(asdict(work), sort_keys=True, default=str).encode()).hexdigest()
         receipt_key = f"{actor_ref}:{work.work_ref}"
-        existing = self._store.get_idempotency_record(self._PRINCIPAL, receipt_key)
-        if existing is not None:
-            if existing.payload_digest != digest:
-                raise ValueError("idempotency_key_reused")
+        original = self._replay_receipt(receipt_key, digest)
+        if original is not None:
             projection = self._projector.rebuild(actor_ref, self._store.read_stream(stream_id))
-            original = self._store.get_by_idempotency(self._PRINCIPAL, receipt_key)
-            if original is None or not original.committed or len(original.committed_event_ids) != 1:
-                raise ValueError("idempotency_receipt_invalid")
-            try:
-                event = self._store.get_event(original.committed_event_ids[0])
-            except KeyError as exc:
-                raise ValueError("idempotency_receipt_invalid") from exc
+            event = self._store.get_event(original.committed_event_ids[0])
             if event.stream_id != stream_id or event.command_id != work.work_ref or event.event_type != "gameplay.status_tag.expired":
                 raise ValueError("idempotency_key_reused")
             return StatusTagAuthorityResult(True, None, projection, original)

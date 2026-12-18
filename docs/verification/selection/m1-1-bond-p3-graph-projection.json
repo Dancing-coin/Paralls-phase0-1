@@ -1,0 +1,31 @@
+{
+  "head": "working-tree:794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5+bond-p3-graph-projection",
+  "description": "P-3 graph projection and Ownership domain resolution for all five Bond lifecycle event types",
+  "tests": [
+    {
+      "test_name": "tests/test_authority_graph_projection.py::test_domain_schema_events_are_discovered_and_projected[gameplay.ownership.bond_granted-ownership]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_authority_graph_projection.py::test_domain_schema_events_are_discovered_and_projected[gameplay.ownership.bond_revoked-ownership]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_authority_graph_projection.py::test_domain_schema_events_are_discovered_and_projected[gameplay.ownership.bond_transferred-ownership]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_authority_graph_projection.py::test_domain_schema_events_are_discovered_and_projected[gameplay.ownership.bond_expired-ownership]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_authority_graph_projection.py::test_domain_schema_events_are_discovered_and_projected[gameplay.ownership.bond_superseded-ownership]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

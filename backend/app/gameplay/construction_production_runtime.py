@@ -5444,8 +5444,6 @@ class ConstructionProductionAuthority:
             return FrostFinishSettlementResult(committed=False, error_code="canonical_hazard_source_authority_required")
         if command.privacy_scope != "project":
             return FrostFinishSettlementResult(committed=False, error_code="canonical_hazard_privacy_scope_denied")
-        if self._store.get_stream_head(command.ecology_stream_id) != command.ecology_stream_revision:
-            return FrostFinishSettlementResult(committed=False, error_code="canonical_hazard_source_revision_conflict")
         try:
             hazard_event = self._store.get_event(command.hazard_event_id)
             crop_event = self._store.get_event(command.crop_event_id)
@@ -5491,6 +5489,8 @@ class ConstructionProductionAuthority:
             if not exact or existing is None:
                 return FrostFinishSettlementResult(committed=False, idempotency_status="rejected", error_code="idempotency_key_reused")
             return FrostFinishSettlementResult(committed=existing.committed, idempotency_status="duplicate_replayed", error_code=existing.failure.error_code if existing.failure else None, committed_event_ids=tuple(existing.committed_event_ids))
+        if self._store.get_stream_head(command.ecology_stream_id) != command.ecology_stream_revision:
+            return FrostFinishSettlementResult(committed=False, error_code="canonical_hazard_source_revision_conflict")
         selection = self.select_due_run_for_plot(plot_ref=command.plot_ref, due_tick=command.due_tick)
         if not selection.accepted or selection.target is None:
             return FrostFinishSettlementResult(committed=False, error_code=selection.error_code)
@@ -5822,14 +5822,17 @@ class ConstructionProductionAuthority:
                     error_factory=ValueError,
                     missing_result_code="owner_replay_result_missing",
                     expected_event_types=("gameplay.construction_production.facility_repaired",),
+                    expected_command_id=command_id,
+                    expected_transaction_id=f"transaction:{command_id}",
                 )
             except ValueError:
                 return self._rejected_append(command_id, "idempotency_key_reused")
             if replayed is None:
                 return self._rejected_append(command_id, "idempotency_key_reused")
             prior = self._store.get_event(replayed.committed_event_ids[0])
-            if prior is not None and prior.event_type == "gameplay.construction_production.facility_repaired" and (
-                prior.payload.get("facility_ref") == facility_ref
+            if prior.stream_id == stream_id and (
+                prior.stream_revision == expected_revision + 1
+                and prior.payload.get("facility_ref") == facility_ref
                 and prior.payload.get("repair_ref") == repair_ref
                 and prior.payload.get("repair_amount") == repair_amount
                 and prior.causation_id == causation_id
@@ -5916,8 +5919,9 @@ class ConstructionProductionAuthority:
             if replayed is None:
                 return self._rejected_append(command_id, "idempotency_key_reused")
             prior = self._store.get_event(replayed.committed_event_ids[0])
-            if prior is not None and prior.event_type == "gameplay.construction_production.facility_repair_compensated" and (
-                prior.payload.get("repair_event_id") == repair_event_id
+            if prior.stream_id == stream_id and (
+                prior.stream_revision == expected_revision + 1
+                and prior.payload.get("repair_event_id") == repair_event_id
                 and prior.payload.get("reason_ref") == reason_ref
                 and prior.causation_id == causation_id
                 and prior.correlation_id == correlation_id
@@ -7627,8 +7631,6 @@ class ConstructionProductionAuthority:
             return self._rejected_append(command_id, "seasonal_maintenance_admission_required")
         if command.source_authority_ref != "authority:ecology" or command.privacy_scope != "project":
             return self._rejected_append(command_id, "seasonal_maintenance_source_denied")
-        if self._store.get_stream_head(command.ecology_stream_id) != command.ecology_stream_revision:
-            return self._rejected_append(command_id, "seasonal_maintenance_source_revision_conflict")
         try:
             source_event = self._store.get_event(command.process_event_id)
         except KeyError:
@@ -7664,12 +7666,14 @@ class ConstructionProductionAuthority:
                 and event.correlation_id == correlation_id
                 and event.payload.get("run_ref") == run.run_ref
                 and event.payload.get("obligation_ref") == obligation_ref
-                and event.payload.get("seasonal_ecology_propagation", {}).get("process_event_id") == command.process_event_id
+                and event.payload.get("seasonal_ecology_propagation") == command.model_dump(mode="json")
                 for event in prior_events
             )
             if not exact:
                 return self._rejected_append(command_id, "idempotency_key_reused")
             return replayed
+        if self._store.get_stream_head(command.ecology_stream_id) != command.ecology_stream_revision:
+            return self._rejected_append(command_id, "seasonal_maintenance_source_revision_conflict")
         if self._store.get_stream_head(stream_id) != expected_revision:
             return self._rejected_append(command_id, "revision_conflict")
         fragment = OwnerAuthorizedFragment(
@@ -7888,8 +7892,6 @@ class ConstructionProductionAuthority:
             return self._rejected_append(command_id, "weather_front_maintenance_fanout_source_denied")
         if tuple(run.facility_ref for run in runs) != command.facility_refs or len(obligation_refs) != 2:
             return self._rejected_append(command_id, "weather_front_maintenance_fanout_target_mismatch")
-        if self._store.get_stream_head(command.ecology_stream_id) != command.ecology_stream_revision:
-            return self._rejected_append(command_id, "weather_front_maintenance_fanout_source_revision_conflict")
         try:
             source_event = self._store.get_event(command.weather_event_id)
         except KeyError:
@@ -7932,6 +7934,8 @@ class ConstructionProductionAuthority:
             ):
                 return replayed
             return self._rejected_append(command_id, "idempotency_key_reused")
+        if self._store.get_stream_head(command.ecology_stream_id) != command.ecology_stream_revision:
+            return self._rejected_append(command_id, "weather_front_maintenance_fanout_source_revision_conflict")
         stream_ids = tuple(f"gameplay:construction_production:{run.facility_ref}" for run in runs)
         if set(expected_revisions) != set(stream_ids) or any(
             self._store.get_stream_head(stream_id) != expected_revisions[stream_id] for stream_id in stream_ids

@@ -33,10 +33,8 @@ class CharacterCombatTargetCatalog:
                 actors = (actor_ref, target_ref)
                 presences = [next(row for row in reversed(presence_rows)
                     if row.payload.get("character_ref") == actor) for actor in actors]
-                lives = [max((row for suffix in {actor, actor.removeprefix("character:")}
-                    for row in self._store.read_stream(f"gameplay:character:life:{suffix}")
-                    if row.payload.get("actor_ref") == actor), key=lambda row: row.global_sequence)
-                    for actor in actors]
+                lives = [max(self._reader.read_life_state_events_for_actor(actor),
+                    key=lambda row: row.global_sequence) for actor in actors]
                 factions = [row for row in faction_rows if row.payload.get("actor_ref") == actor_ref
                             and row.payload.get("target_ref") == target_ref]
                 if not factions:

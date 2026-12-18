@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import asyncio
+import sqlite3
+from contextlib import closing
 from copy import deepcopy
 
 import pytest
 
 from app.gameplay.ecology_runtime import EcologyDroughtProcessPolicy
-from app.gameplay.event_store import DurableGameplayEventStore
+from app.gameplay.event_store import DurableGameplayEventStore, decode_durable_json, encode_durable_json
 from test_infra_ecology_drought_state_obligation import _apply, STREAM
 from test_infra_ecology_process_lifecycle import _envelope, _record
 from test_status_application_lifecycle import application
@@ -189,3 +191,80 @@ async def test_ecology_application_rejects_rebound_grant_even_with_recomputed_di
     assert main.ecology_temporal_consumer.last_errors == (("temporal", "ecology_temporal_authorization_rejected"),)
     assert main.ecology_temporal_consumer.last_results == ()
     assert await _runtime(main, lambda: main.gameplay_event_store.export_snapshot()) == before
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('damage', [False, True], ids=['original', 'changed-command'])
+async def test_ecology_cadence_terminal_receipt_after_reopen(application, damage):
+    import json
+
+    main, start, advance = application
+    await start()
+    await advance(86400)
+    store = main.gameplay_event_store
+    assert isinstance(store, DurableGameplayEventStore)
+    consumer = main.ecology_temporal_consumer
+    assert consumer.authority.store is store
+    plan, window = inputs(main)
+    assert (await submit(main, plan=plan, window=window, budget=1)).stage == 'pending_recovery'
+
+    def seed():
+        _record(store)
+        assert consumer.authority.advance_drought_process(
+            envelope=_envelope(command_id='app:ecology:drought', key='app:ecology:drought',
+                               expected_revision=5, tick=3),
+            policy=EcologyDroughtProcessPolicy(), region_ref='region:process',
+        ).committed
+        source = next(event for event in reversed(store.read_events())
+                      if event.event_type == 'gameplay.ecology.drought_process_advanced')
+        assert _apply(consumer.authority, expected_revision=store.get_stream_head(STREAM),
+                      source_event_id=source.event_id, source_event_revision=source.stream_revision,
+                      due_tick=172800).committed
+
+    await _runtime(main, seed)
+    await advance(172800)
+    assert consumer.last_errors == ()
+    original, = consumer.last_results
+    assert original.committed and original.idempotency_status == 'new_commit'
+    original_batch = await _runtime(main, lambda: store.get_transaction(original.transaction_id))
+    assert original_batch.command_id == original.command_id
+    assert original_batch.idempotency_record.principal_ref == 'world_runtime.ecology_temporal_consumer'
+    assert tuple(event.event_type for event in original_batch.events) == (
+        'gameplay.ecology.drought_state_expired', 'gameplay.ecology.drought_state_obligation_settled',
+    )
+    await main._stop_population_runtime_on_shutdown()
+    assert store._closed
+
+    if damage:
+        with closing(sqlite3.connect(store._snapshot_path)) as conn, conn:
+            raw = conn.execute('SELECT result FROM transactions WHERE transaction_id=?',
+                               (original.transaction_id,)).fetchone()[0]
+            receipt = json.loads(decode_durable_json(raw))
+            assert receipt['command_id'] == original.command_id
+            receipt['command_id'] = 'different-ecology-cadence-command'
+            assert conn.execute('UPDATE transactions SET result=? WHERE transaction_id=?',
+                                (encode_durable_json(json.dumps(receipt)), original.transaction_id)).rowcount == 1
+
+    await start()
+    reopened = main.gameplay_event_store
+    authority = main.ecology_temporal_consumer.authority
+    assert isinstance(reopened, DurableGameplayEventStore) and reopened is not store
+    assert authority is not consumer.authority and authority.store is reopened
+
+    def retry():
+        before = reopened.export_snapshot()
+        batch = reopened.get_transaction(original.transaction_id)
+        assert batch == original_batch
+        try:
+            result = authority.commit_obligation_batch(batch)
+            if damage:
+                assert not result.committed, result
+                assert result.idempotency_status == 'rejected'
+                assert result.failure is not None
+                assert result.failure.error_code == 'ecology_obligation_receipt_invalid'
+            else:
+                assert result == original.model_copy(update={'idempotency_status': 'duplicate_replayed'})
+        finally:
+            assert reopened.export_snapshot() == before
+
+    await _runtime(main, retry)

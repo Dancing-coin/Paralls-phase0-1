@@ -1,9 +1,13 @@
+import asyncio
+from contextlib import closing
 from decimal import Decimal
+import sqlite3
 
 import pytest
 
 from app.gameplay.event_schema_registry import create_stormnight_event_schema_registry
 from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
+from app.gameplay.facility_gate_layered_runtime import FacilityGateLayeredAuthority
 from app.gameplay.facility_integrity_runtime import FacilityIntegrityAuthority
 from app.gameplay.pool_runtime import PoolDefinition, PoolThreshold
 from app.gameplay.place_passability_runtime import (
@@ -20,11 +24,26 @@ from app.gameplay.m6_5_siege_runtime import (
 from app.gameplay.organization_qualification_runtime import (
     OrganizationQualificationAuthority,
     QualificationCommand,
-    qualification_stream,
+    create_qualification_checkpoint,
+    qualification_collection_stream,
 )
 from app.gameplay.read_as import GameplayReadAs
 from app.gameplay.replay import GameplayProjectionReplay
+from app.gameplay.siege_physical_input_runtime import (
+    GateImpactReceiptV2,
+    PresenceAssessmentReceiptV2,
+    SiegePhysicalInputAuthority,
+)
 from test_siege_information_runtime import REPORT_AUTHORITY, REPORT_SECRET, _signed_report_receipt
+from test_siege_physical_input_runtime import AUTHORITY, SECRET, _signed
+from test_world_replay_checkpoint_application import (
+    _rebuild_after_checkpoint_deletion,
+    application,
+    capture,
+    inputs,
+    submit,
+    tail_call,
+)
 
 
 GATE = "gate-03"
@@ -122,13 +141,18 @@ def test_presence_read_as_hides_fact_without_current_historical_qualification(qu
         return
     elif qualification in {"revoked", "unknown"}:
         grant = _grant(store)
-        grant_event = store.read_stream(qualification_stream(ORGANIZATION, PRINCIPAL, FACTION))[0]
+        grant_event = next(
+            event for event in store.read_stream(qualification_collection_stream(ORGANIZATION))
+            if event.event_type.endswith("membership_qualification_recorded@2")
+            and event.payload.get("subject_ref") == PRINCIPAL
+            and event.payload.get("selector") == FACTION
+        )
         update = grant.model_copy(update={
             "command_id": "qualification:presence-reader:update",
             "idempotency_key": "qualification:presence-reader:update",
             "qualification_state": qualification,
             "effective_from_tick": 20,
-            "expected_revision": 1,
+            "expected_revision": 2,
             "supersedes_event_id": grant_event.event_id,
         })
         assert OrganizationQualificationAuthority(store, current_tick=lambda: 15).record(update).committed
@@ -215,7 +239,7 @@ def test_presence_read_as_hides_fact_with_incomplete_receipt():
     assert _read_presence(store).facts == ()
 
 
-def test_presence_read_as_reopens_and_rebuilds_nonempty_checkpoint_tail(tmp_path):
+def test_presence_read_as_reopens_and_rebuilds_nonempty_checkpoint_tail(tmp_path, monkeypatch):
     registry = create_stormnight_event_schema_registry()
     path = tmp_path / "presence.sqlite"
     store = DurableGameplayEventStore(path, event_schema_registry=registry)
@@ -226,6 +250,8 @@ def test_presence_read_as_reopens_and_rebuilds_nonempty_checkpoint_tail(tmp_path
         replay = GameplayProjectionReplay(projector_id="test.presence-read-as", projector_version="1")
         checkpoint = replay.create_checkpoint(store.read_events())
         store.save_projection_checkpoint(checkpoint)
+        qualification_checkpoint = create_qualification_checkpoint(store, ORGANIZATION)
+        store.save_projection_checkpoint(qualification_checkpoint)
     finally:
         store.close()
 
@@ -245,18 +271,41 @@ def test_presence_read_as_reopens_and_rebuilds_nonempty_checkpoint_tail(tmp_path
         assert _read_presence(reopened, tick=29).facts[0].value["state"] == "blocked"
         assert _read_presence(reopened, tick=30).facts[0].value["state"] == "passable"
 
-        grant_event = reopened.read_stream(qualification_stream(ORGANIZATION, PRINCIPAL, FACTION))[0]
+        grant_event = next(
+            event for event in reopened.read_stream(qualification_collection_stream(ORGANIZATION))
+            if event.event_type.endswith("membership_qualification_recorded@2")
+            and event.payload.get("subject_ref") == PRINCIPAL
+            and event.payload.get("selector") == FACTION
+        )
         revoke = grant.model_copy(update={
             "command_id": "qualification:presence-reader:revoke",
             "idempotency_key": "qualification:presence-reader:revoke",
             "qualification_state": "revoked",
             "effective_from_tick": 35,
-            "expected_revision": 1,
+            "expected_revision": 2,
             "supersedes_event_id": grant_event.event_id,
         })
-        assert OrganizationQualificationAuthority(reopened, current_tick=lambda: 32).record(revoke).committed
-        assert len(_read_presence(reopened, tick=34).facts) == 1
-        assert _read_presence(reopened, tick=35).facts == ()
+        revoked = OrganizationQualificationAuthority(reopened, current_tick=lambda: 32).record(revoke)
+        assert revoked.committed
+        assert reopened.get_projection_checkpoint(qualification_checkpoint.checkpoint_id) == qualification_checkpoint
+        qualification_tail_reads = []
+        read_events = reopened.read_events
+
+        def observe_qualification_tail(*args, **kwargs):
+            events = read_events(*args, **kwargs)
+            if kwargs.get("global_sequence_after") == qualification_checkpoint.last_global_sequence:
+                qualification_tail_reads.append([
+                    event.event_id for event in events if event.stream_id == grant_event.stream_id
+                ])
+            return events
+
+        with monkeypatch.context() as patch:
+            patch.setattr(reopened, "read_events", observe_qualification_tail)
+            history = tuple(_read_presence(reopened, tick=tick) for tick in (34, 35))
+        assert qualification_tail_reads == [revoked.committed_event_ids, revoked.committed_event_ids]
+        assert [fact.value["state"] for fact in history[0].facts] == ["passable"]
+        assert history[1].facts == ()
+        snapshot = reopened.export_snapshot()
         saved = reopened.get_projection_checkpoint(checkpoint.checkpoint_id)
         assert saved == checkpoint
         tail = [event for event in reopened.read_events() if event.global_sequence > saved.last_global_sequence]
@@ -269,6 +318,19 @@ def test_presence_read_as_reopens_and_rebuilds_nonempty_checkpoint_tail(tmp_path
         assert recovered.applied_event_ids == full.applied_event_ids
     finally:
         reopened.close()
+
+    with closing(sqlite3.connect(path)) as connection, connection:
+        deleted = connection.execute("DELETE FROM checkpoints WHERE id = ?", (qualification_checkpoint.checkpoint_id,))
+        assert deleted.rowcount == 1
+
+    with closing(DurableGameplayEventStore(path, event_schema_registry=registry)) as rebuilt:
+        assert rebuilt.get_projection_checkpoint(qualification_checkpoint.checkpoint_id) is None
+        assert tuple(_read_presence(rebuilt, tick=tick) for tick in (34, 35)) == history
+        assert rebuilt.export_snapshot() == snapshot | {
+            "projection_checkpoints": [item for item in snapshot["projection_checkpoints"]
+                                       if item["checkpoint_id"] != qualification_checkpoint.checkpoint_id],
+        }
+
 
 
 def _store():
@@ -712,3 +774,119 @@ def test_place_passability_rejects_unowned_breach_source_without_writing():
     assert result.failure is not None
     assert result.failure.error_code == "place_breach_source_invalid"
     assert store.export_snapshot() == before
+
+
+@pytest.mark.asyncio
+async def test_place_change_and_confirmation_survive_application_checkpoint_deletion(application):
+    main, start, advance = application
+    impact_kind = "impact_kind:battering-ram@1"
+    layer_streams = (f"fact:facility:{GATE}:durability", f"fact:facility:{GATE}:latch-durability", INTEGRITY)
+
+    async def execute(operation):
+        return await asyncio.wrap_future(main.runtime_execution.submit(operation))
+
+    def initialize():
+        facility = FacilityGateLayeredAuthority(
+            store=main.gameplay_event_store,
+            definitions={GATE: {
+                stream: PoolDefinition(
+                    fact_type=stream, lower=Decimal("0"), upper=Decimal("100"), initial=Decimal("100"),
+                    thresholds=(PoolThreshold("breach", Decimal("40"), Decimal("45")),)
+                    if stream == INTEGRITY else (),
+                )
+                for stream in layer_streams
+            }},
+            impact_magnitudes={GATE: {impact_kind: Decimal("20")}},
+        )
+        facility.initialize(
+            gate_ref=GATE, command_prefix="facility:place-replay",
+            causation_id="siege:place-replay", correlation_id="siege:place-replay",
+        )
+        return facility
+
+    def settle(assessment_id, *, tick, expected_place_revision):
+        store = main.gameplay_event_store
+        evidence = SiegePhysicalInputAuthority(store=store, authority_secrets={AUTHORITY: SECRET})
+        impact = _signed(GateImpactReceiptV2(
+            authority_ref=AUTHORITY, receipt_id=f"impact:place-{tick}", gate_ref=GATE,
+            impact_kind_ref=impact_kind, physics_tick=tick, target_incarnation_ref=f"{GATE}:incarnation-1",
+            contact_source_digest="sha256:" + "a" * 64, signature="0" * 64,
+            expected_layer_revisions={stream: store.get_stream_head(stream) for stream in layer_streams},
+        ))
+        recorded_impact = evidence.record_gate_impact_v2(impact, event_time=tick)
+        assert recorded_impact.committed, recorded_impact.failure
+        (impact_event_id,) = recorded_impact.committed_event_ids
+        damage = facility.apply_signed_impact(
+            input_authority=evidence, authority_ref=AUTHORITY, receipt_id=impact.receipt_id,
+        )
+        assert damage.committed, damage.failure
+
+        assessment = _signed(PresenceAssessmentReceiptV2(
+            authority_ref=AUTHORITY, receipt_id=assessment_id, gate_ref=GATE, impact_event_id=impact_event_id,
+            target_incarnation_ref=impact.target_incarnation_ref, assessment_ref="assessment:ue-gate-clearance@1",
+            state="passable", expected_place_revision=expected_place_revision, physics_tick=tick + 1,
+            expected_layer_revisions={stream: store.get_stream_head(stream) for stream in layer_streams},
+            signature="0" * 64,
+        ))
+        recorded_assessment = evidence.record_presence_assessment(assessment, event_time=tick + 1)
+        assert recorded_assessment.committed, recorded_assessment.failure
+        (assessment_event_id,) = recorded_assessment.committed_event_ids
+        result = PlacePassabilityAuthority(store=store).commit_signed_assessment(
+            input_authority=evidence, authority_ref=AUTHORITY, receipt_id=assessment_id,
+            resolver_plan={"state": "passable", "source_event_ids": (impact_event_id, assessment_event_id)},
+        )
+        assert result.committed, result.failure
+        return result
+
+    def read_place():
+        owner = PlacePassabilityAuthority(store=main.gameplay_event_store)
+        return owner.state(GATE), [owner.state_at(GATE, tick) for tick in (20, 21, 31)]
+
+    await start()
+    await advance(86400)
+    plan, window = inputs(main)
+    await submit(main, plan=plan, window=window, budget=1)
+    facility = await execute(initialize)
+    checkpoint_ref = "replay:place-before-assessments"
+    cut = await capture(main, ref=checkpoint_ref)
+    assert cut.status == "consistent", cut.diagnostics
+
+    change_id, confirmation_id = "assessment:place-20", "assessment:place-30"
+    changed = await execute(lambda: settle(change_id, tick=20, expected_place_revision=0))
+    confirmed = await execute(lambda: settle(confirmation_id, tick=30, expected_place_revision=1))
+    (changed_event_id,), (confirmed_event_id,) = changed.committed_event_ids, confirmed.committed_event_ids
+    place_event_ids = (changed_event_id, confirmed_event_id)
+    events = [main.gameplay_event_store.get_event(event_id) for event_id in place_event_ids]
+    assert [(event.event_type, event.stream_id, event.visibility_policy) for event in events] == [
+        ("gameplay.presence.place_passability_changed", PLACE_STREAM, "project"),
+        ("gameplay.presence.place_passability_confirmed", f"{PLACE_STREAM}:assessments", "authority_only"),
+    ]
+
+    await main._stop_population_runtime_on_shutdown()
+    await start()
+    tail = await tail_call(main, checkpoint_ref=checkpoint_ref)
+    assert tail.status == "verified", tail.diagnostics
+    assert set(place_event_ids) <= {event["event_id"] for event in tail.payload["events"]}
+    assert tail.payload["participants"]["presence"] == cut.checkpoint.state["participants"]["presence"]
+    views = await execute(read_place)
+    assert views == ("passable", [("unknown", 0, 0), ("passable", 21, 1), ("passable", 21, 1)])
+
+    participants = await _rebuild_after_checkpoint_deletion(main, start, checkpoint_ref)
+    assert participants["presence"] == cut.checkpoint.state["participants"]["presence"]
+    reopened = main.gameplay_event_store
+    rebuilt = reopened.get_projection_checkpoint(f"{checkpoint_ref}:rebuilt")
+    assert set(place_event_ids) <= set(rebuilt.applied_event_ids)
+    before_retry = await execute(reopened.export_snapshot)
+    assert await execute(read_place) == views
+
+    def retry(receipt_id):
+        evidence = SiegePhysicalInputAuthority(store=reopened, authority_secrets={AUTHORITY: SECRET})
+        return PlacePassabilityAuthority(store=reopened).commit_signed_assessment(
+            input_authority=evidence, authority_ref=AUTHORITY, receipt_id=receipt_id,
+        )
+
+    for receipt_id, original in ((change_id, changed), (confirmation_id, confirmed)):
+        assert await execute(lambda: retry(receipt_id)) == original.model_copy(
+            update={"idempotency_status": "duplicate_replayed"},
+        )
+    assert await execute(reopened.export_snapshot) == before_retry

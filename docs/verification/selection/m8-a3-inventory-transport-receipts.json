@@ -1,0 +1,11 @@
+{
+  "head": "794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5",
+  "description": "Inventory transport SQLite terminal replay, inconsistent receipt, changed command and revision race regressions on the A worktree",
+  "tests": [
+    {"test_name": "tests/test_inventory_condition_transport.py::test_exact_terminal_retry_replays_receipt_after_reopen", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_inventory_condition_transport.py::test_changed_terminal_retry_rejected_without_writes[command_id-different-command]", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_inventory_condition_transport.py::test_changed_terminal_retry_rejected_without_writes[status-lost]", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_inventory_condition_transport.py::test_future_expected_revision_cannot_append_second_terminal_state", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_inventory_condition_transport.py::test_terminal_retry_rejects_inconsistent_receipt_without_writes", "outcome": "passed", "failures": []}
+  ]
+}

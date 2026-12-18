@@ -15,6 +15,7 @@ from app.gameplay.ecology_consumer_admission import EcologyConsumerAdmissionChec
 from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.governed_contract_catalog import GovernedAuthorityContractCatalog, GovernedAuthorityContractError
 from app.gameplay.models import AtomicEventBatch, AppendBatchResult, GameplayEvent, GameplayOutboxEntry, OwnerAuthorizedFragment, StrictGameplayModel
+from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.patch_runtime import _canonical_digest
 from app.gameplay.semantic_registry import SemanticRegistry, SemanticRegistryError
 from app.gameplay.settlement_plan import build_atomic_event_batch
@@ -356,12 +357,9 @@ class SurvivalAuthority:
             definition=definition,
             expiry_policy=expiry_policy,
         )
-        existing = self._store.get_by_idempotency(self._PRINCIPAL, command.idempotency_key)
-        if existing is not None:
-            existing_digest = self._committed_state_application_digest(existing.committed_event_ids)
-            if existing_digest == proposal_digest:
-                return existing.model_copy(update={"idempotency_status": "duplicate_replayed"})
-            return self._rejected(command, "idempotency_key_reused")
+        replayed = self._replay_state_application(command, proposal_digest)
+        if replayed is not None:
+            return replayed
         actor_ref = command.actor_ref
         if application.target_component_ref != actor_ref:
             return self._rejected(command, "survival_state_target_mismatch")
@@ -499,7 +497,12 @@ class SurvivalAuthority:
             },
             deep=True,
         )
-        return self._store.append_batch(batch)
+        result = self._store.append_batch(batch)
+        if result.idempotency_status == "duplicate_replayed":
+            return self._replay_state_application(command, proposal_digest) or self._rejected(
+                command, "owner_replay_result_missing",
+            )
+        return result
 
     def apply_weather_front_cold_exposure(
         self,
@@ -1088,14 +1091,19 @@ class SurvivalAuthority:
         world_ref = str(assignment.payload["world_ref"])
         survival_stream = f"gameplay:survival:{actor_ref}"
         idempotency_key = f"owner-bound-environment-consumer:{manifest.patch_revision_id}:{weather.event_id}:{actor_ref}:v1"
-        existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
+        existing = self._replay_survival_settlement(
+            command_id=typed_intent.command_id, idempotency_key=idempotency_key,
+        )
         if existing is not None:
-            prior = next(
-                (event for event in self._store.read_events() if event.event_id in set(existing.committed_event_ids)),
-                None,
-            )
-            if prior is not None and prior.causation_id == weather.event_id and prior.correlation_id == typed_intent.correlation_id:
-                return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+            if not existing.committed:
+                return existing
+            prior = self._store.get_event(existing.committed_event_ids[0])
+            if (
+                prior.causation_id == weather.event_id
+                and prior.correlation_id == typed_intent.correlation_id
+                and prior.payload.get("source_evidence_refs") == [weather.event_id, assignment.event_id]
+            ):
+                return existing
             return self._rejected_append(typed_intent.command_id, "idempotency_key_reused")
         command = GameplayCommandEnvelope(
             command_id=typed_intent.command_id,
@@ -1375,13 +1383,32 @@ class SurvivalAuthority:
         encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
         return "sha256:" + sha256(encoded).hexdigest()
 
-    def _committed_state_application_digest(self, event_ids: tuple[str, ...]) -> str | None:
-        ids = set(event_ids)
-        for event in self._store.read_events():
-            if event.event_id in ids and event.event_type == "gameplay.survival.state_applied":
-                digest = event.payload.get("state_application_digest")
-                return digest if isinstance(digest, str) else None
-        return None
+    def _replay_state_application(
+        self, command: GameplayCommandEnvelope, proposal_digest: str,
+    ) -> AppendBatchResult | None:
+        record = self._store.get_idempotency_record(self._PRINCIPAL, command.idempotency_key)
+        if record is None:
+            return None
+        try:
+            replayed = replay_duplicate(
+                self._store,
+                principal=self._PRINCIPAL,
+                idempotency_key=command.idempotency_key,
+                payload_digest=record.payload_digest,
+                error_factory=ValueError,
+                missing_result_code="owner_replay_result_missing",
+            )
+        except ValueError as error:
+            return self._rejected(command, str(error))
+        if replayed is None:
+            return self._rejected(command, "owner_replay_result_missing")
+        state_event = self._store.get_event(replayed.committed_event_ids[0])
+        if (
+            state_event.event_type != "gameplay.survival.state_applied"
+            or state_event.payload.get("state_application_digest") != proposal_digest
+        ):
+            return self._rejected(command, "idempotency_key_reused")
+        return replayed
 
     @classmethod
     def build_state_expiry_fragment(
@@ -1634,6 +1661,24 @@ class SurvivalAuthority:
             event_visibility_policies={stream_id: ("project", "project", "project")},
         )
 
+    def _replay_survival_settlement(
+        self, *, command_id: str, idempotency_key: str,
+    ) -> AppendBatchResult | None:
+        record = self._store.get_idempotency_record(self._PRINCIPAL, idempotency_key)
+        if record is None:
+            return None
+        try:
+            return replay_duplicate(
+                self._store,
+                principal=self._PRINCIPAL,
+                idempotency_key=idempotency_key,
+                payload_digest=record.payload_digest,
+                error_factory=ValueError,
+                missing_result_code="owner_replay_result_missing",
+            )
+        except ValueError as error:
+            return self._rejected_append(command_id, str(error))
+
     def settle_tick(
         self,
         *,
@@ -1649,8 +1694,12 @@ class SurvivalAuthority:
     ) -> AppendBatchResult:
         if policy.mode in {SurvivalMode.DISABLED, SurvivalMode.NARRATIVE}:
             raise ValueError("survival_mode_no_authority_tick")
-        existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
+        existing = self._replay_survival_settlement(
+            command_id=command_id, idempotency_key=idempotency_key,
+        )
         if existing is not None:
+            if not existing.committed:
+                return existing
             prior_events = tuple(self._store.get_event(event_id) for event_id in existing.committed_event_ids)
             exact = (
                 len(prior_events) == 1
@@ -1666,7 +1715,7 @@ class SurvivalAuthority:
             )
             if not exact:
                 return self._rejected_append(command_id, "idempotency_key_reused")
-            return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+            return existing
         next_state, plan = self.tick(policy=policy, definition=definition, state=state, tick=tick)
         stream_id = f"gameplay:survival:{actor_ref}"
         plan_payload = None
@@ -1715,8 +1764,12 @@ class SurvivalAuthority:
         provided = set(accepted_reservation_refs)
         if required and not required.issubset(provided):
             raise ValueError("reservation_required")
-        existing = self._store.get_by_idempotency(self._PRINCIPAL, idempotency_key)
+        existing = self._replay_survival_settlement(
+            command_id=command_id, idempotency_key=idempotency_key,
+        )
         if existing is not None:
+            if not existing.committed:
+                return existing
             prior_events = tuple(self._store.get_event(event_id) for event_id in existing.committed_event_ids)
             exact = (
                 len(prior_events) == 1
@@ -1732,7 +1785,7 @@ class SurvivalAuthority:
             )
             if not exact:
                 return self._rejected_append(command_id, "idempotency_key_reused")
-            return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+            return existing
         stream_id = f"gameplay:survival:{actor_ref}"
         batch = build_atomic_event_batch(
             command_id=command_id,

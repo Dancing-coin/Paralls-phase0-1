@@ -5,7 +5,12 @@ from typing import TYPE_CHECKING
 
 from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.models import AppendBatchResult
-from app.gameplay.life_state_runtime import CanonicalLifeStateAuthority
+from app.gameplay.life_state_runtime import (
+    CanonicalLifeStateAuthority,
+    LifeStateHistoryError,
+    canonical_life_state_payload,
+    read_life_state_events,
+)
 
 if TYPE_CHECKING:
     from app.gameplay.resource_materialization import CharacterResourceMaterializationCaller
@@ -201,24 +206,59 @@ class PopulationActivationPresenceService:
                                    activation: ActivationReceipt,
                                    presence: PresenceReceipt) -> AppendBatchResult:
         """Create the first alive fact only after Presence has committed."""
-        life_stream = f"gameplay:character:life:{proposal.profile_ref}"
-        initial_alive = [event for event in self.store.read_stream(
-            life_stream, event_type="gameplay.character.life_state_changed"
-        ) if event.payload.get("to_state") == "alive"]
+        initial_alive = []
+        try:
+            life_events = read_life_state_events(self.store, proposal.profile_ref)
+        except LifeStateHistoryError as error:
+            if error.code != "life_state_receipt_invalid":
+                raise
+            life_events = self.store.read_stream(
+                f"gameplay:character:life:{proposal.profile_ref}"
+            )
+            initial_alive = [
+                (event, canonical_life_state_payload(
+                    self.store, event, validate_receipt=False,
+                ))
+                for event in life_events
+                if event.payload.get("to_state") == "alive"
+            ]
+            if len(initial_alive) != 1:
+                raise
+            original, payload = initial_alive[0]
+            presence_event_id = payload.get("source_presence_event_id")
+            idempotency_key = f"life-state:presence:{presence_event_id}"
+            if self.store.get_by_idempotency(
+                "authority:character:life-state:presence-admission", idempotency_key,
+            ) is None:
+                raise
+            return self.life_state_authority.initialize_alive_from_presence(
+                activation_event_id=payload.get("source_activation_event_id", ""),
+                presence_event_id=presence_event_id or "",
+                expected_activation_revision=payload.get("source_activation_revision"),
+                expected_presence_revision=payload.get("source_presence_revision"),
+                command_id=original.command_id,
+                idempotency_key=idempotency_key,
+                causation_id=original.causation_id,
+                correlation_id=original.correlation_id,
+            )
+        for event in life_events:
+            payload = canonical_life_state_payload(self.store, event)
+            if payload.get("to_state") == "alive":
+                initial_alive.append((event, payload))
         if initial_alive:
             if len(initial_alive) != 1:
                 raise ValueError("life_state_initial_receipt_invalid")
             # Reappearance keeps character life continuity. Validate the original
             # admission receipt instead of trusting an arbitrary alive row or
             # trying to initialize alive again for the new entity incarnation.
-            original = initial_alive[0]
+            original, payload = initial_alive[0]
             result = self.life_state_authority.initialize_alive_from_presence(
-                activation_event_id=original.payload.get("source_activation_event_id", ""),
-                presence_event_id=original.payload.get("source_presence_event_id", ""),
-                expected_activation_revision=original.payload.get("source_activation_revision"),
-                expected_presence_revision=original.payload.get("source_presence_revision"),
+                activation_event_id=payload.get("source_activation_event_id", ""),
+                presence_event_id=payload.get("source_presence_event_id", ""),
+                expected_activation_revision=payload.get("source_activation_revision"),
+                expected_presence_revision=payload.get("source_presence_revision"),
                 command_id=original.command_id,
-                idempotency_key=f"life-state:presence:{original.payload.get('source_presence_event_id', '')}",
+                idempotency_key=f"life-state:presence:{payload.get('source_presence_event_id', '')}",
                 causation_id=original.causation_id,
                 correlation_id=original.correlation_id,
             )

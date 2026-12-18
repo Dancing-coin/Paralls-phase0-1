@@ -16,6 +16,7 @@
 | `backend/app/gameplay/l5_reaction.py`、`backend/tests/test_l5_reaction.py` | M6-1 Reaction 声明校验 |
 | `backend/app/gameplay/l5_pipeline.py` | M6-2 Pipeline 声明与输入绑定校验 |
 | `backend/app/gameplay/l5_workflow.py`、`backend/tests/test_l5_workflow.py` | M6-3 Workflow 声明校验 |
+| `backend/app/main.py` | 统一 A 主线程后的 A 独占生产装配与 API 边界 |
 
 B 的调用不算修改：B 迁移 `debt`、`contract` 时导入并调用 `owner_runtime_base` 是允许的。B 需要这些文件发生变化时，走 `requests/thread-b.md`。
 
@@ -44,7 +45,7 @@ B 的调用不算修改：B 迁移 `debt`、`contract` 时导入并调用 `owner
 
 - `backend/app/gameplay/land_right_runtime.py`：读取 credential，写 ownership 事件。它同时跨 A 的两个首域，暂视为 A 的；B 不改。
 - `backend/app/gameplay/adventure_basic_reference.py`、`adventure_basic_closure.py`：构造或读取 credential 链路，暂视为 A 的。
-- `backend/app/main.py`：两边在吸收时都改过，语义交互只有全量测试作证据。任何一方改它之前，先在 `comms/` 通知对方。
+- `backend/app/main.py`：本文件原先标为未分配/交叉；2026-12-11 统一 A 主线程后由 A 独占维护。此前需要双线程通知的旧规则已被当前归属覆盖，B 只作为历史来源且不再实施。
 - 事件 schema 声明：在 A 的 0.5 项完成前，B 的新事件类型只能走请求。
 
 ## 五、线程 A 的前置交付队列

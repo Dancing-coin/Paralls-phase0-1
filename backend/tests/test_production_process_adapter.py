@@ -85,6 +85,46 @@ def test_package_start_commits_process_and_step_with_real_source_revision():
     assert store.export_snapshot() == before
 
 
+def test_committed_process_events_are_dispatched_to_the_authority_graph(tmp_path):
+    from app.gameplay.dispatcher import GameplayOutboxDispatcher
+    from app import config as config_module, main
+    from app.models.siming_heavenly_graph import HeavenlyGraphScope, HeavenlyNodeQuery
+
+    store, authority, facility = _authority()
+    result = authority.settle_recipe_production_start(intent=_intent(facility=facility))
+    assert result.committed
+
+    previous_settings = main.settings
+    main.settings = config_module.Settings(
+        heavenly_graph_path=str(tmp_path / "process-graph.sqlite3"),
+        siming_heavenly_mode="off",
+    )
+    main.reset_runtime_state()
+    try:
+        bus = main.authority_event_bus
+        expected_event_ids = set(result.committed_event_ids)
+        dispatch = GameplayOutboxDispatcher(store=store, bus=bus).dispatch_pending()
+        projected = main.heavenly_graph.query_nodes(
+            HeavenlyNodeQuery(
+                scope=HeavenlyGraphScope(
+                    world_id="world:demo",
+                    session_id="session:demo",
+                    story_branch_id="branch:main",
+                    room_id="room_demo",
+                    scene_id="scene_demo",
+                ),
+                valid_at=100,
+                node_types=["causal_event"],
+            )
+        )
+
+        assert dispatch.failed_count == 0
+        assert expected_event_ids <= {node.provenance.source_ref for node in projected}
+    finally:
+        main.close_runtime_resources()
+        main.settings = previous_settings
+
+
 def test_package_start_retry_rejects_missing_recipe_snapshot_without_writes(monkeypatch):
     store, authority, facility = _authority()
     intent = _intent(facility=facility)
@@ -452,6 +492,9 @@ def test_process_rebuild_rejects_forged_step_reference(monkeypatch, field, value
 
 @pytest.mark.parametrize("terminal", ["finish", "failure"])
 def test_durable_production_process_checkpoint_tail_at_every_event_boundary(tmp_path, terminal):
+    import sqlite3
+    from contextlib import closing
+
     from app.gameplay.construction_production_runtime import ConstructionProductionAuthority
     from app.gameplay.event_store import DurableGameplayEventStore
     from app.gameplay.process_runtime import ProcessProjector
@@ -521,8 +564,13 @@ def test_durable_production_process_checkpoint_tail_at_every_event_boundary(tmp_
     reopened = DurableGameplayEventStore(path)
     try:
         assert rebuild_production_processes(reopened) == expected
+        assert len(reopened.list_projection_checkpoints()) == len(checkpoints)
+        digest = ProcessProjector().create_checkpoint(
+            reopened.read_events(), PRODUCTION_PROCESS_EVENT_TYPES,
+        ).projection_hash
         for checkpoint in checkpoints:
             saved = reopened.get_projection_checkpoint(checkpoint.checkpoint_id)
+            assert saved == checkpoint
             assert rebuild_production_processes(reopened, checkpoint=saved) == expected
         authority = ConstructionProductionAuthority(store=reopened, package_registry=registry)
         assert authority.projector() == projection
@@ -537,6 +585,27 @@ def test_durable_production_process_checkpoint_tail_at_every_event_boundary(tmp_
             rebuild_production_processes(reopened, checkpoint=forged)
     finally:
         reopened.close()
+
+    with closing(sqlite3.connect(path)) as connection, connection:
+        deleted = connection.executemany(
+            "DELETE FROM checkpoints WHERE id = ?",
+            [(checkpoint.checkpoint_id,) for checkpoint in checkpoints],
+        )
+        assert deleted.rowcount == len(checkpoints)
+
+    with closing(DurableGameplayEventStore(path)) as rebuilt:
+        assert rebuilt.list_projection_checkpoints() == []
+        assert rebuild_production_processes(rebuilt) == expected
+        assert ProcessProjector().create_checkpoint(
+            rebuilt.read_events(), PRODUCTION_PROCESS_EVENT_TYPES,
+        ).projection_hash == digest
+        authority = ConstructionProductionAuthority(store=rebuilt, package_registry=registry)
+        assert authority.projector() == projection
+        replayed = (authority.settle_recipe_production_finish(intent=intent) if terminal == "finish"
+                    else authority.settle_recipe_production_failure(intent=intent))
+        assert replayed == outcome.model_copy(update={"idempotency_status": "duplicate_replayed"})
+        assert rebuilt.export_snapshot() == before | {"projection_checkpoints": []}
+
 
 
 def test_complete_schema_bundle_registers_discoverable_production_lifecycle():

@@ -1,0 +1,11 @@
+{
+  "head": "working-tree",
+  "description": "M8 Ecology Platform typed checkpoint deletion and reopen of the region close receipt",
+  "tests": [
+    {
+      "test_name": "tests/test_ecology_platform_runtime.py::test_ecology_platform_records_and_close_are_deterministic_and_checkpoint_safe",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

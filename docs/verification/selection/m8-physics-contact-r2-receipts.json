@@ -1,0 +1,26 @@
+{
+  "head": "working-tree",
+  "description": "Signed Physics Contact R2 with original receipt recovery and zero-write durable receipt rejection after SQLite reopen",
+  "tests": [
+    {
+      "test_name": "tests/test_physics_contact_receipt.py::test_physics_contact_exact_retry_validates_durable_receipt[None]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_physics_contact_receipt.py::test_physics_contact_exact_retry_validates_durable_receipt[global_sequence]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_physics_contact_receipt.py::test_physics_contact_exact_retry_validates_durable_receipt[stream_revision]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_physics_contact_receipt.py::test_physics_contact_exact_retry_validates_durable_receipt[other_transaction]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

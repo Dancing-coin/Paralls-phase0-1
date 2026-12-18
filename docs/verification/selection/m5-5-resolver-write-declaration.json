@@ -1,0 +1,16 @@
+{
+  "head": "794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5",
+  "description": "H5 direct Resolver registration requires an explicit write set and accepts an explicitly empty set.",
+  "tests": [
+    {
+      "test_name": "tests/test_credential_facttype_rejections.py::test_resolver_rejects_missing_write_declaration",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_credential_facttype_rejections.py::test_resolver_accepts_explicit_empty_write_set",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "head": "working-tree",
+  "description": "Patch Lifecycle candidate install and active-set retries after durable reopen",
+  "tests": [
+    {
+      "test_name": "tests/test_gameplay_patch_rule_settlement.py::test_rule_settlement_retry_recovers_original_result_after_reopen[intact]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_patch_rule_settlement.py::test_rule_settlement_retry_recovers_original_result_after_reopen[command_id]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_patch_rule_settlement.py::test_rule_settlement_retry_recovers_original_result_after_reopen[global_sequence_range]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_patch_lifecycle_authority.py::test_patch_lifecycle_retry_validates_original_receipt_after_reopen[install-intact]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_patch_lifecycle_authority.py::test_patch_lifecycle_retry_validates_original_receipt_after_reopen[install-command_id]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_patch_lifecycle_authority.py::test_patch_lifecycle_retry_validates_original_receipt_after_reopen[install-global_sequence_range]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_patch_lifecycle_authority.py::test_patch_lifecycle_retry_validates_original_receipt_after_reopen[enable-intact]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_patch_lifecycle_authority.py::test_patch_lifecycle_retry_validates_original_receipt_after_reopen[enable-command_id]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_gameplay_patch_lifecycle_authority.py::test_patch_lifecycle_retry_validates_original_receipt_after_reopen[enable-global_sequence_range]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

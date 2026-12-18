@@ -148,7 +148,53 @@ def test_real_owner_chain_equips_and_replays_after_durable_close_reopen(tmp_path
     reopened.close()
 
 
-def test_registered_mana_focus_content_uses_production_admission_and_resource_bridge(tmp_path):
+def test_admission_filters_other_actor_equipment_events_before_projection(tmp_path):
+    store, _, service = _setup(tmp_path)
+    equipped = service.submit(_command(), connection_ref="connection:equipment")
+    assert equipped.committed
+    activation = store.get_event(equipped.committed_event_ids[-1])
+    foreign_payload = {**activation.payload, "actor_ref": "char_b"}
+    assert store.append_batch({
+        "transaction_id": "tx:foreign-equipment-activation",
+        "command_id": "cmd:foreign-equipment-activation",
+        "expected_stream_revisions": {"gameplay:equipment:char_b": 0},
+        "pinned_revisions": {},
+        "events": [{
+            "event_id": "evt:foreign-equipment-activation",
+            "event_type": activation.event_type,
+            "schema_version": activation.schema_version,
+            "stream_id": "gameplay:equipment:char_b",
+            "stream_revision": 0,
+            "global_sequence": 0,
+            "transaction_id": "tx:foreign-equipment-activation",
+            "command_id": "cmd:foreign-equipment-activation",
+            "causation_id": "cause:foreign-equipment-activation",
+            "correlation_id": "corr:foreign-equipment-activation",
+            "visibility_policy": activation.visibility_policy,
+            "payload": foreign_payload,
+        }],
+        "idempotency_record": {
+            "principal_ref": "test:equipment-fixture",
+            "idempotency_key": "foreign-equipment-activation",
+            "payload_digest": "foreign-equipment-activation",
+        },
+        "outbox_entries": [],
+        "result_digest": "foreign-equipment-activation",
+        "projection_refresh_hints": [],
+    }).committed
+
+    result = service.submit(_command(operation="unequip", item_id="", slot_key="",
+        activation_id=activation.payload["activation_id"], idempotency_key="unequip:1"),
+        connection_ref="connection:equipment")
+
+    assert result.committed
+    ended = store.get_event(result.committed_event_ids[-1])
+    assert ended.event_type == "gameplay.equipment.activation_ended"
+    assert ended.payload["actor_ref"] == ACTOR
+    store.close()
+
+
+def test_registered_mana_focus_content_uses_production_admission_and_resource_bridge(tmp_path, monkeypatch):
     store = DurableGameplayEventStore(tmp_path / "formal-content.sqlite")
     inventory = InventoryDefinitionRegistry()
     equipment = EquipmentDefinitionRegistry()
@@ -170,8 +216,18 @@ def test_registered_mana_focus_content_uses_production_admission_and_resource_br
         item_id="focus:1", definition_id="item:mana-focus-charm@1", quantity=1,
         container_id="container:bag", idempotency_key="focus:item",
         causation_id="cause", correlation_id="corr").committed
+    resource_stream = f"gameplay:resources:{ACTOR}"
+    read_streams = []
+    original_read_stream = store.read_stream
+
+    def trace_read_stream(stream_id, *args, **kwargs):
+        read_streams.append(stream_id)
+        return original_read_stream(stream_id, *args, **kwargs)
+
+    monkeypatch.setattr(store, "read_stream", trace_read_stream)
     result = service.submit(_command(item_id="focus:1", slot_key="charm"), connection_ref="connection:equipment")
     assert result.committed
+    assert resource_stream in read_streams
     resources = ResourceBodyRuntimeProjector().rebuild_resources(ACTOR,
         store.read_stream(f"gameplay:resources:{ACTOR}"))
     assert resources.entries["core.mana"].modifier_ledger[0]["amount"] == 1

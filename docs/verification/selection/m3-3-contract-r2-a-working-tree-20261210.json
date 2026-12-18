@@ -1,0 +1,66 @@
+{
+  "head": "working-tree:794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5+5e1b4fda+a75924c2",
+  "description": "A worktree composition of B Contract idempotent replay, fulfillment, cross-key receipt validation and S-8 historical municipal receipt compatibility",
+  "tests": [
+    {
+      "test_name": "tests/test_inf2ae_facility_commissioning_review_contract.py::test_commissioning_review_fulfillment_has_fixed_evidence_and_replay",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_inf2ag_public_workshop_service_contract.py::test_public_workshop_contract_duplicate_and_generic_paths_are_zero_write",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_inf2ag_public_workshop_service_contract.py::test_public_workshop_duplicate_rejects_event_index_transaction_mismatch_without_write",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_inf2ag_public_workshop_service_contract.py::test_public_workshop_fulfillment_rejects_result_for_wrong_transaction_without_write",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_inf3s_government_drought_assessment_contract.py::test_duplicate_rejects_a_valid_receipt_belonging_to_another_idempotency_key",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_inf3t_municipal_drought_assessment_fulfillment.py::test_exact_inf3s_assessment_contract_fulfills_with_fixed_two_event_vector_and_replay",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_inf3t_municipal_drought_assessment_fulfillment.py::test_municipal_historical_receipts_replay_after_write_route_change",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_contract_runtime.py::test_g1_contract_replay_boundaries[create]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_contract_runtime.py::test_g1_contract_replay_boundaries[fulfill]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_contract_runtime.py::test_g1_contract_replay_boundaries[terminate]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_contract_runtime.py::test_g1_contract_replay_boundaries[complete]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_organization_government_social_recipe_acceptance.py::test_contract_ogs_eligibility_replays_original_receipt_after_sqlite_reopen",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "head": "working-tree",
+  "description": "Municipal Drought Assessment certificate concurrent exact retry and malformed durable receipt denial",
+  "tests": [
+    {
+      "test_name": "tests/test_municipal_certificate_concurrent_receipts.py::test_certificate_concurrent_receipt[damaged-append]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_municipal_certificate_concurrent_receipts.py::test_certificate_concurrent_receipt[intact-append]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_municipal_certificate_concurrent_receipts.py::test_certificate_concurrent_receipt[ownership-head]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_municipal_certificate_concurrent_receipts.py::test_certificate_concurrent_receipt[projection]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

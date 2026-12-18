@@ -1,10 +1,11 @@
 """Morale refolds from committed garrison and LifeState history."""
 from __future__ import annotations
 
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Callable, Mapping
 
 from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.life_state_runtime import canonical_life_state_payload
 from app.gameplay.models import AppendBatchResult, GameplayEvent, GameplayFailure
 from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.organization_government_social_platform_runtime import (
@@ -62,7 +63,10 @@ class MoraleRefoldAuthority:
                 or definition.lower != Decimal("0")
                 or definition.upper != Decimal("100")
                 or definition.aggregation_mode != "distribution"
-                or definition.refold_model_ref != "morale_refold@1"
+                or (
+                    refold_resolver is calculate_morale_percentage
+                    and definition.refold_model_ref != "morale_refold@1"
+                )
             ):
                 raise ValueError("morale_refold_definition_invalid")
         self.store = store
@@ -99,35 +103,15 @@ class MoraleRefoldAuthority:
             death = self.store.get_event(death_event_id)
         except KeyError:
             return self._reject(death_event_id, "morale_death_source_unknown")
-        if not self._valid_death(death):
+        actor_ref = self._verified_casualty_actor(death)
+        if actor_ref is None:
             return self._reject(death_event_id, "morale_death_source_invalid")
 
-        principal = _MORALE_PRINCIPAL
         command_id = f"morale-refold:{death.event_id}"
-        idempotency_key = command_id
-        idempotency_record = self.store.get_idempotency_record(principal, idempotency_key)
-        if idempotency_record is not None:
-            try:
-                prior = replay_duplicate(
-                    self.store,
-                    principal=principal,
-                    idempotency_key=idempotency_key,
-                    payload_digest=idempotency_record.payload_digest,
-                    error_factory=PoolError,
-                    missing_result_code="morale_idempotency_missing_result",
-                    transaction_mismatch_code="morale_replay_transaction_mismatch",
-                    event_count_mismatch_code="morale_replay_event_count_mismatch",
-                    event_missing_code="morale_replay_event_missing",
-                    expected_event_types=("gameplay.pool.adjusted",),
-                    expected_command_id=command_id,
-                    expected_transaction_id=f"tx:{command_id}",
-                )
-            except PoolError as exc:
-                return self._reject(command_id, str(exc))
-            if prior is not None:
-                return prior
+        prior = self._replay_casualty_receipt(command_id=command_id, death_event_id=death.event_id)
+        if prior is not None:
+            return prior
 
-        actor_ref = death.payload.get("actor_ref")
         selected: tuple[tuple[str, str], PoolDefinition] | None = None
         roster: OrganizationGarrisonRosterSnapshot | None = None
         for key, definition in self._definitions.items():
@@ -166,6 +150,15 @@ class MoraleRefoldAuthority:
             return self._reject(command_id, "morale_death_not_in_roster_history")
 
         definition = selected[1]
+        try:
+            target = self._refold_resolver(
+                sum(state == "alive" for state in states.values()), len(states),
+            )
+        except (ValueError, InvalidOperation, KeyError, TypeError):
+            return self._reject(command_id, "morale_refold_output_invalid")
+        if not target.is_finite() or not definition.lower <= target <= definition.upper:
+            return self._reject(command_id, "morale_refold_output_invalid")
+
         if not self.store.read_stream(definition.fact_type):
             initialized = self.initialize(
                 organization_ref=selected[0][0],
@@ -176,24 +169,60 @@ class MoraleRefoldAuthority:
             )
             if not initialized.committed:
                 return initialized
-        target = self._refold_resolver(
-            sum(state == "alive" for state in states.values()), len(states),
-        )
         projection = self.projection(definition.fact_type)
-        return self._pool.adjust(
-            fact_type=definition.fact_type,
-            delta=target - projection.value,
-            reason_code="manual_authority",
-            command_id=command_id,
-            idempotency_key=idempotency_key,
-            expected_revision=projection.source_revision,
-            causation_id=death.event_id,
-            correlation_id=f"siege:{selected[0][0]}",
-            model_ref="morale_refold@1",
-            input_revision_vector=input_pins,
-            read_stream_revisions=current_reads,
-            event_time=death.event_time,
-        )
+        try:
+            result = self._pool.adjust(
+                fact_type=definition.fact_type,
+                delta=target - projection.value,
+                reason_code="manual_authority",
+                command_id=command_id,
+                idempotency_key=command_id,
+                expected_revision=projection.source_revision,
+                causation_id=death.event_id,
+                correlation_id=f"siege:{selected[0][0]}",
+                model_ref=definition.refold_model_ref,
+                input_revision_vector=input_pins,
+                read_stream_revisions=current_reads,
+                event_time=death.event_time,
+            )
+        except PoolError as exc:
+            if str(exc) not in ("idempotency_key_reused", "revision_conflict"):
+                raise
+            prior = self._replay_casualty_receipt(command_id=command_id, death_event_id=death.event_id)
+            if prior is None:
+                raise
+            return prior
+        if result.idempotency_status == "duplicate_replayed":
+            prior = self._replay_casualty_receipt(command_id=command_id, death_event_id=death.event_id)
+            if prior is None:
+                return self._reject(command_id, "morale_idempotency_missing_result")
+            return prior
+        return result
+
+    def _replay_casualty_receipt(self, *, command_id: str, death_event_id: str) -> AppendBatchResult | None:
+        record = self.store.get_idempotency_record(_MORALE_PRINCIPAL, command_id)
+        if record is None:
+            return None
+        try:
+            prior = replay_duplicate(
+                self.store,
+                principal=_MORALE_PRINCIPAL,
+                idempotency_key=command_id,
+                payload_digest=record.payload_digest,
+                error_factory=PoolError,
+                missing_result_code="morale_idempotency_missing_result",
+                transaction_mismatch_code="morale_replay_transaction_mismatch",
+                event_count_mismatch_code="morale_replay_event_count_mismatch",
+                event_missing_code="morale_replay_event_missing",
+                expected_event_types=("gameplay.pool.adjusted",),
+                expected_command_id=command_id,
+                expected_transaction_id=f"tx:{command_id}",
+            )
+            if prior is not None and self.store.get_event(prior.committed_event_ids[0]).causation_id != death_event_id:
+                return self._reject(command_id, "idempotency_key_reused")
+        except PoolError as exc:
+            return self._reject(command_id, str(exc))
+        return prior
 
     def projection(self, fact_type: str):
         definition = next((row for row in self._definitions.values() if row.fact_type == fact_type), None)
@@ -202,6 +231,10 @@ class MoraleRefoldAuthority:
         return PoolProjector().rebuild_from_store(
             self.store, fact_type, definitions={fact_type: definition},
         )
+
+    def fact_type_for_scope(self, organization_ref: str, role_ref: str) -> str | None:
+        definition = self._definitions.get((organization_ref, role_ref))
+        return definition.fact_type if definition is not None else None
 
     def projection_at(
         self,
@@ -256,7 +289,7 @@ class MoraleRefoldAuthority:
                 if stream_id.startswith("input:")
             }
             if (event.event_type == "gameplay.pool.adjusted"
-                    and (event.payload.get("model_ref") != "morale_refold@1" or not input_revisions)):
+                    and (event.payload.get("model_ref") != definition.refold_model_ref or not input_revisions)):
                 return None
             if any(
                 transaction.read_stream_revisions.get(stream_id, -1) < revision
@@ -306,22 +339,28 @@ class MoraleRefoldAuthority:
         except KeyError as exc:
             raise PoolError("morale_garrison_unknown") from exc
 
-    def _valid_death(self, event: GameplayEvent) -> bool:
-        actor_ref = event.payload.get("actor_ref")
-        return (
-            event.event_type == _LIFE_EVENT
-            and event.schema_version in (1, 2)
-            and event.visibility_policy == "project"
-            and event.payload.get("to_state") == "dead"
-            and isinstance(actor_ref, str)
-            and actor_ref.startswith("character:")
-            and event.stream_id == f"gameplay:character:life:{actor_ref}"
-            and self.store.transaction_owns_event(
+    def _verified_casualty_actor(self, event: GameplayEvent) -> str | None:
+        try:
+            payload = canonical_life_state_payload(self.store, event)
+        except ValueError:
+            return None
+        actor_ref = payload.get("actor_ref")
+        if (
+            event.event_type not in {_LIFE_EVENT, "gameplay.machine.transitioned"}
+            or event.schema_version not in (1, 2)
+            or event.visibility_policy != "project"
+            or payload.get("to_state") != "dead"
+            or not isinstance(actor_ref, str)
+            or not actor_ref.startswith("character:")
+            or event.stream_id != f"gameplay:character:life:{actor_ref}"
+            or not self.store.transaction_owns_event(
                 transaction_id=event.transaction_id,
                 event_id=event.event_id,
                 principal_ref=_LIFE_PRINCIPALS["dead"],
             )
-        )
+        ):
+            return None
+        return actor_ref
 
     def _life_state_at(
         self, member_ref: str, events: list[GameplayEvent]
@@ -332,16 +371,20 @@ class MoraleRefoldAuthority:
         previous_sequence = 0
         previous_revision = 0
         for event in events:
-            target = event.payload.get("to_state")
+            try:
+                payload = canonical_life_state_payload(self.store, event)
+            except ValueError:
+                return None
+            target = payload.get("to_state")
             principal = _LIFE_PRINCIPALS.get(target)
             if (
-                event.event_type != _LIFE_EVENT
+                event.event_type not in {_LIFE_EVENT, "gameplay.machine.transitioned"}
                 or event.schema_version not in (1, 2)
                 or event.visibility_policy != "project"
                 or event.stream_id != f"gameplay:character:life:{member_ref}"
-                or event.payload.get("actor_ref") != member_ref
+                or payload.get("actor_ref") != member_ref
                 or target not in {"alive", "dead"}
-                or event.payload.get("from_state") != state
+                or payload.get("from_state") != state
                 or event.global_sequence <= previous_sequence
                 or event.stream_revision != previous_revision + 1
                 or not self.store.transaction_owns_event(

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -12,11 +12,13 @@ from typing import Any, Callable, Iterator, Mapping
 
 import yaml
 from yaml.nodes import MappingNode, ScalarNode, SequenceNode
-from yaml.tokens import AliasToken, AnchorToken, TagToken
+from yaml.tokens import AliasToken, AnchorToken, DirectiveToken, TagToken
 
 from app.gameplay.fact_type_registry import (
-    REGISTERED_FACT_TYPE_PRIMITIVES, REGISTERED_OWNER_DECLARATIONS, REGISTERED_OWNER_IDS, FactTypeRegistry,
-    RegistrationRejected, Violation, freeze,
+    REGISTERED_FACT_TYPE_PRIMITIVES, REGISTERED_OWNER_DECLARATIONS, REGISTERED_OWNER_IDS,
+    REGISTERED_OWNER_NATIVE_SUBDOMAINS, FactTypeRegistry, RegistrationRejected,
+    ResolverCapabilityRegistration, Violation, fact_type_patterns_overlap, freeze,
+    incompatible_fact_type_fields, principal_selector_violations,
 )
 from app.gameplay.event_schema_registry import (
     EventSchemaRegistry, EventSchemaRegistryError, create_stormnight_event_schema_registry,
@@ -27,6 +29,10 @@ from app.gameplay.l5_play_pattern import PlayPattern, PlayPatternRejected, compi
 from app.gameplay.l5_reaction import Reaction, ReactionRejected, compile_reactions
 from app.gameplay.l5_workflow import Workflow, compile_workflow
 from app.gameplay.pool_runtime import PoolDefinition, PoolError, PoolThreshold
+
+
+CommandFactSet = set[str] | frozenset[str]
+PackCommandFactOutputs = Mapping[str, CommandFactSet | Callable[[FactTypeRegistry], CommandFactSet]]
 
 
 @dataclass(frozen=True)
@@ -56,6 +62,44 @@ class LoadedPack:
     play_patterns: Mapping[str, PlayPattern] = field(default_factory=lambda: MappingProxyType({}))
     temporal_effects: Mapping[str, Mapping[str, Any]] = field(default_factory=lambda: MappingProxyType({}))
     facility_gate_profiles: Mapping[str, Mapping[str, Any]] = field(default_factory=lambda: MappingProxyType({}))
+
+
+_SEMVER_NUMBER = r"(?:0|[1-9][0-9]*)"
+_SEMVER_PRERELEASE_ID = rf"(?:{_SEMVER_NUMBER}|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+_PACK_VERSION_PATTERN = re.compile(
+    rf"{_SEMVER_NUMBER}(?:\.{_SEMVER_NUMBER}){{2}}"
+    rf"(?:-{_SEMVER_PRERELEASE_ID}(?:\.{_SEMVER_PRERELEASE_ID})*)?"
+    r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
+)
+
+
+def _valid_pack_version(value: Any) -> bool:
+    return isinstance(value, str) and _PACK_VERSION_PATTERN.fullmatch(value) is not None
+
+
+def _machine_definition_error(spec: Mapping[str, Any]) -> str | None:
+    states = spec["states"]
+    terminal_states = spec["terminal_states"]
+    reentrant_terminal_states = spec.get("reentrant_terminal_states", [])
+    transitions = spec["transitions"]
+
+    if not states or any(not state for state in states) or len(states) != len(set(states)):
+        return "declare unique, nonempty machine states"
+    if len(terminal_states) != len(set(terminal_states)) or not set(terminal_states).issubset(states):
+        return "terminal states must be unique members of the declared state set"
+    if (not isinstance(reentrant_terminal_states, list)
+            or len(reentrant_terminal_states) != len(set(reentrant_terminal_states))
+            or not set(reentrant_terminal_states).issubset(terminal_states)):
+        return "reentrant terminal states must be unique terminal state members"
+
+    transition_pairs = [tuple(transition) for transition in transitions]
+    declared_states = set(states)
+    if (len(transition_pairs) != len(set(transition_pairs))
+            or any(source not in declared_states or target not in declared_states
+                   or (source in terminal_states and source not in reentrant_terminal_states)
+                   for source, target in transition_pairs)):
+        return "transitions must be unique edges between declared states and declared reentrant terminals"
+    return None
 
 
 def _validate_pool_definition(target: str, spec: Any) -> None:
@@ -120,6 +164,7 @@ def _facility_gate_profile_violations(
         yield "facility_gate_profile_invalid", "declare the three Gate Pool FactTypes and impact deltas"
         return
 
+    pool_scales = []
     for field, suffix in (
         ("integrity_fact_type", "integrity"),
         ("durability_fact_type", "durability"),
@@ -131,6 +176,11 @@ def _facility_gate_profile_violations(
         if (fact_type != expected or expected not in pool_defs or not isinstance(fact_spec, dict)
                 or fact_spec.get("owner_ref") != "Production" or fact_spec.get("primitive") != "pool"):
             yield "facility_gate_pool_reference_invalid", f"reference the registered Production Pool {expected}"
+        else:
+            pool_scales.append(pool_defs[expected]["decimals"])
+
+    if len(set(pool_scales)) > 1:
+        yield "pack_pool_scale_invalid", "use one scale across the Gate impact calculation"
 
     hysteresis = pool_defs.get(f"fact:facility:{gate_ref}:integrity", {}).get("hysteresis")
     if not isinstance(hysteresis, list) or sum(
@@ -143,18 +193,16 @@ def _facility_gate_profile_violations(
         yield "facility_gate_impact_invalid", "declare nonempty negative deltas for versioned impact kinds"
         return
     for impact_kind_ref, delta in impact_deltas.items():
-        try:
-            valid_delta = (
-                isinstance(impact_kind_ref, str)
-                and re.fullmatch(r"impact_kind:[a-z0-9-]+@[1-9][0-9]*", impact_kind_ref) is not None
-                and type(delta) is str
-                and Decimal(delta).is_finite()
-                and Decimal(delta) < 0
-            )
-        except InvalidOperation:
-            valid_delta = False
-        if not valid_delta:
-            yield "facility_gate_impact_invalid", "use finite negative decimal-string deltas and versioned impact-kind refs"
+        if not (
+            isinstance(impact_kind_ref, str)
+            and re.fullmatch(r"impact_kind:[a-z0-9-]+@[1-9][0-9]*", impact_kind_ref)
+            and isinstance(delta, str)
+            and re.fullmatch(r"-[0-9]+(?:\.[0-9]+)?", delta)
+            and Decimal(delta) < 0
+        ):
+            yield "facility_gate_impact_invalid", "use negative base-10 decimal strings and versioned impact-kind refs"
+        elif any(len(delta.partition(".")[2]) > scale for scale in pool_scales):
+            yield "pack_pool_scale_invalid", "represent Gate impact deltas at the declared Pool scale"
 
 
 def _impact_violations(
@@ -185,7 +233,8 @@ def _impact_violations(
     orders = []
     fact_orders = []
     hosts = set()
-    for layer in layers:
+    dependency_graph: dict[int, set[int]] = {index: set() for index in range(len(layers))}
+    for layer_index, layer in enumerate(layers):
         if isinstance(layer, dict) and "owner_ref" in layer:
             yield "impact_layer_owner_mismatch", "derive the writer from the registered FactType"
             continue
@@ -215,8 +264,33 @@ def _impact_violations(
         else:
             hosts.add(host)
 
+        if model is not None:
+            for producer_index, producer_layer in enumerate(layers):
+                if producer_index == layer_index or not isinstance(producer_layer, dict):
+                    continue
+                producer_fact_type = producer_layer.get("fact_type")
+                if not isinstance(producer_fact_type, str):
+                    continue
+                if any(fact_type_patterns_overlap(read, producer_fact_type) for read in model.reads):
+                    dependency_graph[producer_index].add(layer_index)
+
     if orders != sorted(set(orders)) or fact_orders != sorted(set(fact_orders)):
         yield "impact_layer_conflicts_order", "list unique layers in ascending FactType resolution order"
+    incoming = [0] * len(layers)
+    for dependents in dependency_graph.values():
+        for dependent in dependents:
+            incoming[dependent] += 1
+    ready = [index for index, count in enumerate(incoming) if count == 0]
+    visited = 0
+    while ready:
+        producer_index = ready.pop()
+        visited += 1
+        for dependent in dependency_graph[producer_index]:
+            incoming[dependent] -= 1
+            if incoming[dependent] == 0:
+                ready.append(dependent)
+    if visited != len(layers):
+        yield "impact_profile_cycle", "remove cross-layer Resolver read/write dependencies that form a cycle"
     if impact_layers_cross_hosts(hosts, len(layers)) and atomicity != "obligation":
         yield "impact_atomic_cross_host", "use obligation unless all layers are pinned to the same host"
 
@@ -365,6 +439,8 @@ def _diagnostic_phase(code: str) -> str:
     if code.startswith(_SCHEMA_DIAGNOSTIC_PREFIXES) or code in {
         "primitive_unknown",
         "primitive_missing",
+        "facttype_cadence_invalid",
+        "facttype_host_invalid",
     }:
         return "schema"
     if code.endswith("_unknown"):
@@ -475,6 +551,10 @@ def _read_pack(directory: Path, *, running: bool = False) -> _PackSource:
                 if isinstance(token, (AnchorToken, AliasToken, TagToken)):
                     forbidden = True
                     reject("pack_yaml_feature_forbidden", path.name, path, token.start_mark.line + 1, "anchors, aliases and explicit tags are forbidden")
+                elif isinstance(token, DirectiveToken) and (token.name, token.value) != ("YAML", (1, 2)):
+                    forbidden = True
+                    reject("pack_yaml_feature_forbidden", path.name, path, token.start_mark.line + 1,
+                           "only the YAML 1.2 version directive is allowed")
             if forbidden:
                 return {}
             node = yaml.compose(text, Loader=yaml.SafeLoader)
@@ -486,6 +566,13 @@ def _read_pack(directory: Path, *, running: bool = False) -> _PackSource:
             reject("pack_schema_invalid", path.name, path, 1, "each file must be a mapping")
             return {}
 
+        def reject_environment_placeholder(value: str, target: str, line: int) -> None:
+            if "${" in value:
+                reject("pack_contains_logic", target, path, line, "environment substitution is forbidden")
+
+        def is_logic_key(value: str) -> bool:
+            return value in {"if", "loop", "script", "code"} or re.match(r"^if[ \t]+\S", value) is not None
+
         def convert(n, target, key=False):
             line = n.start_mark.line + 1
             if isinstance(n, MappingNode):
@@ -496,8 +583,9 @@ def _read_pack(directory: Path, *, running: bool = False) -> _PackSource:
                         continue
                     if k.value in result:
                         reject("pack_key_duplicate", target, path, k.start_mark.line + 1, "duplicate keys are forbidden")
-                    if k.value in {"if", "loop", "script", "code"}:
+                    if is_logic_key(k.value):
                         reject("pack_contains_logic", target, path, k.start_mark.line + 1, "use a registered model reference and data parameters")
+                    reject_environment_placeholder(k.value, target, k.start_mark.line + 1)
                     result[k.value] = convert(v, target)
                 return result
             if isinstance(n, SequenceNode):
@@ -519,8 +607,7 @@ def _read_pack(directory: Path, *, running: bool = False) -> _PackSource:
                 return None
             if n.tag != "tag:yaml.org,2002:str" or n.style not in ('"', "'"):
                 reject("pack_scalar_invalid", target, path, line, "quote string values; only true, false, null and integers may be bare")
-            if "${" in n.value:
-                reject("pack_contains_logic", target, path, line, "environment substitution is forbidden")
+            reject_environment_placeholder(n.value, target, line)
             return n.value
 
         result = {}
@@ -530,8 +617,9 @@ def _read_pack(directory: Path, *, running: bool = False) -> _PackSource:
                 continue
             if k.value in result:
                 reject("pack_key_duplicate", k.value, path, k.start_mark.line + 1, "duplicate entry")
-            if k.value in {"if", "loop", "script", "code"}:
+            if is_logic_key(k.value):
                 reject("pack_contains_logic", k.value, path, k.start_mark.line + 1, "executable keys are forbidden")
+            reject_environment_placeholder(k.value, k.value, k.start_mark.line + 1)
             locations[section, k.value] = (str(path), k.start_mark.line + 1)
             result[k.value] = convert(v, k.value)
         raw_files[path.relative_to(directory).as_posix()] = result
@@ -548,14 +636,28 @@ def _read_pack(directory: Path, *, running: bool = False) -> _PackSource:
     parent = manifest.get("parent_pack")
     if parent is not None and (
         not isinstance(parent, dict) or parent.keys() != {"pack_id", "pack_version"}
-        or any(not isinstance(value, str) or not value for value in parent.values())
+        or not isinstance(parent["pack_id"], str) or not parent["pack_id"]
+        or not _valid_pack_version(parent["pack_version"])
     ):
-        reject("pack_parent_ref_invalid", "parent_pack", manifest_path, 1, "pin the parent package ID and version")
-    for key in ("pack_id", "pack_version"):
-        if not isinstance(manifest.get(key), str) or not manifest[key]:
-            reject("pack_schema_invalid", key, manifest_path, 1, "declare nonempty pack identity and version")
-    if type(manifest.get("schema_version")) is not int or manifest["schema_version"] != 1:
-        reject("pack_schema_invalid", "schema_version", manifest_path, 1, "supported pack schema is 1")
+        file, line = locations["manifest", "parent_pack"]
+        reject("pack_parent_ref_invalid", "parent_pack", file, line,
+               "pin the parent package ID and semantic version")
+    if not isinstance(manifest.get("pack_id"), str) or not manifest["pack_id"]:
+        file, line = locations.get(("manifest", "pack_id"), (manifest_path, 1))
+        reject("pack_schema_invalid", "pack_id", file, line, "declare a nonempty pack identity")
+    if not _valid_pack_version(manifest.get("pack_version")):
+        file, line = locations.get(("manifest", "pack_version"), (manifest_path, 1))
+        reject("pack_schema_invalid", "pack_version", file, line, "declare a semantic version")
+    if type(manifest.get("schema_version")) is not int or manifest["schema_version"] not in (1, 2):
+        reject("pack_schema_invalid", "schema_version", manifest_path, 1, "supported pack schemas are 1 and 2")
+    if "requires_models" in manifest:
+        required_models = manifest["requires_models"]
+        if not isinstance(required_models, list) or any(
+            not isinstance(ref, str) or not ref for ref in required_models
+        ):
+            file, line = locations["manifest", "requires_models"]
+            reject("pack_schema_invalid", "requires_models", file, line,
+                   "declare a list of nonempty code model references")
     contents = manifest.get("contents", {})
     sections = {name: {} for name in (
         "fact_types", "machine_defs", "models", "pool_defs", "entity_types", "impact_profiles",
@@ -596,6 +698,22 @@ def _read_pack(directory: Path, *, running: bool = False) -> _PackSource:
         for target, spec in entries.items():
             file, line = locations[section, target]
             valid = isinstance(spec, dict)
+            if valid and "description" in spec and not isinstance(spec["description"], str):
+                reject("pack_schema_invalid", target, file, line, "entry description must be text")
+            if valid and section in ("workflows", "play_patterns"):
+                steps = spec.get("steps") if section == "workflows" else None
+                if "writes" in spec or (
+                    isinstance(steps, list)
+                    and any(isinstance(step, dict) and "writes" in step for step in steps)
+                ):
+                    reject("pattern_declares_writes", target, file, line,
+                           "declare registered commands or composition references")
+                    continue
+            if valid and section == "reactions":
+                emit = spec.get("emit")
+                if isinstance(emit, dict) and "writes" in emit:
+                    reject("pattern_declares_writes", target, file, line,
+                           "emit a registered command without direct FactType writes")
             if valid and section == "entity_types":
                 slots = spec.get("slots")
                 if not isinstance(slots, list):
@@ -612,6 +730,60 @@ def _read_pack(directory: Path, *, running: bool = False) -> _PackSource:
                         reject("pack_entity_slot_duplicate", target, file, line, "list each FactType pattern once")
                     seen_patterns.add(pattern)
             if valid and section == "fact_types":
+                if "aggregation" in spec and spec["aggregation"] not in ("none", "sum", "distribution", "ordered"):
+                    reject("facttype_aggregation_invalid", target, file, line,
+                           "use none, sum, distribution or ordered")
+                if "unknown_policy" in spec and spec["unknown_policy"] not in ("reject", "propose", "degrade"):
+                    reject("facttype_unknown_policy_invalid", target, file, line,
+                           "use reject, propose or degrade")
+                visibility = spec.get("visibility", {})
+                if isinstance(visibility, dict):
+                    if "class" not in visibility:
+                        reject("facttype_visibility_missing", target, file, line,
+                               "declare visibility.class")
+                        continue
+                    visibility_class = visibility["class"]
+                    if not isinstance(visibility_class, str) or visibility_class not in (
+                        "public", "faction", "private", "secret", "debug_only",
+                    ):
+                        reject("facttype_visibility_class_invalid", target, file, line,
+                               "use public, faction, private, secret or debug_only")
+                        continue
+                    channel = visibility.get("channel")
+                    persistence = visibility.get("persistence")
+                    if "channel" in visibility and channel not in ("direct", "report", "rumor", "inference", "none"):
+                        reject("facttype_visibility_channel_invalid", target, file, line,
+                               "use direct, report, rumor, inference or none")
+                        continue
+                    if "persistence" in visibility and persistence not in ("permanent", "until_expiry", "memory_only"):
+                        reject("facttype_visibility_persistence_invalid", target, file, line,
+                               "use permanent, until_expiry or memory_only")
+                        continue
+                    for field in ("delay", "distortion"):
+                        if field not in visibility:
+                            continue
+                        model = visibility[field]
+                        if (not isinstance(model, dict)
+                                or not isinstance(model.get("model_ref"), str) or not model["model_ref"]
+                                or not isinstance(model.get("params"), dict)):
+                            reject(f"facttype_visibility_{field}_invalid", target, file, line,
+                                   "declare a nonempty model_ref and a params mapping")
+                    learners = visibility.get("learnable_by", [])
+                    if (
+                        (channel == "none" and learners)
+                        or (channel in ("direct", "report", "rumor", "inference") and learners == []
+                            and "learnable_by" in visibility)
+                        or (visibility_class == "public"
+                            and (not isinstance(learners, list) or "world" not in learners))
+                        or (visibility_class == "debug_only" and channel != "none")
+                        or (channel == "direct" and (visibility_class == "secret" or "delay" in visibility))
+                    ):
+                        reject("facttype_visibility_combination_invalid", target, file, line,
+                               "use a permitted visibility class, channel, learner set and delay combination")
+                        continue
+                    if "learnable_by" in visibility:
+                        for code, hint in principal_selector_violations(learners):
+                            reject(code, target, file, line, hint)
                 primitive = spec.get("primitive")
                 if primitive is not None and (
                     not isinstance(primitive, str) or primitive not in REGISTERED_FACT_TYPE_PRIMITIVES
@@ -619,6 +791,44 @@ def _read_pack(directory: Path, *, running: bool = False) -> _PackSource:
                     reject("primitive_unknown", target, file, line,
                            "reference one of the six code-registered FactType primitives")
                     continue
+                # Keep the existing schema diagnostic for an invalid state_set_ref.
+                if primitive is not None and incompatible_fact_type_fields(spec) - {"state_set_ref"}:
+                    reject("facttype_field_primitive_invalid", target, file, line,
+                           "remove fields that are not supported by the FactType primitive")
+                if "process_kind" in spec and (
+                    primitive != "process" or spec["process_kind"] not in ("temporal", "stepwise")
+                ):
+                    reject("facttype_process_kind_invalid", target, file, line,
+                           "use temporal or stepwise only for the process primitive")
+                if primitive == "bond":
+                    bond_types = spec.get("bond_types")
+                    if not isinstance(bond_types, list) or not bond_types or any(
+                        not isinstance(kind, str) or not kind.strip() for kind in bond_types
+                    ):
+                        reject("facttype_bond_types_invalid", target, file, line,
+                               "declare a nonempty list of bond types")
+                elif primitive == "place":
+                    place_kind = spec.get("place_kind")
+                    if not isinstance(place_kind, str) or not place_kind.strip():
+                        reject("facttype_place_kind_invalid", target, file, line,
+                               "declare a nonempty place kind")
+                cadence = spec.get("cadence")
+                host = spec.get("host")
+                if "cadence" in spec and cadence not in ("event", "window", "step"):
+                    reject("facttype_cadence_invalid", target, file, line,
+                           "use event, window or step")
+                if "host" in spec and host not in ("ue", "paralls", "population", "either"):
+                    reject("facttype_host_invalid", target, file, line,
+                           "use ue, paralls, population or either")
+                if cadence == "step" and host in ("paralls", "population"):
+                    reject("facttype_step_on_remote_host", target, file, line,
+                           "use ue or either for step cadence")
+                if primitive is not None and (
+                    (cadence == "step" and primitive not in ("pool", "place"))
+                    or (cadence == "window" and primitive not in ("pool", "machine", "process", "holdings"))
+                ):
+                    reject("facttype_cadence_primitive_invalid", target, file, line,
+                           "choose a cadence supported by the primitive")
                 valid = (
                     isinstance(spec.get("owner_ref"), str)
                     and (primitive is None or primitive in REGISTERED_FACT_TYPE_PRIMITIVES)
@@ -635,7 +845,15 @@ def _read_pack(directory: Path, *, running: bool = False) -> _PackSource:
             if valid and section == "machine_defs":
                 valid = (isinstance(spec.get("states"), list) and all(isinstance(s, str) for s in spec["states"])
                     and isinstance(spec.get("terminal_states"), list) and all(isinstance(s, str) for s in spec["terminal_states"])
+                    and ("reentrant_terminal_states" not in spec
+                         or isinstance(spec.get("reentrant_terminal_states"), list)
+                         and all(isinstance(s, str) for s in spec["reentrant_terminal_states"]))
                     and isinstance(spec.get("transitions"), list) and all(isinstance(e, list) and len(e) == 2 and all(isinstance(s, str) for s in e) for e in spec["transitions"]))
+                if valid:
+                    error_hint = _machine_definition_error(spec)
+                    if error_hint:
+                        reject("machine_definition_invalid", target, file, line, error_hint)
+                        continue
             if valid and section == "models":
                 valid = (isinstance(spec.get("implementation"), str) and spec["implementation"] in ("code", "data")
                     and all(isinstance(spec.get(key), str) and spec[key] for key in ("input_schema", "output_schema"))
@@ -643,6 +861,8 @@ def _read_pack(directory: Path, *, running: bool = False) -> _PackSource:
                     and isinstance(spec.get("owner_ref"), str) and isinstance(spec.get("determinism_policy"), dict)
                     and all(isinstance(spec.get(key), list) and all(isinstance(s, str) for s in spec[key]) for key in ("reads", "writes_fact_types"))
                     and isinstance(spec.get("params", {}), dict) and isinstance(spec.get("layers", []), list)
+                    and ("effects" not in spec or isinstance(spec["effects"], list)
+                         and all(isinstance(effect, str) for effect in spec["effects"]))
                     and all(isinstance(layer, dict) and isinstance(layer.get("owner_ref"), str)
                         and isinstance(layer.get("writes_fact_types"), list) and all(isinstance(s, str) for s in layer["writes_fact_types"]) for layer in spec.get("layers", [])))
             if not valid:
@@ -689,8 +909,9 @@ def load_pack(
     parent_packs: Mapping[tuple[str, str], Path] | None = None,
     expected_content_hash: str | None = None,
     owner_domains: Mapping[str, str] | None = None,
-    command_fact_outputs: Mapping[str, set[str] | frozenset[str]] | None = None,
+    command_fact_outputs: PackCommandFactOutputs | None = None,
     event_schema_registry: EventSchemaRegistry | None = None,
+    resolver_capabilities: Mapping[str, ResolverCapabilityRegistration] | None = None,
 ) -> LoadedPack:
     leaf = _read_pack(directory, running=running)
     manifest_path = leaf.manifest_path
@@ -707,6 +928,12 @@ def load_pack(
         if identity in seen:
             reject("pack_cycle_in_parents", "parent_pack", child, 1, "parent package pins must be acyclic")
             _reject_issues(issues)
+        # The chain already includes the leaf, which has no parent depth.
+        if len(chain) > 8:
+            file, line = chain[-1].locations["manifest", "parent_pack"]
+            reject("pack_parent_depth_exceeded", "parent_pack", file, line,
+                   "use at most eight parent package references")
+            _reject_issues(issues)
         parent_path = parent_packs.get(identity) if parent_packs is not None else None
         if parent_path is None:
             reject("pack_parent_unknown", "parent_pack", child, 1, "register the pinned parent package source")
@@ -722,9 +949,15 @@ def load_pack(
     manifest = {}
     sections = {name: {} for name in leaf.sections}
     locations = {}
+    fact_schema_versions = {}
     for source in chain:
+        for model_ref in source.manifest.get("requires_models", ()):
+            if handlers.get(model_ref) is None:
+                file, line = source.locations["manifest", "requires_models"]
+                reject("pack_model_unknown", model_ref, file, line, "register the required code model")
         manifest.update(source.manifest)
         for target, spec in source.sections["fact_types"].items():
+            fact_schema_versions[target] = source.manifest["schema_version"]
             previous = sections["fact_types"].get(target)
             if previous is None:
                 continue
@@ -754,6 +987,10 @@ def load_pack(
                 reject("pack_entity_slot_fact_unknown", target, file, line, "reference a declared FactType pattern")
 
     order = manifest.get("resolve_order")
+    if order is not None and any(fact not in sections["fact_types"] for fact in order.get("unrelated", ())):
+        file, line = locations["manifest", "resolve_order"]
+        reject("facttype_resolution_order_unknown", "resolve_order", file, line,
+               "unrelated entries must name registered facts")
     owners = manifest["owners"]
     schema_registry = (
         create_stormnight_event_schema_registry()
@@ -761,6 +998,14 @@ def load_pack(
     )
     for target, spec in sections["fact_types"].items():
         file, line = locations["fact_types", target]
+        # The original LifeState package predates explicit event schema references.
+        if (
+            (leaf.revision.pack_id, leaf.revision.pack_version) == ("life_state", "1.0.0")
+            and target == "fact:character:*:lifestate"
+            and spec.get("owner_ref") == "LifeState"
+            and "event_schema_ref" not in spec
+        ):
+            continue
         try:
             require_event_schema_ref(schema_registry, spec.get("event_schema_ref"))
         except EventSchemaRegistryError:
@@ -782,7 +1027,19 @@ def load_pack(
         owner
         for owner, declaration in REGISTERED_OWNER_DECLARATIONS.items()
         if (registered_domains.get(owner) == declaration.domain
-            and any(resolver in sections["models"] for resolver in declaration.resolvers))
+            and (any(resolver in sections["models"] for resolver in declaration.resolvers)
+                 or declaration.kind == "stewarded" and any(
+                     spec.get("owner_ref") == owner and spec.get("primitive") == "bond"
+                     for spec in sections["fact_types"].values()
+                 )
+                 or declaration.kind == "stewarded"
+                 and any(spec.get("owner_ref") == owner for spec in sections["fact_types"].values())
+                 and not any(spec.get("owner_ref") == owner for spec in sections["models"].values())))
+    )
+    active_owner_subdomains = tuple(
+        declaration
+        for (owner, domain), declaration in REGISTERED_OWNER_NATIVE_SUBDOMAINS.items()
+        if owner in owners and registered_domains.get(owner) == domain
     )
     for target, spec in sections["command_catalog"].items():
         file, line = locations["command_catalog", target]
@@ -802,8 +1059,11 @@ def load_pack(
             machines=sections["machine_defs"], owners=owners, resolve_order=order, handlers=handlers,
             pool_defs=sections["pool_defs"],
             owner_declarations=REGISTERED_OWNER_DECLARATIONS,
+            active_owner_subdomains=active_owner_subdomains,
             active_owner_ids=active_owner_ids,
             command_catalog=sections["command_catalog"],
+            fact_schema_versions=fact_schema_versions,
+            resolver_capabilities=resolver_capabilities,
             locations={target: location for (section, target), location in locations.items()
                        if section in ("manifest", "fact_types", "machine_defs", "models")})
     except RegistrationRejected as error:
@@ -867,7 +1127,8 @@ def load_pack(
                 declarations.append({"reaction_id": target, **spec})
             if not issues:
                 trusted_outputs = {
-                    command: facts for command, facts in (command_fact_outputs or {}).items()
+                    command: outputs(registry) if callable(outputs) else outputs
+                    for command, outputs in (command_fact_outputs or {}).items()
                     if command in sections["command_catalog"]
                 }
                 try:

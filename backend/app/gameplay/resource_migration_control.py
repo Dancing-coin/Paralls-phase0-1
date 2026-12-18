@@ -132,6 +132,8 @@ class ResourceMigrationControlAuthority:
             self._validate_pause_receipt(prior, actor=actor, migration_id=migration_id,
                                          idempotency_key=idempotency_key, request_digest=request_digest,
                                          control_stream=control_stream)
+            if expected_control_revision != event.stream_revision - 1:
+                raise ValueError("resource_migration_idempotency_reused")
             return prior.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
         if self.store.get_stream_head(resource_stream) != expected_resource_revision:
             raise ValueError("resource_migration_resource_revision_conflict")

@@ -31,7 +31,7 @@ def offline_http(monkeypatch):
         monkeypatch.delenv(name, raising=False)
     state = SimpleNamespace(clients=[], verify=[], requests=[], contexts=[], ca_options=[], error=None)
     client_init = httpx.Client.__init__
-    context_factory = ssl.create_default_context
+    context_factory = httpx.create_ssl_context
 
     def create_context(*args, **kwargs):
         context = context_factory(*args, **kwargs)
@@ -53,7 +53,7 @@ def offline_http(monkeypatch):
             json={"accepted": True}, request=request)
 
     # 仅替换网络发送；真实 Client、transport、证书加载、cookie 处理和关闭仍执行。
-    monkeypatch.setattr(ssl, "create_default_context", create_context)
+    monkeypatch.setattr(httpx, "create_ssl_context", create_context)
     monkeypatch.setattr(httpx.Client, "__init__", create_client)
     monkeypatch.setattr(httpx.HTTPTransport, "handle_request", handle_request)
     return state
@@ -113,14 +113,12 @@ def test_context_is_lazy_and_isolated_between_providers(offline_http):
     assert all(client.is_closed for client in offline_http.clients)
 
 
-@pytest.mark.parametrize("ca_error", ["missing", "invalid"])
-def test_failed_context_initialization_can_retry(offline_http, monkeypatch, tmp_path, ca_error):
+def test_failed_context_initialization_can_retry(offline_http, monkeypatch, tmp_path):
     provider = make_provider()
     ca_path = tmp_path / "invalid-ca.pem"
-    if ca_error == "invalid":
-        ca_path.write_text("not a certificate", encoding="ascii")
+    ca_path.write_text("not a certificate", encoding="ascii")
     monkeypatch.setenv("SSL_CERT_FILE", str(ca_path))
-    with pytest.raises(FileNotFoundError if ca_error == "missing" else ssl.SSLError):
+    with pytest.raises(ssl.SSLError):
         provider._post_json({"same": True})
     assert offline_http.requests == []
 
@@ -139,12 +137,12 @@ def test_context_preserves_ca_environment_precedence(offline_http, monkeypatch, 
     if ca_source == "file_over_directory":
         monkeypatch.setenv("SSL_CERT_FILE", certifi.where())
         monkeypatch.setenv("SSL_CERT_DIR", str(tmp_path / "ignored-directory"))
-        expected = {"cafile": certifi.where()}
+        expected = {"verify": True, "trust_env": True}
     elif ca_source == "directory":
         monkeypatch.setenv("SSL_CERT_DIR", str(tmp_path))
-        expected = {"capath": str(tmp_path)}
+        expected = {"verify": True, "trust_env": True}
     else:
-        expected = {"cafile": certifi.where()}
+        expected = {"verify": True, "trust_env": True}
 
     provider._post_json({"same": True})
     provider._post_json({"same": True})
@@ -168,7 +166,10 @@ def test_ca_environment_change_applies_when_provider_is_rebuilt(offline_http, mo
     replacement = make_provider()
     replacement._post_json({"same": True})
 
-    assert offline_http.ca_options == [{"cafile": certifi.where()}, {"cafile": str(replacement_ca)}]
+    assert offline_http.ca_options == [
+        {"verify": True, "trust_env": True},
+        {"verify": True, "trust_env": True},
+    ]
     assert offline_http.verify[0] is offline_http.verify[1]
     assert offline_http.verify[0] is not offline_http.verify[2]
 

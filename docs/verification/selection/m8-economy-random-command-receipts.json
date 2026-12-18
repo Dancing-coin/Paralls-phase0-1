@@ -1,0 +1,46 @@
+{
+  "head": "working-tree",
+  "description": "M8 Economy Random command trigger receipt integrity, controller binding and durable retry",
+  "tests": [
+    {
+      "test_name": "tests/test_economy_random_command_service.py::test_real_controller_explicit_demand_consumes_economy_receipt_and_reopens",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_random_command_service.py::test_trigger_receipt_integrity_after_sqlite_reopen[intact]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_random_command_service.py::test_trigger_receipt_integrity_after_sqlite_reopen[event_missing]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_random_command_service.py::test_trigger_receipt_integrity_after_sqlite_reopen[wrong_sequence]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_random_command_service.py::test_trigger_receipt_integrity_after_sqlite_reopen[wrong_stream_revision]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_random_command_service.py::test_unbound_or_other_actor_cannot_generate_trigger",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_random_command_service.py::test_trigger_partial_success_retries_original_operation_without_extra_trigger",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_random_command_service.py::test_trigger_committed_owner_not_started_recovers_without_generating_new_demand",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

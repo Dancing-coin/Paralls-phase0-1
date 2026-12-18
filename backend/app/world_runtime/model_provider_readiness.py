@@ -109,10 +109,11 @@ def write_model_provider_readiness_report(
     report: ModelProviderReadinessReport,
     *,
     project_root: Path | None = None,
+    output_dir: Path | None = None,
 ) -> tuple[Path, Path]:
-    root = project_root or Path.cwd()
-    json_path = root / REPORT_JSON
-    markdown_path = root / REPORT_MARKDOWN
+    directory = output_dir if output_dir is not None else (project_root or Path.cwd()) / REPORT_JSON.parent
+    json_path = directory / REPORT_JSON.name
+    markdown_path = directory / REPORT_MARKDOWN.name
     json_path.parent.mkdir(parents=True, exist_ok=True)
     json_path.write_text(json.dumps(report.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8")
     markdown_path.write_text(_render_markdown(report), encoding="utf-8")

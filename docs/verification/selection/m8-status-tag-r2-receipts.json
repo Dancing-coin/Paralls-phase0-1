@@ -1,0 +1,36 @@
+{
+  "head": "working-tree",
+  "description": "StatusTag application and cadence expiry receipts after durable reopen",
+  "tests": [
+    {
+      "test_name": "tests/test_status_application_lifecycle.py::test_status_application_validates_original_durable_receipt[intact-apply]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_status_application_lifecycle.py::test_status_application_validates_original_durable_receipt[intact-expire]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_status_application_lifecycle.py::test_status_application_validates_original_durable_receipt[command_id-apply]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_status_application_lifecycle.py::test_status_application_validates_original_durable_receipt[command_id-expire]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_status_application_lifecycle.py::test_status_application_validates_original_durable_receipt[global_sequence_range-apply]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_status_application_lifecycle.py::test_status_application_validates_original_durable_receipt[global_sequence_range-expire]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

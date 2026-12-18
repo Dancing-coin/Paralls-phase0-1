@@ -1,0 +1,106 @@
+{
+  "head": "working-tree",
+  "description": "M8 R3 application SQLite checkpoint deletion and full replay for Inventory, Resource, Equipment, Combat, Population Activation, Presence, Learning, Social Fact, Social Delivery, Civilization Capability, Soul, Place, Economy temporal and random settlement, Ecology, ESM Object, StatusTag, signed Siege inputs and the legacy Contract and Debt event streams",
+  "tests": [
+    {
+      "test_name": "tests/test_inventory_replay_participant.py::test_inventory_full_projection_checkpoint_tail_after_durable_reopen",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_resource_replay_participant.py::test_resource_participant_durable_reopen_consume_recovery_and_domain_parity",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_equipment_replay_participant.py::test_equipment_mixed_cut_restores_active_checkpoint_after_durable_reopen",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_world_replay_checkpoint_application.py::test_combat_common_participant_survives_application_restart_and_checkpoint_tail",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_world_replay_checkpoint_application.py::test_population_activation_presence_application_checkpoint_tail_and_new_durable_authority",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_learning_replay_participant.py::test_learning_application_cut_tail_reopens_and_rejects_tampering[False]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_learning_replay_participant.py::test_learning_application_cut_tail_reopens_and_rejects_tampering[True]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_world_replay_checkpoint_application.py::test_second_social_delivery_recipient_joins_same_durable_cut[False]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_world_replay_checkpoint_application.py::test_second_social_delivery_recipient_joins_same_durable_cut[True]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_world_replay_checkpoint_application.py::test_social_population_participant_survives_durable_reopen_and_checkpoint_tail",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_world_replay_checkpoint_application.py::test_civilization_capability_application_checkpoint_deletion",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_world_replay_checkpoint_application.py::test_soul_life_state_application_checkpoint_deletion",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_place_passability_runtime.py::test_place_change_and_confirmation_survive_application_checkpoint_deletion",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_temporal_replay_application.py::test_economy_and_ecology_share_application_checkpoint_tail_after_durable_restart",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_random_command_application.py::test_authored_random_command_receipts_after_application_sqlite_checkpoint_deletion",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_contract_runtime.py::test_generic_contract_application_store_rebuilds_after_checkpoint_deletion",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_debt_runtime.py::test_debt_application_store_rebuilds_after_checkpoint_deletion",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_world_replay_checkpoint_application.py::test_siege_physical_input_participant_survives_durable_cut_tail",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_esm_replay_participant.py::test_esm_object_application_rebuilds_after_checkpoint_deletion",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_world_replay_checkpoint_application.py::test_status_expiry_and_pending_work_survive_application_checkpoint_deletion",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

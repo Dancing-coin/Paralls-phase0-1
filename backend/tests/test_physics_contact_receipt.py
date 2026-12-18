@@ -2,10 +2,18 @@ import hashlib
 import hmac
 import importlib
 import json
+import sqlite3
+from contextlib import closing
 
 import pytest
 
-from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
+from app.gameplay.event_store import (
+    DurableGameplayEventStore,
+    GameplayEventStore,
+    decode_durable_json,
+    encode_durable_json,
+)
+from app.gameplay.settlement_plan import build_atomic_event_batch
 from test_street_combat_authority import attempt
 
 
@@ -164,3 +172,114 @@ def test_physics_contact_receipt_authority_rejects_changed_or_unauthenticated_at
     assert unauthenticated.committed is False
     assert unauthenticated.failure.error_code == "contact_receipt_unverified"
     assert len(store.read_events()) == 1
+
+
+@pytest.mark.parametrize("damage", [None, "global_sequence", "stream_revision", "other_transaction"])
+def test_physics_contact_exact_retry_validates_durable_receipt(tmp_path, damage):
+    api = _api()
+    action_attempt = attempt("receipt-reopen", actor="street_bandage", target="char_a")
+    signed = _signed_receipt(action_attempt)
+    verifier = api.PhysicsContactReceiptVerifier({_AUTHORITY: _SECRET})
+    request = dict(attempt=action_attempt, target_incarnation_ref="character:char_a@1")
+    path = tmp_path / "physics-contact.sqlite"
+
+    with closing(DurableGameplayEventStore(path)) as store:
+        authority = api.PhysicsContactReceiptAuthority(store=store, verifier=verifier)
+        original = authority.record(signed, **request)
+        assert original.committed
+        if damage == "other_transaction":
+            original_event = store.get_event(original.committed_event_ids[0])
+            unrelated = store.append_batch(build_atomic_event_batch(
+                command_id="different-contact-command",
+                principal_ref=api.PHYSICS_CONTACT_RECEIPT_PRINCIPAL,
+                stream_id="gameplay:combat:physics-contact:other",
+                expected_revision=0,
+                event_specs=((original_event.event_type, original_event.payload),),
+                idempotency_key="contact:other",
+                causation_id=original_event.causation_id,
+                correlation_id=original_event.correlation_id,
+            ))
+            assert unrelated.committed
+            assert unrelated.committed_event_ids != original.committed_event_ids
+
+    if damage is not None:
+        with closing(sqlite3.connect(path)) as connection, connection:
+            raw = connection.execute(
+                "SELECT result FROM transactions WHERE transaction_id=?", (original.transaction_id,),
+            ).fetchone()[0]
+            modified = json.loads(decode_durable_json(raw))
+            if damage == "global_sequence":
+                modified["global_sequence_range"] = [2, 2]
+            elif damage == "stream_revision":
+                modified["resulting_stream_revisions"] = {
+                    stream: revision + 1 for stream, revision in original.resulting_stream_revisions.items()
+                }
+            else:
+                modified = unrelated.model_dump(mode="json")
+            connection.execute(
+                "UPDATE transactions SET result=? WHERE transaction_id=?",
+                (encode_durable_json(json.dumps(modified)), original.transaction_id),
+            )
+
+    with closing(DurableGameplayEventStore(path)) as reopened:
+        authority = api.PhysicsContactReceiptAuthority(store=reopened, verifier=verifier)
+        before = reopened.export_snapshot()
+        replay = authority.record(signed, **request)
+        assert reopened.export_snapshot() == before
+        if damage is None:
+            assert replay == original.model_copy(update={"idempotency_status": "duplicate_replayed"})
+        else:
+            assert not replay.committed, replay
+            assert replay.failure is not None
+            assert replay.failure.error_code == "contact_attempt_receipt_conflict"
+
+
+@pytest.mark.parametrize("damage", [False, True], ids=["intact", "invalid-position"])
+def test_physics_contact_append_time_duplicate_receipt(tmp_path, monkeypatch, damage):
+    api = _api()
+    action = attempt("receipt-race", actor="street_bandage", target="char_a")
+    signed = _signed_receipt(action)
+    verifier = api.PhysicsContactReceiptVerifier({_AUTHORITY: _SECRET})
+    args = dict(attempt=action, target_incarnation_ref="character:char_a@1")
+    path = tmp_path / "contact.sqlite"
+
+    def record(store):
+        return api.PhysicsContactReceiptAuthority(store=store, verifier=verifier).record(signed, **args)
+
+    with closing(DurableGameplayEventStore(path)) as first, closing(DurableGameplayEventStore(path)) as second:
+        original_append = first.append_batch
+
+        original = None
+        durable_snapshot = None
+
+        def commit_from_second_connection(batch):
+            nonlocal original, durable_snapshot
+            original = record(second)
+            assert original.committed
+            if damage:
+                with closing(sqlite3.connect(path)) as connection, connection:
+                    broken = original.model_copy(update={"global_sequence_range": (2, 2)})
+                    connection.execute(
+                        "UPDATE transactions SET result=? WHERE transaction_id=?",
+                        (encode_durable_json(broken.model_dump_json()), original.transaction_id),
+                    )
+            durable_snapshot = second.export_snapshot()
+            return original_append(batch)
+
+        monkeypatch.setattr(first, "append_batch", commit_from_second_connection)
+        during_race = record(first)
+        assert original is not None
+        assert first.export_snapshot() == durable_snapshot
+
+    with closing(DurableGameplayEventStore(path)) as reopened:
+        after_reopen = record(reopened)
+        assert len(reopened.read_events()) == 1
+        assert reopened.export_snapshot() == durable_snapshot
+        if damage:
+            assert not after_reopen.committed
+            assert after_reopen.failure.error_code == "contact_attempt_receipt_conflict"
+            assert not during_race.committed, during_race
+            assert during_race.failure.error_code == after_reopen.failure.error_code
+        else:
+            expected = original.model_copy(update={"idempotency_status": "duplicate_replayed"})
+            assert after_reopen == during_race == expected

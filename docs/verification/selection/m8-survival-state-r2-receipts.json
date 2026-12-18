@@ -1,0 +1,86 @@
+{
+  "head": "working-tree",
+  "description": "Survival state application R2 with scheduled expiry, durable batch receipt validation and SQLite reopen",
+  "tests": [
+    {
+      "test_name": "tests/test_owner_bound_environment_consumer_family.py::test_owner_bound_environment_consumer_rejects_changed_assignment_after_reopen",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_owner_bound_environment_consumer_family.py::test_owner_bound_environment_consumer_validates_durable_receipt[intact]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_owner_bound_environment_consumer_family.py::test_owner_bound_environment_consumer_validates_durable_receipt[command_id]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_owner_bound_environment_consumer_family.py::test_owner_bound_environment_consumer_validates_durable_receipt[global_sequence_range]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_survival_tick_and_consumption.py::test_survival_settlement_validates_durable_receipt[intact-tick]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_survival_tick_and_consumption.py::test_survival_settlement_validates_durable_receipt[intact-consumption]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_survival_tick_and_consumption.py::test_survival_settlement_validates_durable_receipt[command_id-tick]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_survival_tick_and_consumption.py::test_survival_settlement_validates_durable_receipt[command_id-consumption]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_survival_tick_and_consumption.py::test_survival_settlement_validates_durable_receipt[global_sequence_range-tick]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_survival_tick_and_consumption.py::test_survival_settlement_validates_durable_receipt[global_sequence_range-consumption]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_survival_state_obligation.py::test_survival_scheduled_state_validates_durable_retry_receipt[intact-None]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_survival_state_obligation.py::test_survival_scheduled_state_validates_durable_retry_receipt[changed_request-idempotency_key_reused]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_survival_state_obligation.py::test_survival_scheduled_state_validates_durable_retry_receipt[missing_companion-owner_replay_event_missing]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_survival_state_obligation.py::test_survival_scheduled_state_validates_durable_retry_receipt[omitted_companion-owner_replay_event_count_mismatch]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_survival_state_obligation.py::test_survival_scheduled_state_validates_durable_retry_receipt[wrong_sequence-owner_replay_transaction_mismatch]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_survival_state_obligation.py::test_survival_scheduled_state_validates_durable_retry_receipt[wrong_revision-owner_replay_transaction_mismatch]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

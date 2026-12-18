@@ -6,6 +6,7 @@ import re
 from typing import Callable, Mapping
 
 from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.machine_runtime import evaluate_machine_transition
 from app.gameplay.models import AppendBatchResult, OwnerAuthorizedFragment
 from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.pool_runtime import (
@@ -153,28 +154,9 @@ class FacilityGateLayeredAuthority:
 
         receipt = GateImpactReceiptV2.model_validate(input_event.payload["receipt"])
         command_id = facility_impact_command_id(input_event.event_id)
-        idempotency_record = self.store.get_idempotency_record(
-            FACILITY_PRINCIPAL, command_id
-        )
-        if idempotency_record is not None:
-            try:
-                previous_result = replay_duplicate(
-                    self.store,
-                    principal=FACILITY_PRINCIPAL,
-                    idempotency_key=command_id,
-                    payload_digest=idempotency_record.payload_digest,
-                    error_factory=PoolError,
-                    missing_result_code="facility_replay_missing_result",
-                    transaction_mismatch_code="facility_replay_transaction_mismatch",
-                    event_count_mismatch_code="facility_replay_event_count_mismatch",
-                    event_missing_code="facility_replay_event_missing",
-                    expected_command_id=command_id,
-                    expected_transaction_id=f"transaction:{command_id}",
-                )
-            except PoolError as error:
-                return self._reject(receipt_id, str(error))
-            if previous_result is not None:
-                return previous_result
+        previous_result = self._replay_impact(command_id, receipt_id)
+        if previous_result is not None:
+            return previous_result
         pools = self._definitions.get(receipt.gate_ref)
         magnitude = self._impact_magnitudes.get(receipt.gate_ref, {}).get(
             receipt.impact_kind_ref
@@ -193,6 +175,9 @@ class FacilityGateLayeredAuthority:
             )
             for layer in _LAYER_NAMES
         }
+        previous_result = self._replay_impact(command_id, receipt_id)
+        if previous_result is not None:
+            return previous_result
         layer_revisions = {
             self.fact_type_for(receipt.gate_ref, layer): projections[layer].source_revision
             for layer in _LAYER_NAMES
@@ -281,13 +266,32 @@ class FacilityGateLayeredAuthority:
             else None
         )
         if latch_target is not None:
-            event_specs[latch_fact_type] = [(GATE_LATCH_EVENT, {
-                "fact_type": latch_fact_type,
-                "from": latch_state,
-                "to": latch_target,
-                "condition_ref": "facility_latch_durability@1",
-                "condition_revision": projections["latch-durability"].source_revision + 1,
-            })]
+            condition_revision = projections["latch-durability"].source_revision + 1
+            condition_event_id = (
+                f"event:{command_id}:{latch_definition.fact_type}:1"
+            )
+            decision = evaluate_machine_transition(
+                fact_type_ref=latch_fact_type,
+                machine={
+                    "states": GATE_LATCH_STATES,
+                    "terminal_states": ("broken",),
+                    "transitions": (
+                        ("secured", "damaged"),
+                        ("secured", "broken"),
+                        ("damaged", "broken"),
+                    ),
+                },
+                current_state=latch_state,
+                target_state=latch_target,
+                condition_ref="facility_latch_durability@1",
+                condition_revision=condition_revision,
+                condition_result="true",
+                evidence_refs=(condition_event_id,),
+            )
+            event_specs[latch_fact_type] = [(
+                decision.event_type,
+                dict(decision.event_payload or {}),
+            )]
 
         read_revisions = {
             **layer_revisions,
@@ -322,6 +326,15 @@ class FacilityGateLayeredAuthority:
             correlation_id=f"siege:{receipt.gate_ref}",
             fragments=(fragment,),
         )
+        batch = batch.model_copy(update={
+            "events": [
+                event.model_copy(update={"schema_version": 2}, deep=True)
+                if event.stream_id == latch_fact_type
+                and event.event_type == GATE_LATCH_EVENT
+                else event
+                for event in batch.events
+            ],
+        }, deep=True)
         if input_event.event_time is not None:
             batch = batch.model_copy(update={
                 "events": [
@@ -331,7 +344,40 @@ class FacilityGateLayeredAuthority:
                     for event in batch.events
                 ],
             }, deep=True)
-        return self.store.append_batch(batch)
+        result = self.store.append_batch(batch)
+        if result.idempotency_status == "duplicate_replayed" or (
+            result.failure is not None and result.failure.error_code == "revision_conflict"
+        ):
+            previous_result = self._replay_impact(command_id, receipt_id)
+            if previous_result is not None:
+                return previous_result
+            if result.idempotency_status == "duplicate_replayed":
+                return self._reject(receipt_id, "facility_replay_missing_result")
+        return result
+
+    def _replay_impact(self, command_id: str, receipt_id: str) -> AppendBatchResult | None:
+        idempotency_record = self.store.get_idempotency_record(
+            FACILITY_PRINCIPAL, command_id
+        )
+        if idempotency_record is not None:
+            try:
+                previous_result = replay_duplicate(
+                    self.store,
+                    principal=FACILITY_PRINCIPAL,
+                    idempotency_key=command_id,
+                    payload_digest=idempotency_record.payload_digest,
+                    error_factory=PoolError,
+                    missing_result_code="facility_replay_missing_result",
+                    transaction_mismatch_code="facility_replay_transaction_mismatch",
+                    event_count_mismatch_code="facility_replay_event_count_mismatch",
+                    event_missing_code="facility_replay_event_missing",
+                    expected_command_id=command_id,
+                    expected_transaction_id=f"transaction:{command_id}",
+                )
+            except PoolError as error:
+                return self._reject(receipt_id, str(error))
+            return previous_result
+        return None
 
     def _latch_state(
         self,
@@ -345,14 +391,29 @@ class FacilityGateLayeredAuthority:
         state = "secured"
         for event in events:
             payload = event.payload
+            if event.schema_version == 1:
+                from_state = payload.get("from")
+                to_state = payload.get("to")
+                expected_keys = {
+                    "fact_type", "from", "to", "condition_ref", "condition_revision",
+                }
+            elif event.schema_version == 2:
+                from_state = payload.get("from_state")
+                to_state = payload.get("to_state")
+                expected_keys = {
+                    "fact_type", "from_state", "to_state", "condition_ref",
+                    "condition_revision", "evidence_refs",
+                }
+            else:
+                raise PoolError("facility_gate_latch_history_invalid")
             if (
                 event.event_type != GATE_LATCH_EVENT
-                or event.schema_version != 1
                 or event.stream_revision != previous_revision + 1
+                or set(payload) != expected_keys
                 or payload.get("fact_type") != fact_type
-                or payload.get("from") != state
-                or payload.get("to") not in GATE_LATCH_STATES
-                or (state, payload.get("to")) not in {
+                or from_state != state
+                or to_state not in GATE_LATCH_STATES
+                or (state, to_state) not in {
                     ("secured", "damaged"),
                     ("secured", "broken"),
                     ("damaged", "broken"),
@@ -391,7 +452,8 @@ class FacilityGateLayeredAuthority:
                 and item.event_type == "gameplay.pool.adjusted"
                 and item.stream_revision == payload["condition_revision"]
             ] if transaction is not None else []
-            if len(condition_events) != 1:
+            if (len(condition_events) != 1 or event.schema_version == 2
+                    and payload.get("evidence_refs") != [condition_events[0].event_id]):
                 raise PoolError("facility_gate_latch_history_invalid")
             try:
                 condition_value = Decimal(condition_events[0].payload["next"])
@@ -400,10 +462,10 @@ class FacilityGateLayeredAuthority:
             if (
                 not condition_value.is_finite()
                 or self._latch_state_for(condition_value, latch_definition.upper, state)
-                != payload["to"]
+                != to_state
             ):
                 raise PoolError("facility_gate_latch_history_invalid")
-            state = payload["to"]
+            state = to_state
             previous_revision = event.stream_revision
         return state, previous_revision
 

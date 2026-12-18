@@ -18,6 +18,7 @@
     {"test_name":"tests/test_package_migration_runtime.py::test_replay_rejects_malformed_package_identity_in_event_payload","outcome":"passed","failures":[]},
     {"test_name":"tests/test_package_migration_runtime.py::test_migration_commits_formal_payload_and_duplicate_replays_before_pin_check","outcome":"passed","failures":[]},
     {"test_name":"tests/test_package_migration_runtime.py::test_durable_migration_reopens_and_replays_at_historical_sequence","outcome":"passed","failures":[]},
+    {"test_name":"tests/test_package_migration_runtime.py::test_migration_cannot_commit_against_an_unread_future_revision","outcome":"passed","failures":[]},
     {"test_name":"tests/test_package_migration_runtime.py::test_changed_duplicate_payload_is_rejected_without_writing","outcome":"passed","failures":[]},
     {"test_name":"tests/test_package_migration_runtime.py::test_stale_source_package_set_is_rejected_without_writing","outcome":"passed","failures":[]},
     {"test_name":"tests/test_package_migration_runtime.py::test_rejected_migration_writes_nothing[9-from_packages0-to_packages0-revision_conflict]","outcome":"passed","failures":[]},

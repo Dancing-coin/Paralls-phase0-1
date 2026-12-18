@@ -14,7 +14,8 @@ from typing import Any, Mapping
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.gameplay.event_store import GameplayEventStore, GameplayEventStoreSnapshotError
-from app.gameplay.models import AppendBatchResult, GameplayFailure
+from app.gameplay.models import AppendBatchResult, AtomicEventBatch, GameplayFailure
+from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.settlement_plan import build_atomic_event_batch
 from app.models.embodied_interaction import ActionAttempt
 
@@ -147,15 +148,8 @@ class PhysicsContactReceiptAuthority:
             "attempt_payload_digest": attempt.payload_digest,
             "target_incarnation_ref": target_incarnation_ref,
         }
-        prior = self._store.get_by_idempotency(PHYSICS_CONTACT_RECEIPT_PRINCIPAL, key)
-        if prior is not None:
-            prior_event = self._receipt_event(prior)
-            if prior_event is None or prior_event.payload != payload:
-                return self._reject(attempt.attempt_id, "contact_attempt_receipt_conflict")
-            return prior.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
-
         command_id = f"physics-contact:{key.removeprefix('contact:')}"
-        result = self._store.append_batch(build_atomic_event_batch(
+        batch = build_atomic_event_batch(
             command_id=command_id,
             principal_ref=PHYSICS_CONTACT_RECEIPT_PRINCIPAL,
             stream_id=f"gameplay:combat:physics-contact:{key.removeprefix('contact:')}",
@@ -164,10 +158,46 @@ class PhysicsContactReceiptAuthority:
             idempotency_key=key,
             causation_id=attempt.causation_id,
             correlation_id=attempt.correlation_id,
-        ))
+        )
+        conflict = "contact_attempt_receipt_conflict"
+        try:
+            prior = self._replay_receipt(batch)
+        except (GameplayEventStoreSnapshotError, KeyError, ValueError):
+            return self._reject(attempt.attempt_id, conflict)
+        if prior is not None:
+            return prior
+
+        result = self._store.append_batch(batch)
+        if result.idempotency_status == "duplicate_replayed":
+            try:
+                prior = self._replay_receipt(batch)
+            except (GameplayEventStoreSnapshotError, KeyError, ValueError):
+                return self._reject(attempt.attempt_id, conflict)
+            if prior is None:
+                return self._reject(attempt.attempt_id, conflict)
+            return prior
         if not result.committed and result.failure is not None:
-            return self._reject(attempt.attempt_id, "contact_attempt_receipt_conflict")
+            return self._reject(attempt.attempt_id, conflict)
         return result
+
+    def _replay_receipt(self, batch: AtomicEventBatch) -> AppendBatchResult | None:
+        record = batch.idempotency_record
+        prior = replay_duplicate(
+            self._store, principal=record.principal_ref,
+            idempotency_key=record.idempotency_key, payload_digest=record.payload_digest,
+            error_factory=ValueError, missing_result_code="contact_attempt_receipt_conflict",
+            expected_event_types=(PHYSICS_CONTACT_RECEIPT_EVENT,),
+            expected_command_id=batch.command_id,
+            expected_transaction_id=batch.transaction_id,
+        )
+        if prior is not None:
+            expected_event = batch.events[0]
+            if prior.committed_event_ids != [expected_event.event_id]:
+                raise ValueError("contact_attempt_receipt_conflict")
+            event = self._store.get_event(expected_event.event_id)
+            if event.payload != expected_event.payload:
+                raise ValueError("contact_attempt_receipt_conflict")
+        return prior
 
     def receipt_for_attempt(self, attempt: ActionAttempt) -> PhysicsContactReceipt | None:
         if len(attempt.target_refs) != 1:

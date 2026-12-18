@@ -225,6 +225,14 @@ class SoulAnchorAuthority:
             world_ref=world, profile_ref=f'character:{actor}', at_revision=reads.get(population))
         presence_events = self.store.read_stream(presence, to_revision=reads.get(presence))
         expected_presence_refs = set(activation.source_event_refs) | {e.event_id for e in presence_events}
+        try:
+            expected_presence_refs.update(self._life_source_refs(
+                actor=actor, world=world, incarnation=payload.get('incarnation'),
+                revision=reads.get(life), sequence=anchor_sequence,
+                presence_refs=expected_presence_refs,
+            ))
+        except ValueError as exc:
+            raise ValueError(invalid) from exc
         if refs != expected_presence_refs:
             raise ValueError(invalid)
         spawns = [e for e in presence_events if e.event_id == payload.get('presence_event_id')]
@@ -257,7 +265,7 @@ class SoulAnchorAuthority:
             if [e.event_id for e in ordered] != source['transaction_event_refs']:
                 raise ValueError(invalid)
             refs.update(source['transaction_event_refs'])
-        if set(reads) != expected or reads.get(life) != 0:
+        if set(reads) != expected:
             raise ValueError(invalid)
         for ref in refs:
             try:
@@ -266,6 +274,27 @@ class SoulAnchorAuthority:
                 raise ValueError(invalid) from exc
             if source_event is None or source_event.global_sequence >= anchor_sequence:
                 raise ValueError(invalid)
+
+    def _life_source_refs(self, *, actor, world, incarnation, revision, sequence, presence_refs):
+        stream = f'gameplay:character:life:character:{actor}'
+        invalid = 'soul_life_source_cut_invalid'
+        if type(revision) is not int or revision < 0:
+            raise ValueError(invalid)
+        next_events = self.store.read_stream(stream, from_revision=revision + 1, limit=1)
+        if next_events and next_events[0].global_sequence < sequence:
+            raise ValueError(invalid)
+        if revision == 0:
+            return ()
+        reader = self._presence._life_sources
+        if reader is None:
+            raise ValueError(invalid)
+        life = reader.read(actor_ref=actor, world_ref=world, incarnation=incarnation,
+                         boundary_revision=revision)
+        life_events = self.store.read_stream(stream, to_revision=revision)
+        if (life.state != 'alive' or life.last_global_sequence >= sequence
+                or set(life.source_event_refs).difference(presence_refs, {e.event_id for e in life_events})):
+            raise ValueError(invalid)
+        return life.source_event_refs
 
     @staticmethod
     def _reject(request, stream, reason):

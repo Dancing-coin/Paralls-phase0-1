@@ -1,6 +1,6 @@
 {
   "head": "32f1e98c1a849af1de0acc0a1ee2c0bc8192a162",
-  "description": "Facility repair and compensation retries reject corrupted result receipts without writes and retain existing reused-key error codes.",
+  "description": "Facility repair and compensation require intact original receipts and the original write revision on retry.",
   "tests": [
     {
       "test_name": "tests/test_infra_construction_facility_repair.py::test_facility_repair_retry_rejects_corrupt_result_receipt_without_write",
@@ -9,6 +9,16 @@
     },
     {
       "test_name": "tests/test_infra_construction_facility_repair.py::test_facility_repair_compensation_retry_rejects_corrupt_result_receipt_without_write",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_construction_facility_repair.py::test_facility_repair_retry_preserves_original_write_revision_after_reopen[repair]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_infra_construction_facility_repair.py::test_facility_repair_retry_preserves_original_write_revision_after_reopen[compensation]",
       "outcome": "passed",
       "failures": []
     }

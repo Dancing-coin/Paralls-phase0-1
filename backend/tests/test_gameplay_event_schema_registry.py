@@ -14,8 +14,12 @@ from app.gameplay.event_schema_registry import (
     resolve_event_schema_ref,
 )
 from app.gameplay.ownership_event_schema import OWNERSHIP_EVENT_TYPES
-from app.models.fact_type import FACT_TYPE_REGISTRY
-from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
+from app.models.fact_type import FACT_TYPE_REGISTRY, FactTypeRegistry
+from app.gameplay.event_store import (
+    DurableGameplayEventStore,
+    GameplayEventStore,
+    GameplayEventStoreSnapshotError,
+)
 
 from test_gameplay_event_store_contract import _batch, _event, _outbox
 
@@ -103,6 +107,78 @@ def test_stormnight_explicit_world_death_confirmation_schemas_are_registered() -
         "gameplay.conflict.world_death_commit_rejected",
     ):
         registry.require(event_type, 1)
+
+
+def test_machine_event_schemas_are_registered_and_visible_to_fact_type_registry() -> None:
+    registry = create_stormnight_event_schema_registry()
+    fact_type_registry = FactTypeRegistry()
+    event_types = (
+        "gameplay.machine.transitioned",
+        "gameplay.machine.pending",
+        "gameplay.machine.locked",
+    )
+
+    assert resolve_event_schema_ref("machine@v1") == tuple((event_type, 1) for event_type in event_types)
+    assert registry.get("gameplay.machine.transitioned", 1).schema_digest == (
+        "sha256:facility:machine-transitioned:v1"
+    )
+    assert registry.get("gameplay.machine.transitioned", 2).schema_digest == (
+        "sha256:machine:transitioned:v2-state-fields"
+    )
+    assert resolve_event_schema_ref("gameplay.machine.transitioned@1") == (
+        ("gameplay.machine.transitioned", 1),
+    )
+    assert resolve_event_schema_ref("gameplay.machine.transitioned@2") == (
+        ("gameplay.machine.transitioned", 2),
+    )
+    for event_type in event_types:
+        registry.require(event_type, 1)
+        assert event_type in gameplay_schema_event_types()
+        fact_type = fact_type_registry.from_event_type(event_type)
+        assert fact_type is not None
+        assert fact_type_registry.domain_for(fact_type) == "machine"
+
+
+def test_machine_transition_v1_and_v2_survive_durable_reopen(tmp_path) -> None:
+    path = tmp_path / "machine-event-versions.sqlite"
+    registry = create_stormnight_event_schema_registry()
+    store = DurableGameplayEventStore(path, event_schema_registry=registry)
+    stream_id = "gameplay:machine:gate-east"
+    versioned_events = (
+        (1, "tx:machine:v1", "evt:machine:v1", {"from": "secured", "to": "damaged"}),
+        (2, "tx:machine:v2", "evt:machine:v2", {"from_state": "damaged", "to_state": "broken"}),
+    )
+
+    for revision, (schema_version, transaction_id, event_id, payload) in enumerate(versioned_events):
+        event = _event(
+            event_id,
+            stream_id=stream_id,
+            tx=transaction_id,
+            command_id=f"cmd:machine:v{schema_version}",
+        )
+        event["event_type"] = "gameplay.machine.transitioned"
+        event["schema_version"] = schema_version
+        event["stream_revision"] = revision
+        event["payload"] = payload
+        result = store.append_batch(_batch(
+            tx=transaction_id,
+            command_id=f"cmd:machine:v{schema_version}",
+            key=f"key:machine:v{schema_version}",
+            events=[event],
+            outbox_entries=[_outbox(event_id, tx=transaction_id)],
+            expected={stream_id: revision},
+        ))
+        assert result.committed, result.failure
+
+    store.close()
+
+    reopened = DurableGameplayEventStore(path, event_schema_registry=registry)
+    events = reopened.read_stream(stream_id)
+    assert [(event.schema_version, event.payload) for event in events] == [
+        (1, {"from": "secured", "to": "damaged"}),
+        (2, {"from_state": "damaged", "to_state": "broken"}),
+    ]
+    reopened.close()
 
 
 def test_place_fact_type_schema_reference_resolves_registered_place_events() -> None:
@@ -360,3 +436,83 @@ def test_registration_during_snapshot_export_is_not_cached_as_current(tmp_path, 
             reopened.close()
     finally:
         store.close()
+
+
+def test_durable_store_reopens_with_strictly_additive_schema_registry(tmp_path) -> None:
+    path = tmp_path / "registry-additive-reopen.db"
+    old_registry = EventSchemaRegistry()
+    old_registry.register(EventSchemaRegistration(
+        "gameplay.session_reserved", 1, "sha256:fixture-v1",
+    ))
+    store = DurableGameplayEventStore(path, event_schema_registry=old_registry)
+    assert store.append_batch(_registry_batch("additive-old")).committed
+    store.close()
+
+    extended_registry = EventSchemaRegistry.from_snapshot(old_registry.export_snapshot())
+    extended_registry.register(EventSchemaRegistration(
+        "gameplay.session_reserved", 2, "sha256:fixture-v2",
+    ))
+    reopened = DurableGameplayEventStore(path, event_schema_registry=extended_registry)
+    try:
+        assert [event.event_id for event in reopened.read_events()] == ["evt:registry:additive-old"]
+        assert reopened.append_batch(_registry_batch("additive-new", schema_version=2)).committed
+    finally:
+        reopened.close()
+
+    verified = DurableGameplayEventStore(path, event_schema_registry=extended_registry)
+    try:
+        assert [event.schema_version for event in verified.read_events()] == [1, 2]
+        assert len(verified.export_snapshot()["event_schema_registry"]["registrations"]) == 2
+    finally:
+        verified.close()
+
+
+def test_durable_store_rejects_changed_digest_in_saved_schema_registry(tmp_path) -> None:
+    path = tmp_path / "registry-changed-digest.db"
+    old_registry = EventSchemaRegistry()
+    old_registry.register(EventSchemaRegistration(
+        "gameplay.session_reserved", 1, "sha256:fixture-v1",
+    ))
+    store = DurableGameplayEventStore(path, event_schema_registry=old_registry)
+    assert store.append_batch(_registry_batch("immutable-old")).committed
+    store.close()
+
+    incompatible_registry = EventSchemaRegistry()
+    incompatible_registry.register(EventSchemaRegistration(
+        "gameplay.session_reserved", 1, "sha256:changed-v1",
+    ))
+    with pytest.raises(GameplayEventStoreSnapshotError, match="gameplay_snapshot_event_schema_registry_mismatch"):
+        DurableGameplayEventStore(path, event_schema_registry=incompatible_registry)
+
+
+def test_durable_store_rejects_removed_registration_from_saved_schema_registry(tmp_path) -> None:
+    path = tmp_path / "registry-removed-entry.db"
+    old_registry = EventSchemaRegistry()
+    old_registry.register(EventSchemaRegistration(
+        "gameplay.session_reserved", 1, "sha256:fixture-v1",
+    ))
+    store = DurableGameplayEventStore(path, event_schema_registry=old_registry)
+    assert store.append_batch(_registry_batch("removed-entry-old")).committed
+    store.close()
+
+    with pytest.raises(GameplayEventStoreSnapshotError, match="gameplay_snapshot_event_schema_registry_mismatch"):
+        DurableGameplayEventStore(path, event_schema_registry=EventSchemaRegistry())
+
+
+def test_snapshot_reopens_with_strictly_additive_schema_registry() -> None:
+    old_registry = EventSchemaRegistry()
+    old_registry.register(EventSchemaRegistration(
+        "gameplay.session_reserved", 1, "sha256:fixture-v1",
+    ))
+    store = GameplayEventStore(event_schema_registry=old_registry)
+    assert store.append_batch(_registry_batch("snapshot-additive-old")).committed
+    snapshot = store.export_snapshot()
+
+    extended_registry = EventSchemaRegistry.from_snapshot(old_registry.export_snapshot())
+    extended_registry.register(EventSchemaRegistration(
+        "gameplay.session_reserved", 2, "sha256:fixture-v2",
+    ))
+    restored = GameplayEventStore.from_snapshot(snapshot, event_schema_registry=extended_registry)
+
+    assert [event.schema_version for event in restored.read_events()] == [1]
+    assert restored.append_batch(_registry_batch("snapshot-additive-new", schema_version=2)).committed

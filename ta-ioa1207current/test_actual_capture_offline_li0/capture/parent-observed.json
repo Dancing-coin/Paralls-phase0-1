@@ -1,0 +1,33 @@
+{
+  "parent_pid": 40352,
+  "owner_pid": 11092,
+  "child_exit_code": 0,
+  "errors": [],
+  "writer_calls": {},
+  "population": 100,
+  "provider_mode": "local_probe",
+  "writer_boundaries": [
+    "gameplay_durable_append",
+    "gameplay_outbox_delivered",
+    "gameplay_outbox_retryable",
+    "heavenly_graph_batch",
+    "gameplay_checkpoint",
+    "character_session_append_event",
+    "character_session_save_runtime_state",
+    "character_session_save_receipt",
+    "character_session_set_projection_cursor",
+    "character_session_write_ask",
+    "character_session_commit_cognition_stage",
+    "character_session_save_cognition_admission",
+    "character_session_save_cognition_progress"
+  ],
+  "interval": {
+    "origin": 358915.41904400004,
+    "load_end": 358918.41904400004
+  },
+  "asgi_lifecycle": {
+    "startup_failed": false,
+    "shutdown_failed": false,
+    "error_occurred": false
+  }
+}

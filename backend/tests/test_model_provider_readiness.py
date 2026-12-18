@@ -188,6 +188,8 @@ def test_report_writer_redacts_endpoint_and_omits_api_keys(tmp_path) -> None:
 
     json_path, markdown_path = write_model_provider_readiness_report(report, project_root=tmp_path)
 
+    assert json_path == tmp_path / ".harness/verification/model-provider-readiness-report.json"
+    assert markdown_path == tmp_path / ".harness/verification/model-provider-readiness-report.md"
     written_json = json_path.read_text(encoding="utf-8")
     written_markdown = markdown_path.read_text(encoding="utf-8")
     assert "secret-key" not in written_json
@@ -195,6 +197,22 @@ def test_report_writer_redacts_endpoint_and_omits_api_keys(tmp_path) -> None:
     assert "secret-key" not in written_markdown
     assert "api_key=secret" not in written_markdown
     assert "example.invalid" in written_json
+
+
+def test_report_writer_uses_explicit_output_directory(tmp_path) -> None:
+    report = build_model_provider_readiness_report(env={})
+    project = tmp_path / "project"
+    output = tmp_path / "run" / "reports"
+
+    json_path, markdown_path = write_model_provider_readiness_report(
+        report, project_root=project, output_dir=output
+    )
+
+    assert json_path == output / "model-provider-readiness-report.json"
+    assert markdown_path == output / "model-provider-readiness-report.md"
+    assert json.loads(json_path.read_text(encoding="utf-8")) == report.to_dict()
+    assert markdown_path.is_file()
+    assert not project.exists()
 
 
 def test_readiness_report_carries_run_id_and_route_identity() -> None:

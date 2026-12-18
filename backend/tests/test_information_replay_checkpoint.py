@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from contextlib import closing
 import hashlib
 import hmac
+import sqlite3
 
 import pytest
 
@@ -181,6 +183,13 @@ def test_information_checkpoint_tail_replay_matches_durable_full_replay(tmp_path
             assert tail_result.state[knowledge.stream_id]["last_event_id"] == knowledge.event_id
             assert tail_result.state[knowledge.stream_id]["last_payload"] == knowledge.payload
 
+            saved_snapshot = reopened.export_snapshot()
+            knowledge_reader = InformationAuthority(store=reopened)
+            read = dict(recipient_ref=RECIPIENT, report_event_id=knowledge.payload["report_ref"],
+                        as_of_tick=16)
+            knowledge_view = knowledge_reader.read_knowledge_for_recipient(**read)
+            assert knowledge_view is not None
+
             missing_snapshot = reopened.export_snapshot()
             missing_snapshot["events"] = [
                 row for row in missing_snapshot["events"]
@@ -207,3 +216,21 @@ def test_information_checkpoint_tail_replay_matches_durable_full_replay(tmp_path
             reopened.close()
     finally:
         store.close()
+
+    with closing(sqlite3.connect(store_path)) as connection, connection:
+        deleted = connection.execute("DELETE FROM checkpoints WHERE id = ?", (checkpoint.checkpoint_id,))
+        assert deleted.rowcount == 1
+
+    with closing(DurableGameplayEventStore(
+        store_path,
+        event_schema_registry=create_stormnight_event_schema_registry(),
+    )) as without_checkpoint:
+        assert without_checkpoint.get_projection_checkpoint(checkpoint.checkpoint_id) is None
+        rebuilt = _replay().full_replay(without_checkpoint.read_events())
+        assert rebuilt.succeeded
+        assert rebuilt.state == tail_result.state
+        assert rebuilt.source_revision_vector == tail_result.source_revision_vector
+        assert rebuilt.applied_event_ids == tail_result.applied_event_ids
+        assert rebuilt.projection_hash == tail_result.projection_hash
+        assert InformationAuthority(store=without_checkpoint).read_knowledge_for_recipient(**read) == knowledge_view
+        assert without_checkpoint.export_snapshot() == saved_snapshot | {"projection_checkpoints": []}

@@ -1,3 +1,6 @@
+from contextlib import closing
+import json
+import sqlite3
 import warnings
 
 import pytest
@@ -426,34 +429,71 @@ def test_social_spatial_ingress_requires_current_target_admission_digest() -> No
     assert main.social_spatial_owner.replay("char_b") == []
 
 
-def test_social_spatial_ingress_recovers_original_owner_receipt_without_current_visibility() -> None:
+@pytest.mark.parametrize("damage", ("intact", "global_sequence", "stream_revision", "invalid_result"))
+def test_social_spatial_ingress_recovers_original_owner_receipt_without_current_visibility(tmp_path, monkeypatch, damage):
     import app.main as main
+    from app.gameplay.event_store import DurableGameplayEventStore
+    from app.gameplay.social_spatial_owner import SocialSpatialOwner
 
     main.reset_runtime_state()
     contract = CharacterExecutionContract.model_validate(_valid_contract(
         target_refs=("character:char_a",), semantic_intent_id="approach",
         semantic_action_id="action:approach", expected_observation={"requested_action": "approach"},
     ))
+    path = tmp_path / "social-spatial-receipt.db"
     # A pre-existing owner commit must recover even when the target has left.
-    original = main.social_spatial_owner.submit(
-        actor_ref=contract.actor_id, target_ref="character:char_a", action_profile="approach",
-        request_ref=f"{contract.idempotency_key}:0", turn_id=contract.turn_id,
-        idempotency_key=contract.idempotency_key, causation_id=contract.causation_id,
-        correlation_id=contract.correlation_id, producer_ts=contract.producer_ts,
-        expected_revision_vector=dict(contract.expected_revision_vector),
-        expected_memory_revision_vector=dict(contract.expected_memory_revision_vector),
-        expected_snapshot_revision=contract.expected_snapshot_revision,
-    )
-    assert original.committed
+    with closing(DurableGameplayEventStore(path)) as store:
+        original = SocialSpatialOwner(store=store).submit(
+            actor_ref=contract.actor_id, target_ref="character:char_a", action_profile="approach",
+            request_ref=f"{contract.idempotency_key}:0", turn_id=contract.turn_id,
+            idempotency_key=contract.idempotency_key, causation_id=contract.causation_id,
+            correlation_id=contract.correlation_id, producer_ts=contract.producer_ts,
+            expected_revision_vector=dict(contract.expected_revision_vector),
+            expected_memory_revision_vector=dict(contract.expected_memory_revision_vector),
+            expected_snapshot_revision=contract.expected_snapshot_revision,
+        )
+        assert original.committed
+
+    stored_result = original.model_dump(mode="json")
+    if damage == "global_sequence":
+        stored_result["global_sequence_range"] = [25, 25]
+    elif damage == "stream_revision":
+        stream, = original.resulting_stream_revisions
+        stored_result["resulting_stream_revisions"][stream] = 25
+    elif damage == "invalid_result":
+        stored_result["committed_event_ids"] = None
+
+    with closing(sqlite3.connect(path)) as db:
+        if damage != "intact":
+            with db:
+                changed = db.execute(
+                    "UPDATE transactions SET result = ? WHERE transaction_id = ?",
+                    (json.dumps(stored_result), original.transaction_id),
+                )
+                assert changed.rowcount == 1
+        before = list(db.iterdump())
+
     main.character_agent_runtime.record_execution_request(
         actor_id="char_b", producer_ts=10, payload=contract.model_dump(mode="json"),
     )
-    replay = main._handle_envelope(main.Envelope(
-        message_type="character_agent_execution", payload=contract.model_dump(mode="json"),
-    ))
-    assert replay[0]["payload"]["owner_receipt"]["idempotency_status"] == "duplicate_replayed"
-    assert replay[0]["payload"]["owner_receipt"]["committed_event_ids"] == list(original.committed_event_ids)
-    assert len(main.social_spatial_owner.replay("char_b")) == 1
+    with closing(DurableGameplayEventStore(path)) as store:
+        monkeypatch.setattr(main, "social_spatial_owner", SocialSpatialOwner(store=store))
+        replay = main._handle_envelope(main.Envelope(
+            message_type="character_agent_execution", payload=contract.model_dump(mode="json"),
+        ))
+        assert len(main.social_spatial_owner.replay("char_b")) == 1
+
+    with closing(sqlite3.connect(path)) as db:
+        assert list(db.iterdump()) == before
+    ack = replay[0]["payload"]
+    if damage == "intact":
+        assert ack["accepted"] is True
+        assert ack["owner_receipt"] == {
+            **stored_result, "idempotency_status": "duplicate_replayed",
+        }
+    else:
+        assert len(replay) == 1 and ack["accepted"] is False
+        assert ack["error_code"] == "social_spatial_idempotency_key_reused"
 
 
 def test_social_spatial_ingress_rejects_target_pin_mismatch_without_owner_write() -> None:

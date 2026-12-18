@@ -1,0 +1,11 @@
+{
+  "head": "794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5",
+  "description": "Equipment prediction confirmation preserves actor-scoped loadout reads when another actor has equipment events in the store.",
+  "tests": [
+    {
+      "test_name": "tests/test_equipment_prediction_service.py::test_prediction_confirm_ignores_other_actor_equipment_loadout_events",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

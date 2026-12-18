@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from contextlib import closing
+
 from app.gameplay.construction_production_runtime import FacilityOperationalVerificationIntentV1, Recipe
 from app.gameplay.contract_runtime import ContractAuthorityService, ContractTermsDefinition, ContractTermsRegistry, PublicMillingSessionContractIntentV1, PublicMillingSessionFulfillmentIntentV1
 from app.gameplay.economy_runtime import EconomyAuthorityService, PackageDeclaredNegotiatedExchangeIntentV1, PartyConsentAttestationV1
@@ -8,7 +10,7 @@ from pathlib import Path
 import json
 import pytest
 from app.gameplay.construction_production_runtime import ConstructionProductionAuthority
-from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
 from test_infra_construction_mill_reinforcement import _intent, _setup
 
 
@@ -130,6 +132,75 @@ def test_inf2al_mill_public_use_creates_exact_service_contract() -> None:
         "gameplay.contract.service_completion_recorded",
         "gameplay.contract.record_fulfilled",
     ]
+
+
+def _fulfilled_milling_session():
+    store, _authority, source = _source()
+    contracts = _contracts(store)
+    created = contracts.create_public_milling_session_from_public_use(
+        PublicMillingSessionContractIntentV1(
+            public_use_event_id=source.event_id,
+            expected_public_use_revision=source.stream_revision,
+            expected_contract_revision=0,
+            command_id="inf2al:replay:create",
+            idempotency_key=f"contract:public-milling-session:{source.event_id}:{source.stream_revision}:0:v1",
+            causation_id=source.event_id,
+            correlation_id="corr:inf2al:replay",
+            submitted_at="2026-08-28T00:02:00Z",
+        )
+    )
+    assert created.committed
+    created_event = store.get_event(created.committed_event_ids[0])
+    head = store.get_stream_head("gameplay:contracts")
+    intent = PublicMillingSessionFulfillmentIntentV1(
+        contract_created_event_id=created_event.event_id,
+        expected_contract_created_revision=created_event.stream_revision,
+        expected_public_use_revision=source.stream_revision,
+        expected_contract_head=head,
+        command_id="inf2al:replay:fulfill",
+        idempotency_key=(
+            f"contract:public-milling-session:fulfillment:{created_event.event_id}:"
+            f"{created_event.stream_revision}:{source.stream_revision}:{head}:v1"
+        ),
+        causation_id=created_event.event_id,
+        correlation_id="corr:inf2al:replay",
+        submitted_at="2026-08-28T00:03:00Z",
+    )
+    fulfilled = contracts.fulfill_public_milling_session_by_policy(intent)
+    assert fulfilled.committed
+    return store, contracts, intent, fulfilled
+
+
+@pytest.mark.parametrize(
+    ("missing", "error_code"),
+    [
+        (True, "public_milling_fulfillment_replay_event_missing"),
+        (False, "public_milling_fulfillment_replay_transaction_mismatch"),
+    ],
+    ids=["missing-second-event", "wrong-second-event"],
+)
+def test_inf2al_fulfillment_replay_rejects_invalid_second_event(
+    monkeypatch, missing: bool, error_code: str
+) -> None:
+    store, _contracts_service, intent, fulfilled = _fulfilled_milling_session()
+    transaction = store.get_transaction(fulfilled.transaction_id)
+    completion = transaction.events[0]
+    second_event_id = "event:missing-fixture" if missing else intent.contract_created_event_id
+    corrupted_result = fulfilled.model_copy(
+        update={"committed_event_ids": [completion.event_id, second_event_id]}
+    )
+    idempotency_key = (
+        transaction.idempotency_record.principal_ref,
+        intent.idempotency_key,
+    )
+    monkeypatch.setitem(store._idempotency_results, idempotency_key, corrupted_result)
+    before = store.export_snapshot()
+
+    replayed = _contracts_service.fulfill_public_milling_session_by_policy(intent)
+
+    assert not replayed.committed
+    assert replayed.failure.error_code == error_code
+    assert store.export_snapshot() == before
 
 
 def test_inf2al_public_milling_exchange_uses_frozen_v6_and_fixed_price() -> None:
@@ -255,3 +326,49 @@ def test_inf2al_generic_contract_creation_and_caller_key_are_rejected() -> None:
     result = economy.settle_package_declared_negotiated_exchange(PackageDeclaredNegotiatedExchangeIntentV1(capability_ref="capability:package-declared-negotiated-exchange@1", outcome_ref=OUTCOME, proposal_digest=proposal, provider_consent=PartyConsentAttestationV1(party_ref=PROVIDER, proposal_digest=proposal), receiver_consent=PartyConsentAttestationV1(party_ref=RECEIVER, proposal_digest=proposal), proposed_amount=8, command_id="inf2al:key", idempotency_key="caller-selected", causation_id="cause", correlation_id="corr"))
     assert not result.committed and result.failure is not None
     assert store.read_stream("gameplay:economy") == [] or all(event.event_type == "gameplay.economy.account_opened" for event in store.read_stream("gameplay:economy"))
+
+@pytest.mark.parametrize("changed_pin", [None, "expected_public_use_revision", "expected_contract_revision"])
+def test_public_milling_creation_retry_validates_historical_revision_pins(tmp_path, changed_pin) -> None:
+    store, authority, source = _source()
+    request = PublicMillingSessionContractIntentV1(
+        public_use_event_id=source.event_id,
+        expected_public_use_revision=source.stream_revision,
+        expected_contract_revision=store.get_stream_head("gameplay:contracts"),
+        command_id="inf2al:historical-create",
+        idempotency_key=f"contract:public-milling-session:{source.event_id}:{source.stream_revision}:0:v1",
+        causation_id=source.event_id,
+        correlation_id="corr:inf2al:historical-create",
+        submitted_at="2026-08-28T00:02:00Z",
+    )
+    path = tmp_path / "contract.sqlite"
+    store.save_snapshot(path)
+    with closing(DurableGameplayEventStore(path)) as durable:
+        creator = _contracts(durable).create_public_milling_session_from_public_use
+        original = creator(request)
+        assert original.committed
+        construction = ConstructionProductionAuthority(store=durable)
+        facility = next(iter(authority.projector().facilities.values()))
+        assert construction.settle_start_run(
+            facility=facility,
+            recipe=Recipe(recipe_ref="recipe:historical-retry", inputs={}, output_item="item:retry", duration_ticks=1),
+            run_ref="run:historical-retry",
+            tick=100,
+            command_id="command:advance-source",
+            idempotency_key="advance-source",
+            causation_id=source.event_id,
+            correlation_id="corr:advance-source",
+        ).committed
+        assert durable.get_stream_head(source.stream_id) > request.expected_public_use_revision
+        assert durable.get_stream_head("gameplay:contracts") > request.expected_contract_revision
+
+    with closing(DurableGameplayEventStore(path)) as reopened:
+        before = reopened.export_snapshot()
+        creator = _contracts(reopened).create_public_milling_session_from_public_use
+        if changed_pin is None:
+            assert creator(request) == original.model_copy(update={"idempotency_status": "duplicate_replayed"})
+        else:
+            changed = request.model_copy(update={changed_pin: getattr(request, changed_pin) + 1})
+            rejected = creator(changed)
+            assert not rejected.committed and rejected.failure is not None
+            assert rejected.failure.error_code == "public_milling_idempotency_key_reused"
+        assert reopened.export_snapshot() == before

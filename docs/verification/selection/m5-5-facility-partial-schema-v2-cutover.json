@@ -1,0 +1,11 @@
+{
+  "head": "working-tree:794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5+facility-partial-schema-v2-cutover",
+  "description": "M5-5 Facility partial schema-v2 cutover while retaining the unregistered integrity threshold FactType as schema v1",
+  "tests": [
+    {
+      "test_name": "tests/test_package_migration_runtime.py::test_facility_schema_v2_partial_cutover_preserves_unregistered_threshold_v1",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

@@ -3,6 +3,11 @@
   "description": "Production dispatch routes committed casualty and facility breach events to Morale and Presence owners, initializes Morale, and recovers durable siege input obligations",
   "tests": [
     {
+      "test_name": "tests/test_runtime_signed_http_routes.py::test_gate_v2_exact_signed_retry_survives_production_child_restart",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
       "test_name": "tests/test_m6_5_siege_runtime.py::test_m6_5_production_dispatch_refolds_morale_and_keeps_missing_presence_input_unknown",
       "outcome": "passed",
       "failures": []

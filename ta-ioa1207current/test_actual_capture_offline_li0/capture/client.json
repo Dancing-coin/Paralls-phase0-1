@@ -1,0 +1,165 @@
+{
+  "origin": 358915.41904400004,
+  "load_end": 358918.41904400004,
+  "finished_at": 358918.8356676,
+  "offered": 10,
+  "dispatched": 10,
+  "failed": 0,
+  "peak_in_flight": 3,
+  "requests": [
+    {
+      "key": "mixed:100:31:one_x:health:1",
+      "kind": "health",
+      "ordinal": 1,
+      "expected_at": 358915.91904400004,
+      "offered_at": 358915.9323179,
+      "status": "handler_finished",
+      "issued_at": 358915.9324873,
+      "result": {
+        "response_at": 358916.016973,
+        "status": "ok"
+      },
+      "finished_at": 358916.017086
+    },
+    {
+      "key": "mixed:100:31:one_x:health:2",
+      "kind": "health",
+      "ordinal": 2,
+      "expected_at": 358916.41904400004,
+      "offered_at": 358916.4286667,
+      "status": "handler_finished",
+      "issued_at": 358916.4290394,
+      "result": {
+        "response_at": 358916.4722058,
+        "status": "ok"
+      },
+      "finished_at": 358916.4722813
+    },
+    {
+      "key": "mixed:100:31:one_x:ws_read:1",
+      "kind": "ws_read",
+      "ordinal": 1,
+      "expected_at": 358916.41904400004,
+      "offered_at": 358916.4288176,
+      "status": "handler_finished",
+      "issued_at": 358916.4322737,
+      "result": {
+        "accepted_at": 358916.7593274,
+        "response_at": 358916.762986,
+        "actor_ref": "character:char_a",
+        "checksum": "sha256:08796dff4fa628a385bd4341c0039691221f4fb1ca33d796eea7aa0040f6f33f",
+        "confirmed_tick": 1
+      },
+      "finished_at": 358916.7642139
+    },
+    {
+      "key": "mixed:100:31:one_x:health:3",
+      "kind": "health",
+      "ordinal": 3,
+      "expected_at": 358916.91904400004,
+      "offered_at": 358916.9275052,
+      "status": "handler_finished",
+      "issued_at": 358916.9276741,
+      "result": {
+        "response_at": 358916.9359137,
+        "status": "ok"
+      },
+      "finished_at": 358916.936042
+    },
+    {
+      "key": "mixed:100:31:one_x:fact:1",
+      "kind": "fact",
+      "ordinal": 1,
+      "expected_at": 358917.41904400004,
+      "offered_at": 358917.4274787,
+      "status": "handler_finished",
+      "issued_at": 358917.4277085,
+      "result": {
+        "accepted_at": 358917.70439,
+        "response_at": 358917.7068518,
+        "message_type": "spatial_access_runtime_state_snapshot",
+        "event_type": null,
+        "actor_id": "char_b",
+        "updated_at": 1796609457224,
+        "current_zone_id": "zone_focus"
+      },
+      "finished_at": 358917.7072059
+    },
+    {
+      "key": "mixed:100:31:one_x:health:4",
+      "kind": "health",
+      "ordinal": 4,
+      "expected_at": 358917.41904400004,
+      "offered_at": 358917.4275564,
+      "status": "handler_finished",
+      "issued_at": 358917.4279249,
+      "result": {
+        "response_at": 358917.440053,
+        "status": "ok"
+      },
+      "finished_at": 358917.4401623
+    },
+    {
+      "key": "mixed:100:31:one_x:ws_read:2",
+      "kind": "ws_read",
+      "ordinal": 2,
+      "expected_at": 358917.41904400004,
+      "offered_at": 358917.4276421,
+      "status": "handler_finished",
+      "issued_at": 358917.4330148,
+      "result": {
+        "accepted_at": 358917.7725761,
+        "response_at": 358917.7751088,
+        "actor_ref": "character:char_a",
+        "checksum": "sha256:faf43d6c61a5e4cea54f8c0f7db38e3b40b2c98179b87a870169b4fc4431cf48",
+        "confirmed_tick": 2
+      },
+      "finished_at": 358917.7759073
+    },
+    {
+      "key": "mixed:100:31:one_x:health:5",
+      "kind": "health",
+      "ordinal": 5,
+      "expected_at": 358917.91904400004,
+      "offered_at": 358917.9415543,
+      "status": "handler_finished",
+      "issued_at": 358917.9416759,
+      "result": {
+        "response_at": 358917.9498497,
+        "status": "ok"
+      },
+      "finished_at": 358917.9499759
+    },
+    {
+      "key": "mixed:100:31:one_x:health:6",
+      "kind": "health",
+      "ordinal": 6,
+      "expected_at": 358918.41904400004,
+      "offered_at": 358918.4210443,
+      "status": "handler_finished",
+      "issued_at": 358918.4211949,
+      "result": {
+        "response_at": 358918.4311585,
+        "status": "ok"
+      },
+      "finished_at": 358918.4312886
+    },
+    {
+      "key": "mixed:100:31:one_x:ws_read:3",
+      "kind": "ws_read",
+      "ordinal": 3,
+      "expected_at": 358918.41904400004,
+      "offered_at": 358918.4211131,
+      "status": "handler_finished",
+      "issued_at": 358918.4242784,
+      "result": {
+        "accepted_at": 358918.8299246,
+        "response_at": 358918.8341569,
+        "actor_ref": "character:char_a",
+        "checksum": "sha256:698b55014c5899561a8baa0fee501da04e72e119b81ae31e7278f2fae508480d",
+        "confirmed_tick": 3
+      },
+      "finished_at": 358918.8356195
+    }
+  ]
+}

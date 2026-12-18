@@ -1,0 +1,26 @@
+{
+  "head": "working-tree",
+  "description": "M8 R3 physical application SQLite checkpoint deletion and replay for Workshop, Milling, Commissioning Review and municipal drought Contract Owner histories",
+  "tests": [
+    {
+      "test_name": "tests/test_contract_application_r3.py::test_contract_history_after_physical_deletion[workshop]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_contract_application_r3.py::test_contract_history_after_physical_deletion[milling]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_contract_application_r3.py::test_contract_history_after_physical_deletion[commissioning-review]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_contract_application_r3.py::test_contract_history_after_physical_deletion[municipal-drought]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

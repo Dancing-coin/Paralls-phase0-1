@@ -1,24 +1,32 @@
+from dataclasses import replace
 from decimal import Decimal
 
 import pytest
 
 from app.gameplay.event_schema_registry import create_stormnight_event_schema_registry
 from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
-from app.gameplay.information_runtime import InformationAuthority
+from app.gameplay.fact_type_registry import FactTypeRegistry
+from app.gameplay.information_runtime import (
+    INFORMATION_KNOWLEDGE_FACT_TYPE,
+    INFORMATION_REPORT_FACT_TYPE,
+    InformationAuthority,
+)
 from app.gameplay.m6_5_siege_runtime import (
     FACILITY_V1_0_1_PACK,
+    FACILITY_V1_0_2_PACK,
     M6_5_PACK,
     M6_5_RESOLVER_HANDLERS,
     MORALE_OWNER_DOMAINS,
+    load_information_owner_pack,
 )
 from app.gameplay.morale_refold_runtime import MoraleRefoldAuthority
 from app.gameplay.pool_runtime import PoolDefinition
 from app.gameplay.pool_runtime import PoolAuthorityService
-from app.gameplay.read_as import GameplayReadAs
+from app.gameplay.read_as import GameplayReadAs, GameplayReadAsError
 from app.gameplay.organization_qualification_runtime import (
     OrganizationQualificationAuthority,
     QualificationCommand,
-    qualification_stream,
+    qualification_collection_stream,
 )
 from app.gameplay.replay import GameplayProjectionReplay
 from app.gameplay.rule_pack_validator import load_pack
@@ -34,10 +42,14 @@ MORALE_FACT = "fact:unit:garrison-east:morale"
 
 
 def _reader(store: GameplayEventStore) -> tuple[GameplayReadAs, MoraleRefoldAuthority]:
+    information = load_information_owner_pack().registry
     pack = load_pack(
         M6_5_PACK,
         handlers=M6_5_RESOLVER_HANDLERS,
-        parent_packs={("county_siege_facility", "1.0.1"): FACILITY_V1_0_1_PACK},
+        parent_packs={
+            ("county_siege_facility", "1.0.1"): FACILITY_V1_0_1_PACK,
+            ("county_siege_facility", "1.0.2"): FACILITY_V1_0_2_PACK,
+        },
         owner_domains=MORALE_OWNER_DOMAINS,
         command_fact_outputs={
             "morale.refold": {MORALE_FACT},
@@ -59,7 +71,11 @@ def _reader(store: GameplayEventStore) -> tuple[GameplayReadAs, MoraleRefoldAuth
     )
     reader = GameplayReadAs(
         authority=InformationAuthority(store=store),
-        registry=pack.registry,
+        registry=FactTypeRegistry(
+            facts={**pack.registry.facts, **information.facts},
+            models={**pack.registry.models, **information.models},
+            machines={**pack.registry.machines, **information.machines},
+        ),
         morale=morale,
     )
     return reader, morale
@@ -95,7 +111,7 @@ def _record_qualification(
     state: str = "granted",
     effective_from_tick: int = 5,
     effective_to_tick: int | None = None,
-    expected_revision: int = 0,
+    expected_revision: int | None = None,
     supersedes_event_id: str | None = None,
     command_id: str = "morale-qualification:grant",
     subject_ref: str = PRINCIPAL,
@@ -111,7 +127,8 @@ def _record_qualification(
         effective_from_tick=effective_from_tick,
         effective_to_tick=effective_to_tick,
         supersedes_event_id=supersedes_event_id,
-        expected_revision=expected_revision,
+        expected_revision=(store.get_stream_head(qualification_collection_stream(ORGANIZATION))
+                           if expected_revision is None else expected_revision),
     )
     return OrganizationQualificationAuthority(
         store,
@@ -239,8 +256,8 @@ def test_morale_read_as_uses_latest_source_revision_delivered_to_principal():
         store,
         state="revoked",
         effective_from_tick=50,
-        expected_revision=1,
-        supersedes_event_id=grant.committed_event_ids[0],
+        expected_revision=2,
+        supersedes_event_id=grant.committed_event_ids[-1],
         command_id="morale-qualification:delivery-aware-revoke",
     ).committed
     before_reads = store.export_snapshot()
@@ -394,8 +411,8 @@ def test_morale_read_as_survives_durable_reopen_with_checkpoint_tail_replay(tmp_
         store,
         state="revoked",
         effective_from_tick=20,
-        expected_revision=1,
-        supersedes_event_id=grant.committed_event_ids[0],
+        expected_revision=2,
+        supersedes_event_id=grant.committed_event_ids[-1],
         command_id="morale-qualification:checkpoint-tail-revoke",
     ).committed
     store.close()
@@ -471,8 +488,8 @@ def test_morale_read_as_hides_expired_or_revoked_historical_qualification():
         revoked_store,
         state="revoked",
         effective_from_tick=40,
-        expected_revision=1,
-        supersedes_event_id=perpetual_grant.committed_event_ids[0],
+        expected_revision=2,
+        supersedes_event_id=perpetual_grant.committed_event_ids[-1],
         command_id="morale-qualification:revoke",
     ).committed
     assert _read_morale(revoked_reader, as_of_tick=39).facts
@@ -626,15 +643,18 @@ def test_morale_read_as_reopens_and_preserves_checkpoint_tail_qualification_hist
             assert allowed.facts[0].value["value"] == "100"
 
             clock[0] = 15
-            grant_event_id = reopened.read_stream(
-                qualification_stream(ORGANIZATION, PRINCIPAL, FACTION)
-            )[0].event_id
+            grant_event_id = next(
+                event.event_id for event in reopened.read_stream(qualification_collection_stream(ORGANIZATION))
+                if event.event_type == "gameplay.organization.membership_qualification_recorded@2"
+                and event.payload.get("subject_ref") == PRINCIPAL
+                and event.payload.get("selector") == FACTION
+            )
             revoke = grant.model_copy(update={
                 "command_id": "qualification:revoke:morale-reader",
                 "idempotency_key": "qualification:revoke:morale-reader",
                 "qualification_state": "revoked",
                 "effective_from_tick": 20,
-                "expected_revision": 1,
+                "expected_revision": 2,
                 "supersedes_event_id": grant_event_id,
             })
             assert OrganizationQualificationAuthority(
@@ -706,8 +726,8 @@ def test_morale_reader_consumes_pool_checkpoint_at_eligible_history(tmp_path, mo
     late = projector.create_checkpoint(store.read_stream(MORALE_FACT))
     store.save_projection_checkpoint(late)
     assert _record_qualification(
-        store, state="revoked", effective_from_tick=20, expected_revision=1,
-        supersedes_event_id=grant.committed_event_ids[0], command_id="qualification:cp-revoke",
+        store, state="revoked", effective_from_tick=20, expected_revision=2,
+        supersedes_event_id=grant.committed_event_ids[-1], command_id="qualification:cp-revoke",
     ).committed
     if kind == "reopen":
         store.close()
@@ -770,3 +790,46 @@ def test_morale_reader_hides_conflicting_pool_checkpoint_without_writes(tmp_path
     finally:
         if kind == "sqlite":
             store.close()
+
+
+@pytest.mark.parametrize("requested", ["morale", "knowledge"])
+@pytest.mark.parametrize("field", ["delay", "distortion"])
+def test_report_dependent_reads_require_supported_visibility_model(requested, field):
+    store = GameplayEventStore(event_schema_registry=create_stormnight_event_schema_registry())
+    reader, morale = _reader(store)
+    _append_initialized_pool(store, event_time=5)
+    assert _record_qualification(store, effective_from_tick=10).committed
+    source, = store.read_stream(MORALE_FACT)
+    _publish_morale_report(store, source, report_ref="report:morale:fixture", tick=12, effective_to=60)
+    report, = store.read_events(event_type="gameplay.information.siege_report_published@1")
+    delivery, = store.read_events(event_type="gameplay.social.delivery_recorded@2")
+    authority = reader._authority
+    assert authority.update_from_delivery(
+        delivery=delivery, world_now=12, command_id="knowledge:fixture",
+        idempotency_key="knowledge:fixture", correlation_id=delivery.correlation_id,
+    ).committed
+
+    def read(reader):
+        if requested == "morale":
+            return _read_morale(reader, as_of_tick=12)
+        return reader.read_as(
+            principal=PRINCIPAL, scope={"report_event_id": report.event_id}, as_of_tick=12,
+            fact_types=[INFORMATION_KNOWLEDGE_FACT_TYPE],
+        )
+
+    before = store.export_snapshot()
+    assert len(read(reader).facts) == 1
+    declaration = reader._registry.facts[INFORMATION_REPORT_FACT_TYPE]
+    facts = {
+        **reader._registry.facts,
+        INFORMATION_REPORT_FACT_TYPE: replace(
+            declaration,
+            visibility={**declaration.visibility, field: {"model_ref": "probe@1", "params": {}}},
+        ),
+    }
+    scoped = GameplayReadAs(
+        authority=authority, registry=FactTypeRegistry(facts, {}, {}), morale=morale,
+    )
+    with pytest.raises(GameplayReadAsError, match="^read_as_visibility_model_unavailable$"):
+        read(scoped)
+    assert store.export_snapshot() == before

@@ -14,6 +14,10 @@ from typing import Callable, Literal
 from pydantic import Field, model_validator
 
 from app.gameplay.equipment_runtime import EquipmentAuthorityService, EquipmentRuntimeError
+from app.gameplay.life_state_runtime import (
+    canonical_life_state_payload,
+    read_life_state_events,
+)
 from app.gameplay.models import StrictGameplayModel
 from app.gameplay.resource_body_runtime import ResourceBodyRuntimeProjector
 from app.services.embodied_controller_auth_service import EmbodiedControllerAuthService
@@ -176,6 +180,14 @@ class EquipmentCommandService:
                 raise EquipmentRuntimeError("idempotency_key_reused")
         elif existing is not None and existing.command_id != self._command_id(command):
             raise EquipmentRuntimeError("idempotency_key_reused")
+        if existing is not None:
+            prior = self.store.get_by_idempotency(
+                "actor_gameplay.equipment_domain",
+                f"{command.actor_ref}:production:v1:{command.idempotency_key}",
+            )
+            if prior is None:
+                raise EquipmentRuntimeError("equipment_idempotency_missing_result")
+            self._receipt(prior, command, existing.command_id)
         binding = self._binding(command, connection_ref)
         binding_pin = binding.model_dump()
         self._scope(command)
@@ -304,7 +316,9 @@ class EquipmentCommandService:
                         batch.expected_stream_revisions.get(event.stream_id, -1)) + 1):
                 raise EquipmentRuntimeError(invalid)
             revisions[event.stream_id] = event.stream_revision
-            raw.append(event.model_copy(update={"stream_revision": 0, "global_sequence": 0}).model_dump())
+            raw.append(event.model_copy(update={"stream_revision": 0, "global_sequence": 0}).model_dump(
+                exclude={"event_time"}
+            ))
         digest = sha256(json.dumps(raw, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
         if (not events or batch.result_digest != digest
                 or result.global_sequence_range != (events[0].global_sequence, events[-1].global_sequence)
@@ -358,11 +372,17 @@ class EquipmentCommandService:
                 or not principal.startswith(("population:", "world_runtime."))
                 or not self._owned(source, principal)):
             raise EquipmentRuntimeError("equipment_activation_invalid")
-        life = self.store.read_stream(life_stream, event_type="gameplay.character.life_state_changed")
-        if (not life or life[-1].payload.get("to_state") != "alive"
-                or life[-1].payload.get("world_ref") != command.world_ref
-                or life[-1].payload.get("incarnation") != command.incarnation
-                or not self._owned(life[-1], "authority:character:life-state:presence-admission")):
+        try:
+            life = read_life_state_events(self.store, command.character_ref)
+            life_payload = canonical_life_state_payload(self.store, life[-1])
+        except (IndexError, ValueError):
+            raise EquipmentRuntimeError("equipment_alive_required") from None
+        if (life_payload.get("to_state") != "alive"
+                or life_payload.get("world_ref") != command.world_ref
+                or life_payload.get("incarnation") != command.incarnation
+                or not self._owned(
+                    life[-1], "authority:character:life-state:presence-admission",
+                )):
             raise EquipmentRuntimeError("equipment_alive_required")
 
 

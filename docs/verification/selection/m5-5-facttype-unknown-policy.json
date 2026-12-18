@@ -1,0 +1,41 @@
+{
+  "head": "working-tree",
+  "description": "Explicit FactType unknown policy values and source diagnostics through pack inheritance",
+  "tests": [
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_validates_explicit_facttype_unknown_policy[reject]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_validates_explicit_facttype_unknown_policy[propose]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_validates_explicit_facttype_unknown_policy[degrade-inherited]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_validates_explicit_facttype_unknown_policy[default-zero]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_validates_explicit_facttype_unknown_policy[numeric-inherited]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_validates_explicit_facttype_unknown_policy[null]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_validates_explicit_facttype_unknown_policy[list]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

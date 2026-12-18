@@ -1,4 +1,5 @@
 {
+  "head": "659b94ef82f7918252aa14dd409964e5f5328ec7",
   "description": "Morale GameplayReadAs only exposes a Pool source revision after a matching recipient-private Information report is delivered, and preserves exact source revision, event_time, known_time, and checkpoint-tail behavior",
   "tests": [
     {

@@ -1,0 +1,25 @@
+{
+  "owner_pid": 11092,
+  "population": 100,
+  "mode": {
+    "world_ref": "world:bakery-district",
+    "mode": "simulation",
+    "revision": "mode:bakery-district:v1:clock:sha256:262370568a395dddf5bc5a4a26bd79b2c703050a840e32434d05bad31a395978:mixed-owner-fixture:v1:regular28:peak100:b1limit32",
+    "cadence_class": "benchmark:clock:sha256:262370568a395dddf5bc5a4a26bd79b2c703050a840e32434d05bad31a395978",
+    "batch_limit": 36,
+    "wake_budget": 4,
+    "catch_up_limit": 2,
+    "allowed_intent_kinds": [
+      "work",
+      "supply",
+      "inspection"
+    ],
+    "survival_mode": "narrative",
+    "degraded_threshold": 3,
+    "allowed_privacy_scopes": [
+      "actor:self",
+      "organization:summary",
+      "public"
+    ]
+  }
+}

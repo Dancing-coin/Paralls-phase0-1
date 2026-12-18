@@ -3,6 +3,7 @@ import asyncio
 import json
 import os
 from pathlib import Path
+import signal
 import socket
 import subprocess
 import sys
@@ -151,10 +152,12 @@ def test_faction_real_http_process_restart(tmp_path):
     receipts = []
     with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=3) as client:
         for generation in range(2):
-            with (tmp_path / f"backend-{generation}.log").open("w", encoding="utf-8") as log:
+            server_log = tmp_path / f"backend-{generation}.log"
+            with server_log.open("w", encoding="utf-8") as log:
                 process = subprocess.Popen([sys.executable, "-m", "uvicorn",
                     "app.main:component_app", "--host", "127.0.0.1", "--port", str(port),
-                    "--log-level", "warning"], cwd=backend, env=env, stdout=log, stderr=subprocess.STDOUT)
+                    "--log-level", "info"], cwd=backend, env=env, stdout=log, stderr=subprocess.STDOUT,
+                    creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0)
                 try:
                     deadline = time.monotonic() + 25
                     while True:
@@ -173,12 +176,17 @@ def test_faction_real_http_process_restart(tmp_path):
                     receipts.append(response.json())
                     assert client.post(PATH, json={**payload, "hostile": False}, headers=HEADERS).status_code == 409
                 finally:
-                    process.terminate()
+                    if os.name == "nt":
+                        process.send_signal(signal.CTRL_BREAK_EVENT)
+                    else:
+                        process.terminate()
                     try:
                         process.wait(timeout=10)
                     except subprocess.TimeoutExpired:
                         process.kill()
                         process.wait(timeout=5)
+                        raise
+            assert "Application shutdown complete." in server_log.read_text(encoding="utf-8")
     assert receipts[1]["idempotency_status"] == "duplicate_replayed"
     assert receipts[1]["committed_event_ids"] == receipts[0]["committed_event_ids"]
     from app.gameplay.event_store import DurableGameplayEventStore

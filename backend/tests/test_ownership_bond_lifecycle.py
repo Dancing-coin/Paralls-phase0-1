@@ -197,8 +197,8 @@ def test_scoped_bonds_coexist_and_do_not_grant_legacy_title():
     assert wrong_key_store.read_events() == []
     first = service.grant_bond(**args)
     assert first.committed
-    assert service.grant_bond(**grant("south", 1, scope="region:south")).committed
-    assert service.grant_bond(**grant("title", 2, bond_type="ownership", attributes={"share": "1.0"})).committed
+    assert service.grant_bond(**grant("south", 0, scope="region:south")).committed
+    assert service.grant_bond(**grant("title", 1, bond_type="ownership", attributes={"share": "1.0"})).committed
     bond_grants = [
         event
         for event in store.read_events()
@@ -216,7 +216,10 @@ def test_scoped_bonds_coexist_and_do_not_grant_legacy_title():
     assert projection.active_bonds(TARGET, "custody", "region:elsewhere", world_tick=0) == ()
     assert projection.active_right_by_asset == {}
     assert projection.rights == {}
-    assert projection.source_revision_vector == {STREAM: 3}
+    assert projection.source_revision_vector == {
+        "fact:ownership:s-region%3Anorth:bonds": 2,
+        "fact:ownership:s-region%3Asouth:bonds": 1,
+    }
     changed_events = list(store.read_events())
     grant_index = next(
         index
@@ -236,7 +239,7 @@ def test_scoped_bonds_coexist_and_do_not_grant_legacy_title():
     later_replay = service.grant_bond(**(args | {"world_tick": 100}))
     assert later_replay == first.model_copy(update={"idempotency_status": "duplicate_replayed"})
     renewed = service.grant_bond(**grant(
-        "north-renewed", 3, term_expires_at=20, world_tick=10,
+        "north-renewed", 2, term_expires_at=20, world_tick=10,
     ))
     assert renewed.committed and len(renewed.committed_event_ids) == 2
     assert [event.event_type for event in store.read_events()[-2:]] == [
@@ -253,17 +256,17 @@ def test_scoped_bonds_coexist_and_do_not_grant_legacy_title():
     with pytest.raises(OwnershipRuntimeError, match="^idempotency_key_reused$"):
         service.grant_bond(**(args | {"scope": "region:elsewhere"}))
     with pytest.raises(OwnershipRuntimeError, match="^ownership_bond_conflict$"):
-        service.grant_bond(**grant("conflict", 5))
+        service.grant_bond(**grant("conflict", 4))
     with pytest.raises(OwnershipRuntimeError, match="^ownership_bond_attributes_invalid$"):
         service.grant_bond(**grant(
-            "attributes", 5, attributes={f"value_{index}": index for index in range(9)},
+            "attributes", 4, attributes={f"value_{index}": index for index in range(9)},
         ))
     with pytest.raises(OwnershipRuntimeError, match="^ownership_bond_attributes_invalid$"):
-        service.grant_bond(**grant("attributes-shape", 5, attributes=[]))
+        service.grant_bond(**grant("attributes-shape", 4, attributes=[]))
     with pytest.raises(OwnershipRuntimeError, match="^ownership_bond_term_invalid$"):
-        service.grant_bond(**grant("term", 5, term_expires_at=True))
+        service.grant_bond(**grant("term", 4, term_expires_at=True))
     with pytest.raises(OwnershipRuntimeError, match="^revision_conflict$"):
-        service.grant_bond(**grant("stale", 4, target_ref="item:other"))
+        service.grant_bond(**grant("stale", 3, target_ref="item:other"))
     assert store.export_snapshot() == before
 
 
@@ -339,22 +342,22 @@ def test_bond_lifecycle_rebuilds_all_history_after_snapshot_restore():
         holder_ref="actor:legacy",
         right_id="right:legacy",
     ).committed
-    assert service.grant_bond(**grant("north", 1, term_expires_at=10)).committed
+    assert service.grant_bond(**grant("north", 0, term_expires_at=10)).committed
     before = store.export_snapshot()
     with pytest.raises(OwnershipRuntimeError, match="^ownership_bond_not_due$"):
-        service.expire_bond(**(command("early", 2) | {"world_tick": 9}), bond_ref="bond:north")
+        service.expire_bond(**(command("early", 1) | {"world_tick": 9}), bond_ref="bond:north")
     with pytest.raises(OwnershipRuntimeError, match="^ownership_bond_ref_duplicate$"):
         service.transfer_bond(
-            **command("reuse", 2), bond_ref="bond:north", new_bond_ref="bond:north",
+            **command("reuse", 1), bond_ref="bond:north", new_bond_ref="bond:north",
             new_subject="actor:bob", source_event_ref="evt:source",
         )
     assert store.export_snapshot() == before
 
     assert service.transfer_bond(
-        **command("transfer", 2), bond_ref="bond:north", new_bond_ref="bond:bob",
+        **command("transfer", 1), bond_ref="bond:north", new_bond_ref="bond:bob",
         new_subject="actor:bob", source_event_ref="evt:source",
     ).committed
-    replace_args = command("supersede", 4) | {
+    replace_args = command("supersede", 3) | {
         "old_bond_ref": "bond:bob",
         "new_bond_ref": "bond:replacement",
         "subject_ref": "actor:bob",
@@ -368,19 +371,19 @@ def test_bond_lifecycle_rebuilds_all_history_after_snapshot_restore():
     superseded = service.supersede_bond(**replace_args)
     assert superseded.committed and len(superseded.committed_event_ids) == 2
     assert service.expire_bond(
-        **(command("expire", 6) | {"world_tick": 11}), bond_ref="bond:replacement",
+        **(command("expire", 5) | {"world_tick": 11}), bond_ref="bond:replacement",
     ).committed
-    assert service.grant_bond(**grant("revoke-me", 7, target_ref="item:evidence")).committed
+    assert service.grant_bond(**grant("revoke-me", 6, target_ref="item:evidence")).committed
     before_invalid_revoke = store.export_snapshot()
     with pytest.raises(OwnershipRuntimeError, match="^ownership_bond_revoke_reason_invalid$"):
         service.revoke_bond(
-            **command("invalid-revoke", 8),
+            **command("invalid-revoke", 7),
             bond_ref="bond:revoke-me",
             reason_code="unknown_reason",
         )
     assert store.export_snapshot() == before_invalid_revoke
     assert service.revoke_bond(
-        **command("revoke", 8), bond_ref="bond:revoke-me", reason_code="party_requested",
+        **command("revoke", 7), bond_ref="bond:revoke-me", reason_code="party_requested",
     ).committed
 
     restored = GameplayEventStore.from_snapshot(store.export_snapshot())

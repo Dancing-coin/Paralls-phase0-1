@@ -115,8 +115,9 @@ def _replace_event(
     store._events_by_id[event_id] = updated  # type: ignore[attr-defined]
 
 
-def _seed_process() -> tuple[GameplayEventStore, EcologyHazardAuthority, str, int]:
-    store = GameplayEventStore()
+def _seed_process(store: GameplayEventStore | None = None) -> tuple[GameplayEventStore, EcologyHazardAuthority, str, int]:
+    if store is None:
+        store = GameplayEventStore()
     authority = _record(store)
     result = authority.advance_drought_process(
         envelope=_envelope(

@@ -109,6 +109,21 @@ def _snapshot_list(snapshot: dict[str, Any], key: str) -> list[object]:
     return value
 
 
+def _registry_extends(candidate: EventSchemaRegistry, saved: EventSchemaRegistry) -> bool:
+    candidate_snapshot = candidate.export_snapshot()
+    saved_snapshot = saved.export_snapshot()
+    if candidate_snapshot["registry_schema_version"] != saved_snapshot["registry_schema_version"]:
+        return False
+    candidate_entries = {
+        (entry["event_type"], entry["schema_version"]): entry["schema_digest"]
+        for entry in candidate_snapshot["registrations"]
+    }
+    return all(
+        candidate_entries.get((entry["event_type"], entry["schema_version"])) == entry["schema_digest"]
+        for entry in saved_snapshot["registrations"]
+    )
+
+
 def _failure(
     error_code: str,
     *,
@@ -840,7 +855,7 @@ class GameplayEventStore:
                 except EventSchemaRegistryError as exc:
                     raise GameplayEventStoreSnapshotError("gameplay_snapshot_event_schema_registry_invalid") from exc
         if event_schema_registry is not None and snapshot_registry is not None:
-            if event_schema_registry.export_snapshot() != snapshot_registry.export_snapshot():
+            if not _registry_extends(event_schema_registry, snapshot_registry):
                 raise GameplayEventStoreSnapshotError("gameplay_snapshot_event_schema_registry_mismatch")
         if snapshot_registry is not None:
             try:
@@ -848,7 +863,7 @@ class GameplayEventStore:
                     snapshot_registry.require(event.event_type, event.schema_version)
             except EventSchemaRegistryError as exc:
                 raise GameplayEventStoreSnapshotError("gameplay_snapshot_event_schema_registry_invalid") from exc
-        store = cls(event_schema_registry=snapshot_registry or event_schema_registry)
+        store = cls(event_schema_registry=event_schema_registry or snapshot_registry)
         store._authority_streams = authority_streams
         store._events = events
         store._events_by_id = {event.event_id: event for event in events}
@@ -1248,9 +1263,9 @@ class DurableGameplayEventStore(GameplayEventStore):
                     raise GameplayEventStoreSnapshotError("gameplay_snapshot_sequence_invalid")
                 saved_registry = json.loads(metadata["registry"])
                 loaded = EventSchemaRegistry.from_snapshot(saved_registry) if saved_registry is not None else None
-                if loaded is not None and registry is not None and loaded.export_snapshot() != registry.export_snapshot():
+                if loaded is not None and registry is not None and not _registry_extends(registry, loaded):
                     raise GameplayEventStoreSnapshotError("gameplay_snapshot_event_schema_registry_mismatch")
-                self._event_schema_registry = loaded or registry
+                self._event_schema_registry = registry or loaded
                 # 在装配阶段完成模式切换，避免独立写者首次连接时争夺 WAL 迁移锁。
                 if connection.execute("PRAGMA journal_mode=WAL").fetchone() != ("wal",):
                     raise GameplayEventStoreSnapshotError("gameplay_snapshot_wal_unavailable")

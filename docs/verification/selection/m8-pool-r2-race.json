@@ -1,0 +1,16 @@
+{
+  "head": "working-tree",
+  "description": "Pool Owner append-time receipt integrity and exact SQLite retry",
+  "tests": [
+    {
+      "test_name": "tests/test_pool_runtime.py::test_pool_adjust_revalidates_receipt_when_append_discovers_duplicate[intact]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_pool_runtime.py::test_pool_adjust_revalidates_receipt_when_append_discovers_duplicate[invalid-position]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

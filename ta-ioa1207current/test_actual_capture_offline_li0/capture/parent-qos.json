@@ -1,0 +1,19 @@
+{
+  "pid": 40352,
+  "supported": true,
+  "before": [
+    1,
+    0,
+    0
+  ],
+  "applied": [
+    1,
+    1,
+    0
+  ],
+  "restored": [
+    1,
+    0,
+    0
+  ]
+}

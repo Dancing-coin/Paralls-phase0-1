@@ -1,0 +1,21 @@
+{
+  "head": "794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5",
+  "description": "Rule Pack source entry descriptions accept text and reject invalid types in direct and replaced parent entries.",
+  "tests": [
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_entry_description_must_be_text[direct]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_entry_description_must_be_text[overridden-parent]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_rule_pack_validator.py::test_pack_entry_description_must_be_text[text-control]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

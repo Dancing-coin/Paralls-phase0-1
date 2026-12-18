@@ -19,6 +19,124 @@ HANDLERS = {"credential_command@1": declared_kind_condition}
 FACILITY_PACK = Path(__file__).resolve().parents[2] / "packs/county_siege_facility"
 
 
+@pytest.mark.parametrize(("original", "replacement"), [
+    pytest.param('states: ["secured", "damaged", "broken"]', 'states: []', id="empty-states"),
+    pytest.param('states: ["secured", "damaged", "broken"]', 'states: ["", "damaged", "broken"]', id="empty-state-name"),
+    pytest.param('states: ["secured", "damaged", "broken"]', 'states: ["secured", "secured", "broken"]', id="duplicate-state"),
+    pytest.param('terminal_states: ["broken"]', 'terminal_states: ["missing"]', id="unknown-terminal"),
+    pytest.param('terminal_states: ["broken"]', 'terminal_states: ["broken", "broken"]', id="duplicate-terminal"),
+    pytest.param('transitions:\n    - ["secured", "damaged"]', 'transitions:\n    - ["missing", "damaged"]', id="unknown-transition-source"),
+    pytest.param('transitions:\n    - ["secured", "damaged"]', 'transitions:\n    - ["secured", "missing"]', id="unknown-transition-target"),
+    pytest.param(
+        '    - ["damaged", "broken"]',
+        '    - ["damaged", "broken"]\n    - ["damaged", "broken"]',
+        id="duplicate-transition",
+    ),
+])
+def test_pack_rejects_machine_definition_with_inconsistent_state_graph(tmp_path, original, replacement):
+    destination = shutil.copytree(FACILITY_PACK, tmp_path / "invalid-machine-definition")
+    machine_def_path = destination / "machine_defs/gate_latch.yaml"
+    machine_def = machine_def_path.read_text(encoding="utf-8")
+    assert original in machine_def
+    machine_def_path.write_text(machine_def.replace(original, replacement, 1), encoding="utf-8")
+
+    with pytest.raises(RegistrationRejected) as error:
+        load_pack(destination, handlers={})
+
+    matching = [violation for violation in error.value.violations
+                if violation.code == "machine_definition_invalid"]
+    assert [violation.target for violation in matching] == ["machine_def/gate_latch@1"]
+
+
+@pytest.mark.parametrize(("original", "replacement"), [
+    pytest.param(
+        'transitions:\n    - ["secured", "damaged"]\n    - ["secured", "broken"]\n    - ["damaged", "broken"]',
+        "transitions: []",
+        id="empty-transition-table",
+    ),
+    pytest.param(
+        '    - ["damaged", "broken"]',
+        '    - ["damaged", "broken"]\n    - ["damaged", "damaged"]',
+        id="self-transition",
+    ),
+])
+def test_pack_preserves_valid_machine_transition_tables(tmp_path, original, replacement):
+    destination = shutil.copytree(FACILITY_PACK, tmp_path / "valid-machine-definition")
+    machine_def_path = destination / "machine_defs/gate_latch.yaml"
+    machine_def = machine_def_path.read_text(encoding="utf-8")
+    assert original in machine_def
+    machine_def_path.write_text(machine_def.replace(original, replacement, 1), encoding="utf-8")
+
+    loaded = load_pack(destination, handlers={})
+
+    assert loaded.registry.machines["machine_def/gate_latch@1"]["states"] == (
+        "secured", "damaged", "broken",
+    )
+
+
+def test_pack_accepts_explicit_machine_terminal_reentry(tmp_path):
+    destination = shutil.copytree(FACILITY_PACK, tmp_path / "reentrant-machine-definition")
+    machine_def_path = destination / "machine_defs/gate_latch.yaml"
+    machine_def = machine_def_path.read_text(encoding="utf-8")
+    machine_def = machine_def.replace(
+        'terminal_states: ["broken"]',
+        'terminal_states: ["broken"]\n  reentrant_terminal_states: ["broken"]',
+        1,
+    )
+    machine_def = machine_def.replace(
+        '    - ["damaged", "broken"]',
+        '    - ["damaged", "broken"]\n    - ["broken", "secured"]',
+        1,
+    )
+    machine_def_path.write_text(machine_def, encoding="utf-8")
+
+    loaded = load_pack(destination, handlers={})
+
+    assert loaded.registry.machines["machine_def/gate_latch@1"]["reentrant_terminal_states"] == ("broken",)
+
+
+def test_pack_rejects_reentry_state_not_declared_terminal(tmp_path):
+    destination = shutil.copytree(FACILITY_PACK, tmp_path / "invalid-reentrant-machine-definition")
+    machine_def_path = destination / "machine_defs/gate_latch.yaml"
+    machine_def = machine_def_path.read_text(encoding="utf-8")
+    machine_def = machine_def.replace(
+        'terminal_states: ["broken"]',
+        'terminal_states: ["broken"]\n  reentrant_terminal_states: ["secured"]',
+        1,
+    )
+    machine_def_path.write_text(machine_def, encoding="utf-8")
+
+    with pytest.raises(RegistrationRejected) as error:
+        load_pack(destination, handlers={})
+
+    assert any(
+        violation.code == "machine_definition_invalid"
+        and violation.target == "machine_def/gate_latch@1"
+        for violation in error.value.violations
+    )
+
+
+def test_pack_rejects_terminal_exit_without_reentry_declaration(tmp_path):
+    destination = shutil.copytree(FACILITY_PACK, tmp_path / "terminal-exit-without-reentry")
+    machine_def_path = destination / "machine_defs/gate_latch.yaml"
+    machine_def = machine_def_path.read_text(encoding="utf-8")
+    machine_def = machine_def.replace(
+        '    - ["damaged", "broken"]',
+        '    - ["damaged", "broken"]\n    - ["broken", "secured"]',
+        1,
+    )
+    machine_def_path.write_text(machine_def, encoding="utf-8")
+
+    with pytest.raises(RegistrationRejected) as error:
+        load_pack(destination, handlers={})
+
+    assert any(
+        violation.code == "machine_definition_invalid"
+        and violation.target == "machine_def/gate_latch@1"
+        for violation in error.value.violations
+    )
+
+
 def test_registered_owner_ids_match_v2_short_names_and_legacy_credential():
     assert len(REGISTERED_OWNER_IDS) == 23
     assert "Credential" in REGISTERED_OWNER_IDS
@@ -157,6 +275,56 @@ def test_compiled_registry_resolves_event_type_to_all_exact_fact_type_candidates
     assert loaded.registry.fact_types_for_event("gameplay.pool.adjusted", 2) == ()
 
 
+@pytest.mark.parametrize(
+    ("case", "expected_delta", "expected_code"),
+    [
+        ("integer", "-20", None),
+        ("fraction", "-20.5", None),
+        ("mixed-scale", "-20", "pack_pool_scale_invalid"),
+        ("delta-precision", "-20.5", "pack_pool_scale_invalid"),
+        ("inherited-mixed-scale", "-20", "pack_pool_scale_invalid"),
+    ],
+)
+def test_gate_impact_calculation_preserves_declared_pool_scale(tmp_path, case, expected_delta, expected_code):
+    parent = shutil.copytree(FACILITY_PACK.parent / "county_siege_facility_1_0_1", tmp_path / "parent")
+    profile = parent / "facility_gate_profiles/gate_03.yaml"
+    profile.write_text(
+        profile.read_text(encoding="utf-8").replace('"-20"', f'"{expected_delta}"'),
+        encoding="utf-8",
+    )
+    if case == "fraction":
+        for path in (parent / "pool_defs").glob("*.yaml"):
+            path.write_text(path.read_text(encoding="utf-8").replace("decimals: 0", "decimals: 1"), encoding="utf-8")
+    if case == "mixed-scale":
+        path = parent / "pool_defs/gate_leaf_durability.yaml"
+        path.write_text(path.read_text(encoding="utf-8").replace("decimals: 0", "decimals: 1"), encoding="utf-8")
+    destination = parent
+    parents = {}
+    if case == "inherited-mixed-scale":
+        destination = shutil.copytree(FACILITY_PACK.parent / "county_siege_facility_1_0_2", tmp_path / "child")
+        manifest = destination / "pack.yaml"
+        manifest.write_text(
+            manifest.read_text(encoding="utf-8").replace("contents:\n", 'contents:\n  pool_defs: ["gate_leaf_durability"]\n'),
+            encoding="utf-8",
+        )
+        (destination / "pool_defs").mkdir()
+        path = destination / "pool_defs/gate_leaf_durability.yaml"
+        path.write_text(
+            (parent / "pool_defs/gate_leaf_durability.yaml").read_text(encoding="utf-8").replace("decimals: 0", "decimals: 1"),
+            encoding="utf-8",
+        )
+        parents = {("county_siege_facility", "1.0.1"): parent}
+
+    if expected_code is not None:
+        with pytest.raises(RegistrationRejected, match=expected_code):
+            load_pack(destination, handlers={}, parent_packs=parents)
+    else:
+        loaded = load_pack(destination, handlers={}, parent_packs=parents)
+        assert loaded.facility_gate_profiles["gate-03"]["impact_deltas"] == {
+            "impact_kind:battering-ram@1": expected_delta,
+        }
+
+
 def test_pack_loads_facility_gate_impact_content_separately_from_impact_routing(tmp_path):
     destination = shutil.copytree(FACILITY_PACK, tmp_path / "facility-gate-content")
     manifest_path = destination / "pack.yaml"
@@ -197,6 +365,21 @@ def test_pack_loads_facility_gate_impact_content_separately_from_impact_routing(
         ),
          "facility_gate_pool_reference_invalid"),
         (lambda profile: profile.replace('"-20"', '"0"'), "facility_gate_impact_invalid"),
+        pytest.param(
+            lambda profile: profile.replace('"-20"', '"-2e1"'),
+            "facility_gate_impact_invalid",
+            id="scientific-notation",
+        ),
+        pytest.param(
+            lambda profile: profile.replace('"-20"', '"-2_0"'),
+            "facility_gate_impact_invalid",
+            id="digit-separator",
+        ),
+        pytest.param(
+            lambda profile: profile.replace('"-20"', '" -20 "'),
+            "facility_gate_impact_invalid",
+            id="padded-delta",
+        ),
         (lambda profile: profile.replace('impact_deltas:', 'unexpected: true\n  impact_deltas:'),
          "facility_gate_profile_invalid"),
     ],
@@ -504,6 +687,87 @@ def test_pack_rejects_malformed_temporal_effect_declaration(tmp_path):
     }
 
 
+@pytest.mark.parametrize(("part", "cadence", "host", "error_code"), [
+    pytest.param("integrity", '"step"', '"paralls"', "facttype_step_on_remote_host", id="step-paralls"),
+    pytest.param("integrity", '"step"', '"population"', "facttype_step_on_remote_host", id="step-population"),
+    pytest.param("integrity", '"step"', '"ue"', None, id="step-ue"),
+    pytest.param("integrity", '"step"', '"either"', None, id="step-either"),
+    pytest.param("latch", '"step"', '"ue"', "facttype_cadence_primitive_invalid", id="step-machine"),
+    pytest.param("latch", '"window"', '"paralls"', None, id="window-machine"),
+    pytest.param("integrity", '["event"]', '"paralls"', "facttype_cadence_invalid", id="invalid-cadence"),
+    pytest.param("integrity", '"event"', '"remote"', "facttype_host_invalid", id="invalid-host"),
+])
+def test_fact_type_validates_declared_cadence_and_host(tmp_path, part, cadence, host, error_code):
+    pack = shutil.copytree(FACILITY_PACK, tmp_path / "facility")
+    path = pack / f"fact_types/gate_{part}.yaml"
+    source = path.read_text(encoding="utf-8")
+    updated = source.replace('cadence: "event"', f"cadence: {cadence}")
+    updated = updated.replace('host: "paralls"', f"host: {host}")
+    path.write_text(updated, encoding="utf-8")
+    target = f"fact:facility:gate-03:{part}"
+    if error_code is None:
+        assert target in load_pack(pack, handlers={}).registry.facts
+    else:
+        with pytest.raises(RegistrationRejected, match=error_code) as error:
+            load_pack(pack, handlers={})
+        issue, = error.value.violations
+        assert (issue.target, issue.file, issue.line) == (target, str(path), 1)
+
+
+@pytest.mark.parametrize(("policy", "inherited", "accepted"), [
+    pytest.param('"reject"', False, True, id="reject"),
+    pytest.param('"propose"', False, True, id="propose"),
+    pytest.param('"degrade"', True, True, id="degrade-inherited"),
+    pytest.param('"zero"', False, False, id="default-zero"),
+    pytest.param('0', True, False, id="numeric-inherited"),
+    pytest.param('null', False, False, id="null"),
+    pytest.param('["reject"]', False, False, id="list"),
+])
+def test_pack_validates_explicit_facttype_unknown_policy(tmp_path, policy, inherited, accepted):
+    pack = shutil.copytree(PACK, tmp_path / "declared")
+    path = pack / "fact_types/credential_link.yaml"
+    source = path.read_text(encoding="utf-8")
+    assert 'unknown_policy: "reject"' in source
+    path.write_text(
+        source.replace('unknown_policy: "reject"', f"unknown_policy: {policy}"),
+        encoding="utf-8",
+    )
+    directory, parents = _write_overlay(tmp_path, pack) if inherited else (pack, None)
+    target = "fact:credential:*:link"
+
+    if accepted:
+        assert target in load_pack(directory, handlers=HANDLERS, parent_packs=parents).registry.facts
+    else:
+        with pytest.raises(RegistrationRejected, match="facttype_unknown_policy_invalid") as error:
+            load_pack(directory, handlers=HANDLERS, parent_packs=parents)
+        issue, = error.value.violations
+        assert (issue.target, Path(issue.file), issue.line) == (target, path, 1)
+
+
+@pytest.mark.parametrize(("mode", "accepted"), [
+    pytest.param('"typo"', False, id="unknown-mode"),
+    pytest.param('["sum"]', False, id="list-mode"),
+    pytest.param('"sum"', True, id="sum-control"),
+])
+def test_fact_type_declared_aggregation_mode(tmp_path, mode, accepted):
+    pack = shutil.copytree(FACILITY_PACK, tmp_path / "facility")
+    path = pack / "fact_types/gate_integrity.yaml"
+    source = path.read_text(encoding="utf-8")
+    assert source.count('primitive: "pool"\n') == 1
+    path.write_text(
+        source.replace('primitive: "pool"\n', f'primitive: "pool"\n  aggregation: {mode}\n'),
+        encoding="utf-8",
+    )
+    target = "fact:facility:gate-03:integrity"
+    if accepted:
+        assert target in load_pack(pack, handlers={}).registry.facts
+        return
+
+    with pytest.raises(RegistrationRejected, match="facttype_aggregation_invalid") as result:
+        load_pack(pack, handlers={})
+    issue, = result.value.violations
+    assert (issue.target, issue.file, issue.line) == (target, str(path), 1)
+
 @pytest.mark.parametrize(("field", "value", "primitive"), [
     pytest.param("aggregation", '"sum"', "machine", id="aggregation"),
     pytest.param("refold_model_ref", '"resolver@1"', "machine", id="refold-model"),
@@ -526,6 +790,62 @@ def test_pack_rejects_primitive_incompatible_fact_type_fields(
     matching = [violation for violation in error.value.violations
                 if violation.code == "facttype_field_primitive_invalid"]
     assert [violation.target for violation in matching] == ["fact:credential:*:link"]
+
+
+@pytest.mark.parametrize("primitive", ["bond", "place"])
+@pytest.mark.parametrize("declaration", ["missing", "wrong-type", "empty", "valid"])
+def test_pack_validates_required_facttype_primitive_binding(tmp_path, primitive, declaration):
+    from app.gameplay.m6_5_siege_runtime import (
+        FACILITY_V1_0_1_PACK,
+        FACILITY_V1_0_2_PACK,
+        M6_5_OWNER_DOMAINS,
+        M6_5_PACK,
+        M6_5_RESOLVER_HANDLERS,
+        OWNERSHIP_BOND_PACK,
+        morale_refold_fact_outputs,
+    )
+
+    if primitive == "bond":
+        base = OWNERSHIP_BOND_PACK
+        fact_file = "fact_types/bonds.yaml"
+        field = "bond_types"
+        target = "fact:ownership:*:bonds"
+        invalid_values = {"wrong-type": '"ownership"', "empty": "[]"}
+        options = {"handlers": {}, "owner_domains": {"Ownership": "ownership"}}
+    else:
+        base = M6_5_PACK
+        fact_file = "fact_types/gate_passability.yaml"
+        field = "place_kind"
+        target = "fact:place:gate-03:passability"
+        invalid_values = {"wrong-type": '["passability"]', "empty": '""'}
+        options = {
+            "handlers": M6_5_RESOLVER_HANDLERS,
+            "parent_packs": {
+                ("county_siege_facility", "1.0.1"): FACILITY_V1_0_1_PACK,
+                ("county_siege_facility", "1.0.2"): FACILITY_V1_0_2_PACK,
+            },
+            "owner_domains": M6_5_OWNER_DOMAINS,
+            "command_fact_outputs": {
+                "morale.refold": morale_refold_fact_outputs,
+                "presence.reevaluate": {"place:gate-03:passability"},
+            },
+        }
+
+    destination = shutil.copytree(base, tmp_path / "pack")
+    path = destination / fact_file
+    source = path.read_text(encoding="utf-8")
+    if declaration == "valid":
+        assert load_pack(destination, **options).registry.facts[target].primitive == primitive
+        return
+
+    original, = (line for line in source.splitlines(keepends=True) if line.startswith(f"  {field}: "))
+    replacement = "" if declaration == "missing" else f"  {field}: {invalid_values[declaration]}\n"
+    path.write_text(source.replace(original, replacement, 1), encoding="utf-8")
+    with pytest.raises(RegistrationRejected, match=f"facttype_{field}_invalid") as rejected:
+        load_pack(destination, **options)
+
+    issue, = rejected.value.violations
+    assert (issue.target, issue.file, issue.line) == (target, str(path), 1)
 
 
 def test_pack_rejects_fact_type_without_primitive_using_missing_diagnostic(tmp_path):
@@ -734,6 +1054,39 @@ def test_pack_loads_impact_profile_for_registered_slots(tmp_path):
     assert not load_pack(PACK, handlers=HANDLERS).impact_profiles
 
 
+def test_pack_rejects_resolver_with_declared_side_effects(tmp_path):
+    destination = _pack_with_entity_type(tmp_path, _ENTITY_TYPE_DECLARATION)
+    model_path = destination / "models" / "credential_command.yaml"
+    model = model_path.read_text(encoding="utf-8")
+    model_path.write_text(
+        model.replace('  implementation: "code"',
+                      '  implementation: "code"\n  effects: ["system_clock"]', 1),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(RegistrationRejected) as error:
+        load_pack(destination, handlers=HANDLERS)
+
+    assert "resolver_not_pure" in {violation.code for violation in error.value.violations}
+
+
+def test_pack_rejects_code_resolver_without_reviewed_capability_registration(tmp_path):
+    destination = _pack_with_entity_type(tmp_path, _ENTITY_TYPE_DECLARATION)
+    model_path = destination / "models" / "credential_command.yaml"
+    model = model_path.read_text(encoding="utf-8").replace(
+        '"credential_command@1":', '"unreviewed_credential_command@1":', 1,
+    )
+    model_path.write_text(model, encoding="utf-8")
+
+    with pytest.raises(RegistrationRejected) as error:
+        load_pack(destination, handlers={
+            **HANDLERS,
+            "unreviewed_credential_command@1": declared_kind_condition,
+        })
+
+    assert "resolver_not_pure" in {violation.code for violation in error.value.violations}
+
+
 _PIPELINE_DECLARATION = dedent("""\
     deed_pipeline:
       profile_ref: "impact_profile/deed@1"
@@ -851,6 +1204,24 @@ def test_pack_rejects_pipeline_steps_that_differ_from_impact_profile(tmp_path):
     destination = _pack_with_pipeline(tmp_path, declaration)
     with pytest.raises(RegistrationRejected, match="pipeline_profile_steps_mismatch"):
         load_pack(destination, handlers=HANDLERS)
+
+
+def test_pack_rejects_impact_profile_cycle_from_cross_layer_resolver_reads(tmp_path):
+    destination = _pack_with_pipeline(tmp_path, _PIPELINE_DECLARATION)
+    model_path = destination / "models" / "credential_command.yaml"
+    model = model_path.read_text(encoding="utf-8")
+    model_path.write_text(
+        model.replace(
+            '["fact:credential:*:link", "ownership.rights@1", "ownership.bonds@1", "inventory.actor@1", "command@1"]',
+            '["fact:credential:*:link", "fact:credential:*:mark"]',
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(RegistrationRejected) as error:
+        load_pack(destination, handlers=HANDLERS)
+
+    assert "impact_profile_cycle" in {violation.code for violation in error.value.violations}
 
 
 @pytest.mark.parametrize(("old", "new", "code"), [
@@ -1059,6 +1430,113 @@ def _write_overlay(tmp_path, base, extra_contents="", parent_id="credential_refe
     return child, {(parent_id, "1.0.0"): base}
 
 
+@pytest.mark.parametrize("extra_ref", [
+    pytest.param("", id="inherited-fact"),
+    pytest.param(', "fact:credential:*:missing"', id="unknown-fact"),
+])
+def test_pack_overlay_resolve_order_names_registered_unrelated_facts(tmp_path, extra_ref):
+    child, parents = _write_overlay(
+        tmp_path, PACK, f'resolve_order:\n  unrelated: ["fact:credential:*:link"{extra_ref}]\n',
+    )
+
+    if not extra_ref:
+        loaded = load_pack(child, handlers=HANDLERS, parent_packs=parents)
+        assert loaded.registry.facts["fact:credential:*:link"].resolution_order == 10
+        return
+
+    with pytest.raises(RegistrationRejected) as error:
+        load_pack(child, handlers=HANDLERS, parent_packs=parents)
+    violation, = error.value.violations
+    assert (violation.code, violation.target, Path(violation.file), violation.line) == (
+        "facttype_resolution_order_unknown", "resolve_order", child / "pack.yaml", 7,
+    )
+
+
+@pytest.mark.parametrize("mode", ["direct", "overridden-parent", "text-control"])
+def test_pack_entry_description_must_be_text(tmp_path, mode):
+    parent = shutil.copytree(PACK, tmp_path / "parent")
+    entry = parent / "models" / "credential_command.yaml"
+    original = entry.read_text(encoding="utf-8")
+    valid_description = '  description: "Credential evaluation."\n'
+    if mode == "text-control":
+        entry.write_text(original + valid_description, encoding="utf-8")
+        assert "credential_command@1" in load_pack(parent, handlers=HANDLERS).registry.models
+        return
+
+    entry.write_text(original + '  description: ["Credential evaluation."]\n', encoding="utf-8")
+    if mode == "overridden-parent":
+        leaf, parents = _write_overlay(tmp_path, parent, 'contents:\n  models: ["credential_command"]\n')
+        (leaf / "models").mkdir()
+        (leaf / "models" / entry.name).write_text(
+            original + valid_description, encoding="utf-8",
+        )
+    else:
+        leaf, parents = parent, {}
+
+    with pytest.raises(RegistrationRejected, match="pack_schema_invalid") as error:
+        load_pack(leaf, handlers=HANDLERS, parent_packs=parents)
+    violation, = error.value.violations
+    assert (violation.target, Path(violation.file), violation.line) == ("credential_command@1", entry, 1)
+
+
+def test_pack_accepts_registered_required_model(tmp_path):
+    parent = shutil.copytree(PACK, tmp_path / "parent")
+    manifest = parent / "pack.yaml"
+    with manifest.open("a", encoding="utf-8") as file:
+        file.write('\nrequires_models: ["credential_command@1"]\n')
+
+    loaded = load_pack(parent, handlers=HANDLERS)
+
+    assert loaded.registry.models["credential_command@1"].handler is declared_kind_condition
+
+
+def test_pack_rejects_unknown_required_model(tmp_path):
+    child, parents = _write_overlay(
+        tmp_path, PACK, 'requires_models: ["missing_model@2"]\n',
+    )
+
+    with pytest.raises(RegistrationRejected) as error:
+        load_pack(child, handlers=HANDLERS, parent_packs=parents)
+
+    violation, = error.value.violations
+    assert violation.code == "pack_model_unknown"
+    assert violation.target == "missing_model@2"
+    assert Path(violation.file) == child / "pack.yaml"
+    assert violation.line == 7
+
+
+def test_pack_overlay_cannot_mask_unknown_parent_requirement(tmp_path):
+    parent = shutil.copytree(PACK, tmp_path / "parent")
+    manifest = parent / "pack.yaml"
+    with manifest.open("a", encoding="utf-8") as file:
+        file.write('\nrequires_models: ["missing_parent_model@1"]\n')
+    child, parents = _write_overlay(
+        tmp_path, parent, 'requires_models: ["credential_command@1"]\n',
+    )
+
+    with pytest.raises(RegistrationRejected) as error:
+        load_pack(child, handlers=HANDLERS, parent_packs=parents)
+
+    violation, = error.value.violations
+    assert violation.code == "pack_model_unknown"
+    assert violation.target == "missing_parent_model@1"
+    assert Path(violation.file) == manifest
+
+
+def test_pack_rejects_malformed_required_models(tmp_path):
+    child, parents = _write_overlay(
+        tmp_path, PACK, 'requires_models: ["credential_command@1", 7]\n',
+    )
+
+    with pytest.raises(RegistrationRejected) as error:
+        load_pack(child, handlers=HANDLERS, parent_packs=parents)
+
+    violation, = error.value.violations
+    assert violation.code == "pack_schema_invalid"
+    assert violation.target == "requires_models"
+    assert Path(violation.file) == child / "pack.yaml"
+
+
 def test_pack_resolves_parent_entries_as_whole_values_and_pins_path(tmp_path):
     parent = _pack_with_pool(tmp_path, _POOL_DECLARATION)
     child, parents = _write_overlay(
@@ -1094,6 +1572,102 @@ def test_pack_resolves_parent_entries_as_whole_values_and_pins_path(tmp_path):
         load_pack(child, handlers=HANDLERS, parent_packs=parents, expected_content_hash=loaded.content_hash)
 
 
+def _reference_data_schema_v2(tmp_path, invariant_refs):
+    destination = shutil.copytree(FACILITY_PACK.parent / "reference_data", tmp_path / "schema-v2-pack")
+    manifest = destination / "pack.yaml"
+    manifest.write_text(
+        manifest.read_text(encoding="utf-8").replace("schema_version: 1", "schema_version: 2", 1),
+        encoding="utf-8",
+    )
+    fact_type_path = destination / "fact_types/dataset_status.yaml"
+    fact_type = fact_type_path.read_text(encoding="utf-8")
+    start = fact_type.index("  invariant_refs:")
+    end = fact_type.index("\n", start)
+    rendered_refs = ", ".join(f'"{reference}"' for reference in invariant_refs)
+    fact_type_path.write_text(
+        fact_type[:start] + f"  invariant_refs: [{rendered_refs}]" + fact_type[end:],
+        encoding="utf-8",
+    )
+    return destination
+
+
+def test_pack_schema_v2_retains_and_resolves_fact_type_invariants(tmp_path):
+    references = ["M1", "M2", "M3", "M4", "M5", "information.dataset_lifecycle@1"]
+    destination = _reference_data_schema_v2(tmp_path, references)
+
+    loaded = load_pack(destination, handlers={})
+
+    fact = loaded.registry.facts["fact:information:*:dataset_status"]
+    assert fact.invariant_refs == tuple(references)
+
+
+def test_pack_schema_v2_rejects_incomplete_primitive_invariant_set(tmp_path):
+    references = ["M1", "M2", "M4", "M5", "information.dataset_lifecycle@1"]
+    destination = _reference_data_schema_v2(tmp_path, references)
+
+    with pytest.raises(RegistrationRejected) as error:
+        load_pack(destination, handlers={})
+
+    assert "facttype_invariant_incomplete" in {violation.code for violation in error.value.violations}
+
+
+def test_pack_schema_v2_rejects_unregistered_invariant_reference(tmp_path):
+    references = ["M1", "M2", "M3", "M4", "M5", "information.dataset_lifecycle@1", "unknown@1"]
+    destination = _reference_data_schema_v2(tmp_path, references)
+
+    with pytest.raises(RegistrationRejected) as error:
+        load_pack(destination, handlers={})
+
+    assert "facttype_invariant_unknown" in {violation.code for violation in error.value.violations}
+
+
+def test_pack_schema_v2_rejects_invariant_owned_by_another_owner(tmp_path):
+    references = [
+        "M1", "M2", "M3", "M4", "M5", "information.dataset_lifecycle@1",
+        "inv_distinct_rights_coexist",
+    ]
+    destination = _reference_data_schema_v2(tmp_path, references)
+
+    with pytest.raises(RegistrationRejected) as error:
+        load_pack(destination, handlers={})
+
+    assert "facttype_invariant_owner_mismatch" in {violation.code for violation in error.value.violations}
+
+
+def test_pack_schema_v1_keeps_invariant_references_inert(tmp_path):
+    loaded = load_pack(FACILITY_PACK.parent / "reference_data", handlers={})
+
+    fact = loaded.registry.facts["fact:information:*:dataset_status"]
+    assert fact.invariant_refs == ()
+
+
+def test_pack_schema_v2_overlay_preserves_inherited_v1_fact_interpretation(tmp_path):
+    parent = shutil.copytree(FACILITY_PACK.parent / "reference_data", tmp_path / "parent-v1")
+    child = tmp_path / "child-v2"
+    child.mkdir()
+    (child / "pack.yaml").write_text(
+        dedent("""\
+        pack_id: "reference_data_extension"
+        pack_version: "2.0.0"
+        schema_version: 2
+        parent_pack:
+          pack_id: "reference_data"
+          pack_version: "1.0.0"
+        contents: {}
+        """),
+        encoding="utf-8",
+    )
+
+    loaded = load_pack(
+        child,
+        handlers={},
+        parent_packs={("reference_data", "1.0.0"): parent},
+    )
+
+    fact = loaded.registry.facts["fact:information:*:dataset_status"]
+    assert fact.invariant_refs == ()
+
+
 def test_pack_does_not_inherit_missing_fields_in_overridden_entry(tmp_path):
     parent = _pack_with_pool(tmp_path, _POOL_DECLARATION)
     child, parents = _write_overlay(tmp_path, parent, 'contents:\n  pool_defs: ["stamina"]\n')
@@ -1103,6 +1677,133 @@ def test_pack_does_not_inherit_missing_fields_in_overridden_entry(tmp_path):
     )
     with pytest.raises(RegistrationRejected, match="pack_pool_scale_invalid"):
         load_pack(child, handlers=HANDLERS, parent_packs=parents)
+
+
+@pytest.mark.parametrize(("class_line", "code"), [
+    pytest.param("", "facttype_visibility_missing", id="missing"),
+    pytest.param('    class: "privtae"\n', "facttype_visibility_class_invalid", id="unknown"),
+    pytest.param('    class: ["private"]\n', "facttype_visibility_class_invalid", id="list"),
+])
+@pytest.mark.parametrize("inherited", [False, True], ids=["direct", "parent"])
+def test_pack_rejects_invalid_facttype_visibility_class(tmp_path, class_line, code, inherited):
+    declared = shutil.copytree(PACK, tmp_path / "declared")
+    fact_path = declared / "fact_types/credential_link.yaml"
+    original = fact_path.read_text(encoding="utf-8")
+    assert '    class: "private"\n' in original
+    fact_path.write_text(original.replace('    class: "private"\n', class_line, 1), encoding="utf-8")
+    directory, parents = _write_overlay(tmp_path, declared) if inherited else (declared, None)
+
+    with pytest.raises(RegistrationRejected) as error:
+        load_pack(directory, handlers=HANDLERS, parent_packs=parents)
+
+    (violation,) = error.value.violations
+    assert (violation.code, violation.target, violation.line) == (code, "fact:credential:*:link", 1)
+    assert Path(violation.file) == fact_path
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    pytest.param("channel", '"none"', id="none-with-learners"),
+    pytest.param("class", '"public"', id="public-without-world"),
+    pytest.param("class", '"debug_only"', id="debug-with-channel"),
+    pytest.param("class", '"secret"', id="secret-direct"),
+    pytest.param("delay", '{model_ref: "delay@1", params: {}}', id="direct-delay"),
+])
+@pytest.mark.parametrize("inherited", [False, True], ids=["direct", "parent"])
+def test_pack_rejects_invalid_facttype_visibility_combination(tmp_path, field, value, inherited):
+    declared = shutil.copytree(PACK, tmp_path / "declared")
+    fact_path = declared / "fact_types/credential_link.yaml"
+    original = fact_path.read_text(encoding="utf-8")
+    if field == "delay":
+        invalid = original.replace("  visibility:\n", f"  visibility:\n    delay: {value}\n")
+    else:
+        old = {"channel": '"direct"', "class": '"private"'}[field]
+        invalid = original.replace(f"    {field}: {old}\n", f"    {field}: {value}\n")
+    assert invalid != original
+    fact_path.write_text(invalid, encoding="utf-8")
+    directory, parents = _write_overlay(tmp_path, declared) if inherited else (declared, None)
+
+    with pytest.raises(RegistrationRejected) as error:
+        load_pack(directory, handlers=HANDLERS, parent_packs=parents)
+
+    (violation,) = error.value.violations
+    assert (violation.code, violation.target, violation.line) == (
+        "facttype_visibility_combination_invalid", "fact:credential:*:link", 1,
+    )
+    assert Path(violation.file) == fact_path
+
+
+@pytest.mark.parametrize(("field", "original_value", "declared_value"), [
+    pytest.param("channel", '"direct"', '"diretc"', id="channel-unknown"),
+    pytest.param("channel", '"direct"', '["direct"]', id="channel-list"),
+    pytest.param("channel", '"direct"', "null", id="channel-null"),
+    pytest.param("persistence", '"permanent"', '"forever"', id="persistence-unknown"),
+    pytest.param("persistence", '"permanent"', '["permanent"]', id="persistence-list"),
+    pytest.param("persistence", '"permanent"', "null", id="persistence-null"),
+])
+@pytest.mark.parametrize("inherited", [False, True], ids=["direct", "parent"])
+def test_pack_rejects_invalid_facttype_visibility_enum(
+    tmp_path, field, original_value, declared_value, inherited,
+):
+    declared = shutil.copytree(PACK, tmp_path / "declared")
+    fact_path = declared / "fact_types/credential_link.yaml"
+    original = fact_path.read_text(encoding="utf-8")
+    old_line = f"    {field}: {original_value}\n"
+    assert old_line in original
+    fact_path.write_text(
+        original.replace(old_line, f"    {field}: {declared_value}\n", 1), encoding="utf-8",
+    )
+    directory, parents = _write_overlay(tmp_path, declared) if inherited else (declared, None)
+
+    with pytest.raises(RegistrationRejected) as error:
+        load_pack(directory, handlers=HANDLERS, parent_packs=parents)
+
+    (violation,) = error.value.violations
+    assert (violation.code, violation.target, violation.line) == (
+        f"facttype_visibility_{field}_invalid", "fact:credential:*:link", 1,
+    )
+    assert Path(violation.file) == fact_path
+
+
+@pytest.mark.parametrize(("field", "declaration", "valid"), [
+    pytest.param("delay", '"legacy"', False, id="delay-scalar"),
+    pytest.param("delay", '{model_ref: 1, params: {}}', False, id="delay-invalid-ref"),
+    pytest.param("delay", '{model_ref: "report_delay@1", params: []}', False, id="delay-invalid-params"),
+    pytest.param("delay", '{model_ref: "report_delay@1"}', False, id="delay-missing-params"),
+    pytest.param("delay", '{model_ref: "report_delay@1", params: {base_ticks: 5}}', True, id="delay-valid"),
+    pytest.param("distortion", '"legacy"', False, id="distortion-scalar"),
+    pytest.param("distortion", '{model_ref: "", params: {}}', False, id="distortion-invalid-ref"),
+    pytest.param("distortion", '{model_ref: "report_distortion@1", params: []}', False, id="distortion-invalid-params"),
+    pytest.param("distortion", '{model_ref: "report_distortion@1"}', False, id="distortion-missing-params"),
+    pytest.param("distortion", '{model_ref: "report_distortion@1", params: {}}', True, id="distortion-valid"),
+])
+@pytest.mark.parametrize("inherited", [False, True], ids=["direct", "parent"])
+def test_pack_validates_facttype_visibility_model_shape(tmp_path, field, declaration, valid, inherited):
+    declared = shutil.copytree(PACK, tmp_path / "declared")
+    fact_path = declared / "fact_types/credential_link.yaml"
+    original = fact_path.read_text(encoding="utf-8")
+    channel_line = '    channel: "direct"\n'
+    assert channel_line in original
+    fact_path.write_text(
+        original.replace(channel_line, f'    channel: "report"\n    {field}: {declaration}\n', 1),
+        encoding="utf-8",
+    )
+    directory, parents = _write_overlay(tmp_path, declared) if inherited else (declared, None)
+
+    if valid:
+        loaded = load_pack(directory, handlers=HANDLERS, parent_packs=parents)
+        config = loaded.registry.facts["fact:credential:*:link"].visibility[field]
+        assert config["model_ref"] == f"report_{field}@1"
+        assert config["params"] == ({"base_ticks": 5} if field == "delay" else {})
+        return
+
+    with pytest.raises(RegistrationRejected) as error:
+        load_pack(directory, handlers=HANDLERS, parent_packs=parents)
+
+    (violation,) = error.value.violations
+    assert (violation.code, violation.target, violation.line) == (
+        f"facttype_visibility_{field}_invalid", "fact:credential:*:link", 1,
+    )
+    assert Path(violation.file) == fact_path
 
 
 def test_pack_overlay_can_narrow_an_inherited_learner_set(tmp_path):
@@ -1124,12 +1825,96 @@ def test_pack_overlay_can_narrow_an_inherited_learner_set(tmp_path):
     )
 
 
+@pytest.mark.parametrize("version", ["stable", "1.2", "01.2.3", "1.2.3-01"])
+def test_pack_rejects_invalid_semantic_version(tmp_path, version):
+    destination = shutil.copytree(PACK, tmp_path / "pack")
+    manifest = destination / "pack.yaml"
+    manifest.write_text(
+        manifest.read_text(encoding="utf-8").replace(
+            'pack_version: "1.0.0"', f'pack_version: "{version}"', 1,
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(RegistrationRejected) as error:
+        load_pack(destination, handlers=HANDLERS)
+    (violation,) = error.value.violations
+    assert (violation.code, violation.target, violation.line) == (
+        "pack_schema_invalid", "pack_version", 2,
+    )
+    assert Path(violation.file) == manifest
+
+
+def test_pack_rejects_invalid_parent_pin_version_before_lookup(tmp_path):
+    child, _ = _write_overlay(tmp_path, PACK, "contents: {}\n")
+    manifest = child / "pack.yaml"
+    manifest.write_text(
+        manifest.read_text(encoding="utf-8").replace(
+            'pack_version: "1.0.0"', 'pack_version: "stable"', 1,
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(RegistrationRejected) as error:
+        load_pack(child, handlers=HANDLERS)
+    (violation,) = error.value.violations
+    assert (violation.code, violation.target, violation.line) == (
+        "pack_parent_ref_invalid", "parent_pack", 4,
+    )
+    assert Path(violation.file) == manifest
+
+
+def test_pack_preserves_prerelease_and_build_metadata_in_parent_pin(tmp_path):
+    version = "1.0.0-rc.2+build.007"
+    parent = shutil.copytree(PACK, tmp_path / "parent")
+    child, _ = _write_overlay(tmp_path, parent, "contents: {}\n")
+    for directory in (parent, child):
+        manifest = directory / "pack.yaml"
+        manifest.write_text(
+            manifest.read_text(encoding="utf-8").replace(
+                'pack_version: "1.0.0"', f'pack_version: "{version}"', 1,
+            ),
+            encoding="utf-8",
+        )
+    loaded = load_pack(
+        child, handlers=HANDLERS, parent_packs={("credential_reference", version): parent},
+    )
+    assert tuple(pack.pack_version for pack in loaded.resolved_packs) == (version, "2.0.0")
+
+
 def test_pack_rejects_unresolved_or_wrong_parent_pin(tmp_path):
     child, parents = _write_overlay(tmp_path, PACK, parent_id="wrong")
     with pytest.raises(RegistrationRejected, match="pack_parent_unknown"):
         load_pack(child, handlers=HANDLERS)
     with pytest.raises(RegistrationRejected, match="pack_parent_identity_mismatch"):
         load_pack(child, handlers=HANDLERS, parent_packs=parents)
+
+
+@pytest.mark.parametrize("depth", [8, 9], ids=["at-limit", "over-limit"])
+def test_pack_parent_chain_depth_limit(tmp_path, depth):
+    packages = {}
+    for level in range(depth + 1):
+        pack_id = f"overlay_{level}"
+        directory = tmp_path / pack_id
+        directory.mkdir()
+        parent = "null" if level == 0 else (
+            f'{{pack_id: "overlay_{level - 1}", pack_version: "1.0.0"}}'
+        )
+        (directory / "pack.yaml").write_text(
+            f'pack_id: "{pack_id}"\npack_version: "1.0.0"\nschema_version: 1\n'
+            f'parent_pack: {parent}\ncontents: {{}}\nowners: []\n',
+            encoding="utf-8",
+        )
+        packages[(pack_id, "1.0.0")] = directory
+
+    if depth == 8:
+        load_pack(directory, handlers={}, parent_packs=packages)
+    else:
+        with pytest.raises(RegistrationRejected) as error:
+            load_pack(directory, handlers={}, parent_packs=packages)
+        (violation,) = error.value.violations
+        assert (violation.code, violation.target, violation.line) == (
+            "pack_parent_depth_exceeded", "parent_pack", 4,
+        )
+        assert Path(violation.file) == tmp_path / "overlay_1" / "pack.yaml"
 
 
 def test_pack_rejects_cycle_in_parent_chain(tmp_path):
@@ -1148,8 +1933,11 @@ def test_pack_rejects_cycle_in_parent_chain(tmp_path):
 
 
 @pytest.mark.parametrize(("old", "new", "code"), [
-    pytest.param('    class: "private"\n', '    class: "public"\n',
-                 "pack_overrides_visibility_requirement", id="visibility"),
+    pytest.param(
+        '    class: "private"\n    learnable_by: ["role:credential_authority"]\n',
+        '    class: "public"\n    learnable_by: ["world"]\n',
+        "pack_overrides_visibility_requirement", id="visibility",
+    ),
     pytest.param('owner_ref: "Ownership"', 'owner_ref: "Credential"',
                  "pack_overrides_fact_authority", id="owner"),
     pytest.param('unknown_policy: "reject"', 'unknown_policy: "degrade"',
@@ -1189,6 +1977,60 @@ def _pack_with_command_catalog(tmp_path, declaration):
     catalog.mkdir()
     (catalog / "deed.yaml").write_text(declaration, encoding="utf-8")
     return destination
+
+
+
+@pytest.mark.parametrize(("section", "parent_entry", "child_entry", "forbidden"), [
+    pytest.param(
+        "play_patterns", 'deed: {writes: []}\n', 'deed: {}\n', True, id="play-pattern",
+    ),
+    pytest.param(
+        "workflows",
+        'deed:\n  writes: []\n  steps: [{id: "before", command: "ownership.record_deed"}]\n',
+        'deed:\n  steps: [{id: "after", command: "ownership.record_deed"}]\n',
+        True, id="workflow",
+    ),
+    pytest.param(
+        "workflows",
+        'deed:\n  steps: [{id: "before", command: "ownership.record_deed", writes: []}]\n',
+        'deed:\n  steps: [{id: "after", command: "ownership.record_deed"}]\n',
+        True, id="workflow-step",
+    ),
+    pytest.param(
+        "workflows",
+        'deed:\n  steps: [{id: "before", command: "ownership.record_deed"}]\n',
+        'deed:\n  steps: [{id: "after", command: "ownership.record_deed"}]\n',
+        False, id="valid-override",
+    ),
+])
+def test_pack_overlay_cannot_mask_parent_writes(tmp_path, section, parent_entry, child_entry, forbidden):
+    parent = _pack_with_command_catalog(tmp_path, _COMMAND_CATALOG_DECLARATION)
+    manifest = parent / "pack.yaml"
+    contents = f'  {section}: ["deeds"]\n'
+    manifest.write_text(
+        manifest.read_text(encoding="utf-8").replace("contents:\n", "contents:\n" + contents),
+        encoding="utf-8",
+    )
+    child, parents = _write_overlay(tmp_path, parent, "contents:\n" + contents)
+
+    parent_file = parent / section / "deeds.yaml"
+    child_file = child / section / "deeds.yaml"
+    for path, entry in ((parent_file, parent_entry), (child_file, child_entry)):
+        path.parent.mkdir()
+        path.write_text(entry, encoding="utf-8")
+
+    kwargs = {"handlers": HANDLERS, "parent_packs": parents, "owner_domains": {"Ownership": "ownership"}}
+    if not forbidden:
+        loaded = load_pack(child, **kwargs)
+        assert [step.step_id for step in loaded.workflows["deed"].steps] == ["after"]
+        return
+
+    with pytest.raises(RegistrationRejected) as error:
+        load_pack(child, **kwargs)
+    violation, = error.value.violations
+    assert (violation.code, violation.target, Path(violation.file), violation.line) == (
+        "pattern_declares_writes", "deed", parent_file, 1,
+    )
 
 
 @pytest.mark.parametrize("shape", [
@@ -1331,6 +2173,95 @@ def test_forbidden_yaml_never_returns_a_partially_loaded_pack(tmp_path, suffix, 
         load_pack(destination, handlers=HANDLERS)
     assert code in {v.code for v in error.value.violations}
     assert all(v.target and v.file and v.line >= 1 and v.hint for v in error.value.violations)
+
+
+@pytest.mark.parametrize(("directive", "allowed"), [
+    pytest.param("%YAML 1.1", False, id="yaml-1.1"),
+    pytest.param("%TAG !pack! tag:paralls.local,2026:", False, id="custom-tag-directive"),
+    pytest.param("%YAML 1.2", True, id="yaml-1.2"),
+])
+def test_pack_yaml_directives_follow_data_subset(tmp_path, directive, allowed):
+    destination = shutil.copytree(PACK, tmp_path / "pack")
+    path = destination / "pack.yaml"
+    path.write_text(f"{directive}\n---\n" + path.read_text(encoding="utf-8"), encoding="utf-8")
+
+    if allowed:
+        original = load_pack(PACK, handlers=HANDLERS)
+        assert load_pack(destination, handlers=HANDLERS).content_hash == original.content_hash
+        return
+
+    with pytest.raises(RegistrationRejected) as error:
+        load_pack(destination, handlers=HANDLERS)
+    matching = [violation for violation in error.value.violations if violation.code == "pack_yaml_feature_forbidden"]
+    assert [(Path(violation.file), violation.line) for violation in matching] == [(path, 1)]
+
+
+@pytest.mark.parametrize(("relative", "suffix", "target"), [
+    pytest.param("pack.yaml", '"${HOME}/packs": "example"\n', "${HOME}/packs", id="top-level-key"),
+    pytest.param(
+        "models/credential_command.yaml", '    "${HOME}/packs": "example"\n',
+        "credential_command@1", id="nested-key",
+    ),
+    pytest.param(
+        "models/credential_command.yaml", '    asset_root: "${HOME}/packs"\n',
+        "credential_command@1", id="value",
+    ),
+])
+def test_pack_rejects_environment_placeholders(tmp_path, relative, suffix, target):
+    destination = shutil.copytree(PACK, tmp_path / "pack")
+    path = destination / relative
+    original = path.read_text(encoding="utf-8")
+    path.write_text(original + suffix, encoding="utf-8")
+
+    with pytest.raises(RegistrationRejected) as error:
+        load_pack(destination, handlers=HANDLERS)
+    (violation,) = error.value.violations
+    assert (violation.code, violation.target, violation.line) == (
+        "pack_contains_logic", target, original.count("\n") + 1,
+    )
+    assert Path(violation.file) == path
+
+
+@pytest.mark.parametrize(("relative", "suffix", "target"), [
+    pytest.param("pack.yaml", "if armor > 0: null\n", "if armor > 0", id="manifest-bare-key"),
+    pytest.param(
+        "models/credential_command.yaml", '    "if armor > 0": true\n',
+        "credential_command@1", id="model-quoted-key",
+    ),
+])
+def test_pack_rejects_conditional_mapping_keys(tmp_path, relative, suffix, target):
+    destination = shutil.copytree(PACK, tmp_path / "pack")
+    path = destination / relative
+    original = path.read_text(encoding="utf-8")
+    path.write_text(original + suffix, encoding="utf-8")
+
+    with pytest.raises(RegistrationRejected) as error:
+        load_pack(destination, handlers=HANDLERS)
+
+    (violation,) = error.value.violations
+    assert (violation.code, violation.target, violation.line) == (
+        "pack_contains_logic", target, original.count("\n") + 1,
+    )
+    assert Path(violation.file) == path
+
+
+def test_pack_preserves_conditional_text_in_data_values(tmp_path):
+    destination = shutil.copytree(PACK, tmp_path / "pack")
+    manifest = destination / "pack.yaml"
+    original = manifest.read_text(encoding="utf-8")
+    manifest.write_text(original + 'description: "if armor > 0"\n', encoding="utf-8")
+    path = destination / "models/credential_command.yaml"
+    original = path.read_text(encoding="utf-8")
+    path.write_text(
+        original + '    if_eligible: true\n    "check if eligible": "if armor > 0"\n',
+        encoding="utf-8",
+    )
+
+    loaded = load_pack(destination, handlers=HANDLERS)
+
+    params = loaded.registry.models["credential_command@1"].params
+    assert params["if_eligible"] is True
+    assert params["check if eligible"] == "if armor > 0"
 
 
 def test_independent_errors_are_reported_together_with_locations(tmp_path):

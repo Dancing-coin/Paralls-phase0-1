@@ -10,7 +10,11 @@ from app.gameplay.models import GameplayEvent, IdempotencyRecord
 from app.gameplay.credential_runtime import CredentialAuthorityService
 from app.gameplay.credential_v2_event_schema import credential_link_stream_id
 from app.gameplay.land_right_runtime import LandRightRuntimeError, LandRightTransferAuthority, LandRightTransferPolicy
-from app.gameplay.ownership_runtime import OwnershipAuthorityService, OwnershipProjector
+from app.gameplay.ownership_runtime import (
+    OwnershipAuthorityService,
+    OwnershipProjector,
+    bond_fact_type_id,
+)
 from g3_credential_fixture import command, setup_reference
 
 
@@ -38,7 +42,9 @@ def _transfer(store, registry, credential_id: str, *, command_id: str,
         to_holder_ref="actor:g4",
         credential_id=credential_id,
         expected_ownership_revision=(
-            store.get_stream_head("gameplay:ownership")
+            store.get_stream_head(
+                bond_fact_type_id("asset:title") if bond_ref is not None else "gameplay:ownership"
+            )
             if expected_ownership_revision is None else expected_ownership_revision
         ),
         idempotency_key=f"key:{command_id}",
@@ -236,7 +242,7 @@ def test_land_right_commits_against_the_complete_v2_credential_read_vector(monke
         term_expires_at=20,
         source_event_ref=store.read_events()[0].event_id,
         world_tick=1,
-        expected_ownership_revision=store.get_stream_head("gameplay:ownership"),
+        expected_ownership_revision=store.get_stream_head(bond_fact_type_id("asset:title")),
         idempotency_key=bond_ref,
         causation_id="cause:g3",
         correlation_id="corr:g3",
@@ -290,7 +296,7 @@ def test_land_right_commits_against_the_complete_v2_credential_read_vector(monke
     assert all(event.event_type != "gameplay.ownership.right_transferred" for event in transfer_batch.events)
     assert credential_link_stream_id("credential:g3:bond-deed") in transfer_batch.read_stream_revisions
     assert _holder_stream_id("item:g3:2") in transfer_batch.read_stream_revisions
-    assert transfer_batch.pinned_revisions["ownership"] == 2
+    assert transfer_batch.pinned_revisions["ownership"] == 1
     assert transfer_batch.pinned_revisions["inventory"] == 5
     assert OwnershipProjector().rebuild(store.read_events()).bonds[bond_ref].status == "transferred"
     new_bond = OwnershipProjector().rebuild(store.read_events()).bonds["bond:g4:land-title"]
@@ -315,7 +321,7 @@ def test_legacy_land_right_transfer_rejects_a_v3_bond_credential_without_writing
         term_expires_at=20,
         source_event_ref=store.read_events()[0].event_id,
         world_tick=1,
-        expected_ownership_revision=store.get_stream_head("gameplay:ownership"),
+        expected_ownership_revision=store.get_stream_head(bond_fact_type_id("asset:title")),
         idempotency_key=bond_ref,
         causation_id="cause:g3",
         correlation_id="corr:g3",

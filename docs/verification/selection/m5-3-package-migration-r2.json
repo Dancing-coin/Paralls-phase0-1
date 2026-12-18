@@ -1,0 +1,16 @@
+{
+  "head": "794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5",
+  "description": "SQLite append-race retry returns the original validated migration receipt and rejects a changed committed position.",
+  "tests": [
+    {
+      "test_name": "tests/test_package_migration_runtime.py::test_concurrent_package_migration_recovers_validated_receipt[intact]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_package_migration_runtime.py::test_concurrent_package_migration_recovers_validated_receipt[invalid-position]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

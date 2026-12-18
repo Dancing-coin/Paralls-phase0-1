@@ -1,0 +1,12 @@
+{
+  "head": "794a83a0+worktree",
+  "description": "Information Owner declaration, composed ReferenceData Pack, canonical command catalog, signed production ingress, deployed v2 selection, and legacy runtime input compatibility",
+  "tests": [
+    {"test_name": "tests/test_owner_declaration_registry.py::test_information_owner_declaration_records_approved_resolvers_and_invariants", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_owner_declaration_registry.py::test_information_v2_pack_composes_reference_data_owner_closure", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_m6_5_siege_runtime.py::test_m6_5_runtime_can_bootstrap_from_deployment_manifest", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_infra_reference_data_license_admission.py::test_inf4z_reference_dataset_register_appends_authority_outbox", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_information_production_wiring.py::test_reference_data_http_command_uses_dedicated_signature_and_dispatches_outbox", "outcome": "passed", "failures": []},
+    {"test_name": "tests/test_information_production_wiring.py::test_reference_data_http_command_rejects_invalid_signature_without_writes", "outcome": "passed", "failures": []}
+  ]
+}

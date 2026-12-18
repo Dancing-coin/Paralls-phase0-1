@@ -1,0 +1,15 @@
+pack_id: "county_siege_facility"
+pack_version: "1.0.2"
+schema_version: 2
+parent_pack:
+  pack_id: "county_siege_facility"
+  pack_version: "1.0.1"
+owners: ["Production"]
+contents:
+  fact_types: ["gate_leaf_durability", "gate_latch_durability", "gate_latch"]
+resolve_order:
+  before:
+    - ["fact:facility:gate-03:durability", "fact:facility:gate-03:latch-durability"]
+    - ["fact:facility:gate-03:latch-durability", "fact:facility:gate-03:integrity"]
+    - ["fact:facility:gate-03:latch-durability", "fact:facility:gate-03:latch"]
+  unrelated: []

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+from contextlib import closing
 
 import pytest
 
@@ -11,7 +12,7 @@ from app.gameplay.event_schema_registry import (
     register_social_delivery_event_schemas,
     create_stormnight_event_schema_registry,
 )
-from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
 from app.gameplay.information_event_schema import register_information_event_schemas
 from app.gameplay.information_runtime import (
     InformationAuthority,
@@ -511,6 +512,38 @@ def test_information_report_read_requires_report_and_delivery_known_by_as_of_tic
     assert view.source_revision == 1
     assert view.event_time == 15
     assert view.known_time == 15
+
+
+def test_information_report_historical_read_survives_committed_delivery_expiry(tmp_path):
+    path = tmp_path / "information-expiry.sqlite"
+    registry = create_stormnight_event_schema_registry()
+    with closing(DurableGameplayEventStore(path, event_schema_registry=registry)) as store:
+        source = _report_source(store)
+        receipt = _signed_report_receipt(source)
+        authority = _report_authority(store)
+        published = authority.publish_siege_report(receipt=receipt, world_now=15)
+        assert published.committed
+        query = {"recipient_ref": receipt.recipient_ref, "report_ref": receipt.report_ref}
+        original = authority.read_report_for_recipient(as_of_tick=19, **query)
+        assert original is not None
+        delivery_event, = published.delivery_append_result.committed_event_ids
+        assert SocialDeliveryAuthority(store=store).expire_delivery(
+            delivery_ref=f"delivery:{receipt.report_ref}:{receipt.recipient_ref}",
+            recipient_ref=receipt.recipient_ref,
+            world_now=20,
+            command_id="report:delivery-expired",
+            idempotency_key="report:delivery-expired",
+            causation_id=delivery_event,
+            correlation_id=f"siege-report:{receipt.report_ref}",
+        ).committed
+
+    with closing(DurableGameplayEventStore(path, event_schema_registry=registry)) as reopened:
+        authority = _report_authority(reopened)
+        before = reopened.export_snapshot()
+        assert authority.read_report_for_recipient(as_of_tick=19, **query) == original
+        assert authority.read_report_for_recipient(as_of_tick=20, **query) is None
+        assert authority.read_report_for_recipient(as_of_tick=21, **query) is None
+        assert reopened.export_snapshot() == before
 
 
 def test_information_knowledge_read_requires_committed_private_chain_and_as_of_time():

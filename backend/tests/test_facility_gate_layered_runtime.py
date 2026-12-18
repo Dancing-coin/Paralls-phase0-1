@@ -1,6 +1,8 @@
 import hashlib
 import hmac
 import json
+import sqlite3
+from contextlib import closing
 from decimal import Decimal
 
 import pytest
@@ -471,13 +473,89 @@ def test_layered_impact_carries_residual_damage_and_updates_latch_machine():
     assert store.read_stream("fact:facility:gate-03:latch-durability")[-1].payload["next"] == "0"
     assert store.read_stream("fact:facility:gate-03:integrity")[-1].payload["next"] == "95"
     latch_events = store.read_stream("fact:facility:gate-03:latch")
-    assert latch_events[-1].payload["to"] == "broken"
+    assert latch_events[-1].schema_version == 2
+    assert latch_events[-1].payload["to_state"] == "broken"
     for event in store.read_stream("fact:facility:gate-03:latch"):
         assert store.transaction_owns_event(
             transaction_id=event.transaction_id,
             event_id=event.event_id,
             principal_ref=FACILITY_PRINCIPAL,
         )
+
+
+def test_layered_impact_writes_machine_v2_transition_and_keeps_v1_replay_compatibility():
+    store, inputs, authority = _authorities(("10", "5", "100"))
+    receipt = _receipt("impact:machine-v2")
+    assert inputs.record_gate_impact_v2(receipt).committed
+
+    result = authority.apply_signed_impact(
+        input_authority=inputs,
+        authority_ref=AUTHORITY,
+        receipt_id=receipt.receipt_id,
+    )
+
+    assert result.committed
+    latch_event = store.read_stream("fact:facility:gate-03:latch")[-1]
+    assert latch_event.event_type == "gameplay.machine.transitioned"
+    assert latch_event.schema_version == 2
+    assert latch_event.payload == {
+        "fact_type": "fact:facility:gate-03:latch",
+        "from_state": "secured",
+        "to_state": "broken",
+        "condition_ref": "facility_latch_durability@1",
+        "condition_revision": 2,
+        "evidence_refs": ["event:" + result.command_id + ":fact:facility:gate-03:latch-durability:1"],
+    }
+    assert authority._latch_state(
+        "fact:facility:gate-03:latch",
+        authority._definitions["gate-03"]["fact:facility:gate-03:latch-durability"],
+    )[0] == "broken"
+
+
+def test_facility_latch_reader_replays_historical_machine_v1_payload():
+    from app.gameplay.settlement_plan import build_multi_stream_atomic_event_batch
+
+    store, _, authority = _authorities()
+    latch_stream = "fact:facility:gate-03:latch"
+    condition_stream = "fact:facility:gate-03:latch-durability"
+    command_id = "command:legacy-gate-transition"
+    batch = build_multi_stream_atomic_event_batch(
+        command_id=command_id,
+        principal_ref=FACILITY_PRINCIPAL,
+        expected_revisions={latch_stream: 0, condition_stream: 1},
+        event_specs={
+            condition_stream: (("gameplay.pool.adjusted", {
+                "fact_type": condition_stream,
+                "previous": "100",
+                "delta": "-20",
+                "next": "80",
+                "reason_code": "damage",
+            }),),
+            latch_stream: (("gameplay.machine.transitioned", {
+                "fact_type": latch_stream,
+                "from": "secured",
+                "to": "damaged",
+                "condition_ref": "facility_latch_durability@1",
+                "condition_revision": 2,
+            }),),
+        },
+        idempotency_key=command_id,
+        causation_id="cause:legacy-gate-transition",
+        correlation_id="corr:legacy-gate-transition",
+        event_visibility_policies={
+            condition_stream: ("authority_only",),
+            latch_stream: ("authority_only",),
+        },
+    )
+    assert store.append_batch(batch).committed
+
+    state, revision = authority._latch_state(
+        latch_stream,
+        authority._definitions["gate-03"][condition_stream],
+    )
+
+    assert state == "damaged"
+    assert revision == 1
 
 
 def test_layered_impact_rejects_corrupt_latch_source_receipt():
@@ -1016,40 +1094,79 @@ def test_impact_presence_recovery_settles_durable_assessment_without_double_dama
         reopened.close()
 
 
-def test_layered_impact_recovers_after_durable_store_restart(tmp_path):
+def test_layered_impact_recovers_after_durable_store_restart(tmp_path, monkeypatch):
     database_path = tmp_path / "layered-siege.db"
-    store = DurableGameplayEventStore(
-        database_path,
-        event_schema_registry=create_stormnight_event_schema_registry(),
-    )
-    store, inputs, authority = _authorities_for_store(store)
+    registry = create_stormnight_event_schema_registry()
     receipt = _receipt("impact:layered-durable-recovery")
-    assert inputs.record_gate_impact_v2(receipt).committed
-    store.close()
+    definitions = {
+        FacilityGateLayeredAuthority.fact_type_for(GATE, layer): _pool(layer, "100")
+        for layer in LAYERS
+    }
+    with closing(DurableGameplayEventStore(database_path, event_schema_registry=registry)) as store:
+        _, inputs, _ = _authorities_for_store(store)
+        checkpoints = {
+            fact_type: PoolProjector().create_checkpoint(
+                store.read_stream(fact_type), definitions=definitions,
+            )
+            for fact_type in definitions
+        }
+        for checkpoint in checkpoints.values():
+            store.save_projection_checkpoint(checkpoint)
+        assert inputs.record_gate_impact_v2(receipt).committed
 
-    reopened_store = DurableGameplayEventStore(
-        database_path,
-        event_schema_registry=create_stormnight_event_schema_registry(),
-    )
-    _, _, recovered_authority = _authorities_for_store(reopened_store)
-    runtime = build_m6_5_siege_runtime(
-        store=reopened_store,
-        morale_definitions=DEFAULT_MORALE_DEFINITIONS,
-        physical_authority_secrets={AUTHORITY: SECRET},
-        layered_facility=recovered_authority,
-    )
+    with closing(DurableGameplayEventStore(database_path, event_schema_registry=registry)) as store:
+        _, _, authority = _authorities_for_store(store)
+        runtime = build_m6_5_siege_runtime(
+            store=store,
+            morale_definitions=DEFAULT_MORALE_DEFINITIONS,
+            physical_authority_secrets={AUTHORITY: SECRET},
+            layered_facility=authority,
+        )
+        _, original = runtime.recover_physical_input_obligations()[0]
+        assert original.committed
+        _, retry = runtime.recover_physical_input_obligations()[0]
+        assert retry == original.model_copy(update={"idempotency_status": "duplicate_replayed"})
 
-    first_recovery = runtime.recover_physical_input_obligations()
-    second_recovery = runtime.recover_physical_input_obligations()
+    observed = []
+    rebuild = PoolProjector.rebuild
 
-    assert first_recovery[0][1].committed
-    assert second_recovery[0][1].idempotency_status == "duplicate_replayed"
-    assert reopened_store.read_stream("fact:facility:gate-03:durability")[-1].payload["next"] == "80"
-    assert len(reopened_store.read_stream("fact:facility:gate-03:durability")) == 2
-    assert len(reopened_store.read_stream("fact:facility:gate-03:latch-durability")) == 1
-    assert len(reopened_store.read_stream("fact:facility:gate-03:integrity")) == 1
-    reopened_store.close()
+    def observe(self, events, *, definitions=None, checkpoint=None):
+        projection = rebuild(self, events, definitions=definitions, checkpoint=checkpoint)
+        observed.append((checkpoint, projection))
+        return projection
 
+    monkeypatch.setattr(PoolProjector, "rebuild", observe)
+    with closing(DurableGameplayEventStore(database_path, event_schema_registry=registry)) as store:
+        snapshot = store.export_snapshot()
+        assert len(snapshot["projection_checkpoints"]) == len(checkpoints)
+        _authorities_for_store(store)
+        assert [checkpoint for checkpoint, _ in observed] == list(checkpoints.values())
+        projections = [projection for _, projection in observed]
+        assert [projection.source_revision for projection in projections] == [2, 1, 1]
+        assert [projection.value for projection in projections] == [80, 100, 100]
+        durability = projections[0].fact_type
+        assert checkpoints[durability].source_revision_vector == {durability: 1}
+        assert store.export_snapshot() == snapshot
+
+    with closing(sqlite3.connect(database_path)) as connection, connection:
+        deleted = connection.executemany(
+            "DELETE FROM checkpoints WHERE id = ?",
+            [(checkpoint.checkpoint_id,) for checkpoint in checkpoints.values()],
+        )
+        assert deleted.rowcount == len(checkpoints)
+
+    observed.clear()
+    with closing(DurableGameplayEventStore(database_path, event_schema_registry=registry)) as store:
+        assert store.list_projection_checkpoints() == []
+        _, inputs, authority = _authorities_for_store(store)
+        assert observed == [(None, projection) for projection in projections]
+        retry = authority.apply_signed_impact(
+            input_authority=inputs,
+            authority_ref=AUTHORITY,
+            receipt_id=receipt.receipt_id,
+        )
+        assert retry == original.model_copy(update={"idempotency_status": "duplicate_replayed"})
+        assert store.export_snapshot() == snapshot | {"projection_checkpoints": []}
 
 def _authorities_for_store(store, *, magnitude="20"):
     inputs = SiegePhysicalInputAuthority(

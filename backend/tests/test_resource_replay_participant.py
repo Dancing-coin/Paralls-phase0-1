@@ -1,7 +1,9 @@
 """Resource domain reconstruction inside the existing application replay cut."""
 import asyncio
+from contextlib import closing
 from copy import deepcopy
 from pathlib import Path
+import sqlite3
 
 import pytest
 
@@ -20,6 +22,43 @@ from test_world_replay_checkpoint_application import capture, tail_call
 
 async def _run(main, callback):
     return await asyncio.wrap_future(main.runtime_execution.submit(callback))
+
+
+async def assert_rebuild_after_checkpoint_deletion(main, start, cut, participant, *, configure=None):
+    current_tail = await tail_call(main)
+    assert current_tail.status == "verified", current_tail.diagnostics
+    current_result = await tail_call(main, current_tail.payload)
+    assert current_result.status == "verified", current_result.diagnostics
+
+    store = main.gameplay_event_store
+    before = await _run(main, store.export_snapshot)
+    database_path = store._snapshot_path
+    checkpoint_id = cut.checkpoint.checkpoint_id
+    await main._stop_population_runtime_on_shutdown()
+    with closing(sqlite3.connect(database_path)) as connection, connection:
+        removed = connection.execute("DELETE FROM checkpoints WHERE id = ?", (checkpoint_id,))
+        assert removed.rowcount == 1
+    await start()
+    if configure is not None:
+        configure()
+    reopened = main.gameplay_event_store
+    assert reopened is not store
+    assert reopened.get_projection_checkpoint(checkpoint_id) is None
+    assert await _run(main, reopened.export_snapshot) == before | {
+        "projection_checkpoints": [
+            checkpoint for checkpoint in before["projection_checkpoints"]
+            if checkpoint["checkpoint_id"] != checkpoint_id
+        ],
+    }
+
+    rebuilt_ref = f"replay:{participant}-full"
+    head = await capture(main, ref=rebuilt_ref)
+    assert head.status == "consistent", head.diagnostics
+    assert head.checkpoint.state["participants"][participant] == current_result.result["participants"][participant]
+    rebuilt = await tail_call(main, checkpoint_ref=rebuilt_ref)
+    assert rebuilt.status == "verified", rebuilt.diagnostics
+    assert rebuilt.payload["events"] == []
+    assert rebuilt.payload["result_digest"] == current_result.result["full_digest"]
 
 
 async def _prepare(application):
@@ -93,6 +132,7 @@ async def test_resource_participant_durable_reopen_consume_recovery_and_domain_p
     assert state["locks"]["lock:replay"][-1] == "consumed"
     assert state["entries"]["core.stamina"]["current"] == 100
     assert await _run(main, lambda: main.gameplay_event_store.export_snapshot()) == before
+    await assert_rebuild_after_checkpoint_deletion(main, start, cut, "resource")
 
 
 @pytest.mark.asyncio

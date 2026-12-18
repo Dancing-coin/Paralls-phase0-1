@@ -6,6 +6,7 @@ import pytest
 
 from app.gameplay.inventory_runtime import ContainerSpec, InventoryProjector
 from app.world_runtime.replay_checkpoint import _tail_hash
+from test_resource_replay_participant import assert_rebuild_after_checkpoint_deletion
 from test_status_application_lifecycle import application
 from test_world_batch_settlement_application import inputs, submit
 from test_world_replay_checkpoint_application import capture, tail_call
@@ -84,6 +85,7 @@ async def test_inventory_full_projection_checkpoint_tail_after_durable_reopen(ap
     assert current["items"]["item:bread:replay"]["quantity"] == 2
     assert current["reservations"] == {}
     assert await _run(main, lambda: main.gameplay_event_store.export_snapshot()) == before
+    await assert_rebuild_after_checkpoint_deletion(main, start, cut, "inventory_domain")
 
 
 @pytest.mark.asyncio

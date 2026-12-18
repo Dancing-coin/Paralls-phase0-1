@@ -1,0 +1,141 @@
+{
+  "head": "working-tree",
+  "description": "Ownership title, right and Bond exact concurrent retries on projection and append",
+  "tests": [
+    {
+      "test_name": "tests/test_ownership_concurrent_receipts.py::test_ownership_concurrent_exact_retry[projection-grant_initial_title]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_concurrent_receipts.py::test_ownership_concurrent_exact_retry[projection-transfer_title]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_concurrent_receipts.py::test_ownership_concurrent_exact_retry[projection-grant_right]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_concurrent_receipts.py::test_ownership_concurrent_exact_retry[projection-transfer_right]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_concurrent_receipts.py::test_ownership_concurrent_exact_retry[projection-grant_bond]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_concurrent_receipts.py::test_ownership_concurrent_exact_retry[projection-revoke_bond]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_concurrent_receipts.py::test_ownership_concurrent_exact_retry[projection-transfer_bond]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_concurrent_receipts.py::test_ownership_concurrent_exact_retry[projection-supersede_bond]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_concurrent_receipts.py::test_ownership_concurrent_exact_retry[projection-expire_bond]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_concurrent_receipts.py::test_ownership_concurrent_exact_retry[intact-append-grant_initial_title]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_concurrent_receipts.py::test_ownership_concurrent_exact_retry[intact-append-transfer_title]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_concurrent_receipts.py::test_ownership_concurrent_exact_retry[intact-append-grant_right]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_concurrent_receipts.py::test_ownership_concurrent_exact_retry[intact-append-transfer_right]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_concurrent_receipts.py::test_ownership_concurrent_exact_retry[intact-append-grant_bond]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_concurrent_receipts.py::test_ownership_concurrent_exact_retry[intact-append-revoke_bond]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_concurrent_receipts.py::test_ownership_concurrent_exact_retry[intact-append-transfer_bond]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_concurrent_receipts.py::test_ownership_concurrent_exact_retry[intact-append-supersede_bond]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_concurrent_receipts.py::test_ownership_concurrent_exact_retry[intact-append-expire_bond]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_concurrent_receipts.py::test_ownership_concurrent_exact_retry[damaged-append-grant_initial_title]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_concurrent_receipts.py::test_ownership_concurrent_exact_retry[damaged-append-transfer_title]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_concurrent_receipts.py::test_ownership_concurrent_exact_retry[damaged-append-grant_right]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_concurrent_receipts.py::test_ownership_concurrent_exact_retry[damaged-append-transfer_right]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_concurrent_receipts.py::test_ownership_concurrent_exact_retry[damaged-append-grant_bond]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_concurrent_receipts.py::test_ownership_concurrent_exact_retry[damaged-append-revoke_bond]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_concurrent_receipts.py::test_ownership_concurrent_exact_retry[damaged-append-transfer_bond]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_concurrent_receipts.py::test_ownership_concurrent_exact_retry[damaged-append-supersede_bond]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_ownership_concurrent_receipts.py::test_ownership_concurrent_exact_retry[damaged-append-expire_bond]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

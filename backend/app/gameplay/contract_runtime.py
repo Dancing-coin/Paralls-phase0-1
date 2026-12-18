@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from hashlib import sha256
 import json
 from types import MappingProxyType
-from typing import Mapping, Sequence
+from typing import Callable, Mapping, Sequence
 
 from pydantic import ConfigDict, Field
 
@@ -315,30 +315,75 @@ class ContractAuthorityService:
             raise ContractRuntimeError("contract_terms_type_mismatch")
         if len(normalized_parties) != terms.party_count or len(set(normalized_parties)) != len(normalized_parties) or any(not party for party in normalized_parties):
             raise ContractRuntimeError("contract_parties_invalid")
-        projection = self._projector.rebuild(self._store.read_events())
+        history = self._store.read_events()
+        duplicate = self._duplicate(idempotency_key, digest)
+        if duplicate is not None:
+            return duplicate
+        projection = self._projector.rebuild(history)
         if contract_id in projection.contracts:
             raise ContractRuntimeError("contract_duplicate")
         event = self._event(command_id, 1, "gameplay.contract.record_created", {"contract_id": contract_id, "contract_type": contract_type, "terms_ref": terms_ref, "party_refs": list(normalized_parties), "completion_evidence_kind": terms.completion_evidence_kind}, causation_id, correlation_id)
-        return self._append(command_id, idempotency_key, digest, [event], self._store.get_stream_head(self._STREAM))
+        return self._append_generic(command_id, idempotency_key, digest, [event], history)
 
     def create_municipal_drought_assessment_from_advisory(
         self, intent: GovernmentDroughtAssessmentContractIntentV1
     ) -> AppendBatchResult:
+        return self._run_typed_command(
+            intent.command_id,
+            submit=lambda: self._create_municipal_drought_assessment_from_advisory(intent),
+            replay=lambda: self._replay_create_municipal_drought_assessment_from_advisory(intent),
+        )
+
+    def _replay_create_municipal_drought_assessment_from_advisory(
+        self, intent: GovernmentDroughtAssessmentContractIntentV1,
+    ) -> AppendBatchResult | None:
         existing = self._store.get_by_idempotency(self._PRINCIPAL, intent.idempotency_key)
         if existing is not None:
             prior = self._validated_duplicate_event(
                 existing,
+                expected_idempotency_key=intent.idempotency_key,
                 expected_event_types=("gameplay.contract.record_created",),
             )
             if prior is not None:
-                if (
-                    prior.event_type == "gameplay.contract.record_created"
-                    and prior.payload.get("advisory_event_id") == intent.advisory_event_id
-                    and prior.causation_id == intent.causation_id
-                    and prior.correlation_id == intent.correlation_id
-                ):
+                advisory_stream = prior.payload.get("advisory_stream_id")
+                if not isinstance(advisory_stream, str) or not advisory_stream:
+                    return self._rejected_append(intent.command_id, "idempotency_key_reused")
+                payload = {
+                    **prior.payload,
+                    "stream_ref": prior.stream_id,
+                    "event_type": "gameplay.contract.record_created",
+                    "visibility_policy": "authority_only",
+                    "advisory_event_id": intent.advisory_event_id,
+                    "advisory_stream_revision": intent.expected_advisory_revision,
+                }
+                command = GameplayCommandEnvelope(
+                    command_id=intent.command_id,
+                    command_type="gameplay.contract.create_municipal_drought_assessment",
+                    command_version=1,
+                    principal_ref=self._PRINCIPAL,
+                    actor_ref=None,
+                    project_ref=None,
+                    transaction_id=f"transaction:{intent.command_id}",
+                    idempotency_key=intent.idempotency_key,
+                    expected_revisions={prior.stream_id: intent.expected_contract_revision},
+                    read_set_revisions={advisory_stream: intent.expected_advisory_revision},
+                    causation_id=intent.causation_id,
+                    correlation_id=intent.correlation_id,
+                    source_ref=intent.advisory_event_id,
+                    submitted_at=intent.submitted_at,
+                    pinned_revisions={"government_advisory": intent.expected_advisory_revision, "contract": intent.expected_contract_revision},
+                    payload=payload,
+                )
+                candidate = EventStoreSettlementPlan.from_command_envelope(command).to_atomic_event_batch()
+                record = self._store.get_idempotency_record(self._PRINCIPAL, intent.idempotency_key)
+                if record is not None and candidate.idempotency_record.payload_digest == record.payload_digest:
                     return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
             return self._rejected_append(intent.command_id, "idempotency_key_reused")
+        return None
+
+    def _create_municipal_drought_assessment_from_advisory(
+        self, intent: GovernmentDroughtAssessmentContractIntentV1,
+    ) -> AppendBatchResult:
         try:
             advisory = self._store.get_event(intent.advisory_event_id)
         except KeyError:
@@ -416,22 +461,39 @@ class ContractAuthorityService:
     def create_facility_commissioning_review_from_verification(
         self, intent: FacilityCommissioningReviewContractIntentV1
     ) -> AppendBatchResult:
+        return self._run_typed_command(
+            intent.command_id,
+            submit=lambda: self._create_facility_commissioning_review_from_verification(intent),
+            replay=lambda: self._replay_create_facility_commissioning_review_from_verification(intent),
+        )
+
+    def _replay_create_facility_commissioning_review_from_verification(
+        self, intent: FacilityCommissioningReviewContractIntentV1,
+    ) -> AppendBatchResult | None:
         existing = self._store.get_by_idempotency(self._PRINCIPAL, intent.idempotency_key)
         if existing is not None:
             prior = self._validated_duplicate_event(
                 existing,
+                expected_idempotency_key=intent.idempotency_key,
                 expected_event_types=("gameplay.contract.record_created",),
             )
             if prior is not None:
                 if (
                     prior.event_type == "gameplay.contract.record_created"
                     and prior.payload.get("operational_verification_event_id") == intent.operational_verification_event_id
+                    and prior.payload.get("operational_verification_revision") == intent.expected_operational_verification_revision
+                    and prior.stream_revision - 1 == intent.expected_contract_revision
                     and prior.command_id == intent.command_id
                     and prior.causation_id == intent.causation_id
                     and prior.correlation_id == intent.correlation_id
                 ):
                     return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
             return self._rejected_append(intent.command_id, "idempotency_key_reused")
+        return None
+
+    def _create_facility_commissioning_review_from_verification(
+        self, intent: FacilityCommissioningReviewContractIntentV1,
+    ) -> AppendBatchResult:
         try:
             verification = self._store.get_event(intent.operational_verification_event_id)
         except KeyError:
@@ -526,22 +588,39 @@ class ContractAuthorityService:
         self, intent: PublicWorkshopSessionContractIntentV1
     ) -> AppendBatchResult:
         """Admit one public-workshop service from the exact Construction source."""
+        return self._run_typed_command(
+            intent.command_id,
+            submit=lambda: self._create_public_workshop_session_from_public_use(intent),
+            replay=lambda: self._replay_create_public_workshop_session_from_public_use(intent),
+        )
+
+    def _replay_create_public_workshop_session_from_public_use(
+        self, intent: PublicWorkshopSessionContractIntentV1,
+    ) -> AppendBatchResult | None:
         existing = self._store.get_by_idempotency(self._PRINCIPAL, intent.idempotency_key)
         if existing is not None:
             prior = self._validated_duplicate_event(
                 existing,
+                expected_idempotency_key=intent.idempotency_key,
                 expected_event_types=("gameplay.contract.record_created",),
             )
             if prior is not None:
                 if (
                     prior.event_type == "gameplay.contract.record_created"
                     and prior.payload.get("public_use_event_id") == intent.public_use_event_id
+                    and prior.payload.get("public_use_stream_revision") == intent.expected_public_use_revision
+                    and prior.stream_revision - 1 == intent.expected_contract_revision
                     and prior.command_id == intent.command_id
                     and prior.causation_id == intent.causation_id
                     and prior.correlation_id == intent.correlation_id
                 ):
                     return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
             return self._rejected_append(intent.command_id, "idempotency_key_reused")
+        return None
+
+    def _create_public_workshop_session_from_public_use(
+        self, intent: PublicWorkshopSessionContractIntentV1,
+    ) -> AppendBatchResult:
         try:
             source = self._store.get_event(intent.public_use_event_id)
         except KeyError:
@@ -669,22 +748,39 @@ class ContractAuthorityService:
         self, intent: PublicMillingSessionContractIntentV1
     ) -> AppendBatchResult:
         """Admit one fixed service contract from the reinforced-mill row only."""
+        return self._run_typed_command(
+            intent.command_id,
+            submit=lambda: self._create_public_milling_session_from_public_use(intent),
+            replay=lambda: self._replay_create_public_milling_session_from_public_use(intent),
+        )
+
+    def _replay_create_public_milling_session_from_public_use(
+        self, intent: PublicMillingSessionContractIntentV1,
+    ) -> AppendBatchResult | None:
         existing = self._store.get_by_idempotency(self._PRINCIPAL, intent.idempotency_key)
         if existing is not None:
             prior = self._validated_duplicate_event(
                 existing,
+                expected_idempotency_key=intent.idempotency_key,
                 expected_event_types=("gameplay.contract.record_created",),
             )
             if prior is not None:
                 if (
                     prior.event_type == "gameplay.contract.record_created"
                     and prior.payload.get("public_use_event_id") == intent.public_use_event_id
+                    and prior.payload.get("public_use_stream_revision") == intent.expected_public_use_revision
+                    and prior.stream_revision - 1 == intent.expected_contract_revision
                     and prior.command_id == intent.command_id
                     and prior.causation_id == intent.causation_id
                     and prior.correlation_id == intent.correlation_id
                 ):
                     return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
             return self._rejected_append(intent.command_id, "public_milling_idempotency_key_reused")
+        return None
+
+    def _create_public_milling_session_from_public_use(
+        self, intent: PublicMillingSessionContractIntentV1,
+    ) -> AppendBatchResult:
         try:
             source = self._store.get_event(intent.public_use_event_id)
         except KeyError:
@@ -831,13 +927,49 @@ class ContractAuthorityService:
     ) -> AppendBatchResult:
         """Fulfill only the reinforced-mill service contract admitted by INF-2AL."""
         request_digest = _digest(intent.model_dump(mode="json"))
-        existing = self._store.get_by_idempotency(self._PRINCIPAL, intent.idempotency_key)
-        if existing is not None:
-            if len(existing.committed_event_ids) == 2:
-                prior = self._store.get_event(existing.committed_event_ids[0])
-                if prior.payload.get("fulfillment_request_digest") == request_digest:
-                    return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+        return self._run_typed_command(
+            intent.command_id,
+            submit=lambda: self._fulfill_public_milling_session_by_policy(intent, request_digest),
+            replay=lambda: self._replay_fulfill_public_milling_session_by_policy(intent, request_digest),
+        )
+
+    def _replay_fulfill_public_milling_session_by_policy(
+        self, intent: PublicMillingSessionFulfillmentIntentV1, request_digest: str,
+    ) -> AppendBatchResult | None:
+        event_types = ("gameplay.contract.service_completion_recorded", "gameplay.contract.record_fulfilled")
+        record = self._store.get_idempotency_record(self._PRINCIPAL, intent.idempotency_key)
+        if record is not None:
+            try:
+                replayed = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=intent.idempotency_key,
+                    payload_digest=record.payload_digest,
+                    error_factory=ContractRuntimeError,
+                    missing_result_code="replay_missing_result",
+                    transaction_mismatch_code="replay_transaction_mismatch",
+                    event_count_mismatch_code="replay_event_count_mismatch",
+                    event_missing_code="replay_event_missing",
+                    expected_event_types=event_types,
+                )
+            except ContractRuntimeError as exc:
+                return self._rejected_append(intent.command_id, f"public_milling_fulfillment_{exc}")
+            if replayed is None:
+                return self._rejected_append(intent.command_id, "public_milling_fulfillment_replay_missing_result")
+            completion = self._store.get_event(replayed.committed_event_ids[0])
+            if (
+                replayed.command_id == intent.command_id
+                and replayed.transaction_id == f"transaction:{intent.command_id}"
+                and completion.payload.get("fulfillment_request_digest") == request_digest
+            ):
+                return replayed
             return self._rejected_append(intent.command_id, "public_milling_fulfillment_idempotency_key_reused")
+        return None
+
+    def _fulfill_public_milling_session_by_policy(
+        self, intent: PublicMillingSessionFulfillmentIntentV1, request_digest: str,
+    ) -> AppendBatchResult:
+        event_types = ("gameplay.contract.service_completion_recorded", "gameplay.contract.record_fulfilled")
         try:
             created = self._store.get_event(intent.contract_created_event_id)
         except KeyError:
@@ -897,7 +1029,7 @@ class ContractAuthorityService:
                 contract_kind="contract_admission",
                 owner_ref=self._PRINCIPAL,
                 stream_ids=(self._STREAM,),
-                event_types=("gameplay.contract.service_completion_recorded", "gameplay.contract.record_fulfilled"),
+                event_types=event_types,
                 projection_scope="authority_only",
             )
         except GovernedAuthorityContractError as exc:
@@ -947,14 +1079,61 @@ class ContractAuthorityService:
         self, intent: FacilityCommissioningReviewFulfillmentIntentV1
     ) -> AppendBatchResult:
         request_digest = _digest(intent.model_dump(mode="json"))
-        existing = self._store.get_by_idempotency(self._PRINCIPAL, intent.idempotency_key)
-        if existing is not None:
-            if len(existing.committed_event_ids) == 2:
-                completion = self._store.get_event(existing.committed_event_ids[0])
-                fulfilled = self._store.get_event(existing.committed_event_ids[1])
-                if completion.event_type == "gameplay.contract.service_completion_recorded" and fulfilled.event_type == "gameplay.contract.record_fulfilled" and completion.payload.get("contract_created_event_id") == intent.contract_created_event_id and completion.payload.get("fulfillment_request_digest") == request_digest and completion.command_id == intent.command_id and completion.causation_id == intent.causation_id and completion.correlation_id == intent.correlation_id:
-                    return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+        return self._run_typed_command(
+            intent.command_id,
+            submit=lambda: self._fulfill_facility_commissioning_review_by_policy(intent, request_digest),
+            replay=lambda: self._replay_fulfill_facility_commissioning_review_by_policy(intent, request_digest),
+        )
+
+    def _replay_fulfill_facility_commissioning_review_by_policy(
+        self, intent: FacilityCommissioningReviewFulfillmentIntentV1, request_digest: str,
+    ) -> AppendBatchResult | None:
+        idempotency_record = self._store.get_idempotency_record(
+            self._PRINCIPAL, intent.idempotency_key
+        )
+        if idempotency_record is not None:
+            try:
+                replayed = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=intent.idempotency_key,
+                    payload_digest=idempotency_record.payload_digest,
+                    error_factory=ContractRuntimeError,
+                    missing_result_code="replay_missing_result",
+                    transaction_mismatch_code="replay_transaction_mismatch",
+                    event_count_mismatch_code="replay_event_count_mismatch",
+                    event_missing_code="replay_event_missing",
+                    expected_event_types=(
+                        "gameplay.contract.service_completion_recorded",
+                        "gameplay.contract.record_fulfilled",
+                    ),
+                )
+            except ContractRuntimeError as exc:
+                return self._rejected_append(
+                    intent.command_id, f"facility_commissioning_fulfillment_{exc}"
+                )
+            if replayed is None:
+                return self._rejected_append(
+                    intent.command_id,
+                    "facility_commissioning_fulfillment_replay_missing_result",
+                )
+            completion = self._store.get_event(replayed.committed_event_ids[0])
+            if (
+                replayed.command_id == intent.command_id
+                and replayed.transaction_id == f"transaction:{intent.command_id}"
+                and completion.payload.get("contract_created_event_id")
+                == intent.contract_created_event_id
+                and completion.payload.get("fulfillment_request_digest") == request_digest
+                and completion.causation_id == intent.causation_id
+                and completion.correlation_id == intent.correlation_id
+            ):
+                return replayed
             return self._rejected_append(intent.command_id, "idempotency_key_reused")
+        return None
+
+    def _fulfill_facility_commissioning_review_by_policy(
+        self, intent: FacilityCommissioningReviewFulfillmentIntentV1, request_digest: str,
+    ) -> AppendBatchResult:
         try:
             created = self._store.get_event(intent.contract_created_event_id)
         except KeyError:
@@ -991,15 +1170,56 @@ class ContractAuthorityService:
     ) -> AppendBatchResult:
         """Fulfill only the public-workshop terms admitted by INF-2AG."""
         request_digest = _digest(intent.model_dump(mode="json"))
-        existing = self._store.get_by_idempotency(self._PRINCIPAL, intent.idempotency_key)
-        if existing is not None:
-            if existing.committed:
-                prior_ids = tuple(existing.committed_event_ids)
-                if len(prior_ids) == 2:
-                    prior = self._store.get_event(prior_ids[0])
-                    if prior.payload.get("fulfillment_request_digest") == request_digest:
-                        return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+        return self._run_typed_command(
+            intent.command_id,
+            submit=lambda: self._fulfill_public_workshop_session_by_policy(intent, request_digest),
+            replay=lambda: self._replay_fulfill_public_workshop_session_by_policy(intent, request_digest),
+        )
+
+    def _replay_fulfill_public_workshop_session_by_policy(
+        self, intent: PublicWorkshopSessionFulfillmentIntentV1, request_digest: str,
+    ) -> AppendBatchResult | None:
+        idempotency_record = self._store.get_idempotency_record(
+            self._PRINCIPAL, intent.idempotency_key
+        )
+        if idempotency_record is not None:
+            try:
+                replayed = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=intent.idempotency_key,
+                    payload_digest=idempotency_record.payload_digest,
+                    error_factory=ContractRuntimeError,
+                    missing_result_code="replay_missing_result",
+                    transaction_mismatch_code="replay_transaction_mismatch",
+                    event_count_mismatch_code="replay_event_count_mismatch",
+                    event_missing_code="replay_event_missing",
+                    expected_event_types=(
+                        "gameplay.contract.service_completion_recorded",
+                        "gameplay.contract.record_fulfilled",
+                    ),
+                )
+            except ContractRuntimeError as exc:
+                return self._rejected_append(
+                    intent.command_id, f"public_workshop_fulfillment_{exc}"
+                )
+            if replayed is None:
+                return self._rejected_append(
+                    intent.command_id, "public_workshop_fulfillment_replay_missing_result"
+                )
+            prior = self._store.get_event(replayed.committed_event_ids[0])
+            if (
+                replayed.command_id == intent.command_id
+                and replayed.transaction_id == f"transaction:{intent.command_id}"
+                and prior.payload.get("fulfillment_request_digest") == request_digest
+            ):
+                return replayed
             return self._rejected_append(intent.command_id, "idempotency_key_reused")
+        return None
+
+    def _fulfill_public_workshop_session_by_policy(
+        self, intent: PublicWorkshopSessionFulfillmentIntentV1, request_digest: str,
+    ) -> AppendBatchResult:
         try:
             created = self._store.get_event(intent.contract_created_event_id)
         except KeyError:
@@ -1118,24 +1338,62 @@ class ContractAuthorityService:
         self, intent: MunicipalDroughtAssessmentFulfillmentIntentV1
     ) -> AppendBatchResult:
         request_digest = _digest(intent.model_dump(mode="json"))
-        existing = self._store.get_by_idempotency(self._PRINCIPAL, intent.idempotency_key)
-        if existing is not None:
-            if len(existing.committed_event_ids) == 2:
-                completion = self._store.get_event(existing.committed_event_ids[0])
-                fulfilled = self._store.get_event(existing.committed_event_ids[1])
-                if (
-                    completion.event_type == "gameplay.contract.service_completion_recorded"
-                    and fulfilled.event_type == "gameplay.contract.record_fulfilled"
-                    and completion.payload.get("contract_created_event_id")
-                    == intent.contract_created_event_id
-                    and completion.payload.get("fulfillment_request_digest")
-                    == request_digest
-                    and completion.command_id == intent.command_id
-                    and completion.causation_id == intent.causation_id
-                    and completion.correlation_id == intent.correlation_id
-                ):
-                    return existing.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+        return self._run_typed_command(
+            intent.command_id,
+            submit=lambda: self._fulfill_municipal_drought_assessment_by_policy(intent, request_digest),
+            replay=lambda: self._replay_fulfill_municipal_drought_assessment_by_policy(intent, request_digest),
+        )
+
+    def _replay_fulfill_municipal_drought_assessment_by_policy(
+        self, intent: MunicipalDroughtAssessmentFulfillmentIntentV1, request_digest: str,
+    ) -> AppendBatchResult | None:
+        idempotency_record = self._store.get_idempotency_record(
+            self._PRINCIPAL, intent.idempotency_key
+        )
+        if idempotency_record is not None:
+            try:
+                replayed = replay_duplicate(
+                    self._store,
+                    principal=self._PRINCIPAL,
+                    idempotency_key=intent.idempotency_key,
+                    payload_digest=idempotency_record.payload_digest,
+                    error_factory=ContractRuntimeError,
+                    missing_result_code="replay_missing_result",
+                    transaction_mismatch_code="replay_transaction_mismatch",
+                    event_count_mismatch_code="replay_event_count_mismatch",
+                    event_missing_code="replay_event_missing",
+                    expected_event_types=(
+                        "gameplay.contract.service_completion_recorded",
+                        "gameplay.contract.record_fulfilled",
+                    ),
+                )
+            except ContractRuntimeError as exc:
+                return self._rejected_append(
+                    intent.command_id, f"municipal_drought_fulfillment_{exc}"
+                )
+            if replayed is None:
+                return self._rejected_append(
+                    intent.command_id,
+                    "municipal_drought_fulfillment_replay_missing_result",
+                )
+            completion = self._store.get_event(replayed.committed_event_ids[0])
+            if (
+                replayed.command_id == intent.command_id
+                and replayed.transaction_id == f"transaction:{intent.command_id}"
+                and completion.payload.get("contract_created_event_id")
+                == intent.contract_created_event_id
+                and completion.payload.get("fulfillment_request_digest")
+                == request_digest
+                and completion.causation_id == intent.causation_id
+                and completion.correlation_id == intent.correlation_id
+            ):
+                return replayed
             return self._rejected_append(intent.command_id, "idempotency_key_reused")
+        return None
+
+    def _fulfill_municipal_drought_assessment_by_policy(
+        self, intent: MunicipalDroughtAssessmentFulfillmentIntentV1, request_digest: str,
+    ) -> AppendBatchResult:
         try:
             created = self._store.get_event(intent.contract_created_event_id)
         except KeyError:
@@ -1292,7 +1550,11 @@ class ContractAuthorityService:
             return duplicate
         if authority_ref not in self._policy_authorities:
             raise ContractRuntimeError("contract_policy_denied")
-        record = self._projector.rebuild(self._store.read_events()).contracts.get(contract_id)
+        history = self._store.read_events()
+        duplicate = self._duplicate(idempotency_key, digest)
+        if duplicate is not None:
+            return duplicate
+        record = self._projector.rebuild(history).contracts.get(contract_id)
         if record is None or record.status != "active":
             raise ContractRuntimeError("contract_not_active")
         if record.terms_ref in {
@@ -1308,7 +1570,7 @@ class ContractAuthorityService:
             self._event(command_id, 1, "gameplay.contract.service_completion_recorded", {"contract_id": contract_id, "authority_ref": authority_ref, "completion_evidence_kind": completion_evidence_kind, "completion_evidence_ref": completion_evidence_ref}, causation_id, correlation_id),
             self._event(command_id, 2, "gameplay.contract.record_fulfilled", {"contract_id": contract_id, "authority_ref": authority_ref}, causation_id, correlation_id),
         ]
-        return self._append(command_id, idempotency_key, digest, events, self._store.get_stream_head(self._STREAM))
+        return self._append_generic(command_id, idempotency_key, digest, events, history)
 
     def _transition(self, *, command_id: str, contract_id: str, authority_ref: str, reason: str | None, idempotency_key: str, causation_id: str, correlation_id: str) -> AppendBatchResult:
         kind = "terminate_contract" if reason is not None else "fulfill_contract"
@@ -1321,7 +1583,11 @@ class ContractAuthorityService:
             raise ContractRuntimeError("contract_policy_denied")
         if reason is not None and not reason:
             raise ContractRuntimeError("contract_termination_reason_required")
-        record = self._projector.rebuild(self._store.read_events()).contracts.get(contract_id)
+        history = self._store.read_events()
+        duplicate = self._duplicate(idempotency_key, digest)
+        if duplicate is not None:
+            return duplicate
+        record = self._projector.rebuild(history).contracts.get(contract_id)
         if record is None or record.status != "active":
             raise ContractRuntimeError("contract_not_active")
         if record.terms_ref in {self._MUNICIPAL_ASSESSMENT_TERMS, self._FACILITY_COMMISSIONING_TERMS}:
@@ -1331,7 +1597,45 @@ class ContractAuthorityService:
         if reason is not None:
             payload["reason"] = reason
         event = self._event(command_id, 1, event_type, payload, causation_id, correlation_id)
-        return self._append(command_id, idempotency_key, digest, [event], self._store.get_stream_head(self._STREAM))
+        return self._append_generic(command_id, idempotency_key, digest, [event], history)
+
+    def _run_typed_command(
+        self,
+        command_id: str,
+        *,
+        submit: Callable[[], AppendBatchResult],
+        replay: Callable[[], AppendBatchResult | None],
+    ) -> AppendBatchResult:
+        existing = replay()
+        if existing is not None:
+            return existing
+        result = submit()
+        if result.committed and result.idempotency_status != "duplicate_replayed":
+            return result
+        # A concurrent exact request may have committed after the first replay lookup.
+        existing = replay()
+        if existing is not None:
+            return existing
+        if result.idempotency_status == "duplicate_replayed":
+            return self._rejected_append(command_id, "contract_idempotency_missing_result")
+        return result
+
+    def _append_generic(
+        self,
+        command_id: str,
+        idempotency_key: str,
+        digest: str,
+        events: list[dict[str, object]],
+        history: Sequence[GameplayEvent],
+    ) -> AppendBatchResult:
+        revision = next((event.stream_revision for event in reversed(history) if event.stream_id == self._STREAM), 0)
+        result = self._append(command_id, idempotency_key, digest, events, revision)
+        if result.idempotency_status == "duplicate_replayed":
+            duplicate = self._duplicate(idempotency_key, digest)
+            if duplicate is None:
+                raise ContractRuntimeError("contract_idempotency_missing_result")
+            return duplicate
+        return result
 
     def _append(self, command_id: str, idempotency_key: str, digest: str, events: list[dict[str, object]], revision: int) -> AppendBatchResult:
         return self._store.append_batch({"transaction_id": f"tx:{command_id}", "command_id": command_id, "expected_stream_revisions": {self._STREAM: revision}, "pinned_revisions": {self._STREAM: revision}, "events": events, "idempotency_record": {"principal_ref": self._PRINCIPAL, "idempotency_key": idempotency_key, "payload_digest": digest}, "outbox_entries": [], "result_digest": digest, "projection_refresh_hints": []})
@@ -1347,14 +1651,43 @@ class ContractAuthorityService:
             return self._rejected_append(command_id, "ogs_social_recipe_source_invalid")
         source_revision = int(getattr(source_event, "stream_revision", 0))
         source_stream = str(getattr(source_event, "stream_id", ""))
-        if source_revision != expected_source_revision or self._store.get_stream_head(source_stream) != expected_source_revision:
+        if source_revision != expected_source_revision:
+            return self._rejected_append(command_id, "ogs_social_recipe_source_stale")
+        record = self._store.get_idempotency_record(self._PRINCIPAL, idempotency_key)
+        if record is None and self._store.get_stream_head(source_stream) != expected_source_revision:
             return self._rejected_append(command_id, "ogs_social_recipe_source_stale")
         recipe = validate_ogs_recipe_source(recipe_ref="recipe:social-conflict-contract-eligibility@1", source_owner_ref="authority:p5:social", source_event_type=source_event.event_type, source_privacy_scope="project", source_revision=source_revision, expected_source_revision=expected_source_revision)
-        if self._store.get_stream_head(self._STREAM) != expected_contract_revision:
+        if record is None and self._store.get_stream_head(self._STREAM) != expected_contract_revision:
             return self._rejected_append(command_id, "ogs_social_recipe_contract_revision_conflict")
         payload = {"acceptance_ref": f"acceptance:{recipe.recipe_ref}:{source_event.event_id}", "recipe_ref": recipe.recipe_ref, "source_event_id": source_event.event_id, "source_stream_id": source_stream, "source_stream_revision": source_revision, "source_owner_ref": recipe.source_owner_ref, "target_owner_ref": recipe.target_owner_ref}
         digest = _digest({"kind": "ogs_social_recipe_acceptance", **payload})
-        event = self._event(command_id, 1, "gameplay.contract.ogs_social_conflict_eligibility_accepted@1", payload, causation_id, correlation_id)
+        event_type = "gameplay.contract.ogs_social_conflict_eligibility_accepted@1"
+        if record is not None:
+            try:
+                replayed = replay_duplicate(
+                    self._store, principal=self._PRINCIPAL, idempotency_key=idempotency_key,
+                    payload_digest=digest, error_factory=ContractRuntimeError,
+                    missing_result_code="contract_idempotency_missing_result",
+                    expected_event_types=(event_type,),
+                    expected_command_id=command_id,
+                    expected_transaction_id=f"tx:{command_id}",
+                )
+            except ContractRuntimeError as exc:
+                return self._rejected_append(command_id, str(exc))
+            if replayed is None:
+                return self._rejected_append(command_id, "contract_idempotency_missing_result")
+            prior = self._store.get_event(replayed.committed_event_ids[0])
+            if prior.stream_id != self._STREAM or prior.stream_revision - 1 != expected_contract_revision:
+                return self._rejected_append(command_id, "ogs_social_recipe_contract_revision_conflict")
+            if (
+                prior.causation_id != causation_id
+                or prior.correlation_id != correlation_id
+                or prior.payload != payload
+                or prior.visibility_policy != "authority_only"
+            ):
+                return self._rejected_append(command_id, "idempotency_key_reused")
+            return replayed
+        event = self._event(command_id, 1, event_type, payload, causation_id, correlation_id)
         return self._append(command_id, idempotency_key, digest, [event], expected_contract_revision)
 
     @staticmethod
@@ -1375,6 +1708,7 @@ class ContractAuthorityService:
         self,
         result: AppendBatchResult,
         *,
+        expected_idempotency_key: str,
         expected_event_types: tuple[str, ...],
     ):
         if not result.committed or not result.transaction_id or not result.command_id:
@@ -1382,22 +1716,36 @@ class ContractAuthorityService:
         transaction = self._store.get_transaction(result.transaction_id)
         if (
             transaction is None
-            or transaction.command_id != result.command_id
-            or tuple(result.committed_event_ids) != tuple(event.event_id for event in transaction.events)
-            or tuple(event.event_type for event in transaction.events) != expected_event_types
+            or transaction.idempotency_record.idempotency_key != expected_idempotency_key
         ):
             return None
-        event = transaction.events[0]
         record = self._store.get_idempotency_record(
             self._PRINCIPAL,
-            transaction.idempotency_record.idempotency_key,
+            expected_idempotency_key,
         )
-        if any(
-            item.transaction_id != transaction.transaction_id
-            or item.command_id != transaction.command_id
-            or item.visibility_policy != "authority_only"
-            for item in transaction.events
-        ) or record != transaction.idempotency_record:
+        if record is None or record != transaction.idempotency_record:
+            return None
+        try:
+            replayed = replay_duplicate(
+                self._store,
+                principal=self._PRINCIPAL,
+                idempotency_key=record.idempotency_key,
+                payload_digest=record.payload_digest,
+                error_factory=ContractRuntimeError,
+                missing_result_code="contract_idempotency_missing_result",
+                transaction_mismatch_code="contract_replay_transaction_mismatch",
+                event_count_mismatch_code="contract_replay_event_count_mismatch",
+                event_missing_code="contract_replay_event_missing",
+                expected_event_types=expected_event_types,
+                expected_command_id=result.command_id,
+                expected_transaction_id=result.transaction_id,
+            )
+        except ContractRuntimeError:
+            return None
+        if replayed is None:
+            return None
+        event = self._store.get_event(replayed.committed_event_ids[0])
+        if event.visibility_policy != "authority_only":
             return None
         return event
 

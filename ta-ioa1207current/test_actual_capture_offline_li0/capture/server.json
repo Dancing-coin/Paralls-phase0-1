@@ -1,0 +1,78 @@
+{
+  "writer_calls": {
+    "gameplay_durable_append": 663,
+    "gameplay_checkpoint": 15,
+    "heavenly_graph_batch": 8,
+    "gameplay_outbox_delivered": 7,
+    "character_session_save_cognition_admission": 2,
+    "character_session_save_receipt": 8,
+    "character_session_save_cognition_progress": 4,
+    "character_session_commit_cognition_stage": 2,
+    "character_session_append_event": 5,
+    "character_session_set_projection_cursor": 12
+  },
+  "owner_threads": [
+    [
+      11092,
+      12628
+    ]
+  ],
+  "mutation_threads": [
+    [
+      11092,
+      12628
+    ]
+  ],
+  "max_writers": 1,
+  "active_writers": {},
+  "owner_pid": 11092,
+  "writer_boundaries": [
+    "gameplay_durable_append",
+    "gameplay_outbox_delivered",
+    "gameplay_outbox_retryable",
+    "heavenly_graph_batch",
+    "gameplay_checkpoint",
+    "character_session_append_event",
+    "character_session_save_runtime_state",
+    "character_session_save_receipt",
+    "character_session_set_projection_cursor",
+    "character_session_write_ask",
+    "character_session_commit_cognition_stage",
+    "character_session_save_cognition_admission",
+    "character_session_save_cognition_progress"
+  ],
+  "provider_peak_active": 0,
+  "provider_active": 0,
+  "pending_timeout": null,
+  "errors": [],
+  "interval": {
+    "origin": 358915.41904400004,
+    "load_end": 358918.41904400004
+  },
+  "driver_origin": 358915.4253795,
+  "provider_mode": "local_probe",
+  "parent_pid": 40352,
+  "child_exit_code": 0,
+  "population": 100,
+  "asgi_lifecycle": {
+    "startup_failed": false,
+    "shutdown_failed": false,
+    "error_occurred": false
+  },
+  "parent_writer_calls": {},
+  "parent_writer_boundaries": [
+    "gameplay_durable_append",
+    "gameplay_outbox_delivered",
+    "gameplay_outbox_retryable",
+    "heavenly_graph_batch",
+    "gameplay_checkpoint",
+    "character_session_append_event",
+    "character_session_save_runtime_state",
+    "character_session_save_receipt",
+    "character_session_set_projection_cursor",
+    "character_session_write_ask",
+    "character_session_commit_cognition_stage",
+    "character_session_save_cognition_admission",
+    "character_session_save_cognition_progress"
+  ]
+}

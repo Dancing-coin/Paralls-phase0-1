@@ -1,0 +1,10 @@
+pack_id: "ownership_bonds"
+pack_version: "1.0.0"
+schema_version: 1
+parent_pack: null
+owners: ["Ownership"]
+contents:
+  fact_types: ["bonds"]
+resolve_order:
+  before: []
+  unrelated: ["fact:ownership:*:bonds"]

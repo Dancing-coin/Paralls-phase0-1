@@ -1,0 +1,14 @@
+"fact:production:world:bleeding_process":
+  primitive: "process"
+  process_kind: "temporal"
+  identity: "entity_ref"
+  owner_ref: "Production"
+  event_schema_ref: "gameplay.pool@1"
+  visibility:
+    class: "private"
+    learnable_by: ["role:production_authority"]
+    channel: "direct"
+    persistence: "permanent"
+  cadence: "event"
+  host: "paralls"
+  unknown_policy: "reject"

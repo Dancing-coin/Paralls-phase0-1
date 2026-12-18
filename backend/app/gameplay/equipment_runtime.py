@@ -13,6 +13,7 @@ from app.gameplay.event_store import GameplayEventStore
 from app.gameplay.inventory_runtime import InventoryDefinitionRegistry, InventoryItem, InventoryProjector, InventoryProjection
 from app.gameplay.modifier_runtime import ModifierDefinitionRegistry
 from app.gameplay.models import AppendBatchResult, GameplayEvent
+from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.resource_body_runtime import BodyRuntimeProjection
 
 
@@ -588,36 +589,16 @@ class EquipmentAuthorityService:
         return self._inventory_projector.rebuild(actor_ref, events), self._equipment_projector.rebuild(actor_ref, events)
 
     def _duplicate(self, actor_ref: str, idempotency_key: str, digest: str, *, command_id: str, causation_id: str, correlation_id: str) -> AppendBatchResult | None:
-        key = f"{actor_ref}:{idempotency_key}"
-        record = self._store.get_idempotency_record(self._PRINCIPAL, key)
-        if record is None:
-            return None
-        if record.payload_digest != digest:
-            raise EquipmentRuntimeError("idempotency_key_reused")
-        result = self._store.get_by_idempotency(self._PRINCIPAL, key)
+        invalid = "equipment_idempotency_receipt_invalid"
+        result = replay_duplicate(
+            self._store, principal=self._PRINCIPAL, idempotency_key=f"{actor_ref}:{idempotency_key}",
+            payload_digest=digest, error_factory=EquipmentRuntimeError,
+            missing_result_code="equipment_idempotency_missing_result",
+            transaction_mismatch_code=invalid, event_count_mismatch_code=invalid, event_missing_code=invalid,
+            expected_command_id=command_id, expected_transaction_id=f"tx:{command_id}",
+        )
         if result is None:
-            raise EquipmentRuntimeError("equipment_idempotency_missing_result")
-        self._validate_replay_receipt(result, actor_ref=actor_ref, command_id=command_id, causation_id=causation_id, correlation_id=correlation_id)
-        if self._resource_modifier_bridge is not None and result.committed:
-            self._resource_modifier_bridge.sync_equipment_transaction(result.transaction_id)
-        return result.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
-
-    def _validate_replay_receipt(self, result: AppendBatchResult, *, actor_ref: str, command_id: str, causation_id: str, correlation_id: str) -> None:
-        allowed_streams = {
-            _inventory_stream(actor_ref), _equipment_stream(actor_ref),
-            _ability_stream(actor_ref), _modifier_stream(actor_ref),
-        }
-        if not result.committed or not result.committed_event_ids or result.command_id != command_id:
-            raise EquipmentRuntimeError("equipment_idempotency_receipt_invalid")
-        if len(set(result.committed_event_ids)) != len(result.committed_event_ids):
-            raise EquipmentRuntimeError("equipment_idempotency_receipt_invalid")
-        batch = self._store.get_transaction(result.transaction_id)
-        if batch is None or tuple(event.event_id for event in batch.events) != tuple(result.committed_event_ids):
-            raise EquipmentRuntimeError("equipment_idempotency_receipt_invalid")
-        try:
-            events = tuple(self._store.get_event(event_id) for event_id in result.committed_event_ids)
-        except KeyError as exc:
-            raise EquipmentRuntimeError("equipment_idempotency_receipt_invalid") from exc
+            return None
         allowed_event_types = {
             _inventory_stream(actor_ref): {
                 "gameplay.inventory.item_equipped",
@@ -637,17 +618,18 @@ class EquipmentAuthorityService:
                 "gameplay.modifier.source_deactivated",
             },
         }
-        if any(
-            event.command_id != command_id
-            or event.causation_id != causation_id
-            or event.correlation_id != correlation_id
-            or event.transaction_id != result.transaction_id
-            or event.stream_id not in allowed_streams
-            or event.event_type not in allowed_event_types.get(event.stream_id, set())
-            or event.visibility_policy != "authority_only"
-            for event in events
-        ):
-            raise EquipmentRuntimeError("equipment_idempotency_receipt_invalid")
+        for event_id in result.committed_event_ids:
+            event = self._store.get_event(event_id)
+            if (
+                event.causation_id != causation_id
+                or event.correlation_id != correlation_id
+                or event.event_type not in allowed_event_types.get(event.stream_id, ())
+                or event.visibility_policy != "authority_only"
+            ):
+                raise EquipmentRuntimeError(invalid)
+        if self._resource_modifier_bridge is not None:
+            self._resource_modifier_bridge.sync_equipment_transaction(result.transaction_id)
+        return result
 
     def _validate_body(self, actor_ref: str, body: BodyRuntimeProjection) -> None:
         if body.actor_ref != actor_ref:
@@ -851,36 +833,26 @@ class EquipmentContainerAccessAuthority:
         )
 
     def _duplicate(self, actor_ref: str, idempotency_key: str, digest: str, *, command_id: str, causation_id: str, correlation_id: str) -> AppendBatchResult | None:
-        key = f"{actor_ref}:{idempotency_key}"
-        record = self._store.get_idempotency_record(self._PRINCIPAL, key)
-        if record is None:
-            return None
-        if record.payload_digest != digest:
-            raise EquipmentRuntimeError("idempotency_key_reused")
-        result = self._store.get_by_idempotency(self._PRINCIPAL, key)
+        invalid = "equipment_container_idempotency_receipt_invalid"
+        result = replay_duplicate(
+            self._store, principal=self._PRINCIPAL, idempotency_key=f"{actor_ref}:{idempotency_key}",
+            payload_digest=digest, error_factory=EquipmentRuntimeError,
+            missing_result_code="equipment_container_idempotency_missing_result",
+            transaction_mismatch_code=invalid, event_count_mismatch_code=invalid, event_missing_code=invalid,
+            expected_event_types=("gameplay.inventory.item_moved",), expected_command_id=command_id,
+            expected_transaction_id=f"tx:{command_id}",
+        )
         if result is None:
-            raise EquipmentRuntimeError("equipment_container_idempotency_missing_result")
-        if (not result.committed or len(result.committed_event_ids) != 1
-                or result.command_id != command_id or result.transaction_id != f"tx:{command_id}"):
-            raise EquipmentRuntimeError("equipment_container_idempotency_receipt_invalid")
-        batch = self._store.get_transaction(result.transaction_id)
-        if batch is None or tuple(event.event_id for event in batch.events) != tuple(result.committed_event_ids):
-            raise EquipmentRuntimeError("equipment_container_idempotency_receipt_invalid")
-        try:
-            event = self._store.get_event(result.committed_event_ids[0])
-        except KeyError as exc:
-            raise EquipmentRuntimeError("equipment_container_idempotency_receipt_invalid") from exc
+            return None
+        event = self._store.get_event(result.committed_event_ids[0])
         if (
-            event.command_id != result.command_id
-            or event.causation_id != causation_id
+            event.causation_id != causation_id
             or event.correlation_id != correlation_id
-            or event.transaction_id != result.transaction_id
             or event.stream_id != _inventory_stream(actor_ref)
-            or event.event_type != "gameplay.inventory.item_moved"
             or event.visibility_policy != "authority_only"
         ):
-            raise EquipmentRuntimeError("equipment_container_idempotency_receipt_invalid")
-        return result.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+            raise EquipmentRuntimeError(invalid)
+        return result
 
     def _require_destination_capacity(
         self,

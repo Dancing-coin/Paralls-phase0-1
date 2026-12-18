@@ -195,25 +195,9 @@ class GovernmentTreasuryCollectorAuthority:
             "expected_revision": expected_revision,
         }
         request_digest = _digest(request)
-        try:
-            replay = replay_duplicate(
-                self._store,
-                principal=self._PRINCIPAL,
-                idempotency_key=idempotency_key,
-                payload_digest=request_digest,
-                error_factory=GovernmentTreasuryCollectorError,
-                missing_result_code="treasury_collector_idempotency_missing_result",
-                transaction_mismatch_code="treasury_collector_replay_transaction_mismatch",
-                event_count_mismatch_code="treasury_collector_replay_event_count_mismatch",
-                event_missing_code="treasury_collector_replay_event_missing",
-                expected_event_types=(self._EVENT,),
-                expected_command_id=command_id,
-                expected_transaction_id=f"transaction:{command_id}",
-            )
-        except GovernmentTreasuryCollectorError as exc:
-            return self._rejected(command_id, str(exc))
+        replay = self._replay_admission(command_id, idempotency_key, request_digest)
         if replay is not None:
-            return replay.model_copy(update={"idempotency_status": "duplicate_replayed"}, deep=True)
+            return replay
         if current_revision != expected_revision:
             return self._rejected(command_id, "revision_conflict")
         try:
@@ -314,7 +298,35 @@ class GovernmentTreasuryCollectorAuthority:
             },
             deep=True,
         )
-        return self._store.append_batch(batch)
+        result = self._store.append_batch(batch)
+        if result.idempotency_status == "duplicate_replayed":
+            replay = self._replay_admission(command_id, idempotency_key, request_digest)
+            if replay is None:
+                return self._rejected(command_id, "treasury_collector_idempotency_missing_result")
+            return replay
+        return result
+
+    def _replay_admission(
+        self, command_id: str, idempotency_key: str, request_digest: str,
+    ) -> AppendBatchResult | None:
+        try:
+            replay = replay_duplicate(
+                self._store,
+                principal=self._PRINCIPAL,
+                idempotency_key=idempotency_key,
+                payload_digest=request_digest,
+                error_factory=GovernmentTreasuryCollectorError,
+                missing_result_code="treasury_collector_idempotency_missing_result",
+                transaction_mismatch_code="treasury_collector_replay_transaction_mismatch",
+                event_count_mismatch_code="treasury_collector_replay_event_count_mismatch",
+                event_missing_code="treasury_collector_replay_event_missing",
+                expected_event_types=(self._EVENT,),
+                expected_command_id=command_id,
+                expected_transaction_id=f"transaction:{command_id}",
+            )
+        except GovernmentTreasuryCollectorError as exc:
+            return self._rejected(command_id, str(exc))
+        return replay
 
     def collector_identity_projection(
         self, *, scope: str, checkpoint_at: int | None = None

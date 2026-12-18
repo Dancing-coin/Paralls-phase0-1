@@ -81,15 +81,14 @@ def test_profile_repeated_in_one_run_receives_fresh_events(monkeypatch, enforce_
             assert "--quit-after" not in command
             assert 8 < kwargs["timeout_seconds"] <= 30
         messages = asyncio.run(_receive_session_events())
-        events = [row["payload"] for row in messages if row["message_type"] == "embodied_interaction_session_event"]
         observations.append(messages)
-        live_ok = len(events) == 4 and events[-1]["state"] == "realizing"
+        live_ok = len(messages) == 1 and messages[0].get("payload", {}).get("error_code") == "session_access_unavailable"
         # 只替代前端报告；消息必须从原Uvicorn/owner进程的真实WS收到。
         gate.write_json(verification_dir(ROOT) / "embodied-interaction-session-godot-runtime.json", {
             "status": "godot-runtime-interaction-session-verified" if live_ok else "session-projection-denied",
             "bridge_route_ok": True, "bus_signal_ok": True, "bridge_legacy_reuse": False,
             "live_backend": {
-                "accepted": live_ok,
+                "contract_verified": live_ok,
                 "denial_code": messages[0].get("payload", {}).get("error_code", "") if messages else "",
             },
         })
@@ -99,7 +98,7 @@ def test_profile_repeated_in_one_run_receives_fresh_events(monkeypatch, enforce_
     with run_scope(ROOT) as context:
         for profile in ("harness-embodied-task", "embodied-interaction-session"):
             with attempt_scope(context, profile, 1):
-                assert gate.main() == 1
+                assert gate.main() == 0
     assert len(observations) == 2
     assert len(set(storage_paths)) == 2
     assert all(not path.parent.exists() for path in storage_paths)

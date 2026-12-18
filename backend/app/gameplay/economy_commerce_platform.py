@@ -6,7 +6,8 @@ from types import MappingProxyType
 from typing import Mapping, Sequence
 
 from app.gameplay.event_store import GameplayEventStore
-from app.gameplay.models import AppendBatchResult, OwnerAuthorizedFragment
+from app.gameplay.models import AppendBatchResult, AtomicEventBatch, OwnerAuthorizedFragment
+from app.gameplay.owner_runtime_base import replay_duplicate
 from app.gameplay.settlement_plan import build_atomic_event_batch
 
 
@@ -66,11 +67,60 @@ class EconomyCommerceAuthority:
         if not all(isinstance(value, str) and value for value in (command_id, idempotency_key, event_type, subject_ref, causation_id, correlation_id)):
             raise EconomyCommerceRuntimeError("economy_commerce_input_invalid")
         stream = f"gameplay:economy:{subject_ref}"
+        batch = build_atomic_event_batch(
+            command_id=command_id,
+            principal_ref=self._PRINCIPAL,
+            stream_id=stream,
+            expected_revision=expected_revision,
+            event_specs=((event_type, dict(payload)),),
+            idempotency_key=idempotency_key,
+            causation_id=causation_id,
+            correlation_id=correlation_id,
+            read_stream_revisions={stream: expected_revision},
+        )
+        duplicate = self._duplicate_result(batch)
+        if duplicate is not None:
+            return duplicate
         if self._store.get_stream_head(stream) != expected_revision:
+            duplicate = self._duplicate_result(batch)
+            if duplicate is not None:
+                return duplicate
             raise EconomyCommerceRuntimeError("economy_commerce_revision_conflict")
-        batch = build_atomic_event_batch(command_id=command_id, principal_ref=self._PRINCIPAL, stream_id=stream, expected_revision=expected_revision, event_specs=((event_type, dict(payload)),), idempotency_key=idempotency_key, causation_id=causation_id, correlation_id=correlation_id, read_stream_revisions={stream: expected_revision})
-        fragment = OwnerAuthorizedFragment(fragment_id=f"fragment:economy-commerce:{command_id}", owner_principal_ref=self._PRINCIPAL, source_rule_ref="economy-commerce:owner-evidence@1", expected_revisions={stream: expected_revision}, read_set_revisions={stream: expected_revision}, pinned_revisions={"economy": expected_revision}, event_specs={stream: ((event_type, dict(payload)),)}, event_visibility_policies={stream: ("authority_only",)})
-        return self._store.append_batch(batch.model_copy(update={"owner_fragments": [fragment]}, deep=True))
+        fragment = OwnerAuthorizedFragment(
+            fragment_id=f"fragment:economy-commerce:{command_id}",
+            owner_principal_ref=self._PRINCIPAL,
+            source_rule_ref="economy-commerce:owner-evidence@1",
+            expected_revisions={stream: expected_revision},
+            read_set_revisions={stream: expected_revision},
+            pinned_revisions={"economy": expected_revision},
+            event_specs={stream: ((event_type, dict(payload)),)},
+            event_visibility_policies={stream: ("authority_only",)},
+        )
+        result = self._store.append_batch(batch.model_copy(update={"owner_fragments": [fragment]}, deep=True))
+        if result.idempotency_status != "duplicate_replayed":
+            return result
+        duplicate = self._duplicate_result(batch)
+        if duplicate is None:
+            raise EconomyCommerceRuntimeError("economy_commerce_receipt_invalid")
+        return duplicate
+
+    def _duplicate_result(self, batch: AtomicEventBatch) -> AppendBatchResult | None:
+        invalid = "economy_commerce_receipt_invalid"
+        record = batch.idempotency_record
+        return replay_duplicate(
+            self._store,
+            principal=self._PRINCIPAL,
+            idempotency_key=record.idempotency_key,
+            payload_digest=record.payload_digest,
+            error_factory=EconomyCommerceRuntimeError,
+            missing_result_code=invalid,
+            transaction_mismatch_code=invalid,
+            event_count_mismatch_code=invalid,
+            event_missing_code=invalid,
+            expected_event_types=(batch.events[0].event_type,),
+            expected_command_id=batch.command_id,
+            expected_transaction_id=batch.transaction_id,
+        )
 
     def record_delivery_settlement(self, *, command_id: str, idempotency_key: str, settlement_ref: str, commitment_ref: str, policy_revision: str, expected_revision: int, causation_id: str, correlation_id: str) -> AppendBatchResult:
         if not settlement_ref or not commitment_ref or not policy_revision:

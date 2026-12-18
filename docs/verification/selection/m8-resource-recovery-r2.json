@@ -1,0 +1,21 @@
+{
+  "head": "794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5",
+  "description": "Resource recovery revalidates Population cadence references for each resource in a durable duplicate receipt.",
+  "tests": [
+    {
+      "test_name": "tests/test_resource_modifier_admission.py::test_recovery_retry_rechecks_equipment_boundary_for_every_resource[intact]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_resource_modifier_admission.py::test_recovery_retry_rechecks_equipment_boundary_for_every_resource[revoked-second-resource-boundary]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_resource_modifier_admission.py::test_recovery_after_real_equipment_detach_uses_payload_source_transaction",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

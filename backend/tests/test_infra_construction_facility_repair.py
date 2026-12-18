@@ -1,17 +1,19 @@
 from __future__ import annotations
 
+from contextlib import closing
+
 import pytest
 
 from app.gameplay.construction_production_runtime import ConstructionProductionAuthority, Facility, Plot
-from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
 
 
 FACILITY = "facility:repair:1"
 STREAM = f"gameplay:construction_production:{FACILITY}"
 
 
-def _seed() -> tuple[GameplayEventStore, ConstructionProductionAuthority]:
-    store = GameplayEventStore()
+def _seed(store: GameplayEventStore | None = None) -> tuple[GameplayEventStore, ConstructionProductionAuthority]:
+    store = store if store is not None else GameplayEventStore()
     authority = ConstructionProductionAuthority(store=store)
     assert authority.settle_facility_acquisition(
         plot=Plot(
@@ -247,6 +249,51 @@ def test_facility_repair_compensation_retry_rejects_corrupt_result_receipt_witho
     assert duplicate.failure is not None
     assert duplicate.failure.error_code == "idempotency_key_reused"
     assert store.export_snapshot() == before
+
+
+@pytest.mark.parametrize("operation", ["repair", "compensation"])
+def test_facility_repair_retry_preserves_original_write_revision_after_reopen(tmp_path, operation):
+    path = tmp_path / "facility-repair.sqlite"
+    with closing(DurableGameplayEventStore(path)) as store:
+        _, authority = _seed(store)
+        repair = _repair(authority)
+        assert repair.committed
+        repair_event_id, = repair.committed_event_ids
+        compensation_args = {
+            "repair_event_id": repair_event_id,
+            "reason_ref": "policy:repair-reversal:1",
+            "idempotency_key": "repair:compensate:1",
+            "causation_id": repair_event_id,
+            "correlation_id": "corr:repair:compensate:1",
+            "source_ref": "policy:repair-reversal:1",
+            "submitted_at": "2026-08-17T00:01:00Z",
+            "privacy_scope": "project",
+        }
+        compensation = authority.compensate_facility_repair(expected_revision=2, **compensation_args)
+        assert compensation.committed
+        assert _repair(
+            authority, repair_ref="repair-order:2", expected_revision=3, idempotency_key="repair:2",
+        ).committed
+
+    with closing(DurableGameplayEventStore(path)) as reopened:
+        authority = ConstructionProductionAuthority(store=reopened)
+        before = reopened.export_snapshot()
+        current_revision = reopened.get_stream_head(STREAM)
+        assert current_revision == 4
+
+        if operation == "repair":
+            original_receipt = repair
+            retry = _repair(authority, expected_revision=1)
+            changed = _repair(authority, expected_revision=current_revision)
+        else:
+            original_receipt = compensation
+            retry = authority.compensate_facility_repair(expected_revision=2, **compensation_args)
+            changed = authority.compensate_facility_repair(expected_revision=current_revision, **compensation_args)
+
+        assert retry == original_receipt.model_copy(update={"idempotency_status": "duplicate_replayed"})
+        assert not changed.committed
+        assert changed.failure is not None and changed.failure.error_code == "idempotency_key_reused"
+        assert reopened.export_snapshot() == before
 
 
 def test_facility_repair_full_and_checkpoint_tail_replay_match() -> None:

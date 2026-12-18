@@ -3,12 +3,12 @@ extends Node
 const VerificationPaths := preload("res://scripts/verification/VerificationPaths.gd")
 
 const CONSUMER := preload("res://scripts/interaction/CarryPlaceMirrorConsumer.gd")
+const PLAYER_INTENT_MAPPER := preload("res://scripts/player/PlayerIntentMapper.gd")
 const REPORT_PATH := ".harness/verification/embodied-carry-place-godot-runtime.json"
 const VERIFIED_MARKER := "embodied_carry_place_probe:verified=true"
 
 var _backend_carry_place_events: Array[Dictionary] = []
 var _backend_acks: Array[Dictionary] = []
-var _live_session_id := ""
 
 
 func _ready() -> void:
@@ -19,7 +19,6 @@ func _ready() -> void:
 
 
 func _run_probe() -> void:
-	_live_session_id = "session:carry-place:godot-websocket:%s" % Time.get_ticks_msec()
 	var consumer: Variant = CONSUMER.new()
 	consumer.name = "CarryPlaceMirrorConsumer"
 	add_child(consumer)
@@ -112,29 +111,41 @@ func _run_backend_bridge_probe(backend_url: String) -> Dictionary:
 	if not bridge.is_backend_open():
 		return {"accepted": false, "error_code": "connect_timeout", "url": backend_url}
 
-	var send_err: int = bridge.send_envelope({
-		"message_type": "embodied_grab_carry_place_probe",
-		"payload": {
-			"session_id": _live_session_id,
-			"asset_ref": "item:crate_01",
-			"actor_ref": "character:siming",
-			"source_holder_ref": "world:anchor:table_01",
-			"drop_target_ref": "world:anchor:floor_slot_01",
-		},
-	})
+	var intents := PLAYER_INTENT_MAPPER.new()
+	add_child(intents)
+	var move := intents.emit_move_intent("walk", Vector3(3.8, 0.7, -1.2))
+	var send_err: int = bridge.send_envelope(move)
+	if send_err != OK:
+		return {"accepted": false, "error_code": "move_send_failed", "send_err": send_err}
+	var move_ack: Dictionary = {}
+	var move_deadline := Time.get_ticks_msec() + 3000
+	while move_ack.is_empty() and Time.get_ticks_msec() < move_deadline:
+		for ack: Dictionary in _backend_acks:
+			if ack.get("request_id") == move["payload"]["request_id"]:
+				move_ack = ack
+				break
+		await get_tree().process_frame
+	if not bool(move_ack.get("accepted", false)):
+		bridge.close_backend_connection()
+		return {"accepted": false, "error_code": "move_not_accepted", "ack": move_ack}
+
+	var pickup := intents.emit_pickup_intent("obj_archive_token")
+	var expected_session := "session:default-scene-pickup:char_c:obj_archive_token:%s" % pickup["payload"]["producer_ts"]
+	send_err = bridge.send_envelope(pickup)
 	if send_err != OK:
 		return {"accepted": false, "error_code": "send_failed", "send_err": send_err}
 
 	var receive_deadline := Time.get_ticks_msec() + 5000
 	while Time.get_ticks_msec() < receive_deadline:
-		if _backend_carry_place_events.size() >= 1 and live_consumer.custody_holder_ref == "world:anchor:floor_slot_01":
+		if live_consumer.accepted_event_count > 0:
 			break
 		await get_tree().process_frame
 	bridge.close_backend_connection()
 	var ack_ok := false
 	for ack: Dictionary in _backend_acks:
-		if bool(ack.get("accepted", false)) and str(ack.get("route", "")) == "embodied_carry_place_authority":
+		if bool(ack.get("accepted", false)) and str(ack.get("route", "")) == "default_scene_pickup_authority":
 			ack_ok = true
+	var settled: Dictionary = _backend_carry_place_events[0] if _backend_carry_place_events.size() == 1 else {}
 	var privacy_ok := (
 		not str(_backend_carry_place_events).contains("world_truth_claim")
 		and not str(_backend_carry_place_events).contains("participant_private_terms")
@@ -142,9 +153,13 @@ func _run_backend_bridge_probe(backend_url: String) -> Dictionary:
 	)
 	var accepted: bool = (
 		ack_ok
-		and _backend_carry_place_events.size() >= 1
-		and live_consumer.custody_holder_ref == "world:anchor:floor_slot_01"
-		and live_consumer.drop_target_ref == "world:anchor:floor_slot_01"
+		and settled.get("session_id") == expected_session
+		and str(settled.get("event_id", "")) != ""
+		and live_consumer.authority_transaction_id != ""
+		and live_consumer.asset_ref == "item:archive_token_01"
+		and live_consumer.custody_holder_ref == "character:char_c:hand"
+		and live_consumer.drop_target_ref == "character:char_c:hand"
+		and live_consumer.owner_ref == "world:archive"
 		and privacy_ok
 	)
 	return {
@@ -152,8 +167,12 @@ func _run_backend_bridge_probe(backend_url: String) -> Dictionary:
 		"url": backend_url,
 		"ack_ok": ack_ok,
 		"received_event_count": _backend_carry_place_events.size(),
+		"event_id": settled.get("event_id", ""),
+		"transaction_id": live_consumer.authority_transaction_id,
+		"asset_ref": live_consumer.asset_ref,
 		"custody_holder_ref": live_consumer.custody_holder_ref,
 		"drop_target_ref": live_consumer.drop_target_ref,
+		"owner_ref": live_consumer.owner_ref,
 		"last_global_sequence": live_consumer.last_global_sequence,
 		"privacy_ok": privacy_ok,
 	}

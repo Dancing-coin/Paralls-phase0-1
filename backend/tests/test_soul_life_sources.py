@@ -132,7 +132,9 @@ def test_life_source_rejects_linked_source_receipt_command_id_mismatch():
     store = GameplayEventStore()
     _, life_event_id = _spawn_and_initialize(store)
     life_event = store.get_event(life_event_id)
-    presence_event = store.get_event(life_event.payload["source_presence_event_id"])
+    from app.gameplay.life_state_runtime import canonical_life_state_payload
+    payload = canonical_life_state_payload(store, life_event)
+    presence_event = store.get_event(payload["source_presence_event_id"])
     transaction = store.get_transaction(presence_event.transaction_id)
     record = transaction.idempotency_record
     key = (record.principal_ref, record.idempotency_key)

@@ -129,8 +129,24 @@ def test_semantic_finish_routes_active_process_through_production_owner(closed: 
         event_id=event.event_id,
         principal_ref="actor_gameplay.construction_production_domain",
     ) for event in events)
-    assert len(store.list_outbox()) == 1
-    assert store.list_outbox()[0].event_id == events[0].event_id
+    outbox = store.list_outbox()
+    authority_graph_outbox = [
+        entry for entry in outbox if entry.outbox_id.endswith(":authority-graph")
+    ]
+    business_outbox = [entry for entry in outbox if not entry.outbox_id.endswith(":authority-graph")]
+    assert len(authority_graph_outbox) == 6
+    assert {entry.event_id for entry in authority_graph_outbox} == {
+        event.event_id for event in store.read_events()
+        if event.event_type in {
+            "gameplay.construction_production.run_started",
+            "gameplay.construction_production.process_started@1",
+            "gameplay.construction_production.process_step_done@1",
+            "gameplay.construction_production.run_finished",
+            "gameplay.construction_production.process_completed@1",
+        }
+    }
+    assert len(business_outbox) == 1
+    assert business_outbox[0].event_id == events[0].event_id
     assert rebuild_production_processes(store)[events[1].payload["process_id"]].status == "completed"
     before = store.export_snapshot()
     duplicate = settle()

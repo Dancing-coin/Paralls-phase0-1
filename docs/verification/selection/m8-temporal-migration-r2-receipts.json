@@ -1,0 +1,41 @@
+{
+  "head": "working-tree",
+  "description": "Temporal profile Owner and coordinator receipts after interruption and durable restart",
+  "tests": [
+    {
+      "test_name": "tests/test_temporal_profile_migration.py::test_owner_receipt_survives_failed_completion_then_restart[intact]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_temporal_profile_migration.py::test_owner_receipt_survives_failed_completion_then_restart[command_id]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_temporal_profile_migration.py::test_owner_receipt_survives_failed_completion_then_restart[global_sequence_range]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_temporal_migration_coordinator_receipts.py::test_temporal_migration_rejects_invalid_committed_receipt[command_id-retry]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_temporal_migration_coordinator_receipts.py::test_temporal_migration_rejects_invalid_committed_receipt[command_id-startup]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_temporal_migration_coordinator_receipts.py::test_temporal_migration_rejects_invalid_committed_receipt[global_sequence_range-retry]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_temporal_migration_coordinator_receipts.py::test_temporal_migration_rejects_invalid_committed_receipt[global_sequence_range-startup]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

@@ -313,14 +313,14 @@ def main() -> int:
         ),
         _result(
             "godot-runtime-slot-consumer",
-            "Godot InteractionSession slot consumer accepts safe session projections and emits bounded terminal participation observation",
+            "Godot InteractionSession slot consumer handles safe local events while untrusted live session requests remain denied",
             godot_result.returncode == 0
             and godot_report.get("status") == "godot-runtime-interaction-session-verified"
             and godot_report.get("bridge_route_ok") is True
             and godot_report.get("bus_signal_ok") is True
             and godot_report.get("bridge_legacy_reuse") is False
             and isinstance(godot_report.get("live_backend"), dict)
-            and godot_report.get("live_backend", {}).get("accepted") is True,
+            and godot_report.get("live_backend", {}).get("contract_verified") is True,
             [str(godot_log), str(godot_report_path)],
             f"exit_code={godot_result.returncode}",
         ),

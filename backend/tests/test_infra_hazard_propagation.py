@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from app.gameplay.construction_production_runtime import ConstructionProductionAuthority, Facility, Plot, Recipe
 from app.gameplay.ecology_runtime import CropRecord, EcologyHazardAuthority, EnvironmentalState, EnvironmentRegion, HazardRecord, ResourceNode
-from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.event_store import DurableGameplayEventStore, GameplayEventStore
 from app.gameplay.shared_contracts import GameplayCommandEnvelope
 
 
@@ -285,6 +285,39 @@ def test_canonical_hazard_edge_is_idempotent_and_source_revision_conflicts_after
 
     assert rejected.error_code == "canonical_hazard_source_revision_conflict"
     assert len(stale_store.read_events()) == before
+
+
+def test_canonical_hazard_retry_after_source_advances_and_store_reopens(tmp_path) -> None:
+    path = tmp_path / "frost.sqlite3"
+    store = DurableGameplayEventStore(path)
+    construction = _start_due_run(store)
+    intent = _intent(store)
+    first = construction.settle_canonical_frost_due_finish(intent.command, admission=intent.admission)
+    assert first.committed
+
+    ecology = EcologyHazardAuthority(store=store)
+    _, _, resource, _, _ = _bundle()
+    update = _envelope(idempotency_key="ecology:propagation:resource-update", expected_revision=5)
+    assert ecology.record_resource(
+        envelope=update, resource=resource.model_copy(update={"quantity": 89, "revision": 1})
+    ).committed
+    before = store.export_snapshot()
+    store.close()
+
+    reopened = DurableGameplayEventStore(path)
+    construction = ConstructionProductionAuthority(store=reopened)
+    duplicate = construction.settle_canonical_frost_due_finish(intent.command, admission=intent.admission)
+    assert duplicate.committed
+    assert duplicate.idempotency_status == "duplicate_replayed"
+    assert duplicate.committed_event_ids == first.committed_event_ids
+    assert reopened.export_snapshot() == before
+
+    changed = intent.command.model_copy(update={"due_tick": intent.command.due_tick + 1})
+    rejected = construction.settle_canonical_frost_due_finish(changed, admission=intent.admission)
+    assert not rejected.committed
+    assert rejected.error_code == "canonical_hazard_source_revision_conflict"
+    assert reopened.export_snapshot() == before
+    reopened.close()
 
 
 def test_canonical_hazard_rejects_corrupt_duplicate_result_receipt_without_writes(monkeypatch) -> None:

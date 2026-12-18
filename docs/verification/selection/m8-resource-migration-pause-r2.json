@@ -1,0 +1,11 @@
+{
+  "head": "794a83a01c5d6d0d498c1549e9ba5c0cc9b370b5",
+  "description": "The Resource Migration Control Owner requires the original control revision after SQLite reopen.",
+  "tests": [
+    {
+      "test_name": "tests/test_resource_migration_control.py::test_pause_retry_requires_original_control_revision_after_sqlite_reopen",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}

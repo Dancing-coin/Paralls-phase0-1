@@ -9,6 +9,11 @@ from dataclasses import dataclass
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.gameplay.event_store import GameplayEventStore
+from app.gameplay.fact_type_registry import FactTypeRegistry
+from app.gameplay.information_resolver_runtime import (
+    resolve_knowledge_update,
+    resolve_report_publication,
+)
 from app.gameplay.models import AppendBatchResult, GameplayEvent, GameplayOutboxEntry
 from app.gameplay.owner_runtime_base import StoreReadSnapshot, replay_duplicate
 from app.gameplay.p5.social_delivery import SocialDeliveryAuthority, SocialDeliveryWindow
@@ -137,10 +142,12 @@ class InformationAuthority:
         *,
         store: GameplayEventStore,
         report_authority_secrets: Mapping[str, str] | None = None,
+        resolver_registry: FactTypeRegistry | None = None,
     ) -> None:
         self._store = store
         self._delivery = SocialDeliveryAuthority(store=store)
         self._report_authority_secrets = dict(report_authority_secrets or {})
+        self._resolver_registry = resolver_registry
         self._reads = StoreReadSnapshot(store)
 
     @staticmethod
@@ -171,8 +178,7 @@ class InformationAuthority:
         ).hexdigest()
         report_idempotency_key = f"information-report:{identity_digest}"
         command_id = f"information-report:{identity_digest}"
-        event_payload = {
-            "fact_type": INFORMATION_REPORT_FACT_TYPE,
+        publication_inputs = {
             "report_ref": receipt.report_ref,
             "recipient_ref": receipt.recipient_ref,
             "summary": receipt.summary,
@@ -182,6 +188,16 @@ class InformationAuthority:
             "effective_from": receipt.effective_from,
             "effective_to": receipt.effective_to,
         }
+        event_payload = (
+            self._resolver_registry.evaluate(
+                "information_report_publication@1", publication_inputs,
+            )
+            if self._resolver_registry is not None
+            else resolve_report_publication(
+                publication_inputs,
+                {"fact_type": INFORMATION_REPORT_FACT_TYPE},
+            )
+        )
 
         idempotency_record = self._store.get_idempotency_record(
             INFORMATION_REPORT_PRINCIPAL, report_idempotency_key
@@ -380,10 +396,10 @@ class InformationAuthority:
                 or delivery_transaction.events[0].event_id != delivery.event_id):
             return None
 
-        if self._store.read_stream(
-            delivery_stream, event_type=_DELIVERY_EXPIRED_EVENT, limit=1,
-        ):
-            return None
+        for expiry in self._store.read_stream(delivery_stream, event_type=_DELIVERY_EXPIRED_EVENT):
+            expired_at = expiry.payload.get("world_now")
+            if type(expired_at) is not int or expired_at <= as_of_tick:
+                return None
         revocations = tuple(
             event for event in self._reads.all_events()
             if event.event_type == _VISIBILITY_REVOKED_EVENT
@@ -634,7 +650,7 @@ class InformationAuthority:
             return self._reject("information_delivery_source_invalid")
 
         stream_id = self.stream_id(recipient_ref=recipient_ref, report_ref=report_ref)
-        event_payload = {
+        knowledge_inputs = {
             "recipient_ref": recipient_ref,
             "report_ref": report_ref,
             "delivery_event_id": delivery.event_id,
@@ -643,6 +659,13 @@ class InformationAuthority:
             "source_stream_id": report_stream,
             "source_revision": report_revision,
         }
+        event_payload = (
+            self._resolver_registry.evaluate(
+                "information_knowledge_update@1", knowledge_inputs,
+            )
+            if self._resolver_registry is not None
+            else resolve_knowledge_update(knowledge_inputs, {})
+        )
         existing = self._store.get_idempotency_record(_INFORMATION_PRINCIPAL, idempotency_key)
         if existing is not None:
             try:

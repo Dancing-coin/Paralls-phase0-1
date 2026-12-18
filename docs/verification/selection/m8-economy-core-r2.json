@@ -1,0 +1,106 @@
+{
+  "head": "working-tree",
+  "description": "Economy Core receipt recovery and integrity across SQLite reopen and concurrent append",
+  "tests": [
+    {
+      "test_name": "tests/test_economy_core_r2.py::test_core_records_replay_original_receipt_after_sqlite_reopen[currency-issuance]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_core_r2.py::test_core_records_replay_original_receipt_after_sqlite_reopen[population-market-signal]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_core_r2.py::test_core_records_replay_original_receipt_after_sqlite_reopen[fx-fixing]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_core_r2.py::test_core_records_replay_original_receipt_after_sqlite_reopen[ledger-posting]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_core_r2.py::test_core_records_replay_original_receipt_after_sqlite_reopen[hold]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_core_r2.py::test_core_records_replay_original_receipt_after_sqlite_reopen[obligation]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_core_r2.py::test_core_duplicate_recovers_concurrent_sqlite_receipt[get_stream_head]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_core_r2.py::test_core_duplicate_recovers_concurrent_sqlite_receipt[append_batch]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_core_r2.py::test_core_records_reject_inconsistent_durable_receipt[command-id-currency-issuance]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_core_r2.py::test_core_records_reject_inconsistent_durable_receipt[command-id-population-market-signal]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_core_r2.py::test_core_records_reject_inconsistent_durable_receipt[command-id-fx-fixing]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_core_r2.py::test_core_records_reject_inconsistent_durable_receipt[command-id-ledger-posting]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_core_r2.py::test_core_records_reject_inconsistent_durable_receipt[command-id-hold]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_core_r2.py::test_core_records_reject_inconsistent_durable_receipt[command-id-obligation]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_core_r2.py::test_core_records_reject_inconsistent_durable_receipt[global-sequence-range-currency-issuance]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_core_r2.py::test_core_records_reject_inconsistent_durable_receipt[global-sequence-range-population-market-signal]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_core_r2.py::test_core_records_reject_inconsistent_durable_receipt[global-sequence-range-fx-fixing]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_core_r2.py::test_core_records_reject_inconsistent_durable_receipt[global-sequence-range-ledger-posting]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_core_r2.py::test_core_records_reject_inconsistent_durable_receipt[global-sequence-range-hold]",
+      "outcome": "passed",
+      "failures": []
+    },
+    {
+      "test_name": "tests/test_economy_core_r2.py::test_core_records_reject_inconsistent_durable_receipt[global-sequence-range-obligation]",
+      "outcome": "passed",
+      "failures": []
+    }
+  ]
+}
