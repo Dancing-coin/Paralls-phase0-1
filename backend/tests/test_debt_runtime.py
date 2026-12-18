@@ -367,6 +367,30 @@ def test_g1_debt_replay_boundaries(kind: str, monkeypatch: pytest.MonkeyPatch) -
 
 
 @pytest.mark.parametrize("kind", ["issue", "pay", "cancel", "overdue", "default", "reverse", "correct"])
+def test_g1_debt_replay_rejects_missing_committed_event(kind: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    store, _, command, args = _g1_command(kind)
+    first = command(**args)
+    assert first.committed
+    committed_events = store.read_events()
+    original_get = store.get_by_idempotency
+
+    def corrupted_get(principal_ref: str, idempotency_key: str):
+        result = original_get(principal_ref, idempotency_key)
+        if result is None:
+            return None
+        event_ids = list(result.committed_event_ids)
+        event_ids[0] = "evt:missing"
+        return result.model_copy(update={"committed_event_ids": event_ids}, deep=True)
+
+    monkeypatch.setattr(store, "get_by_idempotency", corrupted_get)
+
+    with pytest.raises(DebtRuntimeError, match="^owner_replay_event_missing$"):
+        command(**args)
+
+    assert store.read_events() == committed_events
+
+
+@pytest.mark.parametrize("kind", ["issue", "pay", "cancel", "overdue", "default", "reverse", "correct"])
 def test_g1_debt_stale_commit_has_no_partial_writes(kind: str, monkeypatch: pytest.MonkeyPatch) -> None:
     store, service, command, args = _g1_command(kind)
     before = store.read_events()
